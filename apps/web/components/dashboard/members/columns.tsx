@@ -3,6 +3,7 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { compareRoles } from '@repo/shared';
 import { DataTableSortButton } from '@/components/data-table/data-table';
+import { LocalDate } from '@/components/local-time';
 import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '../user-avatar';
 import type { MemberRow, MembersTableFeatures } from './data-table-features';
@@ -47,7 +48,11 @@ export const memberColumns = columnHelper.columns([
     header: ({ column }) => <DataTableSortButton column={column}>Joined</DataTableSortButton>,
     // ISO dates sort correctly as text.
     sortFn: 'text',
-    cell: ({ row }) => <span className="text-muted-foreground">{row.original.joinedLabel}</span>,
+    cell: ({ row }) => (
+      <span className="text-muted-foreground">
+        <LocalDate iso={row.original.joinedAt} />
+      </span>
+    ),
   }),
   columnHelper.display({
     id: 'actions',

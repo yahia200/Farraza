@@ -1,33 +1,44 @@
 /**
- * Dates shown in the UI, formatted on the server with a fixed locale and time
- * zone: formatting in the browser could differ from the server's HTML and
- * break hydration (02-guides/preventing-flash-before-hydration.md, "Dates and formatting").
+ * Dates shown in the UI, with a fixed locale. They are formatted on the server
+ * in UTC: formatting in the browser could differ from the server's HTML and
+ * break hydration (app/guides/preventing-flash-before-hydration.md, "Dates and
+ * formatting"). The exceptions are the `formatLocal*` functions, used through
+ * `components/local-time.tsx`.
  */
-const dateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const dateOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+const utcDateFormat = new Intl.DateTimeFormat('en-GB', { ...dateOptions, timeZone: 'UTC' });
+// No `timeZone` in the "local" formats: the runtime's own, which in the browser is the reader's.
+const localDateFormat = new Intl.DateTimeFormat('en-GB', dateOptions);
 
-/** "13 Oct 2026" */
+/** "13 Oct 2026", the UTC day. */
 export function formatDate(iso: string): string {
-  return dateFormat.format(new Date(iso));
+  return utcDateFormat.format(new Date(iso));
 }
 
-const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+/** "13 Oct 2026" in the reader's time zone, so call it in the browser only. */
+export function formatLocalDate(iso: string): string {
+  return localDateFormat.format(new Date(iso));
+}
+
+const dateTimeOptions: Intl.DateTimeFormatOptions = {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
-  timeZone: 'UTC',
-});
+};
+const utcDateTimeFormat = new Intl.DateTimeFormat('en-GB', { ...dateTimeOptions, timeZone: 'UTC' });
+const localDateTimeFormat = new Intl.DateTimeFormat('en-GB', dateTimeOptions);
 
-/** "13 Oct 2026, 14:05 UTC": the zone is spelled out because it is not the reader's own. */
-export function formatDateTime(iso: string): string {
-  return `${dateTimeFormat.format(new Date(iso))} UTC`;
+/** "13 Oct 2026, 14:05 UTC": for the server's HTML, where the reader's zone isn't known. */
+export function formatUtcDateTime(iso: string): string {
+  return `${utcDateTimeFormat.format(new Date(iso))} UTC`;
+}
+
+/** "13 Oct 2026, 17:05": in the reader's time zone, so call it in the browser only. */
+export function formatLocalDateTime(iso: string): string {
+  return localDateTimeFormat.format(new Date(iso));
 }
 
 /** "840 KB", "2.4 MB": file sizes in the UI (binary units, one decimal from MB). */

@@ -135,7 +135,6 @@ function TableView({
   requirementCount: number;
   basePath: string;
 }) {
-  // `appliedLabel` was formatted on the server by the DAL (lib/format.ts), so it can't differ from the browser's.
   const rows: CandidateRow[] = flattenBoard(columns);
   return (
     <CandidatesTable

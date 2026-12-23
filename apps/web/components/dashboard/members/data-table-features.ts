@@ -10,10 +10,8 @@ import type { CompanyMember } from '@/lib/dal';
  * with tableFeatures() (see its JSDoc in @tanstack/table-core).
  */
 
-/** One table row: a member plus the join date already formatted on the server. */
-export interface MemberRow extends CompanyMember {
-  joinedLabel: string;
-}
+/** One table row: a member. */
+export type MemberRow = CompanyMember;
 
 /** Who is looking at the table, so cells can offer only the allowed actions. */
 export interface MembersTableMeta {

@@ -19,7 +19,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { getJobs, type MyCompany } from "@/lib/dal";
-import { formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Jobs · Farraza" };
 
@@ -43,11 +42,7 @@ export default function JobsPage({
 
 async function Jobs({ company }: { company: MyCompany }) {
   const jobs = await getJobs(company.slug);
-  // Formatted on the server (lib/format.ts) so it can't differ from the browser's.
-  const rows: JobRow[] = jobs.map((job) => ({
-    ...job,
-    createdLabel: formatDate(job.createdAt),
-  }));
+  const rows: JobRow[] = jobs;
 
   // Same rule the API's JobPolicy uses (@repo/shared).
   const canManage = canManageJobs(company.role);

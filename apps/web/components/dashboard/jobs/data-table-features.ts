@@ -10,10 +10,8 @@ import {
 import type { DataTableColumnMeta } from '@/components/data-table/data-table';
 import type { CompanyJob } from '@/lib/dal';
 
-/** One table row: a job plus its creation date already formatted on the server. */
-export interface JobRow extends CompanyJob {
-  createdLabel: string;
-}
+/** One table row: a job. */
+export type JobRow = CompanyJob;
 
 export interface JobsTableMeta {
   companySlug: string;

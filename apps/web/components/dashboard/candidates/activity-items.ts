@@ -10,12 +10,11 @@ import {
   type RatingValues,
 } from '@repo/shared';
 import { autoRejectedByOf } from '@/lib/dal';
-import { formatDateTime } from '@/lib/format';
 
 /**
  * One line of the activity timeline, ready to render: plain strings only, so
- * it can cross from the Server Component to the client timeline. Built on the
- * server because the times are formatted there (lib/format.ts).
+ * it can cross from the Server Component to the client timeline. `at` is the
+ * ISO timestamp: the browser formats it, in the reader's time zone.
  */
 export type ActivityItem =
   | { kind: 'event'; id: string; text: string; at: string }
@@ -38,7 +37,7 @@ export function toActivityItems(
   raters: readonly Rater[],
 ): ActivityItem[] {
   return buildActivityTimeline(events, notes).map((entry): ActivityItem => {
-    const at = formatDateTime(entry.createdAt);
+    const at = entry.createdAt;
     if (entry.type !== 'note_added') {
       return { kind: 'event', id: entry.id, text: describeEvent(entry, raters), at };
     }

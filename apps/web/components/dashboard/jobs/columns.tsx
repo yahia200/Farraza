@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { createColumnHelper } from '@tanstack/react-table';
 import { DataTableSortButton } from '@/components/data-table/data-table';
+import { LocalDate } from '@/components/local-time';
 import type { JobRow, JobsTableFeatures } from './data-table-features';
 import { CopyJobLinkButton } from './copy-job-link-button';
 import { JobStatusBadge } from './job-status-badge';
@@ -34,7 +35,11 @@ export const jobColumns = columnHelper.columns([
     header: ({ column }) => <DataTableSortButton column={column}>Created</DataTableSortButton>,
     // ISO dates sort correctly as text.
     sortFn: 'text',
-    cell: ({ row }) => <span className="text-muted-foreground">{row.original.createdLabel}</span>,
+    cell: ({ row }) => (
+      <span className="text-muted-foreground">
+        <LocalDate iso={row.original.createdAt} />
+      </span>
+    ),
     meta: { className: 'w-px whitespace-nowrap' },
   }),
   columnHelper.display({

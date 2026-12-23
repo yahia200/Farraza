@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { createNoteSchema, type CreateNoteInput } from '@repo/shared';
 import { addApplicationNote, type AddNoteResult } from '@/app/actions/applications';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
+import { LocalDateTime } from '@/components/local-time';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
@@ -39,7 +40,7 @@ export function CandidateActivity({
     items,
     (state, note: { id: string; body: string }): ActivityItem[] => [
       ...state,
-      { kind: 'note', id: note.id, body: note.body, author: 'You', at: 'Sending…', pending: true },
+      { kind: 'note', id: note.id, body: note.body, author: 'You', at: '', pending: true },
     ],
   );
   const form = useForm<CreateNoteInput>({
@@ -86,14 +87,18 @@ export function CandidateActivity({
               <div className={cn('flex flex-col gap-1 rounded-2xl bg-muted/50 p-3', item.pending && 'opacity-60')}>
                 <p className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-medium">{item.author}</span>
-                  <span className="text-xs text-muted-foreground">{item.at}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {item.pending ? 'Sending…' : <LocalDateTime iso={item.at} />}
+                  </span>
                 </p>
                 <p className="break-words whitespace-pre-line">{item.body}</p>
               </div>
             ) : (
               <p className="flex flex-col">
                 <span>{item.text}</span>
-                <span className="text-xs text-muted-foreground">{item.at}</span>
+                <span className="text-xs text-muted-foreground">
+                  <LocalDateTime iso={item.at} />
+                </span>
               </p>
             )}
           </li>

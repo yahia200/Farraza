@@ -10,6 +10,7 @@ import {
 } from '@repo/shared';
 import { createColumnHelper } from '@tanstack/react-table';
 import { DataTableSortButton } from '@/components/data-table/data-table';
+import { LocalDate } from '@/components/local-time';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { HighlightedQuestion } from '@/lib/dal';
 import { AverageRatingLabel } from './average-rating-label';
@@ -106,7 +107,11 @@ const appliedColumn = columnHelper.accessor('submittedAt', {
   header: ({ column }) => <DataTableSortButton column={column}>Applied</DataTableSortButton>,
   // ISO dates sort correctly as text.
   sortFn: 'text',
-  cell: ({ row }) => <span className="text-muted-foreground">{row.original.appliedLabel}</span>,
+  cell: ({ row }) => (
+    <span className="text-muted-foreground">
+      <LocalDate iso={row.original.submittedAt} />
+    </span>
+  ),
   meta: { className: 'w-px whitespace-nowrap' },
 });
 

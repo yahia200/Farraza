@@ -1,12 +1,12 @@
 import { flagMarkerLabel, screeningDisplay, type ShownRule, type StageKind } from '@repo/shared';
 import { unstable_rethrow } from 'next/navigation';
 import { BanIcon, FlagIcon } from 'lucide-react';
+import { LocalDate } from '@/components/local-time';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApplication, getApplicationFiles, getCurrentUser } from '@/lib/dal';
-import { formatDate } from '@/lib/format';
 import { toActivityItems } from './activity-items';
 import { CandidateAnswer } from './candidate-answer';
 import { CandidateActivity } from './candidate-activity';
@@ -71,12 +71,12 @@ export async function CandidateDetail({
         <div className="flex flex-col gap-1">
           <SheetTitle className="text-lg">{candidate.name}</SheetTitle>
           <SheetDescription>
-            Applied {formatDate(application.submittedAt)}
+            Applied <LocalDate iso={application.submittedAt} />
             {application.source && <> via {application.source}</>}
           </SheetDescription>
         </div>
         {canMove ? (
-          // Renders the badges too, so they follow the optimistic stage.
+          // Shows the stage as well as moving it.
           <CandidateMove
             companySlug={companySlug}
             jobSlug={jobSlug}

@@ -17,7 +17,6 @@ import type {
 } from '@repo/shared';
 import { highlightKindOf, type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
 import { apiFetch } from './api';
-import { formatDate } from './format';
 
 /**
  * Data Access Layer: the one place that resolves "who is signed in".
@@ -378,13 +377,8 @@ export function toHighlightedQuestion(question: LeafFormField): HighlightedQuest
   return { key: question.key, label: question.label, kind: highlightKindOf(question) };
 }
 
-/**
- * One card on the pipeline board: an application without its stage (the column
- * is the stage), plus the applied date already formatted on the server
- * (lib/format.ts). The card is a client component, so it renders this string
- * rather than formatting `submittedAt` itself.
- */
-export type PipelineCard = Omit<ApplicationSummary, 'stage'> & { appliedLabel: string };
+/** One card on the pipeline board: an application without its stage (the column is the stage). */
+export type PipelineCard = Omit<ApplicationSummary, 'stage'>;
 
 /** Mirrors BoardColumn in apps/api/src/pipeline/pipeline.ts: a stage and the applications in it. */
 export interface PipelineColumn extends JobStage {
@@ -427,7 +421,6 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
         id: applicationId,
         status,
         submittedAt,
-        appliedLabel: formatDate(submittedAt),
         candidate: { name: candidate.name, email: candidate.email, phone: candidate.phone },
         highlights,
         rating: { average: rating.average, count: rating.count },
@@ -443,7 +436,7 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
 }
 
 /** The board as one row per application, for the table view. */
-export function flattenBoard(columns: PipelineColumn[]): (ApplicationSummary & { appliedLabel: string })[] {
+export function flattenBoard(columns: PipelineColumn[]): ApplicationSummary[] {
   return columns.flatMap(({ applications, ...stage }) => applications.map((card) => ({ ...card, stage })));
 }
 

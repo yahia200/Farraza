@@ -1,7 +1,7 @@
 import { RATING_CRITERIA, RATING_MAX, type RatingSummary } from '@repo/shared';
 import { Badge } from '@/components/ui/badge';
 import type { RatingView } from '@/lib/dal';
-import { formatDate } from '@/lib/format';
+import { LocalDate } from '@/components/local-time';
 import { AverageRatingLabel, formatAverageRating } from './average-rating-label';
 import { RatingControl } from './rating-control';
 import { RatingStarIcon } from './rating-star-icon';
@@ -144,7 +144,9 @@ function RatingRow({
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-medium break-words">{rating.name}</span>
         {isMine && <span className="text-xs text-muted-foreground">(you)</span>}
-        <span className="text-xs text-muted-foreground">{formatDate(rating.updatedAt)}</span>
+        <span className="text-xs text-muted-foreground">
+          <LocalDate iso={rating.updatedAt} />
+        </span>
       </p>
       <p className="flex items-center gap-1">
         <RatingStarIcon />

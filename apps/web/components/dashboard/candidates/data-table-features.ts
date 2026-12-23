@@ -12,10 +12,8 @@ import {
 import type { DataTableColumnMeta } from '@/components/data-table/data-table';
 import type { ApplicationSummary } from '@/lib/dal';
 
-/** One table row: an application plus its date already formatted on the server. */
-export interface CandidateRow extends ApplicationSummary {
-  appliedLabel: string;
-}
+/** One table row: an application. */
+export type CandidateRow = ApplicationSummary;
 
 export interface CandidatesTableMeta {
   /** The candidates page; a row links to it with ?application=<id> to open the sheet. */
