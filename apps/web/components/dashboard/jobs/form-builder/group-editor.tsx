@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { at, errorAt, FIELD_TYPES, hasErrorAt } from './field-types';
-import { COLLAPSIBLE_PANEL_CLASS, QuestionBasics } from './question-basics';
+import { QuestionBasics } from './question-basics';
 import type { BuilderValues } from './question-card';
 
 /**
@@ -133,7 +133,7 @@ function SubQuestionRow({
         <span className="sr-only">({typeLabel})</span>
         {question.required && <Badge variant="secondary">Required</Badge>}
       </CollapsibleTrigger>
-      <CollapsibleContent className={COLLAPSIBLE_PANEL_CLASS}>
+      <CollapsibleContent>
         <div className="border-t p-3">
           <FieldGroup>
             <QuestionBasics form={form} path={path} idPrefix={idPrefix} readOnly={readOnly} disabled={disabled} />

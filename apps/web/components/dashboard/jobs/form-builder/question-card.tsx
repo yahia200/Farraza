@@ -15,7 +15,7 @@ import { FileConfigEditor } from './file-config-editor';
 import { GroupEditor } from './group-editor';
 import { DateConfigEditor, NumberConfigEditor } from './limits-config-editor';
 import { OptionsEditor } from './options-editor';
-import { COLLAPSIBLE_PANEL_CLASS, QuestionBasics } from './question-basics';
+import { QuestionBasics } from './question-basics';
 
 export type BuilderValues = { fields: FormFields; cvMode: CvMode };
 type Form = UseFormReturn<BuilderValues>;
@@ -104,8 +104,7 @@ export function QuestionCard({
         )}
       </div>
 
-      {/* Height animation: see COLLAPSIBLE_PANEL_CLASS. */}
-      <CollapsibleContent className={COLLAPSIBLE_PANEL_CLASS}>
+      <CollapsibleContent>
         <div className="border-t p-4">
           <FieldGroup>
             <QuestionBasics form={form} path={path} idPrefix={idPrefix} readOnly={readOnly} disabled={disabled} />

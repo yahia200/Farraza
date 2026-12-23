@@ -8,14 +8,6 @@ import { at, errorAt } from './field-types';
 import type { BuilderValues } from './question-card';
 
 /**
- * The class names that animate a Collapsible panel's height, from Base UI's Collapsible docs
- * (docs/react/components/collapsible.md): the panel animates between 0 and --collapsible-panel-height,
- * so its padding and border live on an inner div. Shared by the question cards and a group's sub-questions.
- */
-export const COLLAPSIBLE_PANEL_CLASS =
-  'h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none';
-
-/**
  * The settings every question has, at any depth: its text, help text and whether it is required.
  * `path` says where the question sits (`fields.2`, or `fields.2.config.fields.0` for a sub-question
  * of a group), so a repeating group edits its sub-questions with the same controls as a top-level card.
