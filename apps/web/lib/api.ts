@@ -67,7 +67,9 @@ export async function apiFetch(
     requestHeaders.set('x-client-ip', clientIp);
     requestHeaders.set('x-internal-secret', secret);
   }
-  if (init.body && !requestHeaders.has('content-type')) {
+  // A FormData body (the logo upload) keeps the header fetch gives it, which names the multipart
+  // boundary (https://developer.mozilla.org/docs/Web/API/FormData).
+  if (init.body && !(init.body instanceof FormData) && !requestHeaders.has('content-type')) {
     requestHeaders.set('content-type', 'application/json');
   }
   return fetch(apiUrl(path), { ...init, headers: requestHeaders, cache: 'no-store' });

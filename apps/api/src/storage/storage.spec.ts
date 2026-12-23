@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   NotFound,
+  PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -28,6 +29,7 @@ describe('StorageService.createUpload', () => {
   // Signing is a local computation, so no bucket is needed to look at the URL it returns.
   const settings: Record<string, string> = {
     S3_BUCKET: 'test-bucket',
+    S3_PUBLIC_BUCKET: 'test-public-bucket',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_ACCESS_KEY: 'test-access',
@@ -75,6 +77,7 @@ describe('StorageService.createUpload', () => {
 describe('StorageService: checking and removing uploaded objects', () => {
   const settings: Record<string, string> = {
     S3_BUCKET: 'test-bucket',
+    S3_PUBLIC_BUCKET: 'test-public-bucket',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_ACCESS_KEY: 'test-access',
@@ -170,6 +173,35 @@ describe('StorageService: checking and removing uploaded objects', () => {
       const command = send.mock.calls[0]![0] as unknown as DeleteObjectCommand;
       expect(command).toBeInstanceOf(DeleteObjectCommand);
       expect(command.input).toEqual({ Bucket: 'test-bucket', Key: key });
+    });
+  });
+
+  describe('the public bucket', () => {
+    it('writes a logo there with its type, cacheable for a year', async () => {
+      const send = stubSend(() => ({}));
+      const bytes = Uint8Array.from([1, 2, 3]);
+
+      await storage.putPublicObject('company-1/logo', bytes, 'image/png');
+
+      const command = send.mock.calls[0]![0] as unknown as PutObjectCommand;
+      expect(command).toBeInstanceOf(PutObjectCommand);
+      expect(command.input).toEqual({
+        Bucket: 'test-public-bucket',
+        Key: 'company-1/logo',
+        Body: bytes,
+        ContentType: 'image/png',
+        CacheControl: 'public, max-age=31536000, immutable',
+      });
+    });
+
+    it('deletes a logo from there, not from the private bucket', async () => {
+      const send = stubSend(() => ({}));
+
+      await storage.deletePublicObject('company-1/logo');
+
+      const command = send.mock.calls[0]![0] as unknown as DeleteObjectCommand;
+      expect(command).toBeInstanceOf(DeleteObjectCommand);
+      expect(command.input).toEqual({ Bucket: 'test-public-bucket', Key: 'company-1/logo' });
     });
   });
 });

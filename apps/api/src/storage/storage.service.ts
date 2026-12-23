@@ -25,9 +25,12 @@ import {
 export class StorageService {
   private readonly client: S3Client;
   private readonly bucket: string;
+  /** The bucket anyone can read from, one object at a time: company logos only (ADR-0009). */
+  private readonly publicBucket: string;
 
   constructor(config: ConfigService) {
     this.bucket = config.getOrThrow<string>('S3_BUCKET');
+    this.publicBucket = config.getOrThrow<string>('S3_PUBLIC_BUCKET');
     this.client = new S3Client({
       endpoint: config.getOrThrow<string>('S3_ENDPOINT'),
       region: config.getOrThrow<string>('S3_REGION'),
@@ -119,6 +122,31 @@ export class StorageService {
     await this.client.send(
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
+  }
+
+  // The public bucket (ADR-0009). Only the API writes to it, with its own credentials; browsers
+  // read from it at S3_PUBLIC_URL.
+
+  /**
+   * Writes `bytes` under `key`, over whatever was there. `CacheControl` lets browsers keep it for a
+   * year: the address carries the upload time, so a new upload is a new URL. Docs:
+   * `PutObjectRequest` (`Body`, `ContentType`, `CacheControl`) in
+   * apps/api/node_modules/@aws-sdk/client-s3/dist-types/models/models_0.d.ts.
+   */
+  async putPublicObject(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.publicBucket,
+        Key: key,
+        Body: bytes,
+        ContentType: contentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+    );
+  }
+
+  async deletePublicObject(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.publicBucket, Key: key }));
   }
 
   /**

@@ -1196,6 +1196,13 @@
                   "kind": "scalar"
                 }
               },
+              "logoUploadedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
               "logoUrl": {
                 "nullable": true,
                 "type": {
@@ -1252,6 +1259,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "logoUploadedAt": {
+                  "column": "logo_uploaded_at"
                 },
                 "logoUrl": {
                   "column": "logo_url"
@@ -4633,6 +4643,11 @@
                   "prefix": "companies_brand_color_format"
                 },
                 {
+                  "expression": "logo_url IS NULL OR logo_uploaded_at IS NULL",
+                  "name": "companies_logo_one_source_8754edc1",
+                  "prefix": "companies_logo_one_source"
+                },
+                {
                   "expression": "slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'",
                   "name": "companies_slug_format_3af81f24",
                   "prefix": "companies_slug_format"
@@ -4661,6 +4676,11 @@
                     "kind": "function"
                   },
                   "nullable": false
+                },
+                "logo_uploaded_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
                 },
                 "logo_url": {
                   "codecId": "pg/text@1",
@@ -7424,7 +7444,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4741eb4ff537585584ab04cbd6be53ac326cba40d18ee0e52b91ff3e0a15bea0"
+    "storageHash": "c0d3128a10e42439db3a5907cdefd21366aded65f6a8da6406b0ce813990067f"
   },
   "execution": {
     "executionHash": "e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf",

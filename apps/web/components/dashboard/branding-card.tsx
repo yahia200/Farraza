@@ -6,12 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AutoHeight } from "@animate-ui/react/primitives/effects/auto-height";
 import { PaletteIcon } from "lucide-react";
-import {
-  companyBrandingFormSchema,
-  startingColorFor,
-  type CompanyBrandingFormInput,
-} from "@repo/shared";
-import { updateCompanySettings } from "@/app/actions/companies";
+import { startingColorFor } from "@repo/shared";
 import { applyActionFailure } from "@/components/forms/apply-action-failure";
 import type { MyCompany } from "@/lib/dal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,7 +21,6 @@ import {
 import { HexColorPicker } from "@/components/ui/color-picker";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -34,11 +28,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { initials } from "./initials";
+import { LogoField } from "./logo-field";
+import {
+  brandingValuesSchema,
+  logoDefaults,
+  saveCompanyBranding,
+  useLogoPreview,
+  type BrandingValues,
+} from "./logo-form";
 
 /**
  * The overview's invitation to brand the company. It shows while the company has no brand color and
  * the viewer can change company settings, and leaves by itself once a color is saved (there is
- * deliberately no dismiss). "Brand it" opens the card in place: a color picker and the logo link
+ * deliberately no dismiss). "Brand it" opens the card in place: a color picker and the logo control
  * on one side, a miniature of the public page on the other, recoloured as you drag.
  *
  * Motion is Animate UI's: `AutoHeight` grows the card (dist/primitives/effects/auto-height), the
@@ -144,22 +146,23 @@ function BrandingBody({
   onCancel: () => void;
 }) {
   const [formError, setFormError] = useState<string>();
-  const form = useForm<CompanyBrandingFormInput>({
-    resolver: zodResolver(companyBrandingFormSchema),
+  const [preparingLogo, setPreparingLogo] = useState(false);
+  const currentLogo = { source: company.logoSource, url: company.logoUrl };
+  const form = useForm<BrandingValues>({
+    resolver: zodResolver(brandingValuesSchema),
     // mode: the logo link is checked as you type, so the preview never tries a bad link.
     mode: "onChange",
-    defaultValues: { logoUrl: company.logoUrl ?? "", brandColor: "" },
+    defaultValues: { brandColor: "", ...logoDefaults(currentLogo) },
   });
-  const [logoUrl, brandColor] = useWatch({
-    control: form.control,
-    name: ["logoUrl", "brandColor"],
-  });
+  const brandColor = useWatch({ control: form.control, name: "brandColor" });
+  const logoPreview = useLogoPreview(form.control, currentLogo);
   const { errors, isSubmitting } = form.formState;
 
-  async function onSubmit(values: CompanyBrandingFormInput) {
+  async function onSubmit(values: BrandingValues) {
     setFormError(undefined);
     try {
-      const result = await updateCompanySettings(company.slug, {
+      const loadedLink = form.formState.defaultValues?.logoUrl ?? "";
+      const result = await saveCompanyBranding(company.slug, loadedLink, {
         name: company.name,
         ...values,
       });
@@ -211,33 +214,18 @@ function BrandingBody({
           )}
         />
 
-        <Controller
-          name="logoUrl"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="branding-card-logo">Logo link</FieldLabel>
-              <Input
-                {...field}
-                id="branding-card-logo"
-                aria-describedby="branding-card-logo-description"
-                type="url"
-                placeholder="https://example.com/logo.png"
-                aria-invalid={fieldState.invalid}
-              />
-              <FieldDescription id="branding-card-logo-description">
-                Optional. A link to an image on https://.
-              </FieldDescription>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+        <LogoField
+          form={form}
+          current={currentLogo}
+          companyName={company.name}
+          onPreparingChange={setPreparingLogo}
         />
 
         <div className="flex items-center gap-2">
           {/* No color yet means nothing to save: the card is for the color, the logo is the extra. */}
           <Button
             type="submit"
-            disabled={isSubmitting || !brandColor || Boolean(errors.brandColor)}
+            disabled={isSubmitting || preparingLogo || !brandColor || Boolean(errors.brandColor)}
           >
             {isSubmitting && <Spinner data-icon="inline-start" />}
             Save branding
@@ -256,7 +244,7 @@ function BrandingBody({
       <BrandingPreview
         name={company.name}
         brandColor={brandColor && !errors.brandColor ? brandColor : ""}
-        logoUrl={logoUrl && !errors.logoUrl ? logoUrl : ""}
+        logoUrl={logoPreview.src && !errors.logoUrl ? logoPreview.src : ""}
       />
     </form>
   );

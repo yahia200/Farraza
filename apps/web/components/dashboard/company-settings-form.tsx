@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { companySettingsFormSchema, type CompanySettingsFormInput } from '@repo/shared';
-import { updateCompanySettings } from '@/app/actions/companies';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import type { MyCompany } from '@/lib/dal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -14,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { BrandingFields } from './branding-fields';
+import { logoDefaults, saveCompanyBranding, settingsValuesSchema, type SettingsValues } from './logo-form';
 
 /**
  * Company settings, saved through PATCH /api/companies/:slug.
@@ -23,26 +22,30 @@ export function CompanySettingsForm({ company }: { company: MyCompany }) {
   // Mirrors CompanyPolicy.update in the API, which enforces it anyway (403).
   const canEdit = company.role === 'owner' || company.role === 'admin';
   const [formError, setFormError] = useState<string>();
+  const [preparingLogo, setPreparingLogo] = useState(false);
+  const currentLogo = { source: company.logoSource, url: company.logoUrl };
 
-  const form = useForm<CompanySettingsFormInput>({
-    resolver: zodResolver(companySettingsFormSchema),
+  const form = useForm<SettingsValues>({
+    resolver: zodResolver(settingsValuesSchema),
     defaultValues: {
       name: company.name,
-      logoUrl: company.logoUrl ?? '',
       brandColor: company.brandColor ?? '',
+      ...logoDefaults(currentLogo),
     },
   });
   // For the logo preview's initials. useWatch, not form.watch(): https://react-hook-form.com/docs/usewatch
   const name = useWatch({ control: form.control, name: 'name' });
 
-  async function onSubmit(values: CompanySettingsFormInput) {
+  async function onSubmit(values: SettingsValues) {
     setFormError(undefined);
     try {
-      const result = await updateCompanySettings(company.slug, values);
+      const loadedLink = form.formState.defaultValues?.logoUrl ?? '';
+      const result = await saveCompanyBranding(company.slug, loadedLink, values);
       if (result.saved) {
         toast.add({ type: 'success', title: 'Settings saved' });
-        // The saved values become the new baseline, so the form is no longer "dirty".
-        form.reset(values);
+        // The saved values become the new baseline, so the form is no longer "dirty". The file is
+        // now the live logo, which the refreshed `company` shows.
+        form.reset({ ...values, logoFile: null, logoRemoved: false });
         return;
       }
       setFormError(applyActionFailure(form, result));
@@ -79,10 +82,16 @@ export function CompanySettingsForm({ company }: { company: MyCompany }) {
             )}
           />
 
-          <BrandingFields control={form.control} companyName={name || company.name} />
+          <BrandingFields
+            form={form}
+            currentLogo={currentLogo}
+            companyName={name || company.name}
+            canEdit={canEdit}
+            onPreparingChange={setPreparingLogo}
+          />
 
           {canEdit && (
-            <Button type="submit" className="self-start" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+            <Button type="submit" className="self-start" disabled={form.formState.isSubmitting || preparingLogo || !form.formState.isDirty}>
               {form.formState.isSubmitting && <Spinner data-icon="inline-start" />}
               Save changes
             </Button>

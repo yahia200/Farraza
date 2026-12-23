@@ -380,6 +380,7 @@ const company = {
   name: 'Acme',
   slug: 'acme',
   logoUrl: null,
+  logoSource: null,
   brandColor: null,
 };
 const user: User = {

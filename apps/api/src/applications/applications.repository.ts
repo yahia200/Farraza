@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { FilePurpose, FormFields, Requirement, ScreeningRule } from '@repo/shared';
+import { ConfigService } from '@nestjs/config';
+import { companyLogo, type FilePurpose, type FormFields, type Requirement, type ScreeningRule } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -37,7 +38,21 @@ function toFileToVerify(row: {
 
 @Injectable()
 export class ApplicationsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logoPublicUrl: string;
+
+  constructor(private readonly prisma: PrismaService, config: ConfigService) {
+    this.logoPublicUrl = config.getOrThrow<string>('S3_PUBLIC_URL');
+  }
+
+  /** The address the public pages show: the pasted link or the uploaded image, never its source. */
+  private logoUrlOf(company: { id: string; logoUrl: string | null; logoUploadedAt: Date | null }): string | null {
+    return companyLogo({
+      publicUrl: this.logoPublicUrl,
+      companyId: company.id,
+      logoUrl: company.logoUrl,
+      logoUploadedAt: company.logoUploadedAt,
+    }).logoUrl;
+  }
 
   private get companies() {
     return this.prisma.db.orm.public.Company;
@@ -83,7 +98,7 @@ export class ApplicationsRepository {
       company: {
         name: company.name,
         slug: company.slug,
-        logoUrl: company.logoUrl,
+        logoUrl: this.logoUrlOf(company),
         brandColor: company.brandColor,
       },
       jobs,
@@ -99,14 +114,14 @@ export class ApplicationsRepository {
   ): Promise<CompanyOpenJobs['company'] | null> {
     const company = await this.companies
       .where({ slug: companySlug })
-      .select('name', 'slug', 'logoUrl', 'brandColor')
+      .select('id', 'name', 'slug', 'logoUrl', 'logoUploadedAt', 'brandColor')
       .first();
     if (!company) return null;
 
     return {
       name: company.name,
       slug: company.slug,
-      logoUrl: company.logoUrl,
+      logoUrl: this.logoUrlOf(company),
       brandColor: company.brandColor,
     };
   }
@@ -148,7 +163,7 @@ export class ApplicationsRepository {
         id: company.id,
         name: company.name,
         slug: company.slug,
-        logoUrl: company.logoUrl,
+        logoUrl: this.logoUrlOf(company),
         brandColor: company.brandColor,
       },
       job: { id: job.id, title: job.title, description: job.description },

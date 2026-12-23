@@ -81,13 +81,16 @@ The tenant.
 | `id` | `id` | `uuid` | PK |
 | `name` | `name` | `text` | NOT NULL |
 | `slug` | `slug` | `text` | NOT NULL, UNIQUE |
-| `logo_url` | `logoUrl` | `text` | NULL (an `https://` URL of at most 2,048 characters, checked in the application) |
+| `logo_url` | `logoUrl` | `text` | NULL (a pasted link: an `https://` URL of at most 2,048 characters, checked in the application) |
+| `logo_uploaded_at` | `logoUploadedAt` | `timestamptz` | NULL (set while the logo is an uploaded image, §9) |
 | `brand_color` | `brandColor` | `text` | NULL |
 | `created_at` | `createdAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
 | `updated_at` | `updatedAt` | `timestamptz` | NOT NULL, set by the ORM |
 
 - CHECK `companies_slug_format`: `slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`
 - CHECK `companies_brand_color_format`: `brand_color ~ '^#[0-9a-fA-F]{6}$'`
+- CHECK `companies_logo_one_source`: `logo_url IS NULL OR logo_uploaded_at IS NULL`. A company has one logo: a link or an upload, whichever was saved last.
+- An upload has no `files` row (those need a Job). Its object key comes from the company id, and the address in API responses (`logoUrl`) is built from it on read, so no bucket address is stored.
 
 ### 3.4 `memberships` (model `Membership`)
 Links a user to a company with a role.
@@ -797,7 +800,7 @@ It also adds `candidates.account_id uuid NULL` (FK → `candidate_accounts.id` O
 - **Server-side video processing:** video and audio Attachments already exist (§3.12, §9). What is not built is anything the server does to the media itself (transcoding, thumbnails), which would need extra columns on `files`.
 - **Billing and plans.**
 
-## 9. Object storage for applicant files
+## 9. Object storage
 
 Applicant files live in an S3-compatible bucket (RustFS locally; the provider is a deploy-time choice through `S3_*` settings). The `files` table (§3.12) is the index.
 
@@ -814,3 +817,15 @@ Applicant files live in an S3-compatible bucket (RustFS locally; the provider is
   - **No bucket lifecycle rules.** Nothing expires objects by age, and nothing aborts incomplete multipart uploads. A bucket lifecycle rule (for example expire objects under `companies/` that have no row) needs per-provider setup and is not configured locally or documented for production.
   - **No retention policy.** Files of rejected or old Applications are kept forever, with their Application. There is no rule for when to delete them, no deletion on request, and deleting a `files` row does not delete its object (§3.12).
   - **Storage provider and egress.** The provider is a deploy-time choice made through the `S3_*` settings and needs no code change (`S3_FORCE_PATH_STYLE` covers path-style endpoints). Recruiters read files through presigned GETs straight from the bucket, so every preview and download is bucket egress, and video makes that the main cost: a 100 MB video watched or downloaded five times is 500 MB out. AWS S3 charges per GB of egress and has the widest feature set; an S3-compatible provider with free egress, such as Cloudflare R2, charges for storage and operations only, which suits media-heavy hiring. The trade-off is compatibility: the signed-header enforcement, the CORS rules and the response-header overrides recorded here were checked against RustFS only, so re-run them against the chosen provider (§9 findings) before relying on them. The size cap (1–200 MB per question) and the 5 MB CV limit bound the worst case per file either way.
+
+### Company logos (the public bucket)
+
+Uploaded logos are the only objects anyone can read without a signed URL (ADR-0009).
+
+- **Bucket and key.** A second bucket, `S3_PUBLIC_BUCKET`, on the same endpoint and credentials. One object per company, `<companyId>/logo` (`companyLogoKey` in `packages/shared/src/company-logo.ts`), no extension, overwritten by the next upload. It is stored with the sniffed `Content-Type` and `Cache-Control: public, max-age=31536000, immutable`.
+- **Address.** `<S3_PUBLIC_URL>/<companyId>/logo?v=<logo_uploaded_at in ms>` (`companyLogo`, same file). The `?v=` makes each upload a new URL.
+- **Writing.** Only the API writes it: `PUT /api/companies/:slug/logo` (multipart field `file`, owner or admin). It takes PNG, JPEG or WebP by the file's bytes (`sniffFileType`; never SVG, GIF or animated PNG), at most 900 KB. `PATCH /api/companies/:slug` with a `logoUrl` (a string or `null`) clears `logo_uploaded_at` and then deletes the object; without `logoUrl` the logo stays.
+- **Access.** Anonymous users get `s3:GetObject` and nothing else: no listing, no writes. Locally `createbuckets` creates the bucket and applies `docker/rustfs-public-policy.json` (`aws s3api put-bucket-policy`; run `docker compose up createbuckets` on an existing setup). No CORS rules: an `<img>` needs none, and no browser writes here.
+- **Checked against RustFS** (2026-12-23): an anonymous GET of an object is 200 with and without `?v=`; a missing key, listing either bucket, and an anonymous PUT or DELETE are 403.
+- **Production, before deploying.** Create the bucket; allow anonymous reads of objects only (the same statement as the local policy, with the production bucket name; how a provider grants public reads differs, and AWS S3 and R2 have not been tested); let the API's credentials put and delete there; set `S3_PUBLIC_BUCKET` and `S3_PUBLIC_URL` (`https://`, the address the objects are served from). The API refuses to boot without them. A CDN in front must keep the query string in its cache key.
+

@@ -4,10 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
-  companySettingsFormSchema,
+  checkLogoPick,
+  contentTypeOf,
   createCompanySchema,
-  type CompanySettingsFormInput,
+  LOGO_REFUSED_MESSAGE,
+  updateCompanySchema,
   type CreateCompanyInput,
+  type UpdateCompanyInput,
 } from '@repo/shared';
 import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse } from '@/lib/api';
@@ -84,21 +87,22 @@ const SETTINGS_FIELDS = ['name', 'logoUrl', 'brandColor'] as const;
 
 export type CompanySettingsResult = ActionFailure<(typeof SETTINGS_FIELDS)[number]> & { saved?: boolean };
 
-/** Saves the settings form. Stays on the page, so success is a result rather than a redirect. */
+/**
+ * Saves a company's name, link and color. Stays on the page, so success is a result rather than a
+ * redirect. A `logoUrl` left out keeps the logo (`planLogoSave` in @repo/shared decides).
+ */
 export async function updateCompanySettings(
   slug: string,
-  input: CompanySettingsFormInput,
+  input: UpdateCompanyInput,
 ): Promise<CompanySettingsResult> {
-  const parsed = companySettingsFormSchema.safeParse(input);
+  const parsed = updateCompanySchema.safeParse(input);
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
 
-  // The form uses "" for "none"; the API uses null (packages/shared/src/companies.ts).
-  const { name, logoUrl, brandColor } = parsed.data;
   const response = await apiFetch(`/api/companies/${encodeURIComponent(slug)}`, {
     method: 'PATCH',
-    body: JSON.stringify({ name, logoUrl: logoUrl || null, brandColor: brandColor || null }),
+    body: JSON.stringify(parsed.data),
   });
   if (response.status === 401) {
     redirect('/sign-in');
@@ -109,9 +113,50 @@ export async function updateCompanySettings(
     });
   }
 
+  refreshBranding(slug);
+  return { saved: true };
+}
+
+export type CompanyLogoResult = ActionFailure<'logoFile'> & { saved?: boolean };
+
+/**
+ * Sends the picked image (field `file`) to the API, which checks its bytes and publishes it. The
+ * file is under the 1 MB default body limit of a Server Action
+ * (node_modules/next/dist/docs/app/api-reference/config/next-config-js/serverActions.md).
+ */
+export async function uploadCompanyLogo(slug: string, formData: FormData): Promise<CompanyLogoResult> {
+  const file = formData.get('file');
+  if (!(file instanceof File)) {
+    return { fieldErrors: { logoFile: ['Pick an image first.'] } };
+  }
+  const refusedPick = checkLogoPick({ contentType: contentTypeOf(file), sizeBytes: file.size });
+  if (refusedPick) {
+    return { fieldErrors: { logoFile: [refusedPick] } };
+  }
+
+  const body = new FormData();
+  body.set('file', file);
+  const response = await apiFetch(`/api/companies/${encodeURIComponent(slug)}/logo`, { method: 'PUT', body });
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (!response.ok) {
+    const refused = (message: string) => ({ fieldErrors: { logoFile: [message] } });
+    return failureFromResponse(response, ['logoFile'], {
+      400: refused,
+      413: () => refused(LOGO_REFUSED_MESSAGE),
+      403: () => ({ formError: 'Only owners and admins can change company settings.' }),
+    });
+  }
+
+  refreshBranding(slug);
+  return { saved: true };
+}
+
+/** Shared by both: not exported, so it is not callable as a Server Action. */
+function refreshBranding(slug: string) {
   // The sidebar's company list (lib/dal.ts) shows the name, logo and color.
   revalidatePath('/', 'layout');
   // So does every public apply page of this company.
   expirePublicJob(slug);
-  return { saved: true };
 }

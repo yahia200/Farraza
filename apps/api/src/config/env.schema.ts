@@ -39,6 +39,11 @@ export const envSchema = z.object({
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).optional(),
+  // The public bucket holding uploaded company logos (ADR-0009), on the same
+  // endpoint and credentials, and the address anyone reads it from. The address
+  // is never stored, so moving the logos only means changing these.
+  S3_PUBLIC_BUCKET: z.string().min(1),
+  S3_PUBLIC_URL: httpUrl(),
 
   // Google OAuth client (type "Web application"). See
   // docs/adr/0003-oidc-through-the-web-app.md for why the callback is
@@ -74,6 +79,11 @@ export const envSchema = z.object({
   .refine((env) => env.NODE_ENV !== 'production' || env.SMTP_URL !== undefined, {
     path: ['SMTP_URL'],
     message: 'SMTP_URL is required when NODE_ENV is "production" (without it, email is only logged)',
+  })
+  // Logos show on the https:// public pages, where an http:// image is mixed content.
+  .refine((env) => env.NODE_ENV !== 'production' || env.S3_PUBLIC_URL.startsWith('https://'), {
+    path: ['S3_PUBLIC_URL'],
+    message: 'S3_PUBLIC_URL must start with https:// when NODE_ENV is "production"',
   });
 
 /** Throws a readable list of problems, so boot fails fast and legibly. */

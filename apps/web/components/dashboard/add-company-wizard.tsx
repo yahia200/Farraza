@@ -4,13 +4,8 @@ import { useLayoutEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  companyBrandingFormSchema,
-  createCompanySchema,
-  type CompanyBrandingFormInput,
-  type CreateCompanyInput,
-} from '@repo/shared';
-import { addCompany, updateCompanySettings } from '@/app/actions/companies';
+import { createCompanySchema, type CreateCompanyInput } from '@repo/shared';
+import { addCompany } from '@/app/actions/companies';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,6 +14,13 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { BrandingFields } from './branding-fields';
+import {
+  brandingValuesSchema,
+  logoDefaults,
+  saveCompanyBranding,
+  type BrandingValues,
+  type CurrentLogo,
+} from './logo-form';
 
 interface CreatedCompany {
   slug: string;
@@ -111,24 +113,34 @@ function NameStep({ onCreated }: { onCreated: (company: CreatedCompany) => void 
   );
 }
 
+/** A company just created has no logo yet. */
+const NO_LOGO: CurrentLogo = { source: null, url: null };
+
 function BrandingStep({ company }: { company: CreatedCompany }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string>();
-  const form = useForm<CompanyBrandingFormInput>({
-    resolver: zodResolver(companyBrandingFormSchema),
-    defaultValues: { logoUrl: '', brandColor: '' },
+  const [preparingLogo, setPreparingLogo] = useState(false);
+  const form = useForm<BrandingValues>({
+    resolver: zodResolver(brandingValuesSchema),
+    defaultValues: { brandColor: '', ...logoDefaults(NO_LOGO) },
   });
   const dashboard = `/dashboard/${company.slug}`;
 
-  async function onSubmit(values: CompanyBrandingFormInput) {
+  async function onSubmit(values: BrandingValues) {
     setFormError(undefined);
-    // The settings action expects the whole form; the name is what step 1 saved.
-    const result = await updateCompanySettings(company.slug, { name: company.name, ...values });
-    if (result.saved) {
-      router.push(dashboard);
-      return;
+    try {
+      // The settings action takes the name too; it is what step 1 saved.
+      // A new company has no logo, so its link field loaded empty.
+      const result = await saveCompanyBranding(company.slug, '', { name: company.name, ...values });
+      if (result.saved) {
+        router.push(dashboard);
+        return;
+      }
+      setFormError(applyActionFailure(form, result));
+    } catch {
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      setFormError("We couldn't save your branding. Check your connection and try again.");
     }
-    setFormError(applyActionFailure(form, result));
   }
 
   return (
@@ -139,12 +151,17 @@ function BrandingStep({ company }: { company: CreatedCompany }) {
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         )}
-        <BrandingFields control={form.control} companyName={company.name} />
+        <BrandingFields
+          form={form}
+          currentLogo={NO_LOGO}
+          companyName={company.name}
+          onPreparingChange={setPreparingLogo}
+        />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => router.push(dashboard)}>
             Skip for now
           </Button>
-          <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+          <Button type="submit" disabled={form.formState.isSubmitting || preparingLogo || !form.formState.isDirty}>
             {form.formState.isSubmitting && <Spinner data-icon="inline-start" />}
             Finish
           </Button>

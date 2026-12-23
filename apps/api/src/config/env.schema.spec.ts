@@ -12,6 +12,8 @@ const valid = (): Record<string, string> => ({
   S3_REGION: 'us-east-1',
   S3_ACCESS_KEY: 'rustfsadmin',
   S3_SECRET_KEY: 'rustfsadmin',
+  S3_PUBLIC_BUCKET: 'farraza-dev-public',
+  S3_PUBLIC_URL: 'http://localhost:9000/farraza-dev-public',
   GOOGLE_CLIENT_ID: 'dev-client-id',
   GOOGLE_CLIENT_SECRET: 'dev-client-secret',
 });
@@ -55,6 +57,7 @@ describe('validateEnv', () => {
       ...valid(),
       NODE_ENV: 'production',
       SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
+      S3_PUBLIC_URL: 'https://logos.example.com',
     });
 
     expect(env.SMTP_URL).toBe('smtp://user:pass@smtp.example.com:587');
@@ -81,6 +84,7 @@ describe('validateEnv', () => {
         ...valid(),
         NODE_ENV: 'production',
         SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
+        S3_PUBLIC_URL: 'https://logos.example.com',
       });
 
       expect(env.EMBEDDING_BASE_URL).toBeUndefined();
@@ -137,6 +141,27 @@ describe('validateEnv', () => {
           EMBEDDING_MODEL: 'm',
         }),
       ).toThrow(/EMBEDDING_BASE_URL/);
+    });
+  });
+
+  describe('public logo bucket', () => {
+    it('is required', () => {
+      const { S3_PUBLIC_BUCKET: _bucket, S3_PUBLIC_URL: _url, ...rest } = valid();
+
+      expect(() => validateEnv(rest)).toThrow(/S3_PUBLIC_BUCKET[\s\S]*S3_PUBLIC_URL/);
+    });
+
+    it('refuses an http address in production, where the logo would be mixed content', () => {
+      const production = { ...valid(), NODE_ENV: 'production', SMTP_URL: 'smtp://user:pass@smtp.example.com:587' };
+
+      expect(() => validateEnv(production)).toThrow(/S3_PUBLIC_URL/);
+      expect(validateEnv({ ...production, S3_PUBLIC_URL: 'https://logos.example.com' }).S3_PUBLIC_URL).toBe(
+        'https://logos.example.com',
+      );
+    });
+
+    it('refuses a value that is not an http(s) address', () => {
+      expect(() => validateEnv({ ...valid(), S3_PUBLIC_URL: 'logos.example.com' })).toThrow(/S3_PUBLIC_URL/);
     });
   });
 

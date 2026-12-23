@@ -60,6 +60,7 @@ describe('attachmentDisposition', () => {
 describe('StorageService.createDownloadUrl', () => {
   const config = new ConfigService({
     S3_BUCKET: 'test-bucket',
+    S3_PUBLIC_BUCKET: 'test-public-bucket',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_ACCESS_KEY: 'test-access-key',
@@ -102,6 +103,7 @@ describe('inlineDisposition', () => {
 describe('StorageService.createViewUrl', () => {
   const config = new ConfigService({
     S3_BUCKET: 'test-bucket',
+    S3_PUBLIC_BUCKET: 'test-public-bucket',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_ACCESS_KEY: 'test-access-key',

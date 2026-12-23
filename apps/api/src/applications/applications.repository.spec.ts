@@ -1,3 +1,4 @@
+import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { ApplicationsRepository } from './applications.repository.js';
@@ -30,7 +31,8 @@ describe('ApplicationsRepository.findOpenJob', () => {
     const company = recordingTable({ id: 'company-1', slug: 'acme' });
     const job = recordingTable(null); // what the database answers for a closed or draft job
     const prisma = { db: { orm: { public: { Company: company, Job: job } } } };
-    const repository = new ApplicationsRepository(prisma as unknown as PrismaService);
+    const config = { getOrThrow: () => 'https://logos.example.com' } as unknown as ConfigService;
+    const repository = new ApplicationsRepository(prisma as unknown as PrismaService, config);
 
     await expect(repository.findOpenJob('acme', 'backend')).resolves.toBeNull();
 

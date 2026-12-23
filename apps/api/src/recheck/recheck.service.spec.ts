@@ -234,7 +234,7 @@ class FakeQueue {
   }
 }
 
-const company = { id: 'company-1', name: 'Acme', slug: 'acme', logoUrl: null, brandColor: null };
+const company = { id: 'company-1', name: 'Acme', slug: 'acme', logoUrl: null, logoSource: null, brandColor: null };
 const otherCompany = { ...company, id: 'company-2', slug: 'other' };
 const user: User = { id: 'user-1', email: 'a@acme.test', emailVerified: true, name: 'Ada' };
 const membershipWithRole = (role: MemberRole, c = company): Membership => ({

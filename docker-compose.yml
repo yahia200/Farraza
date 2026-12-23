@@ -41,7 +41,10 @@ services:
 
   # One-shot: waits for RustFS, creates the dev bucket, applies its CORS rules
   # (browsers PUT applicant files straight to the bucket from the web app's origin,
-  # so the rules in docker/rustfs-cors.json must list that origin), then exits.
+  # so the rules in docker/rustfs-cors.json must list that origin). It also creates
+  # the public bucket for company logos, which anyone may read one object at a time
+  # (docker/rustfs-public-policy.json grants s3:GetObject only: no listing, no
+  # writes, and no CORS because no browser writes to it), then exits.
   # Safe to re-run: `docker compose up createbuckets`.
   createbuckets:
     image: amazon/aws-cli:latest
@@ -53,12 +56,15 @@ services:
       AWS_DEFAULT_REGION: us-east-1
     volumes:
       - ./docker/rustfs-cors.json:/cors.json:ro
+      - ./docker/rustfs-public-policy.json:/public-policy.json:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - "until aws --endpoint-url http://rustfs:9000 s3 ls; do echo 'Waiting for RustFS...'; sleep 2; done; \
          aws --endpoint-url http://rustfs:9000 s3 mb s3://farraza-dev-bucket || true; \
          aws --endpoint-url http://rustfs:9000 s3api put-bucket-cors --bucket farraza-dev-bucket --cors-configuration file:///cors.json && \
-         echo 'Bucket ready.'"
+         (aws --endpoint-url http://rustfs:9000 s3 mb s3://farraza-dev-public-bucket || true) && \
+         aws --endpoint-url http://rustfs:9000 s3api put-bucket-policy --bucket farraza-dev-public-bucket --policy file:///public-policy.json && \
+         echo 'Buckets ready.'"
 
 volumes:
   pgdata:

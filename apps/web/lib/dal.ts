@@ -11,6 +11,7 @@ import type {
   Highlight,
   HighlightKind,
   LeafFormField,
+  LogoSource,
   RatingSummary,
   RatingValues,
 } from '@repo/shared';
@@ -78,7 +79,9 @@ export interface MyCompany {
   id: string;
   name: string;
   slug: string;
+  /** The pasted link, or the address of the uploaded image. */
   logoUrl: string | null;
+  logoSource: LogoSource | null;
   brandColor: string | null;
   role: 'owner' | 'admin' | 'recruiter' | 'interviewer';
 }
@@ -310,8 +313,8 @@ function toCompanyJob({
 }
 
 /** Expose only what the UI needs. */
-function toMyCompany({ id, name, slug, logoUrl, brandColor, role }: MyCompany): MyCompany {
-  return { id, name, slug, logoUrl, brandColor, role };
+function toMyCompany({ id, name, slug, logoUrl, logoSource, brandColor, role }: MyCompany): MyCompany {
+  return { id, name, slug, logoUrl, logoSource, brandColor, role };
 }
 
 // --- Applications (apps/api/src/pipeline) ------------------------------------

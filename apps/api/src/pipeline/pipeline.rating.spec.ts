@@ -219,6 +219,7 @@ function member(
       name: companyId,
       slug: companyId,
       logoUrl: null,
+      logoSource: null,
       brandColor: null,
     },
   };

@@ -285,6 +285,7 @@ function member(companyId: string, role: MemberRole): Membership {
       name: companyId,
       slug: companyId,
       logoUrl: null,
+      logoSource: null,
       brandColor: null,
     },
   };

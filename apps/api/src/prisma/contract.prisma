@@ -52,6 +52,7 @@ model Company {
   name       String
   slug       String                     @unique
   logoUrl    String?                    @map("logo_url")
+  logoUploadedAt TimestamptzJsDate?     @map("logo_uploaded_at")
   brandColor String?                   @map("brand_color")
   createdAt  TimestamptzJsDate          @default(now()) @map("created_at")
   updatedAt  TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -60,6 +61,7 @@ model Company {
 
   @@check(expression: sql`slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`, name: "companies_slug_format")
   @@check(expression: sql`brand_color ~ '^#[0-9a-fA-F]{6}$'`, name: "companies_brand_color_format")
+  @@check(expression: sql`logo_url IS NULL OR logo_uploaded_at IS NULL`, name: "companies_logo_one_source")
   @@map("companies")
 }
 

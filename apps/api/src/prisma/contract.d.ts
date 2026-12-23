@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4741eb4ff537585584ab04cbd6be53ac326cba40d18ee0e52b91ff3e0a15bea0'>;
+  StorageHashBase<'c0d3128a10e42439db3a5907cdefd21366aded65f6a8da6406b0ce813990067f'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -600,6 +600,7 @@ export namespace Models {
     brandColor: FieldOutputTypes['public']['Company']['brandColor'];
     createdAt: FieldOutputTypes['public']['Company']['createdAt'];
     id: FieldOutputTypes['public']['Company']['id'];
+    logoUploadedAt: FieldOutputTypes['public']['Company']['logoUploadedAt'];
     logoUrl: FieldOutputTypes['public']['Company']['logoUrl'];
     name: FieldOutputTypes['public']['Company']['name'];
     slug: FieldOutputTypes['public']['Company']['slug'];
@@ -1580,6 +1581,12 @@ type ContractBase = Omit<
                     readonly kind: 'function';
                     readonly expression: 'gen_random_uuid()';
                   };
+                  readonly many: false;
+                };
+                readonly logo_uploaded_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly logo_url: {
@@ -4201,6 +4208,13 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly logoUploadedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
               readonly logoUrl: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -4241,6 +4255,7 @@ type ContractBase = Omit<
                 readonly brandColor: { readonly column: 'brand_color' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly id: { readonly column: 'id' };
+                readonly logoUploadedAt: { readonly column: 'logo_uploaded_at' };
                 readonly logoUrl: { readonly column: 'logo_url' };
                 readonly name: { readonly column: 'name' };
                 readonly slug: { readonly column: 'slug' };

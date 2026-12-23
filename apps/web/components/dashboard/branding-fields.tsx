@@ -1,65 +1,48 @@
 'use client';
 
 import { ChevronDownIcon } from 'lucide-react';
-import { Controller,useWatch, type Control, type Path } from 'react-hook-form';
-import { startingColorFor, type CompanyBrandingFormInput } from '@repo/shared';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Controller, useWatch, type Path, type UseFormReturn } from 'react-hook-form';
+import { startingColorFor } from '@repo/shared';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { HexColorPicker } from '@/components/ui/color-picker';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { initials } from './initials';
+import { LogoField } from './logo-field';
+import type { BrandingValues, CurrentLogo } from './logo-form';
 
 /**
- * The logo link and brand color inputs, with live previews. Used by the
- * Settings page and by step 2 of "Add company", so both stay identical.
- * Generic over the form's values because RHF's Control<T> is invariant: a
- * form with more fields (Settings has `name`) still fits.
+ * The logo and brand color inputs, with live previews. Used by the Settings page and by step 2 of
+ * "Add company", so both stay identical. Generic over the form's values because RHF's types are
+ * invariant: a form with more fields (Settings has `name`) still fits.
  */
-export function BrandingFields<T extends CompanyBrandingFormInput>({
-  control,
+export function BrandingFields<T extends BrandingValues>({
+  form,
+  currentLogo,
   companyName,
+  canEdit,
+  onPreparingChange,
 }: {
-  control: Control<T>;
+  form: UseFormReturn<T>;
+  currentLogo: CurrentLogo;
   /** For the logo preview's initials. */
   companyName: string;
+  canEdit?: boolean;
+  onPreparingChange: (preparing: boolean) => void;
 }) {
-  const logoName = 'logoUrl' as Path<T>;
+  const { control } = form;
   const colorName = 'brandColor' as Path<T>;
   // useWatch, not form.watch(): safe for React Compiler (https://react-hook-form.com/docs/usewatch).
-  const [logoUrl, brandColor] = useWatch({ control, name: [logoName, colorName] }) as [string, string];
+  const brandColor = useWatch({ control, name: colorName }) as string;
 
   return (
     <>
-      <Controller
-        name={logoName}
-        control={control}
-        render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="company-logo">Logo link</FieldLabel>
-            <div className="flex items-center gap-3">
-              {/* Preview: the Avatar falls back to initials until the image loads, or if it can't. */}
-              <Avatar className="size-8">
-                {logoUrl && !fieldState.invalid && <AvatarImage src={logoUrl} alt="" />}
-                <AvatarFallback className="text-xs">{initials(companyName)}</AvatarFallback>
-              </Avatar>
-              <Input
-                {...field}
-                value={field.value as string}
-                id="company-logo"
-                aria-describedby="company-logo-description"
-                type="url"
-                placeholder="https://example.com/logo.png"
-                aria-invalid={fieldState.invalid}
-              />
-            </div>
-            <FieldDescription id="company-logo-description">
-              A link to an image on https://. Leave empty for no logo.
-            </FieldDescription>
-            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-          </Field>
-        )}
+      <LogoField
+        form={form}
+        current={currentLogo}
+        companyName={companyName}
+        canEdit={canEdit}
+        onPreparingChange={onPreparingChange}
       />
 
       <Controller

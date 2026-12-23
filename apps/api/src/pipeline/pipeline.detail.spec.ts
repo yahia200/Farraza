@@ -127,7 +127,7 @@ function member(companyId: string, role: MemberRole): Membership {
   return {
     userId: `user-${role}`,
     role,
-    company: { id: companyId, name: companyId, slug: companyId, logoUrl: null, brandColor: null },
+    company: { id: companyId, name: companyId, slug: companyId, logoUrl: null, logoSource: null, brandColor: null },
   };
 }
 
