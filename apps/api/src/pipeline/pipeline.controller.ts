@@ -8,6 +8,7 @@ import { createNoteSchema, type CreateNoteDto } from './dto/create-note.dto.js';
 import { moveApplicationSchema, type MoveApplicationDto } from './dto/move-application.dto.js';
 import { saveRatingSchema, type SaveRatingDto } from './dto/save-rating.dto.js';
 import { PipelineService } from './pipeline.service.js';
+import { Can } from '@nestjs/authorization';
 
 @Controller('companies/:companySlug/jobs/:jobSlug/applications')
 @UseGuards(CompanyMemberGuard)
@@ -15,11 +16,13 @@ export class PipelineController {
   constructor(private readonly pipeline: PipelineService) {}
 
   @Get()
+  @Can.Anyone()
   board(@CurrentMembership() membership: Membership, @Param('jobSlug') jobSlug: string) {
     return this.pipeline.board(membership, jobSlug);
   }
 
   @Get(':applicationId')
+  @Can.Anyone()
   detail(
     @CurrentMembership() membership: Membership,
     @Param('jobSlug') jobSlug: string,
@@ -29,6 +32,7 @@ export class PipelineController {
   }
 
   @Get(':applicationId/files')
+  @Can.Anyone()
   files(
     @CurrentMembership() membership: Membership,
     @Param('jobSlug') jobSlug: string,
@@ -39,6 +43,7 @@ export class PipelineController {
 
   /** A fresh link every call (never cached): `{ url, expiresInSeconds }`. */
   @Get(':applicationId/files/:fileId/download')
+  @Can.Anyone()
   downloadFile(
     @CurrentMembership() membership: Membership,
     @Param('jobSlug') jobSlug: string,
@@ -50,6 +55,7 @@ export class PipelineController {
 
   /** Like `download`, but an inline link for the candidate sheet's viewer; 400 for types it doesn't render. */
   @Get(':applicationId/files/:fileId/view')
+  @Can.Anyone()
   viewFile(
     @CurrentMembership() membership: Membership,
     @Param('jobSlug') jobSlug: string,
@@ -60,6 +66,7 @@ export class PipelineController {
   }
 
   @Post(':applicationId/move')
+  @Can.Anyone()
   @HttpCode(200)
   move(
     @CurrentUser() user: User,
@@ -72,6 +79,7 @@ export class PipelineController {
   }
 
   @Post(':applicationId/notes')
+  @Can.Anyone()
   addNote(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -84,6 +92,7 @@ export class PipelineController {
 
   /** Gives or replaces the caller's own Rating; the Member comes from the session, never the body. */
   @Put(':applicationId/rating')
+  @Can.Anyone()
   rate(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,

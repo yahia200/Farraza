@@ -6,6 +6,7 @@ import { CurrentMembership } from '../companies/current-membership.decorator.js'
 import type { User } from '../users/user.js';
 import { saveFormSchema, type SaveFormDto } from './dto/save-form.dto.js';
 import { FormsService } from './forms.service.js';
+import { Can } from '@nestjs/authorization';
 
 @Controller('companies/:companySlug/jobs/:jobSlug/form')
 @UseGuards(CompanyMemberGuard)
@@ -13,11 +14,13 @@ export class FormsController {
   constructor(private readonly forms: FormsService) {}
 
   @Get()
+  @Can.Anyone()
   get(@CurrentMembership() membership: Membership, @Param('jobSlug') jobSlug: string) {
     return this.forms.get(membership, jobSlug);
   }
 
   @Put()
+  @Can.Anyone()
   save(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -28,6 +31,7 @@ export class FormsController {
   }
 
   @Post('publish')
+  @Can.Anyone()
   @HttpCode(200)
   publish(
     @CurrentUser() user: User,

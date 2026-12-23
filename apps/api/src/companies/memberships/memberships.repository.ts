@@ -61,7 +61,7 @@ export class MembershipsRepository {
   ): Promise<boolean> {
     const row = await this.prisma.db.orm.public.Membership
       .where({ companyId, userId, role: currentRole })
-      .update({ role: newRole });
+      .updateFirst({ role: newRole });
     return row !== null;
   }
 
@@ -69,7 +69,7 @@ export class MembershipsRepository {
   async remove(companyId: string, userId: string, currentRole: MemberRole): Promise<boolean> {
     const row = await this.prisma.db.orm.public.Membership
       .where({ companyId, userId, role: currentRole })
-      .delete();
+      .deleteFirst();
     return row !== null;
   }
 }

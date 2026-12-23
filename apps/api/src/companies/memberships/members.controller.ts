@@ -7,6 +7,7 @@ import { CurrentMembership } from '../current-membership.decorator.js';
 import { addMemberSchema, type AddMemberDto } from '../dto/add-member.dto.js';
 import { MembersService } from './members.service.js';
 import { updateMemberSchema, type UpdateMemberDto } from './dto/update-member.dto.js';
+import { Can } from '@nestjs/authorization';
 
 @Controller('companies/:companySlug/members')
 @UseGuards(CompanyMemberGuard)
@@ -14,11 +15,13 @@ export class MembersController {
   constructor(private readonly members: MembersService) { }
 
   @Get()
+  @Can.Anyone()
   list(@CurrentMembership() membership: Membership) {
     return this.members.list(membership);
   }
 
   @Post()
+  @Can.Anyone()
   add(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -28,6 +31,7 @@ export class MembersController {
   }
 
   @Patch(':userId')
+  @Can.Anyone()
   changeRole(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -38,6 +42,7 @@ export class MembersController {
   }
 
   @Delete(':userId')
+  @Can.Anyone()
   @HttpCode(204)
   remove(
     @CurrentUser() user: User,

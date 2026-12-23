@@ -122,7 +122,7 @@ export class JobsRepository {
     id: string,
     changes: { title?: string; description?: string | null },
   ): Promise<Job | null> {
-    const row = await this.jobs.where({ id }).update(changes);
+    const row = await this.jobs.where({ id }).updateFirst(changes);
     return row ? toJob(row) : null;
   }
 
@@ -133,7 +133,7 @@ export class JobsRepository {
    * last-write-wins and no data is lost.
    */
   async replaceHighlightedQuestionKeys(id: string, keys: string[]): Promise<Job | null> {
-    const row = await this.jobs.where({ id }).update({ highlightedQuestionKeys: keys });
+    const row = await this.jobs.where({ id }).updateFirst({ highlightedQuestionKeys: keys });
     return row ? toJob(row) : null;
   }
 
@@ -144,7 +144,7 @@ export class JobsRepository {
    * saving at once is last-write-wins and no data is lost (the Ratings already given are untouched).
    */
   async replaceRatingCriteria(id: string, keys: string[]): Promise<Job | null> {
-    const row = await this.jobs.where({ id }).update({ ratingCriteria: keys });
+    const row = await this.jobs.where({ id }).updateFirst({ ratingCriteria: keys });
     return row ? toJob(row) : null;
   }
 
@@ -155,7 +155,7 @@ export class JobsRepository {
    * last-write-wins and no data is lost.
    */
   async replaceScreeningRules(id: string, rules: ScreeningRule[]): Promise<Job | null> {
-    const row = await this.jobs.where({ id }).update({ screeningRules: rules });
+    const row = await this.jobs.where({ id }).updateFirst({ screeningRules: rules });
     return row ? toJob(row) : null;
   }
 
@@ -172,7 +172,7 @@ export class JobsRepository {
     const row = await this.jobs
       .where({ id })
       .where((job) => job.status.in(['draft', 'closed']))
-      .update({ status: 'open', openedAt: at, closedAt: null });
+      .updateFirst({ status: 'open', openedAt: at, closedAt: null });
     return row ? toJob(row) : null;
   }
 
@@ -180,7 +180,7 @@ export class JobsRepository {
   async close(id: string, at: Date): Promise<Job | null> {
     const row = await this.jobs
       .where({ id, status: 'open' })
-      .update({ status: 'closed', closedAt: at });
+      .updateFirst({ status: 'closed', closedAt: at });
     return row ? toJob(row) : null;
   }
 

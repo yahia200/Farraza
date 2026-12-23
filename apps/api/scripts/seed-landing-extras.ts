@@ -223,7 +223,7 @@ async function main() {
     .orderBy((v) => v.version.desc())
     .first();
   if (!formVersion) throw new Error('No published form — run seed-landing.ts first.');
-  await db.orm.public.FormVersion.where({ id: formVersion.id }).update({ fields: FIELDS, cvMode: 'required' });
+  await db.orm.public.FormVersion.where({ id: formVersion.id }).updateFirst({ fields: FIELDS, cvMode: 'required' });
 
   // 2. Answers for every demo application on that job.
   const rejectedStage = job.stages.find((s) => s.kind === 'rejected');
@@ -231,7 +231,7 @@ async function main() {
     .orderBy((a) => a.submittedAt.desc())
     .all();
   for (const [index, application] of applications.entries()) {
-    await db.orm.public.Application.where({ id: application.id }).update({
+    await db.orm.public.Application.where({ id: application.id }).updateFirst({
       answers: answersFor(application.email, index, application.stageId === rejectedStage?.id),
     });
   }
@@ -276,7 +276,7 @@ async function main() {
     await db.orm.public.Membership.upsert({
       create: { companyId: company.id, userId: user.id, role: mate.role },
       update: { role: mate.role },
-      conflictOn: { userId: user.id, companyId: company.id },
+      conflictOn: ['userId', 'companyId'],
     });
   }
 

@@ -6,7 +6,7 @@
 FROM node:26-slim AS build
 # Node 25+ no longer ships corepack, so install the pnpm pinned in the root
 # package.json ("packageManager") directly.
-RUN npm install -g pnpm@12.15.0
+RUN npm install -g pnpm@12.30.1
 WORKDIR /repo
 
 # Manifests first: this layer (and the install below) is cached until a

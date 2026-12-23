@@ -224,10 +224,7 @@ export class ApplicationsRepository {
         const candidate = await tx.orm.public.Candidate.upsert({
           create: { companyId: input.companyId, ...input.candidate },
           update: { name: input.candidate.name, phone: input.candidate.phone },
-          conflictOn: {
-            companyId: input.companyId,
-            email: input.candidate.email,
-          },
+          conflictOn: ['companyId', 'email'],
         });
 
         const application = await tx.orm.public.Application.create({
@@ -272,7 +269,7 @@ export class ApplicationsRepository {
                 : f.fieldKey.eq(file.fieldKey),
             )
             // The type is the one found in the bytes at the check, replacing the declared one.
-            .update({
+            .updateFirst({
               applicationId: application.id,
               status: 'uploaded',
               uploadedAt: attachedAt,

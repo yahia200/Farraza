@@ -4,7 +4,7 @@ import {
   type RefreshTokenRecord,
   type RefreshTokenStore,
 } from '@nestjs/authentication';
-import { param } from '@prisma/orm-postgres/relational-core/expression';
+import { param } from '@prisma/orm-postgres/runtime';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 type JsonValue =

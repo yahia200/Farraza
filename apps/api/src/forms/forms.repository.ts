@@ -45,7 +45,7 @@ export class FormsRepository {
     const row = await this.versions
       .where({ id })
       .where((version) => version.publishedAt.isNull())
-      .update(input);
+      .updateFirst(input);
     return row ? toFormVersion(row) : null;
   }
 
@@ -54,7 +54,7 @@ export class FormsRepository {
     const row = await this.versions
       .where({ id })
       .where((version) => version.publishedAt.isNull())
-      .update({ publishedAt: at });
+      .updateFirst({ publishedAt: at });
     return row ? toFormVersion(row) : null;
   }
 }

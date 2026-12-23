@@ -67,7 +67,7 @@ export class CompaniesRepository {
     id: string,
     UpdateCompanyDto: { name?: string; logoUrl?: string | null; brandColor?: string | null },
   ): Promise<Company | null> {
-    const row = await this.companies.where({ id }).update(UpdateCompanyDto);
+    const row = await this.companies.where({ id }).updateFirst(UpdateCompanyDto);
     return row ? toCompany(row) : null;
   }
 

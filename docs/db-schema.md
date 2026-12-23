@@ -10,7 +10,7 @@ Sections 1–7 describe what is built. Section 8 lists designed tables and const
 
 - **Naming:** tables and columns are snake_case in Postgres. In `contract.prisma`, models are PascalCase and fields camelCase, mapped with `@@map` / `@map`. Each table below gives its model name, and each column gives its contract field name.
 - **Primary keys:** `id uuid DEFAULT gen_random_uuid()` on every table except `sessions`, `email_tokens`, `oidc_states`, `refresh_tokens`, `revoked_refresh_families`, `mfa_totp` and `mfa_recovery_codes`, whose keys come from the auth library or are the user's id. `gen_random_uuid()` is built into PostgreSQL 13+, so no extension is needed.
-- **Timestamps:** `timestamptz` (`TimestamptzJsDate` in the contract). `created_at` defaults to `now()`. `updated_at` is `NOT NULL` with **no database default**: the contract declares it as `temporal.updatedAtJsDate()`, and the Prisma ORM sets it on every create and update. Any write that bypasses the ORM must set it too.
+- **Timestamps:** `timestamptz` (`TimestamptzJsDate` in the contract). `created_at` defaults to `now()`. `updated_at` is `NOT NULL` with **no database default**: the contract declares it as `TimestamptzJsDate @onCreate(now()) @onUpdate(now())`, and the Prisma ORM sets it on every create and update. Any write that bypasses the ORM must set it too.
 - **Enums are text plus a CHECK.** Contract `enum`s become `text` columns with a `CHECK (col IN (...))` constraint, not Postgres enum types. The contract uses PascalCase member names (for example `Draft = "draft"`), but only the lowercase string values are stored.
 - **Emails:** plain `text`, not `citext`. The application normalizes them before writing (trim, Unicode NFC, lowercase), and `CHECK (email = lower(email))` backs this up, which makes uniqueness case-insensitive.
 - **Slugs:** plain `text` with a regex CHECK that only allows lowercase letters, digits, and hyphens.
@@ -151,6 +151,7 @@ One row per version of a job's application form. A published version is never ed
 
 - UNIQUE (`job_id`, `version`)
 - UNIQUE INDEX `form_versions_one_draft` (`job_id`) WHERE `published_at IS NULL`: at most one draft per job
+- INDEX (`job_id`): covers the foreign key, which the partial index above cannot
 - INDEX (`company_id`)
 - CHECK `form_versions_version_positive`: `version > 0`
 - A new draft gets `version` = latest published version + 1. Immutability after publishing is enforced in the application.
@@ -290,7 +291,7 @@ An applicant's uploaded files: the CV, and the answers to file questions. A row 
 - CHECK `files_field_key_matches_purpose`: `(purpose = 'answer') = (field_key IS NOT NULL)`
 - UNIQUE INDEX `files_one_cv_per_application` (`application_id`) WHERE `purpose = 'cv'`: one CV per application
 - INDEX (`application_id`), INDEX (`company_id`), INDEX (`job_id`), and INDEX (`status`, `created_at`) for cleaning up uploads that were never finished or never attached
-- `size_bytes` uses the contract type `BigIntNumber`, so it is an `int8` column that the ORM reads as a plain `number` (file sizes are far below 2^53). Use `BigInt` instead if a value could ever exceed that.
+- `size_bytes` uses the contract type `Int8Number`, so it is an `int8` column that the ORM reads as a plain `number` (file sizes are far below 2^53). Use `Int8` instead if a value could ever exceed that.
 - Deleting a row does not delete the object in storage. The application must delete the object as well.
 - Nothing parsing-specific is stored on this table. What was read from a CV lives in `cv_texts` (§3.22), which references the CV's row.
 
@@ -350,7 +351,7 @@ A Member's own Rating of an Application (`GLOSSARY.md`, "Rating"): one overall s
 | `company_id` | `companyId` | `uuid` | NOT NULL, **no FK** (copied from the Application) |
 | `application_id` | `applicationId` | `uuid` | NOT NULL, FK → `applications.id` ON DELETE CASCADE |
 | `user_id` | `userId` | `uuid` | NULL, FK → `users.id` ON DELETE SET NULL (a Rating outlives its author; the detail payload then shows "Former member") |
-| `overall` | `overall` | `smallint` (`SmallInt`) | NOT NULL, CHECK 1 to 5 |
+| `overall` | `overall` | `smallint` (`Int2`) | NOT NULL, CHECK 1 to 5 |
 | `criteria` | `criteria` | `jsonb` | NOT NULL, DEFAULT `'{}'`, CHECK it is an object (shape in §4.4) |
 | `created_at` | `createdAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
 | `updated_at` | `updatedAt` | `timestamptz` | NOT NULL, set by the ORM (also on the update branch of the upsert) |
@@ -490,7 +491,7 @@ The vector of one **Requirement**'s sentence for one Job and Requirements versio
 | `requirement_id` | `requirementId` | `uuid` | NOT NULL, **no FK** (a Requirement's `id` inside that version's JSONB list) |
 | `model` | `model` | `text` | NOT NULL (the embedding model id that made `vector`) |
 | `dimensions` | `dimensions` | `integer` | NOT NULL (the length the writer declared) |
-| `vector` | `vector` | `real[]` | NOT NULL (declared `Real[]` in the contract; `Float[]` would be `float8[]`: ADR-0008, gate result) |
+| `vector` | `vector` | `real[]` | NOT NULL (declared `Float4[]` in the contract; `Float[]` would be `float8[]`: ADR-0008, gate result) |
 | `created_at` | `createdAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
 
 - UNIQUE (`job_id`, `version`, `requirement_id`): the key insert-or-ignore (`createAndCount(..., { onConflict: 'skip' })`) watches, so two workers embedding the same Requirement cannot clash and the first writer's vector is the one every run then reads back. INDEX (`company_id`), INDEX (`job_id`) (Prisma adds one for every FK).

@@ -23,6 +23,7 @@ import {
 } from './dto/save-screening-rules.dto.js';
 import { updateJobSchema, type UpdateJobDto } from './dto/update-job.dto.js';
 import { JobsService } from './jobs.service.js';
+import { Can } from '@nestjs/authorization';
 
 @Controller('companies/:companySlug/jobs')
 @UseGuards(CompanyMemberGuard)
@@ -30,6 +31,7 @@ export class JobsController {
   constructor(private readonly jobs: JobsService) { }
 
   @Post()
+  @Can.Anyone()
   create(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -39,16 +41,19 @@ export class JobsController {
   }
 
   @Get()
+  @Can.Anyone()
   list(@CurrentMembership() membership: Membership) {
     return this.jobs.list(membership);
   }
 
   @Get(':jobSlug')
+  @Can.Anyone()
   get(@CurrentMembership() membership: Membership, @Param('jobSlug') jobSlug: string) {
     return this.jobs.getDetail(membership, jobSlug);
   }
 
   @Patch(':jobSlug')
+  @Can.Anyone()
   update(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -59,6 +64,7 @@ export class JobsController {
   }
 
   @Put(':jobSlug/highlighted-questions')
+  @Can.Anyone()
   saveHighlightedQuestions(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -69,6 +75,7 @@ export class JobsController {
   }
 
   @Put(':jobSlug/rating-criteria')
+  @Can.Anyone()
   saveRatingCriteria(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -79,6 +86,7 @@ export class JobsController {
   }
 
   @Put(':jobSlug/screening-rules')
+  @Can.Anyone()
   saveScreeningRules(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -89,6 +97,7 @@ export class JobsController {
   }
 
   @Put(':jobSlug/requirements')
+  @Can.Anyone()
   saveRequirements(
     @CurrentUser() user: User,
     @CurrentMembership() membership: Membership,
@@ -99,6 +108,7 @@ export class JobsController {
   }
 
   @Post(':jobSlug/open')
+  @Can.Anyone()
   @HttpCode(200)
   open(
     @CurrentUser() user: User,
@@ -109,6 +119,7 @@ export class JobsController {
   }
 
   @Post(':jobSlug/close')
+  @Can.Anyone()
   @HttpCode(200)
   close(
     @CurrentUser() user: User,

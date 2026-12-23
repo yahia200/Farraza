@@ -1,5 +1,10 @@
 // use prisma-8
 
+capabilities {
+  +postgres17
+  +postgresDriver
+}
+
 enum MemberRole {
   Owner       = "owner"
   Admin       = "admin"
@@ -34,11 +39,11 @@ model User {
   passwordHash String?                     @map("password_hash")
   name         String
   createdAt    TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt    temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt    TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   memberships Membership[]
 
-  @@check(expression: "email = lower(email)", name: "users_email_lowercase")
+  @@check(expression: sql`email = lower(email)`, name: "users_email_lowercase")
   @@map("users")
 }
 
@@ -49,12 +54,12 @@ model Company {
   logoUrl    String?                    @map("logo_url")
   brandColor String?                   @map("brand_color")
   createdAt  TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt  temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt  TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   memberships Membership[]
 
-  @@check(expression: "slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'", name: "companies_slug_format")
-  @@check(expression: "brand_color ~ '^#[0-9a-fA-F]{6}$'", name: "companies_brand_color_format")
+  @@check(expression: sql`slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`, name: "companies_slug_format")
+  @@check(expression: sql`brand_color ~ '^#[0-9a-fA-F]{6}$'`, name: "companies_brand_color_format")
   @@map("companies")
 }
 
@@ -90,7 +95,7 @@ model Job {
   /// Screening rules: up to 20 rules (`screeningRuleSchema` in @repo/shared), each about one top-level question. No FK: the question keys and option ids live in form_versions.fields.
   screeningRules Jsonb                   @default(json`[]`) @map("screening_rules")
   createdAt   TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt   temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt   TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdBy User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -98,10 +103,10 @@ model Job {
 
   @@unique([companyId, slug])
   @@index([companyId, status])
-  @@check(expression: "slug ~ '^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$'", name: "jobs_slug_format")
-  @@check(expression: "jsonb_typeof(highlighted_question_keys) = 'array'", name: "jobs_highlighted_question_keys_array")
-  @@check(expression: "jsonb_typeof(rating_criteria) = 'array'", name: "jobs_rating_criteria_array")
-  @@check(expression: "jsonb_typeof(screening_rules) = 'array'", name: "jobs_screening_rules_array")
+  @@check(expression: sql`slug ~ '^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$'`, name: "jobs_slug_format")
+  @@check(expression: sql`jsonb_typeof(highlighted_question_keys) = 'array'`, name: "jobs_highlighted_question_keys_array")
+  @@check(expression: sql`jsonb_typeof(rating_criteria) = 'array'`, name: "jobs_rating_criteria_array")
+  @@check(expression: sql`jsonb_typeof(screening_rules) = 'array'`, name: "jobs_screening_rules_array")
   @@map("jobs")
 }
 
@@ -114,7 +119,7 @@ model Stage {
   kind        StageKind                  @default(Normal)
   publicLabel PublicLabel                @default(InReview) @map("public_label")
   createdAt   TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt   temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt   TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
@@ -141,14 +146,14 @@ model FormVersion {
   publishedAt TimestamptzJsDate?         @map("published_at")
   createdById Uuid?                      @map("created_by")
   createdAt   TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt   temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt   TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@unique([jobId, version])
-  @@index([jobId], where: "(published_at IS NULL)", unique: true, name: "form_versions_one_draft")
-  @@check(expression: "version > 0", name: "form_versions_version_positive")
+  @@index([jobId], where: sql`(published_at IS NULL)`, unique: true, name: "form_versions_one_draft")
+  @@check(expression: sql`version > 0`, name: "form_versions_version_positive")
   @@map("form_versions")
 }
 
@@ -178,13 +183,13 @@ model Candidate {
   name      String
   phone     String
   createdAt TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, email])
-  @@check(expression: "email = lower(email)", name: "candidates_email_lowercase")
-  @@check(expression: "phone ~ '^[+][1-9][0-9]{6,14}$'", name: "candidates_phone_format")
+  @@check(expression: sql`email = lower(email)`, name: "candidates_email_lowercase")
+  @@check(expression: sql`phone ~ '^[+][1-9][0-9]{6,14}$'`, name: "candidates_phone_format")
   @@map("candidates")
 }
 
@@ -206,7 +211,7 @@ model Application {
   flags               Jsonb                      @default(json`[]`)
   rejectionNotifiedAt TimestamptzJsDate?         @map("rejection_notified_at")
   submittedAt         TimestamptzJsDate          @default(now()) @map("submitted_at")
-  updatedAt           temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt           TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   job         Job         @relation(fields: [jobId], references: [id], onDelete: NoAction)
@@ -218,9 +223,9 @@ model Application {
   // One application per job per email, and per phone: a second email can't get a second application in.
   @@unique([jobId, email])
   @@unique([jobId, phone])
-  @@check(expression: "email = lower(email)", name: "applications_email_lowercase")
-  @@check(expression: "phone ~ '^[+][1-9][0-9]{6,14}$'", name: "applications_phone_format")
-  @@check(expression: "jsonb_typeof(flags) = 'array'", name: "applications_flags_array")
+  @@check(expression: sql`email = lower(email)`, name: "applications_email_lowercase")
+  @@check(expression: sql`phone ~ '^[+][1-9][0-9]{6,14}$'`, name: "applications_phone_format")
+  @@check(expression: sql`jsonb_typeof(flags) = 'array'`, name: "applications_flags_array")
   @@index([jobId, stageId])
   @@index([candidateId])
   @@map("applications")
@@ -250,13 +255,13 @@ model Note {
   authorId      Uuid?                      @map("author_id")
   body          String
   createdAt     TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt     temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt     TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   author      User?       @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([applicationId, createdAt])
-  @@check(expression: "length(trim(body)) > 0", name: "notes_body_not_blank")
+  @@check(expression: sql`length(trim(body)) > 0`, name: "notes_body_not_blank")
   @@map("notes")
 }
 
@@ -265,18 +270,18 @@ model Rating {
   companyId     Uuid                       @map("company_id")
   applicationId Uuid                       @map("application_id")
   userId        Uuid?                      @map("user_id")
-  overall       SmallInt
+  overall       Int2
   criteria      Jsonb                      @default(json`{}`)
   createdAt     TimestamptzJsDate          @default(now()) @map("created_at")
-  updatedAt     temporal.updatedAtJsDate() @map("updated_at")
+  updatedAt     TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   // One Rating per Member per Application; also the index for the board's grouped read by application_id.
   @@unique([applicationId, userId])
-  @@check(expression: "overall BETWEEN 1 AND 5", name: "ratings_overall_range")
-  @@check(expression: "jsonb_typeof(criteria) = 'object'", name: "ratings_criteria_object")
+  @@check(expression: sql`overall BETWEEN 1 AND 5`, name: "ratings_overall_range")
+  @@check(expression: sql`jsonb_typeof(criteria) = 'object'`, name: "ratings_criteria_object")
   @@map("ratings")
 }
 
@@ -304,7 +309,7 @@ model File {
   originalName    String             @map("original_name")
   /// The real type, detected from the file's bytes (not the browser's claim).
   mimeType        String             @map("mime_type")
-  sizeBytes       BigIntNumber       @map("size_bytes")
+  sizeBytes       Int8Number         @map("size_bytes")
   /// What the browser declared for video and audio; the server doesn't re-measure it.
   durationSeconds Int?               @map("duration_seconds")
   status          FileStatus         @default(Pending)
@@ -320,10 +325,10 @@ model File {
   @@index([jobId])
   @@index([status, createdAt])
   // One CV per application.
-  @@index([applicationId], where: "(purpose = 'cv')", unique: true, name: "files_one_cv_per_application")
-  @@check(expression: "(purpose = 'answer') = (field_key IS NOT NULL)", name: "files_field_key_matches_purpose")
-  @@check(expression: "size_bytes > 0", name: "files_size_positive")
-  @@check(expression: "duration_seconds IS NULL OR duration_seconds > 0", name: "files_duration_positive")
+  @@index([applicationId], where: sql`(purpose = 'cv')`, unique: true, name: "files_one_cv_per_application")
+  @@check(expression: sql`(purpose = 'answer') = (field_key IS NOT NULL)`, name: "files_field_key_matches_purpose")
+  @@check(expression: sql`size_bytes > 0`, name: "files_size_positive")
+  @@check(expression: sql`duration_seconds IS NULL OR duration_seconds > 0`, name: "files_duration_positive")
   @@map("files")
 }
 
@@ -352,7 +357,7 @@ model CvText {
   job     Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
   file    File    @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
-  @@check(expression: "jsonb_typeof(result) = 'object'", name: "cv_texts_result_object")
+  @@check(expression: sql`jsonb_typeof(result) = 'object'`, name: "cv_texts_result_object")
   @@index([companyId])
   @@index([jobId])
   @@map("cv_texts")
@@ -373,8 +378,8 @@ model JobRequirementVersion {
 
   @@unique([jobId, version])
   @@index([companyId])
-  @@check(expression: "version > 0", name: "job_requirement_versions_version_positive")
-  @@check(expression: "jsonb_typeof(requirements) = 'array'", name: "job_requirement_versions_requirements_array")
+  @@check(expression: sql`version > 0`, name: "job_requirement_versions_version_positive")
+  @@check(expression: sql`jsonb_typeof(requirements) = 'array'`, name: "job_requirement_versions_requirements_array")
   @@map("job_requirement_versions")
 }
 
@@ -396,8 +401,8 @@ model ApplicationRequirementResult {
   job         Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
-  @@check(expression: "version > 0", name: "application_requirement_results_version_positive")
-  @@check(expression: "jsonb_typeof(results) = 'object'", name: "application_requirement_results_results_object")
+  @@check(expression: sql`version > 0`, name: "application_requirement_results_version_positive")
+  @@check(expression: sql`jsonb_typeof(results) = 'object'`, name: "application_requirement_results_results_object")
   @@index([companyId])
   @@index([jobId, version])
   @@map("application_requirement_results")
@@ -428,7 +433,7 @@ model RequirementEmbedding {
   /// The length the writer declared. The database does not check `vector` against it; the service does (ADR-0008, gate result).
   dimensions    Int
   /// `real[]`, not `Float[]` (which is `float8[]`): ADR-0008, gate result.
-  vector        Real[]
+  vector        Float4[]
   createdAt     TimestamptzJsDate @default(now()) @map("created_at")
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -436,8 +441,8 @@ model RequirementEmbedding {
 
   @@unique([jobId, version, requirementId])
   @@index([companyId])
-  @@check(expression: "version > 0", name: "requirement_embeddings_version_positive")
-  @@check(expression: "dimensions > 0", name: "requirement_embeddings_dimensions_positive")
+  @@check(expression: sql`version > 0`, name: "requirement_embeddings_version_positive")
+  @@check(expression: sql`dimensions > 0`, name: "requirement_embeddings_dimensions_positive")
   @@map("requirement_embeddings")
 }
 
@@ -454,7 +459,7 @@ model CvChunkEmbedding {
   model          String
   /// The length the writer declared; see requirement_embeddings.dimensions.
   dimensions     Int
-  vector         Real[]
+  vector         Float4[]
   createdAt      TimestamptzJsDate @default(now()) @map("created_at")
 
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -464,8 +469,8 @@ model CvChunkEmbedding {
   @@unique([applicationId, chunkIndex])
   @@index([companyId])
   @@index([jobId])
-  @@check(expression: "chunk_index >= 0", name: "cv_chunk_embeddings_chunk_index_nonnegative")
-  @@check(expression: "dimensions > 0", name: "cv_chunk_embeddings_dimensions_positive")
+  @@check(expression: sql`chunk_index >= 0`, name: "cv_chunk_embeddings_chunk_index_nonnegative")
+  @@check(expression: sql`dimensions > 0`, name: "cv_chunk_embeddings_dimensions_positive")
   @@map("cv_chunk_embeddings")
 }
 
@@ -494,10 +499,10 @@ model ApplicationMatchScore {
 
   @@index([companyId])
   @@index([jobId, requirementsVersion], map: "application_match_scores_job_version_idx")
-  @@check(expression: "requirements_version > 0", name: "application_match_scores_version_positive")
-  @@check(expression: "jsonb_typeof(scores) = 'object'", name: "application_match_scores_scores_object")
-  @@check(expression: "(status = 'not_scored') = (reason IS NOT NULL)", name: "application_match_scores_reason_iff_not_scored")
-  @@check(expression: "status = 'scored' OR score IS NULL", name: "application_match_scores_score_only_when_scored")
+  @@check(expression: sql`requirements_version > 0`, name: "application_match_scores_version_positive")
+  @@check(expression: sql`jsonb_typeof(scores) = 'object'`, name: "application_match_scores_scores_object")
+  @@check(expression: sql`(status = 'not_scored') = (reason IS NOT NULL)`, name: "application_match_scores_reason_iff_not_scored")
+  @@check(expression: sql`status = 'scored' OR score IS NULL`, name: "application_match_scores_score_only_when_scored")
   @@map("application_match_scores")
 }
 
@@ -584,7 +589,7 @@ model OidcState {
   linkUser User? @relation(fields: [linkUserId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
-  @@check(expression: "(link_user_id IS NULL) = (link_session_id IS NULL)", name: "oidc_states_link_complete")
+  @@check(expression: sql`(link_user_id IS NULL) = (link_session_id IS NULL)`, name: "oidc_states_link_complete")
   @@map("oidc_states")
 }
 

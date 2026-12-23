@@ -5,7 +5,7 @@ import {
   type TotpRecord,
 } from '@nestjs/authentication';
 import { or } from '@prisma/orm-postgres/orm-client';
-import { param } from '@prisma/orm-postgres/relational-core/expression';
+import { param } from '@prisma/orm-postgres/runtime';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /**

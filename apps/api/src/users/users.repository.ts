@@ -39,7 +39,7 @@ export class UsersRepository {
   }
 
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
-    await this.users.where({ id }).update({ passwordHash });
+    await this.users.where({ id }).updateFirst({ passwordHash });
   }
 
   /**

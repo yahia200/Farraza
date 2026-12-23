@@ -138,7 +138,7 @@ export class EmbeddingMatchRepository {
     await this.prisma.db.orm.public.ApplicationMatchScore.upsert({
       create: { companyId, jobId, applicationId, requirementsVersion, ...values },
       update: { requirementsVersion, ...values, updatedAt: new Date() },
-      conflictOn: { applicationId },
+      conflictOn: ['applicationId'],
     });
   }
 }

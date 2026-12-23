@@ -4,6 +4,7 @@ import { Throttle, minutes } from '@nestjs/throttler';
 import type { User } from '../users/user.js';
 import { verifyEmailSchema, type VerifyEmailDto } from './dto/verify-email.dto.js';
 import { VerificationService } from './verification.service.js';
+import { Can } from '@nestjs/authorization';
 
 /** Email verification routes (docs/nestjs/auth.md, "Verify email addresses"). */
 @Controller('auth/email')
@@ -27,6 +28,7 @@ export class EmailVerificationController {
    * per-visitor limit.
    */
   @Post('verification')
+  @Can.Anyone()
   @HttpCode(202)
   @Throttle({ default: { limit: 5, ttl: minutes(10) } })
   async resend(@CurrentUser() user: User): Promise<void> {

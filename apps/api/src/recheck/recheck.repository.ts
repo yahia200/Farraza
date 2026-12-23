@@ -212,7 +212,7 @@ export class RecheckRepository {
         ...values,
       },
       update: { ...values, checkedAt: new Date() },
-      conflictOn: { applicationId: input.applicationId },
+      conflictOn: ['applicationId'],
     });
   }
 }

@@ -79,7 +79,7 @@ async function main() {
   const appliedStage = stageByName.get('Applied')!;
 
   // 1. Brand the company (logo + color) by writing the columns directly.
-  await db.orm.public.Company.where({ id: company.id }).update({
+  await db.orm.public.Company.where({ id: company.id }).updateFirst({
     logoUrl: LOGO_URL,
     brandColor: BRAND_COLOR,
   });
@@ -99,11 +99,11 @@ async function main() {
       createdById: user?.id ?? null,
     });
   } else if (!formVersion.publishedAt) {
-    formVersion = await db.orm.public.FormVersion.where({ id: formVersion.id }).update({
+    formVersion = await db.orm.public.FormVersion.where({ id: formVersion.id }).updateFirst({
       publishedAt: new Date(),
     });
   }
-  await db.orm.public.Job.where({ id: job.id }).update({
+  await db.orm.public.Job.where({ id: job.id }).updateFirst({
     status: 'open',
     openedAt: new Date(),
     closedAt: null,

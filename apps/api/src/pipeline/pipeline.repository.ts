@@ -432,7 +432,7 @@ export class PipelineRepository {
     return this.prisma.db.transaction(async (tx) => {
       const updated = await tx.orm.public.Application
         .where({ id: input.applicationId, stageId: input.from.id })
-        .update({ stageId: input.to.id, status });
+        .updateFirst({ stageId: input.to.id, status });
       if (!updated) return null;
 
       await tx.orm.public.ApplicationEvent.create({
@@ -485,7 +485,7 @@ export class PipelineRepository {
           criteria: current.criteria,
         },
         update: { overall: current.overall, criteria: current.criteria },
-        conflictOn: { applicationId: input.applicationId, userId: input.userId },
+        conflictOn: ['applicationId', 'userId'],
       });
 
       await tx.orm.public.ApplicationEvent.create({

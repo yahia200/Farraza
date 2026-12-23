@@ -22,7 +22,7 @@ async function main() {
   await db.orm.public.Membership.upsert({
     create: { companyId: company.id, userId: user.id, role: ROLE },
     update: { role: ROLE },
-    conflictOn: { userId: user.id, companyId: company.id },
+    conflictOn: ['userId', 'companyId'],
   });
 
   console.log(`Granted "${EMAIL}" role "${ROLE}" on "${company.name}".`);

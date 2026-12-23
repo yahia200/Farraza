@@ -1,4 +1,4 @@
-import { param } from '@prisma/orm-postgres/relational-core/expression';
+import { param } from '@prisma/orm-postgres/runtime';
 
 // Typed bound parameters for the hand-written `db.raw.sql` queries (`RecheckRepository`,
 // `ReembedRepository`). `$1..` are bound parameters (the tag turns each ${} into one); nothing is
