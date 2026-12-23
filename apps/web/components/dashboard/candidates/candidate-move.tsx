@@ -4,13 +4,19 @@ import { statusForStageKind, type ApplicationStatus, type StageKind } from '@rep
 import { useOptimistic, useTransition } from 'react';
 import { moveApplication, type MoveApplicationResult } from '@/app/actions/applications';
 import { toast } from '@/components/ui/toast';
-import { CandidateStageBadges } from './candidate-stage-badges';
+import { ApplicationStatusBadge } from './application-status-badge';
 import { MoveToStageSelect, type MoveStageOption } from './move-to-stage-select';
 
+/** An outcome colours the closed Select, so it needs no status badge beside it. */
+const OUTCOME_CLASSES: Partial<Record<ApplicationStatus, string>> = {
+  hired: 'bg-success/10 text-success-foreground dark:bg-success/20 [&_svg]:text-current',
+  rejected: 'bg-destructive/10 text-destructive dark:bg-destructive/20 [&_svg]:text-current',
+};
+
 /**
- * The detail sheet's stage badges and move control. The chosen stage shows at
- * once (useOptimistic): the Select, the stage badge and the status badge (the
- * status the new stage's kind gives, `statusForStageKind`). All snap back if
+ * The detail sheet's stage control: it both shows the stage and moves the
+ * candidate. The chosen stage shows at once (useOptimistic), coloured by the
+ * status its kind gives (`statusForStageKind`). It snaps back if
  * the move fails, for example when someone else already moved the candidate
  * (409): the action then also refreshes the page, so the sheet shows where
  * they really are, and the message is a toast.
@@ -57,12 +63,16 @@ export function CandidateMove({
     optimisticStage && optimisticStageId !== stageId ? statusForStageKind(optimisticStage.kind) : status;
 
   return (
-    <>
-      <CandidateStageBadges stageName={optimisticStage?.name ?? ''} status={optimisticStatus} />
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Move to</span>
-        <MoveToStageSelect stages={stages} currentStageId={optimisticStageId} disabled={pending} onMove={move} />
-      </div>
-    </>
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm text-muted-foreground">Stage</span>
+      <MoveToStageSelect
+        stages={stages}
+        currentStageId={optimisticStageId}
+        disabled={pending}
+        onMove={move}
+        triggerClassName={OUTCOME_CLASSES[optimisticStatus]}
+      />
+      {optimisticStatus === 'withdrawn' && <ApplicationStatusBadge status={optimisticStatus} />}
+    </div>
   );
 }

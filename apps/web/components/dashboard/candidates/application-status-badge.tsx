@@ -8,7 +8,7 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   withdrawn: 'Withdrawn',
 };
 
-const VARIANTS = {
+export const APPLICATION_STATUS_VARIANTS = {
   active: 'secondary',
   hired: 'success',
   rejected: 'destructive',
@@ -17,5 +17,5 @@ const VARIANTS = {
 
 /** An application's status. The API derives it from the stage's kind (pipeline.ts, STATUS_FOR_STAGE). */
 export function ApplicationStatusBadge({ status }: { status: ApplicationStatus }) {
-  return <Badge variant={VARIANTS[status]}>{APPLICATION_STATUS_LABELS[status]}</Badge>;
+  return <Badge variant={APPLICATION_STATUS_VARIANTS[status]}>{APPLICATION_STATUS_LABELS[status]}</Badge>;
 }

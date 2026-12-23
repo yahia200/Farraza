@@ -1,6 +1,7 @@
 'use client';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 export interface MoveStageOption {
   id: string;
@@ -22,6 +23,7 @@ export function MoveToStageSelect({
   label = 'Move to stage',
   size,
   className,
+  triggerClassName,
 }: {
   stages: MoveStageOption[];
   currentStageId: string;
@@ -32,6 +34,8 @@ export function MoveToStageSelect({
   label?: string;
   size?: 'sm' | 'default';
   className?: string;
+  /** Classes for the closed control only, not the list's items. */
+  triggerClassName?: string;
 }) {
   // Base UI's Select shows an item's label only when it knows the items (`items`).
   const items = stages.map((stage) => ({ value: stage.id, label: stage.name }));
@@ -47,7 +51,7 @@ export function MoveToStageSelect({
         }
       }}
     >
-      <SelectTrigger aria-label={label} size={size} className={className}>
+      <SelectTrigger aria-label={label} size={size} className={cn(className, triggerClassName)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
