@@ -22,7 +22,7 @@ import { OverviewRepository } from './overview.repository.js';
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 /** The later of the date the Job was opened and its last Application. */
-function lastActivityAt(job: OpenJobActivity): number {
+function lastActivityMs(job: OpenJobActivity): number {
   return Math.max(
     job.openedAt.getTime(),
     job.lastApplicationAt?.getTime() ?? 0,
@@ -33,8 +33,8 @@ function lastActivityAt(job: OpenJobActivity): number {
 function findQuietJobs(openJobs: OpenJobActivity[]) {
   const quietSince = Date.now() - QUIET_AFTER_DAYS * DAY_IN_MS;
   return openJobs
-    .filter((job) => lastActivityAt(job) <= quietSince)
-    .sort((a, b) => lastActivityAt(a) - lastActivityAt(b));
+    .filter((job) => lastActivityMs(job) <= quietSince)
+    .sort((a, b) => lastActivityMs(a) - lastActivityMs(b));
 }
 
 /** Rejected outranks Flagged: one that is both is marked Rejected only. */
@@ -98,7 +98,7 @@ export class OverviewService {
     const shownAsQuiet = new Set(shownQuiet.map((job) => job.slug));
     const recentJobs = openJobs
       .filter((job) => !shownAsQuiet.has(job.slug))
-      .sort((a, b) => lastActivityAt(b) - lastActivityAt(a))
+      .sort((a, b) => lastActivityMs(b) - lastActivityMs(a))
       .slice(0, RECENT_JOBS_SHOWN);
 
     return {
