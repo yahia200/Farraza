@@ -280,7 +280,7 @@ function BrandingPreview({
               {theme}
             </span>
             <div
-              className={`${theme} flex flex-1 flex-col justify-center rounded-2xl bg-muted/30 p-3 text-foreground ring-1 ring-foreground/5 transition-colors duration-150 ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none dark:ring-foreground/10`}
+              className={`${theme} flex flex-1 flex-col justify-center rounded-2xl bg-background p-3 text-foreground dark:bg-muted/30 ring-1 ring-foreground/5 transition-colors duration-150 ease-[cubic-bezier(0.25,0.1,0.25,1)] motion-reduce:transition-none dark:ring-foreground/10`}
               style={brandColor ? { backgroundColor: brandColor } : undefined}
             >
               <div className="flex flex-col gap-3 rounded-xl bg-card p-3 shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10">

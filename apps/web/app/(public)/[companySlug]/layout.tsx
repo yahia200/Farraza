@@ -42,7 +42,7 @@ export default async function PublicCompanyLayout({
       data-public-layout
       className={cn(
         'flex h-svh flex-col overflow-y-auto scrollbar-gutter-stable',
-        !brandColor && 'bg-muted/30',
+        !brandColor && 'bg-background dark:bg-muted/30',
       )}
       style={themeStyle}
     >
