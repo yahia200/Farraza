@@ -6,6 +6,9 @@ import type { ScreeningFlag } from '@repo/shared';
 /** How many rows of New applications the overview shows; the total is counted separately. */
 export const NEW_APPLICATIONS_SHOWN = 5;
 
+/** How many rows the page of all New applications loads at a time. */
+export const NEW_APPLICATIONS_PAGE_SIZE = 25;
+
 /** How many rows of Waiting for your rating the overview shows; the total is counted separately. */
 export const WAITING_FOR_RATING_SHOWN = 5;
 
@@ -65,6 +68,14 @@ export type ApplicationMarker =
 /** One row of New applications; an ordinary one has no marker. */
 export interface NewApplicationRow extends OverviewApplication {
   marker: ApplicationMarker | null;
+}
+
+/** One page of all of a Member's New applications, newest first. */
+export interface NewApplicationsPage {
+  /** At most `NEW_APPLICATIONS_PAGE_SIZE`. */
+  items: NewApplicationRow[];
+  /** The last row's id when there are more after it, to ask for the next page with; else null. */
+  nextCursor: string | null;
 }
 
 /** A New application as the repository reads it: what the service needs to choose the marker. */

@@ -78,12 +78,43 @@ export class OverviewRepository {
     return updated > 0;
   }
 
-  /** Up to `limit` of the Unseen Applications, newest first (the id breaks ties). */
+  /**
+   * Up to `limit` of the Unseen Applications, newest first (the id breaks ties). With `after`, only
+   * those listed below that Application, which need not be Unseen any more.
+   */
   async findNewApplications(
     query: NewApplicationsQuery,
     limit: number,
+    after?: string,
   ): Promise<NewApplicationRecord[]> {
+    // The database reads the cursor row's `submitted_at` and `id` and compares them itself: the
+    // column keeps microseconds and a `Date` only milliseconds, so a time sent back by the caller
+    // would skip or repeat rows. It is the table's EXISTS over itself, hence the alias.
+    const last = this.prisma.db.sql.public.applications.as('last_shown');
     const rows = await this.unseen(query)
+      .with(
+        (unseen) =>
+          after !== undefined &&
+          unseen.where((application, { fns }) =>
+            fns.exists(
+              last
+                .select('id')
+                .where((row, f) =>
+                  f.and(
+                    f.eq(row.company_id, query.companyId),
+                    f.eq(row.id, after),
+                    f.or(
+                      f.lt(application.submittedAt, row.submitted_at),
+                      f.and(
+                        f.eq(application.submittedAt, row.submitted_at),
+                        f.lt(application.id, row.id),
+                      ),
+                    ),
+                  ),
+                ),
+            ),
+          ),
+      )
       .select('id', 'submittedAt', 'status', 'flags')
       .include('candidate')
       .include('job')

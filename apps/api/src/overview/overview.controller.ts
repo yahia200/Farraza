@@ -1,8 +1,19 @@
-import { Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import type { Membership } from '../companies/company.js';
 import { CompanyMemberGuard } from '../companies/company-member.guard.js';
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
+import {
+  newApplicationsQuerySchema,
+  type NewApplicationsQueryDto,
+} from './dto/new-applications-query.dto.js';
 import { OverviewService } from './overview.service.js';
 
 @Controller('companies/:companySlug/overview')
@@ -14,6 +25,17 @@ export class OverviewController {
   @Can.Anyone()
   get(@CurrentMembership() membership: Membership) {
     return this.overview.get(membership);
+  }
+
+  /** "Show all": every New application, a page at a time. */
+  @Get('new-applications')
+  @Can.Anyone()
+  newApplications(
+    @CurrentMembership() membership: Membership,
+    @Query({ schema: newApplicationsQuerySchema })
+    { after }: NewApplicationsQueryDto,
+  ) {
+    return this.overview.newApplications(membership, after);
   }
 
   /** "Mark all as seen", for the signed-in Member only. */

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { canManageJobs, ruleReasonText, screeningDisplay } from '@repo/shared';
 import type { Membership } from '../companies/company.js';
 import {
+  NEW_APPLICATIONS_PAGE_SIZE,
   NEW_APPLICATIONS_SHOWN,
   QUIET_AFTER_DAYS,
   QUIET_JOBS_SHOWN,
@@ -10,6 +11,8 @@ import {
   WAITING_FOR_RATING_SHOWN,
   type NewApplicationRecord,
   type NewApplicationRow,
+  type NewApplicationsPage,
+  type NewApplicationsQuery,
   type OpenJobActivity,
   type Overview,
   type OverviewApplication,
@@ -64,20 +67,8 @@ export class OverviewService {
 
   async get(membership: Membership): Promise<Overview> {
     const companyId = membership.company.id;
-    const viewer = await this.overview.findViewer(companyId, membership.userId);
-    // The guard found the membership a moment ago; it was removed since.
-    if (!viewer) {
-      throw new NotFoundException();
-    }
-
     // New applications: every role gets it.
-    const query = {
-      companyId,
-      membershipId: viewer.membershipId,
-      submittedAfter: viewer.applicationsSeenBefore,
-      // Everyone but interviewers, so that a wrong Screening rule gets noticed.
-      includeAutoRejected: membership.role !== 'interviewer',
-    };
+    const query = await this.unseenBy(membership);
     const canManage = canManageJobs(membership.role);
     const [items, total, hasJobs, openJobs, unfinishedDrafts] =
       await Promise.all([
@@ -117,6 +108,48 @@ export class OverviewService {
       recentJobs,
       ...(quietJobs && { quietJobs }),
       ...(unfinishedDrafts && { unfinishedDrafts }),
+    };
+  }
+
+  /**
+   * All of the Member's New applications, a page at a time, for "Show all". `after` is the id
+   * of the last row already shown.
+   */
+  async newApplications(
+    membership: Membership,
+    after?: string,
+  ): Promise<NewApplicationsPage> {
+    const rows = await this.overview.findNewApplications(
+      await this.unseenBy(membership),
+      // One more than a page, to know whether another page follows.
+      NEW_APPLICATIONS_PAGE_SIZE + 1,
+      after,
+    );
+    const shown = rows.slice(0, NEW_APPLICATIONS_PAGE_SIZE);
+    return {
+      items: shown.map(toRow),
+      nextCursor:
+        rows.length > shown.length ? shown[shown.length - 1]!.id : null,
+    };
+  }
+
+  /** Which Applications are New to this Member: the same rule for the overview and "Show all". */
+  private async unseenBy({
+    company,
+    userId,
+    role,
+  }: Membership): Promise<NewApplicationsQuery> {
+    const viewer = await this.overview.findViewer(company.id, userId);
+    // The guard found the membership a moment ago; it was removed since.
+    if (!viewer) {
+      throw new NotFoundException();
+    }
+    return {
+      companyId: company.id,
+      membershipId: viewer.membershipId,
+      submittedAfter: viewer.applicationsSeenBefore,
+      // Everyone but interviewers, so that a wrong Screening rule gets noticed.
+      includeAutoRejected: role !== 'interviewer',
     };
   }
 

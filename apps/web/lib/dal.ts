@@ -716,6 +716,42 @@ function toNewApplication(row: NewApplication): NewApplication {
   return { ...toOverviewApplication(row), marker: row.marker };
 }
 
+/** A page of all of the Member's New applications, newest first. */
+export interface NewApplicationsPage {
+  items: NewApplication[];
+  /** What to ask the next page with; null on the last one. */
+  nextCursor: string | null;
+}
+
+/** Where the API lists them; `after` is a page's `nextCursor`. */
+export function newApplicationsPath(companySlug: string, after?: string): string {
+  const path = `/api/companies/${encodeURIComponent(companySlug)}/overview/new-applications`;
+  return after === undefined ? path : `${path}?${new URLSearchParams({ after })}`;
+}
+
+/** Expose only what the UI needs. */
+export function toNewApplicationsPage({ items, nextCursor }: NewApplicationsPage): NewApplicationsPage {
+  return { items: items.map(toNewApplication), nextCursor };
+}
+
+/**
+ * The first page of all New applications. Not `'use cache: private'`, for the reason `getOverview`
+ * gives: an opened Application has to be gone on return. Callers render inside `<Suspense>`.
+ */
+export async function getNewApplications(companySlug: string): Promise<NewApplicationsPage> {
+  const response = await apiFetch(newApplicationsPath(companySlug));
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (response.status === 404) {
+    notFound();
+  }
+  if (!response.ok) {
+    throw new Error(`Could not load the new applications (HTTP ${response.status}).`);
+  }
+  return toNewApplicationsPage((await response.json()) as NewApplicationsPage);
+}
+
 /** What the API gives this Member on the company overview. */
 export interface CompanyOverview {
   /** False for a company with no Job of any status. */
