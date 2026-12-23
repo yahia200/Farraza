@@ -1,10 +1,11 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
-import { loadNewApplications } from '@/app/actions/overview';
+import { loadNewApplications, type LoadNewApplicationsResult } from '@/app/actions/overview';
 import { MarkAllSeenButton } from '@/components/dashboard/overview/mark-all-seen-button';
 import { ApplicationRowSkeletons, NewApplicationRow } from '@/components/dashboard/overview/new-applications';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
@@ -47,7 +48,15 @@ export function AllNewApplications({
 
   function loadMore(after: string) {
     startTransition(async () => {
-      const { page, formError } = await loadNewApplications(companySlug, after);
+      let result: LoadNewApplicationsResult;
+      try {
+        result = await loadNewApplications(companySlug, after);
+      } catch (error) {
+        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
+        // The action returns API failures, but a dropped connection or a server error still throws.
+        result = { formError: 'Check your connection and try again.' };
+      }
+      const { page, formError } = result;
       if (!page) {
         toast.add({ type: 'error', title: "Couldn't load more applications", description: formError });
         return;
