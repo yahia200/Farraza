@@ -31,4 +31,17 @@ export class OverviewService {
     ]);
     return { newApplications: { items, total } };
   }
+
+  /** "Mark all as seen": everything submitted up to now counts as seen by this Member. */
+  async markAllSeen(membership: Membership): Promise<void> {
+    const marked = await this.overview.markAllSeen(
+      membership.company.id,
+      membership.userId,
+      new Date(),
+    );
+    // The guard found the membership a moment ago; it was removed since.
+    if (!marked) {
+      throw new NotFoundException();
+    }
+  }
 }

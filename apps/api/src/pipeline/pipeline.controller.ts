@@ -65,6 +65,18 @@ export class PipelineController {
     return this.pipeline.viewLink(membership, jobSlug, applicationId, fileId);
   }
 
+  /** The browser sends this once the candidate sheet is on screen; loading the detail marks nothing. */
+  @Post(':applicationId/seen')
+  @Can.Anyone()
+  @HttpCode(204)
+  markSeen(
+    @CurrentMembership() membership: Membership,
+    @Param('jobSlug') jobSlug: string,
+    @Param('applicationId', ParseUUIDPipe) applicationId: string,
+  ) {
+    return this.pipeline.markSeen(membership, jobSlug, applicationId);
+  }
+
   @Post(':applicationId/move')
   @Can.Anyone()
   @HttpCode(200)

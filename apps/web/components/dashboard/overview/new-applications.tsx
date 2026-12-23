@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { candidatesHref } from '@/components/dashboard/candidates/candidates-href';
+import { MarkAllSeenButton } from '@/components/dashboard/overview/mark-all-seen-button';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { LocalDateTime } from '@/components/local-time';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview } from '@/lib/dal';
@@ -33,6 +34,15 @@ export function NewApplications({
           <h2>New applications</h2>
           {total > 0 && <Badge variant="secondary">{total}</Badge>}
         </CardTitle>
+        <CardAction>
+          <AnimatePresence initial={false}>
+            {total > 0 && (
+              <Fade key="mark-all-seen">
+                <MarkAllSeenButton companySlug={companySlug} />
+              </Fade>
+            )}
+          </AnimatePresence>
+        </CardAction>
       </CardHeader>
       <CardContent>
         <ul>
@@ -82,6 +92,9 @@ export function NewApplicationsSkeleton() {
             <Skeleton className="h-6 w-36" />
             <Skeleton className="h-5 w-8 rounded-3xl" />
           </div>
+          <CardAction>
+            <Skeleton className="h-7 w-36 rounded-4xl" />
+          </CardAction>
         </CardHeader>
         <CardContent>
           {Array.from({ length: 5 }, (_, row) => (
