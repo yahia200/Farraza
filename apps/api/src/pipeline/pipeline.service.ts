@@ -324,6 +324,19 @@ export class PipelineService {
     return stage;
   }
 
+  /**
+   * This Member has had the Application on screen, so it is no longer Unseen for them. No policy
+   * call, like `detail`: whoever can open an Application may mark it, every role included.
+   */
+  async markSeen(membership: Membership, jobSlug: string, applicationId: string): Promise<void> {
+    const job = await this.jobs.get(membership, jobSlug);
+    // 404 for another company's Application, or one of another Job than the one addressed.
+    await this.currentStageOf(membership, job, applicationId);
+    const marked = await this.pipeline.markSeen(membership.company.id, membership.userId, applicationId);
+    // The guard found the membership a moment ago; it was removed since.
+    if (!marked) throw new NotFoundException();
+  }
+
   async move(
     user: User,
     membership: Membership,
