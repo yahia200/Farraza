@@ -4,6 +4,10 @@ import { phoneSchema } from './phone.js';
 
 /** Request bodies for applications: the public apply form and the pipeline. */
 
+/** How "Show all" of the New applications can be sorted; without one they are newest first. */
+export const newApplicationsSortSchema = z.enum(['job_asc', 'job_desc']);
+export type NewApplicationsSort = z.output<typeof newApplicationsSortSchema>;
+
 export const submitApplicationSchema = z.strictObject({
   name: z
     .string()

@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NewApplicationsSort } from '@repo/shared';
 import type { MemberRole, Membership } from '../companies/company.js';
 import type { JobStatus, StageKind } from '../jobs/job.js';
 import {
@@ -47,6 +48,17 @@ const newestFirst = (
   b: { id: string; submittedAt: Date },
 ) =>
   b.submittedAt.getTime() - a.submittedAt.getTime() || b.id.localeCompare(a.id);
+
+/** `newestFirst`, after the Job title when sorted by it. */
+const sortedBy =
+  (sort?: NewApplicationsSort) =>
+  (
+    a: Omit<NewApplicationRecord, 'status'>,
+    b: Omit<NewApplicationRecord, 'status'>,
+  ) =>
+    (sort
+      ? a.job.title.localeCompare(b.job.title) * (sort === 'job_asc' ? 1 : -1)
+      : 0) || newestFirst(a, b);
 
 /** Holds only Applications of open Jobs: that filter is the real query's. */
 class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
@@ -226,6 +238,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     query: NewApplicationsQuery,
     limit: number,
     after?: string,
+    sort?: NewApplicationsSort,
   ): Promise<NewApplicationRecord[]> {
     // The cursor row is looked up among all of the company's Applications: it may be seen by now.
     const last =
@@ -236,8 +249,10 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
               companyId === query.companyId && row.id === after,
           )?.row;
     if (after !== undefined && !last) return [];
+    const order = sortedBy(sort);
     return this.unseen(query)
-      .filter((row) => !last || newestFirst(row, last) > 0)
+      .sort(order)
+      .filter((row) => !last || order(row, last) > 0)
       .slice(0, limit);
   }
 
@@ -937,6 +952,60 @@ describe('OverviewService', () => {
 
       expect(ids(second)).toEqual(newestFirst.slice(25));
       expect(second.nextCursor).toBeNull();
+    });
+
+    it('sorts by Job title in either direction, newest first within a Job', async () => {
+      const seed = (job: string, day: number) =>
+        repository.seedApplication(
+          'acme',
+          `${job} ${day}`,
+          `2026-02-0${day}T09:00:00Z`,
+          job,
+        );
+      const designerOld = seed('Designer', 1);
+      const engineer = seed('Engineer', 2);
+      const designerNew = seed('Designer', 3);
+
+      const up = await service.newApplications(
+        member('olivia'),
+        undefined,
+        'job_asc',
+      );
+      const down = await service.newApplications(
+        member('olivia'),
+        undefined,
+        'job_desc',
+      );
+
+      expect(ids(up)).toEqual([designerNew, designerOld, engineer]);
+      expect(ids(down)).toEqual([engineer, designerNew, designerOld]);
+    });
+
+    it('"Load more" carries on in Job order', async () => {
+      const seeded = Array.from({ length: 60 }, (_, index) =>
+        repository.seedApplication(
+          'acme',
+          `Candidate ${index}`,
+          new Date(Date.UTC(2026, 1, 1, 9, index)).toISOString(),
+          ['Designer', 'Engineer', 'Writer'][index % 3],
+        ),
+      );
+
+      const listed: string[] = [];
+      let after: string | undefined;
+      do {
+        const page = await service.newApplications(
+          member('olivia'),
+          after,
+          'job_asc',
+        );
+        listed.push(...ids(page));
+        after = page.nextCursor ?? undefined;
+      } while (after !== undefined);
+
+      const newest = (remainder: number) =>
+        seeded.filter((_, index) => index % 3 === remainder).reverse();
+      expect(listed).toEqual([...newest(0), ...newest(1), ...newest(2)]);
     });
 
     it('offers no next page when there are exactly 25', async () => {

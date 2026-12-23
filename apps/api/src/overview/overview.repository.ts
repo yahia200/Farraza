@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ScreeningFlag } from '@repo/shared';
+import type { NewApplicationsSort, ScreeningFlag } from '@repo/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   NewApplicationRecord,
@@ -79,14 +79,23 @@ export class OverviewRepository {
   }
 
   /**
-   * Up to `limit` of the Unseen Applications, newest first (the id breaks ties). With `after`, only
-   * those listed below that Application, which need not be Unseen any more.
+   * Up to `limit` of the Unseen Applications, newest first (the id breaks ties), or with `sort` by
+   * Job title and newest first within one. With `after`, only those listed below that Application,
+   * which need not be Unseen any more.
    */
   async findNewApplications(
     query: NewApplicationsQuery,
     limit: number,
     after?: string,
+    sort?: NewApplicationsSort,
   ): Promise<NewApplicationRecord[]> {
+    // Sorted by Job, the next page starts from the cursor row's Job title.
+    const lastTitle =
+      sort !== undefined && after !== undefined
+        ? await this.jobTitleOf(query.companyId, after)
+        : undefined;
+    // No such Application: nothing is listed below it.
+    if (lastTitle === null) return [];
     // The database reads the cursor row's `submitted_at` and `id` and compares them itself: the
     // column keeps microseconds and a `Date` only milliseconds, so a time sent back by the caller
     // would skip or repeat rows. It is the table's EXISTS over itself, hence the alias.
@@ -95,8 +104,8 @@ export class OverviewRepository {
       .with(
         (unseen) =>
           after !== undefined &&
-          unseen.where((application, { fns }) =>
-            fns.exists(
+          unseen.where((application, { fns }) => {
+            const older = fns.exists(
               last
                 .select('id')
                 .where((row, f) =>
@@ -112,12 +121,35 @@ export class OverviewRepository {
                     ),
                   ),
                 ),
-            ),
-          ),
+            );
+            if (lastTitle === undefined) return older;
+            return fns.or(
+              application.job.some((job) =>
+                sort === 'job_asc'
+                  ? job.title.gt(lastTitle)
+                  : job.title.lt(lastTitle),
+              ),
+              fns.and(
+                application.job.some((job) => job.title.eq(lastTitle)),
+                older,
+              ),
+            );
+          }),
       )
       .select('id', 'submittedAt', 'status', 'flags')
       .include('candidate')
       .include('job')
+      // The Job order first, as `orderBy` calls add up. `asc()` on a to-one relation's field: the
+      // skill's queries-postgres.md, "Ordering by a relation".
+      .with(
+        (unseen) =>
+          sort !== undefined &&
+          unseen.orderBy((application) =>
+            sort === 'job_asc'
+              ? application.job.title.asc()
+              : application.job.title.desc(),
+          ),
+      )
       .orderBy([
         (application) => application.submittedAt.desc(),
         (application) => application.id.desc(),
@@ -134,6 +166,21 @@ export class OverviewRepository {
         events.filter((event) => event.applicationId === row.id),
       ),
     );
+  }
+
+  /** The title of an Application's Job, null if the company has no such Application. */
+  private async jobTitleOf(
+    companyId: string,
+    applicationId: string,
+  ): Promise<string | null> {
+    const row = await this.prisma.db.orm.public.Application.where({
+      companyId,
+      id: applicationId,
+    })
+      .select('id')
+      .include('job')
+      .first();
+    return row?.job.title ?? null;
   }
 
   /** The events that say which reject rules fired, read once for a whole list of rows. */

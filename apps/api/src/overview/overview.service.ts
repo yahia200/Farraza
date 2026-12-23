@@ -1,5 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { canManageJobs, ruleReasonText, screeningDisplay } from '@repo/shared';
+import {
+  canManageJobs,
+  ruleReasonText,
+  screeningDisplay,
+  type NewApplicationsSort,
+} from '@repo/shared';
 import type { Membership } from '../companies/company.js';
 import {
   NEW_APPLICATIONS_PAGE_SIZE,
@@ -113,17 +118,19 @@ export class OverviewService {
 
   /**
    * All of the Member's New applications, a page at a time, for "Show all". `after` is the id
-   * of the last row already shown.
+   * of the last row already shown. Newest first, or by Job title with `sort`.
    */
   async newApplications(
     membership: Membership,
     after?: string,
+    sort?: NewApplicationsSort,
   ): Promise<NewApplicationsPage> {
     const rows = await this.overview.findNewApplications(
       await this.unseenBy(membership),
       // One more than a page, to know whether another page follows.
       NEW_APPLICATIONS_PAGE_SIZE + 1,
       after,
+      sort,
     );
     const shown = rows.slice(0, NEW_APPLICATIONS_PAGE_SIZE);
     return {

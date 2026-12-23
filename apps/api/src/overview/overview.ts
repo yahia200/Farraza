@@ -70,7 +70,7 @@ export interface NewApplicationRow extends OverviewApplication {
   marker: ApplicationMarker | null;
 }
 
-/** One page of all of a Member's New applications, newest first. */
+/** One page of all of a Member's New applications, newest first unless sorted by Job. */
 export interface NewApplicationsPage {
   /** At most `NEW_APPLICATIONS_PAGE_SIZE`. */
   items: NewApplicationRow[];

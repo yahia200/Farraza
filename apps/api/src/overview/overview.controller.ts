@@ -33,9 +33,9 @@ export class OverviewController {
   newApplications(
     @CurrentMembership() membership: Membership,
     @Query({ schema: newApplicationsQuerySchema })
-    { after }: NewApplicationsQueryDto,
+    { after, sort }: NewApplicationsQueryDto,
   ) {
-    return this.overview.newApplications(membership, after);
+    return this.overview.newApplications(membership, after, sort);
   }
 
   /** "Mark all as seen", for the signed-in Member only. */
