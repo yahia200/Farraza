@@ -7,8 +7,8 @@ import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/bu
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { loadNewApplications, type LoadNewApplicationsResult } from '@/app/actions/overview';
 import { MarkAllSeenButton } from '@/components/dashboard/overview/mark-all-seen-button';
-import { ApplicationRowSkeletons, NewApplicationRow } from '@/components/dashboard/overview/new-applications';
-import { SkeletonGroup } from '@/components/dashboard/skeletons';
+import { NewApplicationRow } from '@/components/dashboard/overview/new-applications';
+import { ApplicationRowSkeletons, SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';

@@ -1,12 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
-import { candidatesHref } from '@/components/dashboard/candidates/candidates-href';
-import { APPLICATION_ROW, LINK, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
-import { SkeletonGroup } from '@/components/dashboard/skeletons';
-import { LocalDateTime } from '@/components/local-time';
+import { ApplicationRow } from '@/components/dashboard/overview/application-row';
+import { ApplicationRowSkeletons, SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -39,25 +36,7 @@ export function WaitingForRating({
               <ul>
                 <AnimatePresence>
                   {items.map((application) => (
-                    <Fade key={application.id} asChild>
-                      <li className={`${APPLICATION_ROW} ${ROW_HOVER}`}>
-                        <div className="min-w-0 wrap-anywhere">
-                          <Link
-                            href={candidatesHref(`/dashboard/${companySlug}/jobs/${application.job.slug}/candidates`, {
-                              view: 'table',
-                              application: application.id,
-                            })}
-                            className={`${LINK} font-medium`}
-                          >
-                            {application.candidate.name}
-                          </Link>
-                          <p className="text-muted-foreground">{application.job.title}</p>
-                        </div>
-                        <span className="shrink-0 text-muted-foreground">
-                          <LocalDateTime iso={application.submittedAt} />
-                        </span>
-                      </li>
-                    </Fade>
+                    <ApplicationRow key={application.id} companySlug={companySlug} application={application} />
                   ))}
                 </AnimatePresence>
               </ul>
@@ -81,21 +60,7 @@ export function WaitingForRatingSkeleton() {
           </div>
         </CardHeader>
         <CardContent>
-          {Array.from({ length: 3 }, (_, row) => (
-            <div key={row} className={APPLICATION_ROW}>
-              <div className="flex flex-col">
-                <div className="flex h-5 items-center">
-                  <Skeleton className="h-4 w-36" />
-                </div>
-                <div className="flex h-5 items-center">
-                  <Skeleton className="h-3.5 w-48" />
-                </div>
-              </div>
-              <div className="flex h-5 items-center">
-                <Skeleton className="h-3.5 w-32" />
-              </div>
-            </div>
-          ))}
+          <ApplicationRowSkeletons rows={3} />
         </CardContent>
       </Card>
     </SkeletonGroup>

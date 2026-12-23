@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { APPLICATION_ROW } from '@/components/dashboard/overview/list-classes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -217,4 +218,23 @@ export function JobSettingsSkeleton() {
       </div>
     </SkeletonGroup>
   );
+}
+
+/** Rows of name, job title and date, as `ApplicationRow` lays them out. */
+export function ApplicationRowSkeletons({ rows }: { rows: number }) {
+  return Array.from({ length: rows }, (_, row) => (
+    <div key={row} className={APPLICATION_ROW}>
+      <div className="flex flex-col">
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-4 w-36" />
+        </div>
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-3.5 w-48" />
+        </div>
+      </div>
+      <div className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-32" />
+      </div>
+    </div>
+  ));
 }
