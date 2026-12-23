@@ -1,0 +1,14 @@
+// The classes the overview's lists share, so their rows and links look and behave alike.
+
+/** A row's box. Each list adds its own layout. */
+export const ROW = '-mx-2 flex rounded-lg px-2 py-2';
+
+/** A row of an Application: stacked on phones, with the date at the end from `sm`. */
+export const APPLICATION_ROW = `${ROW} flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4`;
+
+/** A loaded row's hover; skeleton rows have none. */
+export const ROW_HOVER = 'transition-colors hover:bg-muted/50';
+
+/** A link in a list card: underlined on hover, with the focus ring. */
+export const LINK =
+  'rounded-sm underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50';

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
+import { LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,11 +11,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview } from '@/lib/dal';
 
 const HEADING = 'flex items-center justify-between gap-4';
-
-const ROW = '-mx-2 flex rounded-lg px-2 py-2';
-
-const LINK =
-  'rounded-sm underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 /**
  * The company's draft Jobs on the overview: the newest few and the total, each opening its form
@@ -47,7 +43,7 @@ export function UnfinishedDrafts({
           <AnimatePresence>
             {items.map((job) => (
               <Fade key={job.slug} asChild>
-                <li className={`${ROW} transition-colors hover:bg-muted/50`}>
+                <li className={`${ROW} ${ROW_HOVER}`}>
                   <Link
                     href={`/dashboard/${companySlug}/jobs/${job.slug}/form`}
                     className={`${LINK} min-w-0 font-medium wrap-anywhere`}

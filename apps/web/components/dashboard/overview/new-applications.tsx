@@ -5,6 +5,7 @@ import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { candidatesHref } from '@/components/dashboard/candidates/candidates-href';
 import { FlagMarker } from '@/components/dashboard/candidates/flag-marker';
+import { APPLICATION_ROW, LINK, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
 import { MarkAllSeenButton } from '@/components/dashboard/overview/mark-all-seen-button';
 import { RejectedMarker } from '@/components/dashboard/overview/rejected-marker';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
@@ -14,8 +15,6 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview, NewApplication } from '@/lib/dal';
-
-const ROW = '-mx-2 flex flex-col gap-1 rounded-lg px-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4';
 
 /**
  * The Member's Unseen Applications on the company overview: the newest few and the total. The
@@ -74,7 +73,7 @@ export function NewApplicationRow({ companySlug, application }: { companySlug: s
   const { marker } = application;
   return (
     <Fade asChild>
-      <li className={`${ROW} transition-colors hover:bg-muted/50`}>
+      <li className={`${APPLICATION_ROW} ${ROW_HOVER}`}>
         <div className="min-w-0 wrap-anywhere">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link
@@ -82,7 +81,7 @@ export function NewApplicationRow({ companySlug, application }: { companySlug: s
                 view: 'table',
                 application: application.id,
               })}
-              className="rounded-sm font-medium underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className={`${LINK} font-medium`}
             >
               {application.candidate.name}
             </Link>
@@ -115,7 +114,7 @@ export function NewApplicationsSkeleton() {
         </CardHeader>
         <CardContent>
           {Array.from({ length: 5 }, (_, row) => (
-            <div key={row} className={ROW}>
+            <div key={row} className={APPLICATION_ROW}>
               <div className="flex flex-col">
                 <div className="flex h-5 items-center">
                   <Skeleton className="h-4 w-36" />

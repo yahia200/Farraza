@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { CopyJobLinkButton } from '@/components/dashboard/jobs/copy-job-link-button';
+import { LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { LocalDate } from '@/components/local-time';
 import { Badge } from '@/components/ui/badge';
@@ -13,7 +14,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview } from '@/lib/dal';
 
-const ROW = '-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-2';
+const JOB_ROW = `${ROW} items-center justify-between gap-4`;
 
 /** The open Jobs where something happened last: opened, or applied to. */
 export function RecentJobs({ companySlug, jobs }: { companySlug: string; jobs: CompanyOverview['recentJobs'] }) {
@@ -86,11 +87,11 @@ function JobList<Job extends { title: string; slug: string }>({
           <AnimatePresence>
             {jobs.map((job) => (
               <Fade key={job.slug} asChild>
-                <li className={`${ROW} transition-colors hover:bg-muted/50`}>
+                <li className={`${JOB_ROW} ${ROW_HOVER}`}>
                   <div className="min-w-0 wrap-anywhere">
                     <Link
                       href={`/dashboard/${companySlug}/jobs/${job.slug}/candidates`}
-                      className="rounded-sm font-medium underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      className={`${LINK} font-medium`}
                     >
                       {job.title}
                     </Link>
@@ -142,7 +143,7 @@ function JobListSkeleton({
         </CardHeader>
         <CardContent>
           {Array.from({ length: rows }, (_, row) => (
-            <div key={row} className={ROW}>
+            <div key={row} className={JOB_ROW}>
               <div className="flex flex-col">
                 <div className="flex h-5 items-center">
                   <Skeleton className="h-4 w-40" />
