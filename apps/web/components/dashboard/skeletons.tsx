@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { APPLICATION_ROW } from '@/components/dashboard/overview/list-classes';
+import { APPLICATION_ROW, NARROW_ONLY, WIDE_ONLY } from '@/components/dashboard/overview/list-classes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -52,7 +52,7 @@ const CELL_WIDTHS = ['w-40', 'w-20', 'w-24', 'w-16', 'w-28'];
 /** A data table: header cells, then `rows` rows of cells with varied widths. */
 export function TableSkeleton({ columns = 4, rows = 6 }: { columns?: number; rows?: number }) {
   return (
-    <div className="overflow-hidden rounded-xl border" aria-hidden="true">
+    <div className="overflow-hidden rounded-xl border not-dark:bg-card" aria-hidden="true">
       <Table>
         <TableHeader>
           <TableRow>
@@ -220,7 +220,7 @@ export function JobSettingsSkeleton() {
   );
 }
 
-/** Rows of name, job title and date, as `ApplicationRow` lays them out. */
+/** Rows of name, job title and date, as `ApplicationRow` lays them out (Waiting for your rating). */
 export function ApplicationRowSkeletons({ rows }: { rows: number }) {
   return Array.from({ length: rows }, (_, row) => (
     <div key={row} className={APPLICATION_ROW}>
@@ -237,4 +237,49 @@ export function ApplicationRowSkeletons({ rows }: { rows: number }) {
       </div>
     </div>
   ));
+}
+
+/** The New applications table: three columns, or the name with two lines under it when narrow. */
+export function NewApplicationsTableSkeleton({ rows }: { rows: number }) {
+  const line = (width: string) => (
+    <div className="flex h-5 items-center">
+      <Skeleton className={`h-4 ${width}`} />
+    </div>
+  );
+  return (
+    <div className="@container" aria-hidden="true">
+      <div className="overflow-hidden rounded-2xl border not-dark:bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>
+                <Skeleton className="h-4 w-16" />
+              </TableHead>
+              <TableHead className={WIDE_ONLY}>
+                <Skeleton className="h-4 w-10" />
+              </TableHead>
+              <TableHead className={WIDE_ONLY}>
+                <Skeleton className="h-4 w-14" />
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {Array.from({ length: rows }, (_, row) => (
+              <TableRow key={row}>
+                <TableCell>
+                  {line('w-28')}
+                  <div className={NARROW_ONLY}>
+                    {line('w-40')}
+                    {line('w-32')}
+                  </div>
+                </TableCell>
+                <TableCell className={WIDE_ONLY}>{line('w-32')}</TableCell>
+                <TableCell className={WIDE_ONLY}>{line('w-28')}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
 }

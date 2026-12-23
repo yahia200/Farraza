@@ -2,22 +2,19 @@
 
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
-import { FlagMarker } from '@/components/dashboard/candidates/flag-marker';
-import { ApplicationRow } from '@/components/dashboard/overview/application-row';
 import { MarkAllSeenButton } from '@/components/dashboard/overview/mark-all-seen-button';
-import { RejectedMarker } from '@/components/dashboard/overview/rejected-marker';
+import { NewApplicationsTable } from '@/components/dashboard/overview/new-applications-table';
 import { ShowAllLink } from '@/components/dashboard/overview/show-all-link';
-import { ApplicationRowSkeletons, SkeletonGroup } from '@/components/dashboard/skeletons';
+import { NewApplicationsTableSkeleton, SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { CompanyOverview, NewApplication } from '@/lib/dal';
+import type { CompanyOverview } from '@/lib/dal';
 
 /**
  * The Member's Unseen Applications on the company overview: the newest few and the total, with
- * "Show all" to the page of all of them when there are more. The section stays when there are none. Rows fade in and out with Animate UI's `Fade` (a client
- * component because `AnimatePresence` has to outlive a row that a refresh removes).
+ * "Show all" to the page of all of them when there are more. The section stays when there are none. The
+ * table's rows fade in and out (`DataTable`'s `animateRows`).
  */
 export function NewApplications({
   companySlug,
@@ -50,46 +47,13 @@ export function NewApplications({
         </CardAction>
       </CardHeader>
       <CardContent>
-        <ul>
-          <AnimatePresence>
-            {items.map((application) => (
-              <NewApplicationRow key={application.id} companySlug={companySlug} application={application} />
-            ))}
-          </AnimatePresence>
-        </ul>
-        {items.length === 0 && (
-          <Fade>
-            <Empty className="p-4">
-              <EmptyDescription>No new applications.</EmptyDescription>
-            </Empty>
-          </Fade>
-        )}
+        <NewApplicationsTable companySlug={companySlug} data={items} />
       </CardContent>
     </Card>
   );
 }
 
-/**
- * One row of New applications, for a list inside an `AnimatePresence`. The marker is beside the name
- * link, not inside it, because it is a button with a tooltip.
- */
-export function NewApplicationRow({ companySlug, application }: { companySlug: string; application: NewApplication }) {
-  const { marker } = application;
-  return (
-    <ApplicationRow
-      companySlug={companySlug}
-      application={application}
-      beside={
-        <>
-          {marker?.type === 'flagged' && <FlagMarker flags={marker.flags} />}
-          {marker?.type === 'rejected' && <RejectedMarker reasons={marker.reasons} />}
-        </>
-      }
-    />
-  );
-}
-
-/** The section while it loads: the heading, then five rows of name, job title and date. */
+/** The section while it loads: the heading, then a table of five rows. */
 export function NewApplicationsSkeleton() {
   return (
     <SkeletonGroup label="Loading new applications">
@@ -104,7 +68,7 @@ export function NewApplicationsSkeleton() {
           </CardAction>
         </CardHeader>
         <CardContent>
-          <ApplicationRowSkeletons rows={5} />
+          <NewApplicationsTableSkeleton rows={5} />
         </CardContent>
       </Card>
     </SkeletonGroup>

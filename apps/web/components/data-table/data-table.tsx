@@ -2,7 +2,9 @@
 
 import type { ReactNode } from 'react';
 import type { Column, ReactTable, RowData, TableFeatures } from '@tanstack/react-table';
+import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -42,15 +44,39 @@ type VisibilityTable = { getVisibleLeafColumns?: () => unknown[] };
 export function DataTable<TFeatures extends TableFeatures, TData extends RowData>({
   table,
   emptyMessage = 'No results.',
+  animateRows = false,
 }: {
   table: ReactTable<TFeatures, TData, unknown>;
   emptyMessage?: ReactNode;
+  /** Rows fade in and out as they are added and removed. Needs a stable `getRowId` on the table. */
+  animateRows?: boolean;
 }) {
   const rows = table.getRowModel().rows;
   const columnCount = (table as VisibilityTable).getVisibleLeafColumns?.().length ?? table.getAllLeafColumns().length;
 
+  const bodyRows = rows.map((row) => {
+    const tableRow = (
+      <TableRow key={row.id}>
+        {(
+          (row as VisibilityRow<ReturnType<typeof row.getAllCells>[number]>).getVisibleCells?.() ?? row.getAllCells()
+        ).map((cell) => (
+          <TableCell key={cell.id} className={metaOf(cell.column)?.className}>
+            <table.FlexRender cell={cell} />
+          </TableCell>
+        ))}
+      </TableRow>
+    );
+    return animateRows ? (
+      <Fade key={row.id} asChild>
+        {tableRow}
+      </Fade>
+    ) : (
+      tableRow
+    );
+  });
+
   return (
-    <div className="overflow-hidden rounded-2xl border">
+    <div className="overflow-hidden rounded-2xl border not-dark:bg-card">
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -72,20 +98,8 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
           ))}
         </TableHeader>
         <TableBody>
-          {rows.length ? (
-            rows.map((row) => (
-              <TableRow key={row.id}>
-                {(
-                  (row as VisibilityRow<ReturnType<typeof row.getAllCells>[number]>).getVisibleCells?.() ??
-                  row.getAllCells()
-                ).map((cell) => (
-                  <TableCell key={cell.id} className={metaOf(cell.column)?.className}>
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : (
+          {animateRows ? <AnimatePresence>{bodyRows}</AnimatePresence> : bodyRows}
+          {rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={columnCount} className="h-24 text-center text-muted-foreground">
                 {emptyMessage}

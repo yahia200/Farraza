@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowLeftIcon } from 'lucide-react';
 import { CompanyPage, PageTitle } from '@/components/dashboard/company-page';
 import { AllNewApplications, AllNewApplicationsSkeleton } from '@/components/dashboard/overview/all-new-applications';
 import { RefreshWhenShownAgain } from '@/components/dashboard/overview/refresh-when-shown-again';
@@ -20,7 +22,18 @@ async function Applications({ company }: { company: MyCompany }) {
   return (
     <>
       <AllNewApplications
-        title={<PageTitle title="New applications" />}
+        title={
+          <div className="space-y-1">
+            <Link
+              href={`/dashboard/${company.slug}`}
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeftIcon className="size-3" />
+              Overview
+            </Link>
+            <PageTitle title="New applications" />
+          </div>
+        }
         companySlug={company.slug}
         firstPage={firstPage}
       />

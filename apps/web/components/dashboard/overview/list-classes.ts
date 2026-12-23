@@ -12,3 +12,10 @@ export const ROW_HOVER = 'transition-colors hover:bg-muted/50';
 /** A link in a list card: underlined on hover, with the focus ring. */
 export const LINK =
   'rounded-sm underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50';
+
+/**
+ * The New applications table below 32rem (a container query, `@lg`): only the Candidate column is
+ * left, and the job and date move under the name.
+ */
+export const WIDE_ONLY = '@max-lg:hidden';
+export const NARROW_ONLY = '@lg:hidden';

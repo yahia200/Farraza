@@ -1,23 +1,21 @@
 'use client';
 
 import { unstable_rethrow } from 'next/navigation';
-import { useState, useTransition, type ReactNode } from 'react';
+import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { loadNewApplications, type LoadNewApplicationsResult } from '@/app/actions/overview';
 import { MarkAllSeenButton } from '@/components/dashboard/overview/mark-all-seen-button';
-import { NewApplicationRow } from '@/components/dashboard/overview/new-applications';
-import { ApplicationRowSkeletons, SkeletonGroup } from '@/components/dashboard/skeletons';
+import { NewApplicationsTable } from '@/components/dashboard/overview/new-applications-table';
+import { NewApplicationsTableSkeleton, SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import type { NewApplicationsPage } from '@/lib/dal';
 
-const HEADER = 'flex flex-wrap items-center justify-between gap-4';
+const HEADER = 'flex flex-wrap items-end justify-between gap-4';
 
 /** The rows "Load more" added to one first page. */
 function nothingMore(firstPage: NewApplicationsPage) {
@@ -43,7 +41,8 @@ export function AllNewApplications({
   const [pending, startTransition] = useTransition();
   // Adjusted while rendering: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
   if (more.firstPage !== firstPage) setMore(nothingMore(firstPage));
-  const items = [...firstPage.items, ...more.items];
+  // The same array between renders, as TanStack Table expects.
+  const items = useMemo(() => [...firstPage.items, ...more.items], [firstPage, more]);
   const { nextCursor } = more;
 
   function loadMore(after: string) {
@@ -82,59 +81,41 @@ export function AllNewApplications({
           )}
         </AnimatePresence>
       </div>
-      <Card>
-        <CardContent>
-          <ul>
-            <AnimatePresence>
-              {items.map((application) => (
-                <NewApplicationRow key={application.id} companySlug={companySlug} application={application} />
-              ))}
-            </AnimatePresence>
-          </ul>
-          {items.length === 0 && (
-            <Fade>
-              <Empty className="p-4">
-                <EmptyDescription>No new applications.</EmptyDescription>
-              </Empty>
-            </Fade>
-          )}
-          <AnimatePresence>
-            {nextCursor && (
-              <Fade key="load-more" className="flex justify-center pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => loadMore(nextCursor)}
-                  // As in MarkAllSeenButton: Animate UI's press scale, without `transition-all`.
-                  render={<AnimateButton />}
-                  className="transition-colors"
-                >
-                  {pending && <Spinner data-icon="inline-start" />}
-                  Load more
-                </Button>
-              </Fade>
-            )}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
+      <NewApplicationsTable companySlug={companySlug} data={items} sortable />
+      <AnimatePresence>
+        {nextCursor && (
+          <Fade key="load-more" className="flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => loadMore(nextCursor)}
+              // As in MarkAllSeenButton: Animate UI's press scale, without `transition-all`.
+              render={<AnimateButton />}
+              className="transition-colors"
+            >
+              {pending && <Spinner data-icon="inline-start" />}
+              Load more
+            </Button>
+          </Fade>
+        )}
+      </AnimatePresence>
     </>
   );
 }
 
-/** The page while it loads: the heading and its button, then a card of Application rows. */
+/** The page while it loads: the heading and its button, then the table. */
 export function AllNewApplicationsSkeleton() {
   return (
     <SkeletonGroup label="Loading new applications" className="flex flex-col gap-4">
       <div className={HEADER} aria-hidden="true">
-        <Skeleton className="h-7 w-44" />
+        <div className="space-y-1">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-7 w-44" />
+        </div>
         <Skeleton className="h-7 w-36 rounded-4xl" />
       </div>
-      <Card aria-hidden="true">
-        <CardContent>
-          <ApplicationRowSkeletons rows={8} />
-        </CardContent>
-      </Card>
+      <NewApplicationsTableSkeleton rows={8} />
     </SkeletonGroup>
   );
 }
