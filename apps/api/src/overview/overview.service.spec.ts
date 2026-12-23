@@ -5,6 +5,7 @@ import type { MemberRole, Membership } from '../companies/company.js';
 import type { JobStatus } from '../jobs/job.js';
 import type {
   NewApplicationsQuery,
+  OpenJobActivity,
   OverviewApplication,
   OverviewDraft,
   OverviewViewer,
@@ -28,6 +29,9 @@ interface SeededJob extends OverviewDraft {
   companyId: string;
   status: JobStatus;
   createdAt: Date;
+  /** When it was last opened; null for a draft. */
+  openedAt: Date | null;
+  lastApplicationAt: Date | null;
 }
 
 /** Holds only active Applications of open Jobs: those two filters are the real query's. */
@@ -85,6 +89,26 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       slug: title.toLowerCase().replaceAll(' ', '-'),
       status,
       createdAt: new Date(createdAt),
+      openedAt: status === 'draft' ? null : new Date(createdAt),
+      lastApplicationAt: null,
+    });
+  }
+
+  /** Test setup: an open Job, when it was (re)opened and when its last Application arrived. */
+  seedOpenJob(
+    companyId: string,
+    title: string,
+    openedAt: string,
+    lastApplicationAt: string | null = null,
+  ): void {
+    this.jobs.push({
+      companyId,
+      title,
+      slug: title.toLowerCase().replaceAll(' ', '-'),
+      status: 'open',
+      createdAt: new Date(openedAt),
+      openedAt: new Date(openedAt),
+      lastApplicationAt: lastApplicationAt ? new Date(lastApplicationAt) : null,
     });
   }
 
@@ -180,6 +204,17 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       )
       .filter((row) => !excludedIds.includes(row.id))
       .sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime());
+  }
+
+  async findOpenJobs(companyId: string): Promise<OpenJobActivity[]> {
+    return this.jobs
+      .filter((job) => job.companyId === companyId && job.status === 'open')
+      .map((job) => ({
+        title: job.title,
+        slug: job.slug,
+        openedAt: job.openedAt ?? job.createdAt,
+        lastApplicationAt: job.lastApplicationAt,
+      }));
   }
 
   private unseen({
@@ -623,6 +658,178 @@ describe('OverviewService', () => {
       await expect(service.markAllSeen(member('gone'))).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('Recent jobs', () => {
+    beforeEach(() => {
+      // Nothing below is 14 days old yet, so no Job is quiet.
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-03-10T00:00:00Z'),
+      });
+      repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('lists 3 open Jobs, ordered by the later of the date opened and the last Application', async () => {
+      // Opened long ago, but applied to most recently.
+      repository.seedOpenJob(
+        'acme',
+        'Engineer',
+        '2026-01-05T00:00:00Z',
+        '2026-03-09T00:00:00Z',
+      );
+      // No Applications: the date opened places it.
+      repository.seedOpenJob('acme', 'Designer', '2026-03-08T00:00:00Z');
+      // Reopened after its last Application: the date opened places it.
+      repository.seedOpenJob(
+        'acme',
+        'Writer',
+        '2026-03-07T00:00:00Z',
+        '2026-02-01T00:00:00Z',
+      );
+      repository.seedOpenJob(
+        'acme',
+        'Analyst',
+        '2026-03-01T00:00:00Z',
+        '2026-03-06T00:00:00Z',
+      );
+      repository.seedOpenJob('globex', 'Spy', '2026-03-10T00:00:00Z');
+
+      const { recentJobs } = await service.get(member('olivia'));
+
+      expect(recentJobs).toEqual([
+        {
+          title: 'Engineer',
+          slug: 'engineer',
+          openedAt: new Date('2026-01-05T00:00:00Z'),
+          lastApplicationAt: new Date('2026-03-09T00:00:00Z'),
+        },
+        {
+          title: 'Designer',
+          slug: 'designer',
+          openedAt: new Date('2026-03-08T00:00:00Z'),
+          lastApplicationAt: null,
+        },
+        {
+          title: 'Writer',
+          slug: 'writer',
+          openedAt: new Date('2026-03-07T00:00:00Z'),
+          lastApplicationAt: new Date('2026-02-01T00:00:00Z'),
+        },
+      ]);
+    });
+  });
+
+  describe('Quiet jobs', () => {
+    // 14 days before this is 2026-03-06T12:00:00Z.
+    const now = new Date('2026-03-20T12:00:00Z');
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now });
+      repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const quietTitles = async (role: MemberRole = 'owner') => {
+      const { quietJobs } = await service.get(member('olivia', role));
+      return quietJobs?.items.map((job) => job.title);
+    };
+
+    it('takes an open Job 14 days after it was opened with no Application, and not a moment before', async () => {
+      repository.seedOpenJob('acme', 'Due', '2026-03-06T12:00:00Z');
+      repository.seedOpenJob('acme', 'Too new', '2026-03-06T12:00:01Z');
+
+      await expect(quietTitles()).resolves.toEqual(['Due']);
+    });
+
+    it('takes a Job whose last Application is 14 days old, and not a moment newer', async () => {
+      repository.seedOpenJob(
+        'acme',
+        'Due',
+        '2026-01-01T00:00:00Z',
+        '2026-03-06T12:00:00Z',
+      );
+      repository.seedOpenJob(
+        'acme',
+        'Still moving',
+        '2026-01-01T00:00:00Z',
+        '2026-03-06T12:00:01Z',
+      );
+
+      await expect(quietTitles()).resolves.toEqual(['Due']);
+    });
+
+    it('counts a reopened Job from when it was reopened, not from its earlier Applications', async () => {
+      repository.seedOpenJob(
+        'acme',
+        'Reopened',
+        '2026-03-19T00:00:00Z',
+        '2026-01-15T00:00:00Z',
+      );
+
+      await expect(quietTitles()).resolves.toEqual([]);
+    });
+
+    it('shows the 5 longest quiet first and counts all of them', async () => {
+      for (const day of ['04', '02', '06', '01', '05', '03']) {
+        repository.seedOpenJob(
+          'acme',
+          `Job ${day}`,
+          `2026-02-${day}T00:00:00Z`,
+        );
+      }
+
+      const { quietJobs } = await service.get(member('olivia'));
+
+      expect(quietJobs).toEqual({
+        total: 6,
+        items: ['01', '02', '03', '04', '05'].map((day) => ({
+          title: `Job ${day}`,
+          slug: `job-${day}`,
+        })),
+      });
+    });
+
+    it('leaves a Job showing under Quiet jobs out of Recent jobs, but not one past the first 5', async () => {
+      for (const day of ['01', '02', '03', '04', '05', '06']) {
+        repository.seedOpenJob(
+          'acme',
+          `Quiet ${day}`,
+          `2026-02-${day}T00:00:00Z`,
+        );
+      }
+      repository.seedOpenJob('acme', 'Busy', '2026-03-19T00:00:00Z');
+
+      const { recentJobs } = await service.get(member('olivia'));
+
+      // Quiet 01 to 05 are showing under Quiet jobs; 06 is quiet but not on screen there.
+      expect(recentJobs.map((job) => job.title)).toEqual(['Busy', 'Quiet 06']);
+    });
+
+    it.each(['owner', 'admin', 'recruiter'] as const)(
+      'gives the list to a %s',
+      async (role) => {
+        repository.seedOpenJob('acme', 'Due', '2026-02-01T00:00:00Z');
+
+        await expect(quietTitles(role)).resolves.toEqual(['Due']);
+      },
+    );
+
+    it('gives an interviewer no quiet list, so their recent jobs include quiet ones', async () => {
+      repository.seedOpenJob('acme', 'Due', '2026-02-01T00:00:00Z');
+
+      const overview = await service.get(member('olivia', 'interviewer'));
+
+      expect(overview.quietJobs).toBeUndefined();
+      expect(overview.recentJobs.map((job) => job.title)).toEqual(['Due']);
     });
   });
 });

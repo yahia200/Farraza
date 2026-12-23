@@ -3,12 +3,34 @@ import { canManageJobs } from '@repo/shared';
 import type { Membership } from '../companies/company.js';
 import {
   NEW_APPLICATIONS_SHOWN,
-  type Overview,
-  type OverviewApplication,
+  QUIET_AFTER_DAYS,
+  QUIET_JOBS_SHOWN,
+  RECENT_JOBS_SHOWN,
   UNFINISHED_DRAFTS_SHOWN,
   WAITING_FOR_RATING_SHOWN,
+  type OpenJobActivity,
+  type Overview,
+  type OverviewApplication,
 } from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+/** The later of the date the Job was opened and its last Application. */
+function lastActivityAt(job: OpenJobActivity): number {
+  return Math.max(
+    job.openedAt.getTime(),
+    job.lastApplicationAt?.getTime() ?? 0,
+  );
+}
+
+/** The Quiet jobs: nothing has happened for 14 days, the opening (or reopening) included. */
+function findQuietJobs(openJobs: OpenJobActivity[]) {
+  const quietSince = Date.now() - QUIET_AFTER_DAYS * DAY_IN_MS;
+  return openJobs
+    .filter((job) => lastActivityAt(job) <= quietSince)
+    .sort((a, b) => lastActivityAt(a) - lastActivityAt(b));
+}
 
 /**
  * Decides which sections of the overview a role gets. Reading it has no policy:
@@ -32,15 +54,16 @@ export class OverviewService {
       membershipId: viewer.membershipId,
       submittedAfter: viewer.applicationsSeenBefore,
     };
-    const [items, total, hasJobs, unfinishedDrafts] = await Promise.all([
-      this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
-      this.overview.countNewApplications(query),
-      this.overview.hasJobs(companyId),
-      // Unfinished drafts: only for those who manage Jobs.
-      canManageJobs(membership.role)
-        ? this.unfinishedDrafts(companyId)
-        : undefined,
-    ]);
+    const canManage = canManageJobs(membership.role);
+    const [items, total, hasJobs, openJobs, unfinishedDrafts] =
+      await Promise.all([
+        this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
+        this.overview.countNewApplications(query),
+        this.overview.hasJobs(companyId),
+        this.overview.findOpenJobs(companyId),
+        // Unfinished drafts: only for those who manage Jobs.
+        canManage ? this.unfinishedDrafts(companyId) : undefined,
+      ]);
 
     // Waiting for your rating: only for interviewers, without what New applications shows.
     const waitingForRating =
@@ -48,10 +71,27 @@ export class OverviewService {
         ? await this.waitingForRating(companyId, membership.userId, items)
         : undefined;
 
+    // Quiet jobs: for Members who manage Jobs.
+    const quiet = canManage ? findQuietJobs(openJobs) : undefined;
+    const shownQuiet = quiet?.slice(0, QUIET_JOBS_SHOWN) ?? [];
+    const quietJobs = quiet && {
+      items: shownQuiet.map(({ title, slug }) => ({ title, slug })),
+      total: quiet.length,
+    };
+
+    // Recent jobs: every role gets it, without the Jobs already showing under Quiet jobs.
+    const shownAsQuiet = new Set(shownQuiet.map((job) => job.slug));
+    const recentJobs = openJobs
+      .filter((job) => !shownAsQuiet.has(job.slug))
+      .sort((a, b) => lastActivityAt(b) - lastActivityAt(a))
+      .slice(0, RECENT_JOBS_SHOWN);
+
     return {
       hasJobs,
       newApplications: { items, total },
       ...(waitingForRating && { waitingForRating }),
+      recentJobs,
+      ...(quietJobs && { quietJobs }),
       ...(unfinishedDrafts && { unfinishedDrafts }),
     };
   }

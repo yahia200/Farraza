@@ -4,6 +4,7 @@ import { canManageJobs } from '@repo/shared';
 import { BrandingCard } from '@/components/dashboard/branding-card';
 import { CompanyPage, PageTitle } from '@/components/dashboard/company-page';
 import { NewJobDialog } from '@/components/dashboard/jobs/new-job-dialog';
+import { QuietJobs, QuietJobsSkeleton, RecentJobs, RecentJobsSkeleton } from '@/components/dashboard/overview/job-lists';
 import { NewApplications, NewApplicationsSkeleton } from '@/components/dashboard/overview/new-applications';
 import { NoJobs } from '@/components/dashboard/overview/no-jobs';
 import { RefreshWhenShownAgain } from '@/components/dashboard/overview/refresh-when-shown-again';
@@ -21,12 +22,14 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
       params={params}
       fallback={
         <div className="flex flex-col gap-4">
-          {/* The company name and the New job button. The role isn't known yet. */}
+          {/* The role isn't known yet, so this is what a Member who manages Jobs gets. */}
           <SkeletonGroup label="Loading overview" className="flex flex-wrap items-center justify-between gap-4">
             <Skeleton className="h-7 w-40" />
             <Skeleton className="h-8 w-28" />
           </SkeletonGroup>
           <NewApplicationsSkeleton />
+          <RecentJobsSkeleton />
+          <QuietJobsSkeleton />
           <UnfinishedDraftsSkeleton />
         </div>
       }
@@ -43,6 +46,8 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
               <>
                 <NewApplicationsSkeleton />
                 {company.role === 'interviewer' && <WaitingForRatingSkeleton />}
+                <RecentJobsSkeleton />
+                {canManageJobs(company.role) && <QuietJobsSkeleton />}
                 {canManageJobs(company.role) && <UnfinishedDraftsSkeleton />}
               </>
             }
@@ -68,6 +73,8 @@ async function OverviewSections({ companySlug, canManage }: { companySlug: strin
       {overview.waitingForRating && (
         <WaitingForRating companySlug={companySlug} waitingForRating={overview.waitingForRating} />
       )}
+      <RecentJobs companySlug={companySlug} jobs={overview.recentJobs} />
+      {overview.quietJobs && <QuietJobs companySlug={companySlug} quietJobs={overview.quietJobs} />}
       {overview.unfinishedDrafts && (
         <UnfinishedDrafts companySlug={companySlug} drafts={overview.unfinishedDrafts} />
       )}

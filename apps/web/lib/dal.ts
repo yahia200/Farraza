@@ -688,10 +688,15 @@ export interface OverviewApplication {
   job: { title: string; slug: string };
 }
 
-/** One row of Unfinished drafts on the company overview. */
-export interface OverviewDraft {
+/** A Job as the company overview lists it. */
+export interface OverviewJob {
   title: string;
   slug: string;
+}
+
+export interface OverviewRecentJob extends OverviewJob {
+  openedAt: string;
+  lastApplicationAt: string | null;
 }
 
 /** What the API gives this Member on the company overview. */
@@ -699,11 +704,15 @@ export interface CompanyOverview {
   /** False for a company with no Job of any status. */
   hasJobs: boolean;
   /** Draft Jobs: the newest few, and how many there are. Only for those who manage Jobs. */
-  unfinishedDrafts?: { items: OverviewDraft[]; total: number };
+  unfinishedDrafts?: { items: OverviewJob[]; total: number };
   /** The Member's Unseen Applications: the newest few, and how many there are. */
   newApplications: { items: OverviewApplication[]; total: number };
   /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
   waitingForRating?: { items: OverviewApplication[]; total: number };
+  /** Up to three open Jobs, the latest activity first. */
+  recentJobs: OverviewRecentJob[];
+  /** Open Jobs with no Application for 14 days; only for Members who manage Jobs. */
+  quietJobs?: { items: OverviewJob[]; total: number };
 }
 
 /**
@@ -723,7 +732,7 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
   if (!response.ok) {
     throw new Error(`Could not load the overview (HTTP ${response.status}).`);
   }
-  const { hasJobs, newApplications, waitingForRating, unfinishedDrafts } =
+  const { hasJobs, newApplications, waitingForRating, recentJobs, quietJobs, unfinishedDrafts } =
     (await response.json()) as CompanyOverview;
   // Expose only what the UI needs.
   return {
@@ -749,6 +758,16 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
         candidate: { name: candidate.name },
         job: { title: job.title, slug: job.slug },
       })),
+    },
+    recentJobs: recentJobs.map(({ title, slug, openedAt, lastApplicationAt }) => ({
+      title,
+      slug,
+      openedAt,
+      lastApplicationAt,
+    })),
+    quietJobs: quietJobs && {
+      total: quietJobs.total,
+      items: quietJobs.items.map(({ title, slug }) => ({ title, slug })),
     },
   };
 }
