@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
+import { CloseJobButton } from '@/components/dashboard/jobs/close-job-button';
 import { CopyJobLinkButton } from '@/components/dashboard/jobs/copy-job-link-button';
 import { LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
 import { ShowAllLink, ShowAllSkeleton } from '@/components/dashboard/overview/show-all-link';
@@ -53,18 +54,22 @@ export function QuietJobs({
       title="Quiet jobs"
       info={
         <InfoTooltip label="About quiet jobs">
-          Jobs that have been open for at least 14 days and had no application in the last 14 days.
+          Jobs that had no application in the last 14 days.
         </InfoTooltip>
       }
       jobs={items}
       total={total}
+      action={(job) => (
+        <CloseJobButton companySlug={companySlug} jobSlug={job.slug} jobTitle={job.title} size="sm" />
+      )}
     />
   );
 }
 
 /**
  * A card of Job shortcuts: the title opens the Job's candidates, the button copies its apply link,
- * and "Show all" opens the Jobs page. Nothing at all when there are no Jobs to show.
+ * and "Show all" opens the Jobs page. Nothing at all when there are no Jobs to show; the card fades
+ * out when the last one leaves.
  */
 function JobList<Job extends { title: string; slug: string }>({
   companySlug,
@@ -73,6 +78,7 @@ function JobList<Job extends { title: string; slug: string }>({
   jobs,
   total,
   detail,
+  action,
 }: {
   companySlug: string;
   title: string;
@@ -82,44 +88,53 @@ function JobList<Job extends { title: string; slug: string }>({
   total?: number;
   /** The muted line under a Job's title, for the lists that have one. */
   detail?: (job: Job) => ReactNode;
+  /** A button before "Copy job link", for the list that has one. */
+  action?: (job: Job) => ReactNode;
 }) {
-  if (jobs.length === 0) return null;
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <h2>{title}</h2>
-          {total !== undefined && <Badge variant="secondary">{total}</Badge>}
-          {info}
-        </CardTitle>
-        <CardAction>
-          <ShowAllLink href={`/dashboard/${companySlug}/jobs`} subject="jobs" />
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <ul>
-          <AnimatePresence>
-            {jobs.map((job) => (
-              <Fade key={job.slug} asChild>
-                <li className={`${JOB_ROW} ${ROW_HOVER}`}>
-                  <div className="min-w-0 wrap-anywhere">
-                    <Link
-                      href={`/dashboard/${companySlug}/jobs/${job.slug}/candidates`}
-                      className={`${LINK} font-medium`}
-                    >
-                      {job.title}
-                    </Link>
-                    {detail && <p className="text-muted-foreground">{detail(job)}</p>}
-                  </div>
-                  <CopyJobLinkButton companySlug={companySlug} jobSlug={job.slug} status="open" variant="icon" />
-                </li>
-              </Fade>
-            ))}
-          </AnimatePresence>
-        </ul>
-      </CardContent>
-    </Card>
+    <AnimatePresence>
+      {jobs.length > 0 && (
+        <Fade key="job-list">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <h2>{title}</h2>
+                {info}
+                {total !== undefined && <Badge variant="secondary">{total}</Badge>}
+              </CardTitle>
+              <CardAction>
+                <ShowAllLink href={`/dashboard/${companySlug}/jobs`} subject="jobs" />
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <ul>
+                <AnimatePresence>
+                  {jobs.map((job) => (
+                    <Fade key={job.slug} asChild>
+                      <li className={`${JOB_ROW} ${ROW_HOVER}`}>
+                        <div className="min-w-0 wrap-anywhere">
+                          <Link
+                            href={`/dashboard/${companySlug}/jobs/${job.slug}/candidates`}
+                            className={`${LINK} font-medium`}
+                          >
+                            {job.title}
+                          </Link>
+                          {detail && <p className="text-muted-foreground">{detail(job)}</p>}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {action?.(job)}
+                          <CopyJobLinkButton companySlug={companySlug} jobSlug={job.slug} status="open" variant="icon" />
+                        </div>
+                      </li>
+                    </Fade>
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </CardContent>
+          </Card>
+        </Fade>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -130,7 +145,7 @@ export function RecentJobsSkeleton() {
 
 /** Quiet jobs while it loads: the heading with its count, then rows of title and copy button. */
 export function QuietJobsSkeleton() {
-  return <JobListSkeleton label="Loading quiet jobs" rows={3} count info />;
+  return <JobListSkeleton label="Loading quiet jobs" rows={3} count info close />;
 }
 
 function JobListSkeleton({
@@ -139,12 +154,14 @@ function JobListSkeleton({
   count,
   info,
   detail,
+  close,
 }: {
   label: string;
   rows: number;
   count?: boolean;
   info?: boolean;
   detail?: boolean;
+  close?: boolean;
 }) {
   return (
     <SkeletonGroup label={label}>
@@ -152,8 +169,8 @@ function JobListSkeleton({
         <CardHeader>
           <div className="flex items-center gap-2">
             <Skeleton className="h-6 w-28" />
-            {count && <Skeleton className="h-5 w-8 rounded-3xl" />}
             {info && <Skeleton className="size-6 rounded-full" />}
+            {count && <Skeleton className="h-5 w-8 rounded-3xl" />}
           </div>
           <ShowAllSkeleton />
         </CardHeader>
@@ -170,7 +187,10 @@ function JobListSkeleton({
                   </div>
                 )}
               </div>
-              <Skeleton className="size-7" />
+              <div className="flex items-center gap-1">
+                {close && <Skeleton className="h-7 w-20 rounded-4xl" />}
+                <Skeleton className="size-7" />
+              </div>
             </div>
           ))}
         </CardContent>

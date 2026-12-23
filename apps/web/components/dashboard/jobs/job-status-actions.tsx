@@ -1,17 +1,9 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { closeJob, openJob } from '@/app/actions/jobs';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { unstable_rethrow } from 'next/navigation';
+import { useTransition } from 'react';
+import { openJob, type JobStatusResult } from '@/app/actions/jobs';
+import { CloseJobButton } from '@/components/dashboard/jobs/close-job-button';
 import { DisabledReason } from '@/components/disabled-reason';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -35,12 +27,17 @@ export function JobStatusActions({
   hasPublishedForm: boolean;
 }) {
   const [pending, startTransition] = useTransition();
-  const [confirmClose, setConfirmClose] = useState(false);
 
-  function run(action: typeof openJob, success: string) {
+  function open(success: string) {
     startTransition(async () => {
-      const result = await action(companySlug, jobSlug);
-      setConfirmClose(false);
+      let result: JobStatusResult;
+      try {
+        result = await openJob(companySlug, jobSlug);
+      } catch (error) {
+        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
+        // The action returns API failures, but a dropped connection or a server error still throws.
+        result = { formError: 'Check your connection and try again.' };
+      }
       if (result.ok) {
         toast.add({ type: 'success', title: success });
       } else {
@@ -50,39 +47,14 @@ export function JobStatusActions({
   }
 
   if (status === 'open') {
-    return (
-      <>
-        <Button variant="destructive" onClick={() => setConfirmClose(true)}>
-          Close job
-        </Button>
-        <AlertDialog open={confirmClose} onOpenChange={(open) => !pending && setConfirmClose(open)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Close this job?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Its public page stops taking applications. Candidates you already have stay in the pipeline, and you
-                can reopen it later.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-              {/* AlertDialogAction is a plain Button: the dialog stays open while closing. */}
-              <AlertDialogAction onClick={() => run(closeJob, 'Job closed')} disabled={pending} variant="destructive">
-                {pending && <Spinner data-icon="inline-start" />}
-                Close job
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </>
-    );
+    return <CloseJobButton companySlug={companySlug} jobSlug={jobSlug} />;
   }
 
   return (
     <DisabledReason reason={hasPublishedForm ? undefined : 'Publish the application form first.'}>
       {(describedBy) => (
         <Button
-          onClick={() => run(openJob, status === 'closed' ? 'Job reopened' : 'Job opened')}
+          onClick={() => open(status === 'closed' ? 'Job reopened' : 'Job opened')}
           disabled={pending || !hasPublishedForm}
           aria-describedby={describedBy}
         >
