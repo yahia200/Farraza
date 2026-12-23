@@ -1,25 +1,33 @@
 'use client';
 
 import { RATING_CRITERIA, RATING_CRITERIA_LIMIT } from '@repo/shared';
-import { startTransition, useId, useOptimistic, useState } from 'react';
+import { useId, useState } from 'react';
 import { saveRatingCriteria, type SaveRatingCriteriaResult } from '@/app/actions/jobs';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { toast } from '@/components/ui/toast';
+import { InfoTooltip } from '@/components/info-tooltip';
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
+} from '@/components/ui/combobox';
+import { useSettingsSection } from './settings-save';
+
+type Criterion = (typeof RATING_CRITERIA)[number];
 
 /**
- * The Job's rating Criteria, chosen on the Settings tab: one checkbox per catalog Criterion
- * (`RATING_CRITERIA` from `@repo/shared`, in catalog order), up to `RATING_CRITERIA_LIMIT`. It was a
- * popover on the candidates page (`RatingCriteriaPicker`); the behaviour is the same, only the
- * container changed: the list is always visible instead of opening from an icon button.
+ * The Job's rating Criteria, chosen on the Settings tab: a multi-select combobox, without typing, over the catalog
+ * (`RATING_CRITERIA` from `@repo/shared`, in catalog order), up to `RATING_CRITERIA_LIMIT`. The
+ * chosen Criteria show as removable chips; at the limit the other options are disabled.
  *
- * Every tick sends the whole new list to the `saveRatingCriteria` action; `useOptimistic` shows the
- * tick while the action runs, and when the transition ends the boxes show `savedKeys` again
- * (refreshed by the action's revalidation after a success, unchanged after a failure, so a failed
- * save unticks itself and a toast says why). Next.js sends Server Actions one at a time per client,
- * so quick ticks reach the API in order.
+ * Picks are a draft (`keys`) until the tab's one Save button sends the whole list through
+ * `saveRatingCriteria`; `saved` is what the API last confirmed.
  *
- * `savedKeys` is shown as stored; a key outside the catalog is not ticked, doesn't count and is left
+ * `savedKeys` is shown as stored; a key outside the catalog gets no chip, doesn't count and is left
  * out by the next save. Only people who can manage jobs are given this section (the page decides).
  */
 export function RatingCriteriaSection({
@@ -31,91 +39,111 @@ export function RatingCriteriaSection({
   jobSlug: string;
   savedKeys: string[];
 }) {
-  const saved = RATING_CRITERIA.filter((criterion) => savedKeys.includes(criterion.key)).map(
-    (criterion) => criterion.key as string,
+  const [saved, setSaved] = useState(() =>
+    RATING_CRITERIA.filter((criterion) => savedKeys.includes(criterion.key)).map((criterion) => criterion.key as string),
   );
-  const [keys, setKeys] = useOptimistic(saved);
-  const [announcement, setAnnouncement] = useState('');
+  const [keys, setKeys] = useState(saved);
   const headingId = useId();
   const limitId = useId();
+  const anchor = useComboboxAnchor();
   const atLimit = keys.length >= RATING_CRITERIA_LIMIT;
+  const selected = RATING_CRITERIA.filter((criterion) => keys.includes(criterion.key));
 
-  function toggle(key: string, checked: boolean) {
-    const chosen = new Set(keys);
-    if (checked) {
-      if (atLimit) return;
-      chosen.add(key);
-    } else {
-      chosen.delete(key);
-    }
-    // Catalog order, so the stored list doesn't depend on the order of the ticks.
-    const next = RATING_CRITERIA.filter((criterion) => chosen.has(criterion.key)).map((criterion) => criterion.key);
-    const label = RATING_CRITERIA.find((criterion) => criterion.key === key)?.label ?? 'the criterion';
-
-    startTransition(async () => {
-      setKeys(next);
-      let result: SaveRatingCriteriaResult;
-      try {
-        result = await saveRatingCriteria(companySlug, jobSlug, next);
-      } catch {
-        // The request itself failed (offline, server down). The box goes back when the transition ends.
-        result = { formError: 'Check your connection and try again.' };
-      }
-      if (result.keys) {
-        setAnnouncement(checked ? `Rating on “${label}”.` : `Stopped rating on “${label}”.`);
-      } else {
-        setAnnouncement('');
-        toast.add({
-          type: 'error',
-          title: "Couldn't change the rating criteria",
-          description: result.formError,
-        });
-      }
-    });
+  function change(chosen: Criterion[]) {
+    if (chosen.length > RATING_CRITERIA_LIMIT) return;
+    // Catalog order, so the stored list doesn't depend on the order of the picks.
+    setKeys(RATING_CRITERIA.filter((criterion) => chosen.includes(criterion)).map((criterion) => criterion.key));
   }
+
+  async function save() {
+    let result: SaveRatingCriteriaResult;
+    try {
+      result = await saveRatingCriteria(companySlug, jobSlug, keys);
+    } catch {
+      result = { formError: 'Check your connection and try again.' };
+    }
+    if (result.keys) {
+      setSaved(result.keys);
+      setKeys(result.keys);
+      return undefined;
+    }
+    return result.formError ?? 'Check the criteria and try again.';
+  }
+
+  // Both lists are in catalog order, so equal picks give equal text.
+  const dirty = keys.join() !== saved.join();
+  const { saving } = useSettingsSection('rating criteria', { dirty, save, discard: () => setKeys(saved) });
 
   return (
     <section aria-labelledby={headingId} className="flex max-w-3xl flex-col gap-3">
       <div className="space-y-1">
-        <h2 id={headingId} className="font-heading text-base font-semibold">
-          Rating criteria
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Members can score each criterion you choose from 1 to 5, as well as giving an overall rating. Everyone
-          rating this job sees the same criteria.
+        <div className="flex items-center gap-1">
+          <h2 id={headingId} className="font-heading text-base font-semibold">
+            Rating criteria
+          </h2>
+          <InfoTooltip label="About rating criteria">
+            Members can score each criterion you choose from 1 to 5, as well as giving an overall rating. Everyone rating this job sees the same criteria.
+          </InfoTooltip>
+        </div>
+        <p id={limitId} className="text-sm text-muted-foreground">
+          {atLimit
+            ? `You can choose up to ${RATING_CRITERIA_LIMIT} criteria. Remove one to choose another.`
+            : `Choose up to ${RATING_CRITERIA_LIMIT}.`}
         </p>
       </div>
-      <fieldset
-        aria-describedby={limitId}
-        className="grid min-w-0 gap-x-6 gap-y-1 rounded-2xl border bg-card p-3 sm:grid-cols-2"
+      <Combobox
+        multiple
+        disabled={saving}
+        // Nothing to search in a short catalog: the text stays empty, so the list is never filtered.
+        inputValue=""
+        items={RATING_CRITERIA}
+        value={selected}
+        onValueChange={(chosen, details) => {
+          // Escape on a closed multi-select would clear every pick.
+          if (details.reason === 'escape-key') return;
+          change(chosen);
+        }}
+        onOpenChange={(open, details) => {
+          // Stay open so several criteria can be picked in one go (Base UI docs, "Keeping the filter
+          // after selection").
+          if (!open && details.reason === 'item-press') details.cancel();
+        }}
       >
-        <legend className="sr-only">Criteria</legend>
-        {RATING_CRITERIA.map((criterion) => {
-          const checked = keys.includes(criterion.key);
-          return (
-            // The Checkbox is a span, so the Label's `peer-disabled` never matches; dim the row from its data-disabled.
-            <Label
-              key={criterion.key}
-              className="min-h-11 shrink-0 py-1 leading-snug font-normal has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50 sm:min-h-8"
-            >
-              <Checkbox
-                checked={checked}
-                disabled={!checked && atLimit}
-                onCheckedChange={(next) => toggle(criterion.key, next)}
-              />
-              <span className="min-w-0 wrap-break-words">{criterion.label}</span>
-            </Label>
-          );
-        })}
-      </fieldset>
-      <p id={limitId} className="text-sm text-muted-foreground">
-        {atLimit
-          ? `You can choose up to ${RATING_CRITERIA_LIMIT} criteria. Untick one to choose another.`
-          : `Choose up to ${RATING_CRITERIA_LIMIT}.`}
-      </p>
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
+        <ComboboxChips ref={anchor} className="min-h-11 sm:min-h-9">
+          <ComboboxValue>
+            {(chosen: Criterion[]) => (
+              <>
+                {chosen.map((criterion) => (
+                  <ComboboxChip
+                    key={criterion.key}
+                    aria-description="Press Backspace or Delete to remove"
+                    removeLabel={`Remove ${criterion.label}`}
+                  >
+                    {criterion.label}
+                  </ComboboxChip>
+                ))}
+                <ComboboxChipsInput
+                  // No on-screen keyboard on touch, and no text cursor: it only opens the list.
+                  inputMode="none"
+                  className="cursor-pointer caret-transparent"
+                  aria-labelledby={headingId}
+                  aria-describedby={limitId}
+                  placeholder={chosen.length === 0 ? 'Choose criteria' : ''}
+                />
+              </>
+            )}
+          </ComboboxValue>
+        </ComboboxChips>
+        <ComboboxContent anchor={anchor}>
+          <ComboboxList>
+            {(criterion: Criterion) => (
+              <ComboboxItem key={criterion.key} value={criterion} disabled={atLimit && !keys.includes(criterion.key)}>
+                {criterion.label}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
     </section>
   );
 }

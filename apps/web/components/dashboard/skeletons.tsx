@@ -150,20 +150,12 @@ export function JobOverviewSkeleton() {
   return (
     <SkeletonGroup label="Loading job" className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
       <FormSkeleton fields={2} textareaRows={10} className="max-w-2xl" />
-      <div className="space-y-6" aria-hidden="true">
+      <div aria-hidden="true">
         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
           <Skeleton className="h-4 w-14" />
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-4 w-14" />
           <Skeleton className="h-4 w-24" />
-        </div>
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-28" />
-          <div className="flex flex-wrap gap-1.5">
-            {['w-16', 'w-20', 'w-24', 'w-14', 'w-16'].map((width, i) => (
-              <Skeleton key={i} className={`h-5 rounded-full ${width}`} />
-            ))}
-          </div>
         </div>
       </div>
     </SkeletonGroup>
@@ -213,36 +205,36 @@ export function CandidatesSkeleton() {
 /** Job Settings: the Screening rules heading, one rule card and its buttons, then the rating Criteria. */
 export function JobSettingsSkeleton() {
   return (
-    <SkeletonGroup label="Loading settings" className="flex max-w-3xl flex-col gap-10">
-      <div className="flex flex-col gap-3" aria-hidden="true">
-        <div className="space-y-2">
-          <Skeleton className="h-5 w-36" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-2/3" />
-        </div>
-        <div className="flex flex-col gap-3 rounded-2xl border p-4">
-          <Skeleton className="h-4 w-14" />
-          <Skeleton className="h-8 w-full sm:max-w-md" />
-          <div className="flex flex-wrap gap-2">
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="h-8 w-48" />
+    <SkeletonGroup label="Loading settings" className="flex max-w-3xl flex-col gap-10 xl:max-w-7xl">
+      <div className="grid gap-16 xl:grid-cols-2 xl:items-start">
+        <div className="flex flex-col gap-3" aria-hidden="true">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-4 w-72 max-w-full" />
           </div>
+          <div className="flex flex-col gap-3 rounded-2xl border p-4">
+            <Skeleton className="h-4 w-14" />
+            <Skeleton className="h-8 w-full sm:max-w-md" />
+            <div className="flex flex-wrap gap-2">
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-8 w-48" />
+            </div>
+          </div>
+          <Skeleton className="h-8 w-28" />
         </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-8 w-28" />
-          <Skeleton className="h-8 w-28" />
+        <div className="flex flex-col gap-3" aria-hidden="true">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <Skeleton className="-mt-1 size-8" />
+          </div>
+          <Skeleton className="h-11 w-full rounded-3xl sm:h-9" />
         </div>
       </div>
-      <div className="flex flex-col gap-3" aria-hidden="true">
-        <div className="space-y-2">
-          <Skeleton className="h-5 w-32" />
-          <Skeleton className="h-4 w-full" />
-        </div>
-        <div className="grid gap-2 rounded-2xl border p-3 sm:grid-cols-2">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-8 w-48 max-w-full" />
-          ))}
-        </div>
+      <div className="border-t py-3" aria-hidden="true">
+        <Skeleton className="h-8 w-36" />
       </div>
     </SkeletonGroup>
   );

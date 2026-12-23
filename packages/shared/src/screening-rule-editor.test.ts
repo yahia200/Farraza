@@ -120,31 +120,31 @@ describe('retargetRule', () => {
 describe('conditionOps', () => {
   it('words each operator by when the rule fires, not by the acceptable answer', () => {
     expect(conditionOps('single_select')).toEqual([
-      { op: 'in', label: 'unless the answer is one of' },
-      { op: 'not_in', label: 'if the answer is one of' },
+      { op: 'in', label: 'be one of' },
+      { op: 'not_in', label: 'not be one of' },
     ]);
     expect(conditionOps('multi_select')).toEqual([
-      { op: 'any_of', label: 'unless at least one of' },
-      { op: 'all_of', label: 'unless all of' },
-      { op: 'none_of', label: 'if any of' },
+      { op: 'any_of', label: 'include at least one of' },
+      { op: 'all_of', label: 'include all of' },
+      { op: 'none_of', label: 'not include any of' },
     ]);
     expect(conditionOps('yes_no')).toEqual([]);
   });
 
   it('words number, date and text operators the same way', () => {
     expect(conditionOps('number')).toEqual([
-      { op: 'min', label: 'unless it is at least' },
-      { op: 'max', label: 'unless it is at most' },
-      { op: 'range', label: 'unless it is between' },
+      { op: 'min', label: 'be at least' },
+      { op: 'max', label: 'be at most' },
+      { op: 'range', label: 'be between' },
     ]);
     expect(conditionOps('date')).toEqual([
-      { op: 'before', label: 'unless the date is before' },
-      { op: 'after', label: 'unless the date is after' },
+      { op: 'before', label: 'be before' },
+      { op: 'after', label: 'be after' },
     ]);
     const text = [
-      { op: 'any_of', label: 'unless it contains at least one of' },
-      { op: 'all_of', label: 'unless it contains all of' },
-      { op: 'none_of', label: 'if it contains any of' },
+      { op: 'any_of', label: 'mention at least one of' },
+      { op: 'all_of', label: 'mention all of' },
+      { op: 'none_of', label: 'not mention any of' },
     ];
     expect(conditionOps('short_text')).toEqual(text);
     expect(conditionOps('long_text')).toEqual(text);

@@ -8,7 +8,8 @@ import type { ScreeningCondition, ScreeningRule } from './screening-rules.js';
  * the question types are all covered (ticket 07 added number, date and text).
  *
  * A condition describes the ACCEPTABLE answer and the rule fires when the answer falls outside it
- * (screening-rules.ts), so every label says when the rule fires, not what is accepted.
+ * (screening-rules.ts), so every label completes "The answer must …"; the editor then asks what happens
+ * otherwise.
  */
 
 type ChoiceField = Extract<FormField, { type: 'single_select' | 'multi_select' }>;
@@ -70,37 +71,37 @@ export function retargetRule(rule: ScreeningRule, field: FormField): ScreeningRu
   return next;
 }
 
-/** The operators offered for a type, worded by when the rule fires. Empty: the type has no operator. */
+/** The operators offered for a type, worded to finish "The answer …". Empty: the type has no operator. */
 export function conditionOps(type: ScreeningCondition['type']): { op: string; label: string }[] {
   switch (type) {
     case 'single_select':
       return [
-        { op: 'in', label: 'unless the answer is one of' },
-        { op: 'not_in', label: 'if the answer is one of' },
+        { op: 'in', label: 'be one of' },
+        { op: 'not_in', label: 'not be one of' },
       ];
     case 'multi_select':
       return [
-        { op: 'any_of', label: 'unless at least one of' },
-        { op: 'all_of', label: 'unless all of' },
-        { op: 'none_of', label: 'if any of' },
+        { op: 'any_of', label: 'include at least one of' },
+        { op: 'all_of', label: 'include all of' },
+        { op: 'none_of', label: 'not include any of' },
       ];
     case 'number':
       return [
-        { op: 'min', label: 'unless it is at least' },
-        { op: 'max', label: 'unless it is at most' },
-        { op: 'range', label: 'unless it is between' },
+        { op: 'min', label: 'be at least' },
+        { op: 'max', label: 'be at most' },
+        { op: 'range', label: 'be between' },
       ];
     case 'date':
       return [
-        { op: 'before', label: 'unless the date is before' },
-        { op: 'after', label: 'unless the date is after' },
+        { op: 'before', label: 'be before' },
+        { op: 'after', label: 'be after' },
       ];
     case 'short_text':
     case 'long_text':
       return [
-        { op: 'any_of', label: 'unless it contains at least one of' },
-        { op: 'all_of', label: 'unless it contains all of' },
-        { op: 'none_of', label: 'if it contains any of' },
+        { op: 'any_of', label: 'mention at least one of' },
+        { op: 'all_of', label: 'mention all of' },
+        { op: 'none_of', label: 'not mention any of' },
       ];
     default:
       return [];

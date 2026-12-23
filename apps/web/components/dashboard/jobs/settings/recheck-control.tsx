@@ -3,13 +3,14 @@
 import { nextPoll, recheckButton, type RecheckPoll, type RecheckStatus } from '@repo/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { RefreshCwIcon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { getRecheckCount, getRecheckStatus, refreshCandidates, startRecheck } from '@/app/actions/jobs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 /** How long to wait after a status answer before asking again. Requests never overlap (see `tick`). */
 const POLL_INTERVAL_MS = 1500;
@@ -17,10 +18,12 @@ const IDLE: RecheckStatus = { state: 'idle', lastRun: null };
 const CONNECTION_MESSAGE = 'Check your connection and try again.';
 
 /**
- * The Re-check control beside the Requirements' Save row (spec: .scratch/keyword-match/spec.md, "Web";
- * ticket 08). Idle it reads "Re-check N" (N from the count route; disabled at 0). While a run is active it
- * reads "Re-checking… processed / total", is disabled and shows a progress bar, polled from the status
- * route through Server Actions (the browser never calls the API). The button label and state come from
+ * The Re-check control at the right end of the Requirements heading (spec: .scratch/keyword-match/spec.md,
+ * "Web"; ticket 08). `children` is that heading; the progress bar and errors go under the whole row. The
+ * button is an icon only; its tooltip holds the name, what it does, and why it is disabled. Idle it is
+ * named "Re-check N" (N from the count route; disabled at 0). While a run is active it is named
+ * "Re-checking… processed / total", is disabled, shows a spinner and a progress bar, polled from the status
+ * route through Server Actions (the browser never calls the API). The button name and state come from
  * `recheckButton`, the polling decision from `nextPoll` (`@repo/shared`, `recheck-progress.ts`, tested).
  *
  * Polling is one self-scheduling `setTimeout` per tick (never `setInterval`, so a slow answer can't pile
@@ -29,13 +32,22 @@ const CONNECTION_MESSAGE = 'Check your connection and try again.';
  * covers leaving the page). A run already going when the page loads (or when a save remounts the editor)
  * is picked up by the mount check. `total` can grow during a run when an edit lands; it is shown as given.
  */
-export function RecheckControl({ companySlug, jobSlug }: { companySlug: string; jobSlug: string }) {
+export function RecheckControl({
+  companySlug,
+  jobSlug,
+  children,
+}: {
+  companySlug: string;
+  jobSlug: string;
+  children: React.ReactNode;
+}) {
   const [count, setCount] = useState<number | null>(null);
   const [status, setStatus] = useState<RecheckStatus>(IDLE);
   const [polling, setPolling] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [starting, startTransition] = useTransition();
   const reduceMotion = useReducedMotion();
+  const helpId = useId();
   // Cleared on unmount so a late answer never sets state on a gone component.
   const mounted = useRef(true);
 
@@ -175,7 +187,12 @@ export function RecheckControl({ companySlug, jobSlug }: { companySlug: string; 
     });
   }
 
-  const labelMotion = reduceMotion
+  const help = button.running
+    ? 'Checking candidates against the saved requirements. You can keep working.'
+    : 'Brings candidates not yet checked against the saved requirements up to date.';
+  const reason = !button.running && count === 0 ? 'No candidates are waiting to be checked.' : undefined;
+
+  const iconMotion = reduceMotion
     ? {}
     : {
         // Animate UI's panel timings: in 300 ms, out 150 ms, a 12 px shift, `ease.out` (dist/utils/motion).
@@ -186,37 +203,56 @@ export function RecheckControl({ companySlug, jobSlug }: { companySlug: string; 
 
   return (
     <div className="flex flex-col gap-2" data-recheck-state={button.running ? 'running' : 'idle'}>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          variant="outline"
-          disabled={button.disabled}
-          onClick={start}
-          aria-describedby="recheck-help"
-        >
-          {starting || button.running ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              // The label swaps only between idle and running; the numbers inside change in place.
-              key={button.running ? 'running' : 'idle'}
-              {...labelMotion}
-              className="tabular-nums"
+      <div className="flex items-start justify-between gap-3">
+        {children}
+        {/* -mt-1 centres the 32px button on the 24px heading line. */}
+        <div className="-mt-1 shrink-0">
+          <Tooltip>
+            {/* The span is the trigger because a disabled button gets no hover or focus (as in `DisabledReason`). */}
+            <TooltipTrigger
+              render={<span />}
+              tabIndex={button.disabled ? 0 : undefined}
+              aria-describedby={button.disabled ? helpId : undefined}
+              // A click on the button must not dismiss what it just asked for.
+              closeOnClick={false}
+              className="inline-flex rounded-4xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
             >
-              {button.label}
-            </motion.span>
-          </AnimatePresence>
-        </Button>
-        <p id="recheck-help" className="text-sm text-muted-foreground">
-          {button.running
-            ? 'Checking candidates against the saved requirements. You can keep working.'
-            : 'Brings candidates not yet checked against the saved requirements up to date.'}
-        </p>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                disabled={button.disabled}
+                onClick={start}
+                aria-label={button.label}
+                aria-describedby={helpId}
+              >
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    // The icon swaps only between idle and running.
+                    key={starting || button.running ? 'running' : 'idle'}
+                    {...iconMotion}
+                    className="flex"
+                  >
+                    {starting || button.running ? <Spinner /> : <RefreshCwIcon />}
+                  </motion.span>
+                </AnimatePresence>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="flex-col items-start gap-0.5">
+              <span className="font-medium tabular-nums">{button.label}</span>
+              <span>{help}</span>
+              {reason && <span>{reason}</span>}
+            </TooltipContent>
+            <span id={helpId} className="sr-only">
+              {help} {reason}
+            </span>
+          </Tooltip>
+        </div>
       </div>
       {button.running && status.state === 'running' && (
         <Progress
           value={status.processed}
           max={Math.max(status.total, 1)}
           aria-label="Re-check progress"
-          className="max-w-sm"
         />
       )}
       {error && (
