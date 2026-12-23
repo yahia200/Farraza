@@ -13,6 +13,11 @@ export interface ScreeningDisplay {
   flagged: ShownRule[];
 }
 
+/** One fired rule as a sentence: its stored reason, or (old events carry none) the question it was about. */
+export function ruleReasonText({ reason, questionLabel }: Pick<ShownRule, 'reason' | 'questionLabel'>): string {
+  return reason ?? `Their answer to “${questionLabel}” matched a rule.`;
+}
+
 /** The accessible name of the flag marker, so the count is not left to the icon or the colour. */
 export function flagMarkerLabel(count: number): string {
   return `Flagged: ${count} screening ${count === 1 ? 'flag' : 'flags'}`;

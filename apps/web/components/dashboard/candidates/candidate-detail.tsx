@@ -1,4 +1,4 @@
-import { flagMarkerLabel, screeningDisplay, type ShownRule, type StageKind } from '@repo/shared';
+import { flagMarkerLabel, ruleReasonText, screeningDisplay, type ShownRule, type StageKind } from '@repo/shared';
 import { unstable_rethrow } from 'next/navigation';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { LocalDate } from '@/components/local-time';
@@ -235,9 +235,8 @@ export async function CandidateDetail({
   );
 }
 
-/** One fired rule: its stored reason, or (old events carry none) the question it was about. */
 function ScreeningReason({ rule }: { rule: ShownRule }) {
-  return <li>{rule.reason ?? `Their answer to “${rule.questionLabel}” matched a rule.`}</li>;
+  return <li>{ruleReasonText(rule)}</li>;
 }
 
 /** Fixed sizes only: no Math.random() in anything prerendered. */

@@ -1,7 +1,33 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ruleReasonText, screeningDisplay } from '@repo/shared';
 import type { Membership } from '../companies/company.js';
-import { NEW_APPLICATIONS_SHOWN, type Overview } from './overview.js';
+import {
+  NEW_APPLICATIONS_SHOWN,
+  type NewApplicationRecord,
+  type NewApplicationRow,
+  type Overview,
+} from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
+
+/** Rejected outranks Flagged: one that is both is marked Rejected only. */
+function toRow({
+  status,
+  flags,
+  events,
+  ...row
+}: NewApplicationRecord): NewApplicationRow {
+  if (status === 'rejected') {
+    const { rejected } = screeningDisplay(events, flags);
+    return {
+      ...row,
+      marker: { type: 'rejected', reasons: rejected.map(ruleReasonText) },
+    };
+  }
+  return {
+    ...row,
+    marker: flags.length > 0 ? { type: 'flagged', flags } : null,
+  };
+}
 
 /**
  * Decides which sections of the overview a role gets. Reading it has no policy:
@@ -24,11 +50,13 @@ export class OverviewService {
       companyId,
       membershipId: viewer.membershipId,
       submittedAfter: viewer.applicationsSeenBefore,
+      // Everyone but interviewers, so that a wrong Screening rule gets noticed.
+      includeAutoRejected: membership.role !== 'interviewer',
     };
     const [items, total] = await Promise.all([
       this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
       this.overview.countNewApplications(query),
     ]);
-    return { newApplications: { items, total } };
+    return { newApplications: { items: items.map(toRow), total } };
   }
 }
