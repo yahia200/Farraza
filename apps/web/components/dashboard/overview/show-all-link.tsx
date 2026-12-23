@@ -1,7 +1,11 @@
+'use client';
+
+import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { CardAction } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
 /**
  * The "Show all" of an overview list: a ghost button in the card header. `subject` is read out
@@ -9,9 +13,13 @@ import { Skeleton } from '@/components/ui/skeleton';
  */
 export function ShowAllLink({ href, subject }: { href: string; subject: string }) {
   return (
-    <Link href={href} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-      Show all<span className="sr-only"> {subject}</span>
-    </Link>
+    // Animate UI's press scale, as on the other buttons. `transition-colors` replaces the variant's
+    // `transition-all`, which would also ease the transform Motion is already animating.
+    <AnimateButton asChild>
+      <Link href={href} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'transition-colors')}>
+        Show all<span className="sr-only"> {subject}</span>
+      </Link>
+    </AnimateButton>
   );
 }
 
