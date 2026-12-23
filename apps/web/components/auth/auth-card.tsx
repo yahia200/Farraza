@@ -30,7 +30,8 @@ export function AuthCard({
       <CardContent>{children}</CardContent>
       {footer && (
         <CardFooter className="justify-center text-sm text-muted-foreground [&_a]:text-primary [&_a]:underline-offset-4 [&_a:hover]:underline">
-          <p>{footer}</p>
+          {/* A div, not a <p>: `footer` is any ReactNode, and a <p> may not contain a <div> or a <form>. */}
+          <div>{footer}</div>
         </CardFooter>
       )}
     </Card>
