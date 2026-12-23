@@ -1,7 +1,8 @@
 /**
  * Seeds the local database with Wizardlly, a wizard company: jobs, application forms, screening
  * rules, Requirements, teammates, and applicants spread across the pipeline with history, notes and
- * ratings. Database rows only: no CVs or other files.
+ * ratings. Database rows only: no CVs or other files. Dates are relative to the run, so the overview
+ * has New applications (the last week's) and Quiet jobs each time.
  *
  * DESTRUCTIVE for Wizardlly: every run deletes that company's jobs, applications and candidates and
  * builds them again. Other companies are not touched. It refuses a database that isn't on this machine.
@@ -30,6 +31,8 @@ import { DEFAULT_STAGES } from '../src/jobs/job.ts';
 const COMPANY = { slug: 'wizardlly', name: 'Wizardlly', brandColor: '#8b20bd' };
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
+/** Every Member counts as having seen nothing newer than this, so the overview has New applications. */
+const UNSEEN_DAYS = 7;
 
 const TEAM = {
   admin: { name: 'Morwenna Ashgrove', email: 'morwenna@wizardlly.example', role: 'admin' },
@@ -243,6 +246,12 @@ const JOBS: JobSeed[] = [
         source: 'referral',
         answers: [2, 'Define "village"', 'Legally I am not allowed to discuss it.', 'Refer the dragon to Legal.', ["The boss's birthday cake"], 'We have history', '2027-03-01'],
       },
+      {
+        name: 'Elowen Ashfern',
+        daysAgo: 0.1,
+        source: 'linkedin',
+        answers: [2, 'No', 'A candle choir got carried away. I conducted it to a quiet finish.', 'Agree on goals that do not involve the village.', ['Candles', 'Campfires'], 'Yes', '2027-02-01'],
+      },
     ],
   },
   {
@@ -303,6 +312,12 @@ const JOBS: JobSeed[] = [
         name: 'Pip Underbough',
         daysAgo: 4,
         answers: [1, 'Give it to an intern', ['Very good soup'], true, [], null],
+      },
+      {
+        name: 'Juniper Saltmarsh',
+        daysAgo: 0.4,
+        source: 'referral',
+        answers: [7, 'Run tests', ['Healing draught'], true, [], null],
       },
       {
         name: 'Dorian Vex',
@@ -403,6 +418,26 @@ const JOBS: JobSeed[] = [
         answers: ['Yes, if it counts it first. That buys us a year.', 'Calm mediation', false, '2027-02-01'],
       },
     ],
+  },
+  {
+    slug: 'broomstick-mechanic',
+    title: 'Broomstick Mechanic',
+    status: 'open',
+    daysAgo: 40,
+    description: 'Keep the fleet airworthy. Straighten bristles, tune lift charms and explain what that rattle was.',
+    questions: [num('Years around flying brooms'), yesNo('Are you afraid of heights?')],
+    applicants: [
+      { name: 'Osric Pennywhistle', daysAgo: 33, stage: 'Screening', answers: [6, false] },
+      { name: 'Tamsin Gale', daysAgo: 26, answers: [2, true] },
+    ],
+  },
+  {
+    slug: 'owl-postmaster',
+    title: 'Owl Postmaster',
+    status: 'open',
+    daysAgo: 20,
+    description: 'Run the night post. Sort letters, soothe owls and find out where the parcels go.',
+    questions: [yesNo('Do owls like you?')],
   },
   {
     slug: 'night-shift-necromancer',
@@ -555,9 +590,10 @@ async function main() {
     await Job.where({ companyId }).deleteAndCount(); // stages, forms, files and requirements cascade
 
     const userIds = { owner: owner.id } as Record<Rater, string>;
+    const applicationsSeenBefore = new Date(Date.now() - UNSEEN_DAYS * DAY);
     await Membership.upsert({
-      create: { companyId, userId: owner.id, role: 'owner' },
-      update: { role: 'owner' },
+      create: { companyId, userId: owner.id, role: 'owner', applicationsSeenBefore },
+      update: { role: 'owner', applicationsSeenBefore },
       conflictOn: ['userId', 'companyId'],
     });
     for (const [rater, mate] of Object.entries(TEAM) as [keyof typeof TEAM, (typeof TEAM)[keyof typeof TEAM]][]) {
@@ -566,8 +602,8 @@ async function main() {
         (await User.create({ email: mate.email, name: mate.name, emailVerified: true }));
       userIds[rater] = user.id;
       await Membership.upsert({
-        create: { companyId, userId: user.id, role: mate.role },
-        update: { role: mate.role },
+        create: { companyId, userId: user.id, role: mate.role, applicationsSeenBefore },
+        update: { role: mate.role, applicationsSeenBefore },
         conflictOn: ['userId', 'companyId'],
       });
     }
@@ -719,7 +755,7 @@ async function main() {
   const applications = jobs.reduce((sum, job) => sum + job.applicants.length, 0);
   console.log(
     `Seeded ${COMPANY.name}: ${jobs.length} jobs, ${applications} applications, ` +
-      `${Object.keys(TEAM).length} teammates. Owner: ${email}.\nOpen /dashboard/${COMPANY.slug}/jobs`,
+      `${Object.keys(TEAM).length} teammates. Owner: ${email}.\nOpen /dashboard/${COMPANY.slug}`,
   );
 }
 
