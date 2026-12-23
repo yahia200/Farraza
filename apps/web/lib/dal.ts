@@ -688,8 +688,18 @@ export interface OverviewApplication {
   job: { title: string; slug: string };
 }
 
+/** One row of Unfinished drafts on the company overview. */
+export interface OverviewDraft {
+  title: string;
+  slug: string;
+}
+
 /** What the API gives this Member on the company overview. */
 export interface CompanyOverview {
+  /** False for a company with no Job of any status. */
+  hasJobs: boolean;
+  /** Draft Jobs: the newest few, and how many there are. Only for those who manage Jobs. */
+  unfinishedDrafts?: { items: OverviewDraft[]; total: number };
   /** The Member's Unseen Applications: the newest few, and how many there are. */
   newApplications: { items: OverviewApplication[]; total: number };
 }
@@ -711,9 +721,14 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
   if (!response.ok) {
     throw new Error(`Could not load the overview (HTTP ${response.status}).`);
   }
-  const { newApplications } = (await response.json()) as CompanyOverview;
+  const { hasJobs, newApplications, unfinishedDrafts } = (await response.json()) as CompanyOverview;
   // Expose only what the UI needs.
   return {
+    hasJobs,
+    unfinishedDrafts: unfinishedDrafts && {
+      total: unfinishedDrafts.total,
+      items: unfinishedDrafts.items.map(({ title, slug }) => ({ title, slug })),
+    },
     newApplications: {
       total: newApplications.total,
       items: newApplications.items.map(({ id, submittedAt, candidate, job }) => ({
