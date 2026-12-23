@@ -128,6 +128,16 @@ const applicationPath = (companySlug: string, jobSlug: string, applicationId: st
   `/api/companies/${encodeURIComponent(companySlug)}/jobs/${encodeURIComponent(jobSlug)}` +
   `/applications/${encodeURIComponent(applicationId)}`;
 
+/**
+ * Records that the signed-in Member has seen this application (POST .../applications/:id/seen), so it
+ * leaves their New applications. Every role may. The candidate sheet sends it once it is on screen
+ * (`MarkSeen`). Nothing on the page shows it, so it revalidates nothing, and a refusal is ignored:
+ * the application just stays on the list, and the sheet's own read reports what is wrong.
+ */
+export async function markApplicationSeen(companySlug: string, jobSlug: string, applicationId: string): Promise<void> {
+  await apiFetch(`${applicationPath(companySlug, jobSlug, applicationId)}/seen`, { method: 'POST' });
+}
+
 export type FileDownloadResult = ActionFailure<never> & { url?: string };
 
 /**

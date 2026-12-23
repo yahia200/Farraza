@@ -43,6 +43,21 @@ export class OverviewRepository {
       : null;
   }
 
+  /**
+   * Moves the membership's `applications_seen_before`, false if the user is no longer a member.
+   */
+  async markAllSeen(
+    companyId: string,
+    userId: string,
+    seenBefore: Date,
+  ): Promise<boolean> {
+    const updated = await this.prisma.db.orm.public.Membership.where({
+      companyId,
+      userId,
+    }).updateAndCount({ applicationsSeenBefore: seenBefore });
+    return updated > 0;
+  }
+
   /** Up to `limit` of the Unseen Applications, newest first (the id breaks ties). */
   async findNewApplications(
     query: NewApplicationsQuery,

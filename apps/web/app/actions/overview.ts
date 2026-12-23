@@ -1,0 +1,33 @@
+'use server';
+
+import { refresh } from 'next/cache';
+import { redirect } from 'next/navigation';
+import type { ActionFailure } from '@/lib/action-failure';
+import { apiFetch, failureFromResponse } from '@/lib/api';
+
+/** Actions of the company overview and its lists (apps/api/src/overview). */
+
+export type MarkAllSeenResult = ActionFailure<never> & { ok?: boolean };
+
+/**
+ * "Mark all as seen" for the signed-in Member, calling
+ * POST /api/companies/:companySlug/overview/seen-all. `refresh()` re-renders whichever page the
+ * button is on in the same response (node_modules/next/dist/docs/app/api-reference/functions/refresh.md);
+ * the overview is read uncached, so there is no cache to revalidate.
+ */
+export async function markAllApplicationsSeen(companySlug: string): Promise<MarkAllSeenResult> {
+  const response = await apiFetch(`/api/companies/${encodeURIComponent(companySlug)}/overview/seen-all`, {
+    method: 'POST',
+  });
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (!response.ok) {
+    return failureFromResponse(response, [], {
+      404: () => ({ formError: "You're no longer a member of this company. Reload the page." }),
+    });
+  }
+
+  refresh();
+  return { ok: true };
+}

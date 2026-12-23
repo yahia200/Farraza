@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberRole, Membership } from '../companies/company.js';
 import type {
   NewApplicationsQuery,
@@ -83,6 +83,20 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     userId: string,
   ): Promise<OverviewViewer | null> {
     return this.viewers.get(`${companyId}:${userId}`) ?? null;
+  }
+
+  async markAllSeen(
+    companyId: string,
+    userId: string,
+    seenBefore: Date,
+  ): Promise<boolean> {
+    const viewer = this.viewers.get(`${companyId}:${userId}`);
+    if (!viewer) return false;
+    this.viewers.set(`${companyId}:${userId}`, {
+      ...viewer,
+      applicationsSeenBefore: seenBefore,
+    });
+    return true;
   }
 
   async findNewApplications(
@@ -425,6 +439,52 @@ describe('OverviewService', () => {
       );
 
       expect(waitingForRating).toEqual({ total: 0, items: [] });
+    });
+  });
+
+  describe('Mark all as seen', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-04-01T12:00:00Z'));
+      repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+      repository.seedApplication('acme', 'Ada', '2026-02-01T09:00:00Z');
+      repository.seedApplication('acme', 'Grace', '2026-02-02T09:00:00Z');
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('empties the list and its count, and lists what is submitted afterwards', async () => {
+      await service.markAllSeen(member('olivia'));
+
+      await expect(service.get(member('olivia'))).resolves.toEqual({
+        newApplications: { total: 0, items: [] },
+      });
+
+      repository.seedApplication('acme', 'Linus', '2026-04-01T12:00:01Z');
+      const { newApplications } = await service.get(member('olivia'));
+
+      expect(newApplications.total).toBe(1);
+      expect(newApplications.items.map((row) => row.candidate.name)).toEqual([
+        'Linus',
+      ]);
+    });
+
+    it("leaves a colleague's list as it was", async () => {
+      repository.seedMember('acme', 'rita', '2026-01-01T00:00:00Z');
+
+      await service.markAllSeen(member('olivia', 'interviewer'));
+
+      await expect(service.get(member('rita'))).resolves.toMatchObject({
+        newApplications: { total: 2 },
+      });
+    });
+
+    it('answers not found when the Member has just been removed from the company', async () => {
+      await expect(service.markAllSeen(member('gone'))).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });
