@@ -1,10 +1,11 @@
 'use client';
 
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import { matchSortAvailability } from '@repo/shared';
 import { useTable } from '@tanstack/react-table';
 import { ArrowDownWideNarrowIcon } from 'lucide-react';
 import { DataTable } from '@/components/data-table/data-table';
+import { DisabledReason } from '@/components/disabled-reason';
 import { Toggle } from '@/components/ui/toggle';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { HighlightedQuestion, JobStage } from '@/lib/dal';
@@ -58,7 +59,6 @@ export function CandidatesTable({
   // On while the score is the first sort key. Clicking another header replaces it, so the toggle
   // lets go by itself; it also reads off while unavailable, whatever the sorting state holds.
   const availability = matchSortAvailability(requirementCount, data);
-  const reasonId = useId();
   const sortByScore = availability.enabled && table.state.sorting[0]?.id === MATCH_SCORE_COLUMN_ID;
 
   const stageColumn = table.getColumn('stage');
@@ -95,27 +95,26 @@ export function CandidatesTable({
             ))}
           </SelectContent>
         </Select>
-        <Toggle
-          variant="outline"
-          pressed={sortByScore}
-          disabled={!availability.enabled}
-          aria-describedby={availability.enabled ? undefined : reasonId}
-          onPressedChange={(pressed) =>
-            // Ties (and unscored rows among themselves) fall through to the newest-first order.
-            table.setSorting(
-              pressed ? [{ id: MATCH_SCORE_COLUMN_ID, desc: false }, ...DEFAULT_SORTING] : DEFAULT_SORTING,
-            )
-          }
-          className="gap-2"
-        >
-          <ArrowDownWideNarrowIcon />
-          Sort by score
-        </Toggle>
-        {!availability.enabled && (
-          <span id={reasonId} className="text-sm text-muted-foreground">
-            {availability.reason}
-          </span>
-        )}
+        <DisabledReason reason={availability.enabled ? undefined : availability.reason}>
+          {(describedBy) => (
+            <Toggle
+              variant="outline"
+              pressed={sortByScore}
+              disabled={!availability.enabled}
+              aria-describedby={describedBy}
+              onPressedChange={(pressed) =>
+                // Ties (and unscored rows among themselves) fall through to the newest-first order.
+                table.setSorting(
+                  pressed ? [{ id: MATCH_SCORE_COLUMN_ID, desc: false }, ...DEFAULT_SORTING] : DEFAULT_SORTING,
+                )
+              }
+              className="gap-2"
+            >
+              <ArrowDownWideNarrowIcon />
+              Sort by score
+            </Toggle>
+          )}
+        </DisabledReason>
       </div>
       <DataTable
         table={table}

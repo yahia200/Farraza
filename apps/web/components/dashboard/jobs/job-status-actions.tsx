@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { DisabledReason } from '@/components/disabled-reason';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
@@ -19,8 +20,8 @@ import type { JobStatus } from '@/lib/dal';
 
 /**
  * Open / Reopen / Close for a job. Opening needs a published application form
- * (the API answers 409 otherwise), so the button is disabled with the reason
- * shown until there is one.
+ * (the API answers 409 otherwise), so until there is one the button is disabled
+ * and its tooltip says why.
  */
 export function JobStatusActions({
   companySlug,
@@ -78,20 +79,17 @@ export function JobStatusActions({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <Button
-        onClick={() => run(openJob, status === 'closed' ? 'Job reopened' : 'Job opened')}
-        disabled={pending || !hasPublishedForm}
-        aria-describedby={hasPublishedForm ? undefined : 'open-job-requirement'}
-      >
-        {pending && <Spinner data-icon="inline-start" />}
-        {status === 'closed' ? 'Reopen job' : 'Open job'}
-      </Button>
-      {!hasPublishedForm && (
-        <p id="open-job-requirement" className="text-xs text-muted-foreground">
-          Publish the application form first.
-        </p>
+    <DisabledReason reason={hasPublishedForm ? undefined : 'Publish the application form first.'}>
+      {(describedBy) => (
+        <Button
+          onClick={() => run(openJob, status === 'closed' ? 'Job reopened' : 'Job opened')}
+          disabled={pending || !hasPublishedForm}
+          aria-describedby={describedBy}
+        >
+          {pending && <Spinner data-icon="inline-start" />}
+          {status === 'closed' ? 'Reopen job' : 'Open job'}
+        </Button>
       )}
-    </div>
+    </DisabledReason>
   );
 }
