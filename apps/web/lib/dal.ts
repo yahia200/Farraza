@@ -692,6 +692,8 @@ export interface OverviewApplication {
 export interface CompanyOverview {
   /** The Member's Unseen Applications: the newest few, and how many there are. */
   newApplications: { items: OverviewApplication[]; total: number };
+  /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
+  waitingForRating?: { items: OverviewApplication[]; total: number };
 }
 
 /**
@@ -711,12 +713,21 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
   if (!response.ok) {
     throw new Error(`Could not load the overview (HTTP ${response.status}).`);
   }
-  const { newApplications } = (await response.json()) as CompanyOverview;
+  const { newApplications, waitingForRating } = (await response.json()) as CompanyOverview;
   // Expose only what the UI needs.
   return {
     newApplications: {
       total: newApplications.total,
       items: newApplications.items.map(({ id, submittedAt, candidate, job }) => ({
+        id,
+        submittedAt,
+        candidate: { name: candidate.name },
+        job: { title: job.title, slug: job.slug },
+      })),
+    },
+    waitingForRating: waitingForRating && {
+      total: waitingForRating.total,
+      items: waitingForRating.items.map(({ id, submittedAt, candidate, job }) => ({
         id,
         submittedAt,
         candidate: { name: candidate.name },

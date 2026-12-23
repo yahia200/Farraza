@@ -4,6 +4,7 @@ import { BrandingCard } from '@/components/dashboard/branding-card';
 import { CompanyPage, PageTitle } from '@/components/dashboard/company-page';
 import { NewApplications, NewApplicationsSkeleton } from '@/components/dashboard/overview/new-applications';
 import { RefreshWhenShownAgain } from '@/components/dashboard/overview/refresh-when-shown-again';
+import { WaitingForRating, WaitingForRatingSkeleton } from '@/components/dashboard/overview/waiting-for-rating';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getOverview } from '@/lib/dal';
@@ -27,7 +28,14 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
         <>
           <PageTitle title={company.name} />
           <BrandingCard company={company} />
-          <Suspense fallback={<NewApplicationsSkeleton />}>
+          <Suspense
+            fallback={
+              <>
+                <NewApplicationsSkeleton />
+                {company.role === 'interviewer' && <WaitingForRatingSkeleton />}
+              </>
+            }
+          >
             <OverviewSections companySlug={company.slug} />
           </Suspense>
         </>
@@ -42,6 +50,9 @@ async function OverviewSections({ companySlug }: { companySlug: string }) {
   return (
     <>
       <NewApplications companySlug={companySlug} newApplications={overview.newApplications} />
+      {overview.waitingForRating && (
+        <WaitingForRating companySlug={companySlug} waitingForRating={overview.waitingForRating} />
+      )}
       <RefreshWhenShownAgain payload={overview.newApplications.items} />
     </>
   );
