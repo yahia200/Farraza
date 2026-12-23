@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Card, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -75,26 +74,6 @@ export function TableSkeleton({ columns = 4, rows = 6 }: { columns?: number; row
           ))}
         </TableBody>
       </Table>
-    </div>
-  );
-}
-
-/** The company Overview: three link cards, each an icon + title and a two-line description. */
-export function CardGridSkeleton({ cards = 3 }: { cards?: number }) {
-  return (
-    <div className="grid gap-4 md:grid-cols-3" aria-hidden="true">
-      {Array.from({ length: cards }, (_, i) => (
-        <Card key={i}>
-          <CardHeader className="gap-2">
-            <div className="flex items-center gap-2">
-              <Skeleton className="size-4" />
-              <Skeleton className="h-4 w-20" />
-            </div>
-            <Skeleton className="h-3.5 w-full" />
-            <Skeleton className="h-3.5 w-2/3" />
-          </CardHeader>
-        </Card>
-      ))}
     </div>
   );
 }

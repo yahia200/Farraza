@@ -680,3 +680,48 @@ export async function getApplicationFiles(
     durationSeconds,
   }));
 }
+
+export interface OverviewApplication {
+  id: string;
+  submittedAt: string;
+  candidate: { name: string };
+  job: { title: string; slug: string };
+}
+
+/** What the API gives this Member on the company overview. */
+export interface CompanyOverview {
+  /** The Member's Unseen Applications: the newest few, and how many there are. */
+  newApplications: { items: OverviewApplication[]; total: number };
+}
+
+/**
+ * The company overview. Deliberately not `'use cache: private'` like the reads around it: the
+ * browser may reuse a private-cache result for minutes, and the overview has to show what
+ * colleagues did since (`node_modules/next/dist/docs/app/api-reference/functions/cacheLife.md`,
+ * "Client cache behavior"). Callers render inside `<Suspense>`.
+ */
+export async function getOverview(companySlug: string): Promise<CompanyOverview> {
+  const response = await apiFetch(`/api/companies/${encodeURIComponent(companySlug)}/overview`);
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (response.status === 404) {
+    notFound();
+  }
+  if (!response.ok) {
+    throw new Error(`Could not load the overview (HTTP ${response.status}).`);
+  }
+  const { newApplications } = (await response.json()) as CompanyOverview;
+  // Expose only what the UI needs.
+  return {
+    newApplications: {
+      total: newApplications.total,
+      items: newApplications.items.map(({ id, submittedAt, candidate, job }) => ({
+        id,
+        submittedAt,
+        candidate: { name: candidate.name },
+        job: { title: job.title, slug: job.slug },
+      })),
+    },
+  };
+}
