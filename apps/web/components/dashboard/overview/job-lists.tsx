@@ -8,6 +8,7 @@ import { CopyJobLinkButton } from '@/components/dashboard/jobs/copy-job-link-but
 import { LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
 import { ShowAllLink, ShowAllSkeleton } from '@/components/dashboard/overview/show-all-link';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
+import { InfoTooltip } from '@/components/info-tooltip';
 import { LocalDate } from '@/components/local-time';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,7 +47,19 @@ export function QuietJobs({
   companySlug: string;
   quietJobs: NonNullable<CompanyOverview['quietJobs']>;
 }) {
-  return <JobList companySlug={companySlug} title="Quiet jobs" jobs={items} total={total} />;
+  return (
+    <JobList
+      companySlug={companySlug}
+      title="Quiet jobs"
+      info={
+        <InfoTooltip label="About quiet jobs">
+          Jobs that have been open for at least 14 days and had no application in the last 14 days.
+        </InfoTooltip>
+      }
+      jobs={items}
+      total={total}
+    />
+  );
 }
 
 /**
@@ -56,12 +69,15 @@ export function QuietJobs({
 function JobList<Job extends { title: string; slug: string }>({
   companySlug,
   title,
+  info,
   jobs,
   total,
   detail,
 }: {
   companySlug: string;
   title: string;
+  /** The "?" beside the heading, for the list whose rule the title doesn't give. */
+  info?: ReactNode;
   jobs: Job[];
   total?: number;
   /** The muted line under a Job's title, for the lists that have one. */
@@ -75,6 +91,7 @@ function JobList<Job extends { title: string; slug: string }>({
         <CardTitle className="flex items-center gap-2">
           <h2>{title}</h2>
           {total !== undefined && <Badge variant="secondary">{total}</Badge>}
+          {info}
         </CardTitle>
         <CardAction>
           <ShowAllLink href={`/dashboard/${companySlug}/jobs`} subject="jobs" />
@@ -113,18 +130,20 @@ export function RecentJobsSkeleton() {
 
 /** Quiet jobs while it loads: the heading with its count, then rows of title and copy button. */
 export function QuietJobsSkeleton() {
-  return <JobListSkeleton label="Loading quiet jobs" rows={3} count />;
+  return <JobListSkeleton label="Loading quiet jobs" rows={3} count info />;
 }
 
 function JobListSkeleton({
   label,
   rows,
   count,
+  info,
   detail,
 }: {
   label: string;
   rows: number;
   count?: boolean;
+  info?: boolean;
   detail?: boolean;
 }) {
   return (
@@ -134,6 +153,7 @@ function JobListSkeleton({
           <div className="flex items-center gap-2">
             <Skeleton className="h-6 w-28" />
             {count && <Skeleton className="h-5 w-8 rounded-3xl" />}
+            {info && <Skeleton className="size-6 rounded-full" />}
           </div>
           <ShowAllSkeleton />
         </CardHeader>
