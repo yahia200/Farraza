@@ -22,15 +22,12 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
       params={params}
       fallback={
         <div className="flex flex-col gap-4">
-          {/* The role isn't known yet, so this is what a Member who manages Jobs gets. */}
-          <SkeletonGroup label="Loading overview" className="flex flex-wrap items-center justify-between gap-4">
+          {/* The role isn't known yet, so this is only what every role gets. */}
+          <SkeletonGroup label="Loading overview">
             <Skeleton className="h-7 w-40" />
-            <Skeleton className="h-8 w-28" />
           </SkeletonGroup>
           <NewApplicationsSkeleton />
           <RecentJobsSkeleton />
-          <QuietJobsSkeleton />
-          <UnfinishedDraftsSkeleton />
         </div>
       }
     >
