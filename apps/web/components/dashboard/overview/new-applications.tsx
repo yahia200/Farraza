@@ -4,13 +4,15 @@ import Link from 'next/link';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { candidatesHref } from '@/components/dashboard/candidates/candidates-href';
+import { FlagMarker } from '@/components/dashboard/candidates/flag-marker';
+import { RejectedMarker } from '@/components/dashboard/overview/rejected-marker';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { LocalDateTime } from '@/components/local-time';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { CompanyOverview } from '@/lib/dal';
+import type { CompanyOverview, NewApplication } from '@/lib/dal';
 
 const ROW = '-mx-2 flex flex-col gap-1 rounded-lg px-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4';
 
@@ -38,25 +40,7 @@ export function NewApplications({
         <ul>
           <AnimatePresence>
             {items.map((application) => (
-              <Fade key={application.id} asChild>
-                <li className={`${ROW} transition-colors hover:bg-muted/50`}>
-                  <div className="min-w-0 wrap-anywhere">
-                    <Link
-                      href={candidatesHref(`/dashboard/${companySlug}/jobs/${application.job.slug}/candidates`, {
-                        view: 'table',
-                        application: application.id,
-                      })}
-                      className="rounded-sm font-medium underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                      {application.candidate.name}
-                    </Link>
-                    <p className="text-muted-foreground">{application.job.title}</p>
-                  </div>
-                  <span className="shrink-0 text-muted-foreground">
-                    <LocalDateTime iso={application.submittedAt} />
-                  </span>
-                </li>
-              </Fade>
+              <NewApplicationRow key={application.id} companySlug={companySlug} application={application} />
             ))}
           </AnimatePresence>
         </ul>
@@ -69,6 +53,39 @@ export function NewApplications({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * One row of New applications, for a list inside an `AnimatePresence`. The marker is beside the name
+ * link, not inside it, because it is a button with a tooltip.
+ */
+export function NewApplicationRow({ companySlug, application }: { companySlug: string; application: NewApplication }) {
+  const { marker } = application;
+  return (
+    <Fade asChild>
+      <li className={`${ROW} transition-colors hover:bg-muted/50`}>
+        <div className="min-w-0 wrap-anywhere">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link
+              href={candidatesHref(`/dashboard/${companySlug}/jobs/${application.job.slug}/candidates`, {
+                view: 'table',
+                application: application.id,
+              })}
+              className="rounded-sm font-medium underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {application.candidate.name}
+            </Link>
+            {marker?.type === 'flagged' && <FlagMarker flags={marker.flags} />}
+            {marker?.type === 'rejected' && <RejectedMarker reasons={marker.reasons} />}
+          </div>
+          <p className="text-muted-foreground">{application.job.title}</p>
+        </div>
+        <span className="shrink-0 text-muted-foreground">
+          <LocalDateTime iso={application.submittedAt} />
+        </span>
+      </li>
+    </Fade>
   );
 }
 

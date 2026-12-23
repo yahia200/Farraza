@@ -688,10 +688,23 @@ export interface OverviewApplication {
   job: { title: string; slug: string };
 }
 
+/** What a Screening rule did to a New application, mirroring ApplicationMarker in apps/api/src/overview/overview.ts. */
+export type ApplicationMarker = { type: 'flagged'; flags: ScreeningFlag[] } | { type: 'rejected'; reasons: string[] };
+
+/** A row of New applications; an ordinary one has no marker. */
+export interface NewApplication extends OverviewApplication {
+  marker: ApplicationMarker | null;
+}
+
+/** Expose only what the UI needs. */
+function toNewApplication({ id, submittedAt, candidate, job, marker }: NewApplication): NewApplication {
+  return { id, submittedAt, candidate: { name: candidate.name }, job: { title: job.title, slug: job.slug }, marker };
+}
+
 /** What the API gives this Member on the company overview. */
 export interface CompanyOverview {
   /** The Member's Unseen Applications: the newest few, and how many there are. */
-  newApplications: { items: OverviewApplication[]; total: number };
+  newApplications: { items: NewApplication[]; total: number };
 }
 
 /**
@@ -712,16 +725,5 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
     throw new Error(`Could not load the overview (HTTP ${response.status}).`);
   }
   const { newApplications } = (await response.json()) as CompanyOverview;
-  // Expose only what the UI needs.
-  return {
-    newApplications: {
-      total: newApplications.total,
-      items: newApplications.items.map(({ id, submittedAt, candidate, job }) => ({
-        id,
-        submittedAt,
-        candidate: { name: candidate.name },
-        job: { title: job.title, slug: job.slug },
-      })),
-    },
-  };
+  return { newApplications: { total: newApplications.total, items: newApplications.items.map(toNewApplication) } };
 }
