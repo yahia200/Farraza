@@ -688,6 +688,14 @@ export interface OverviewApplication {
   job: { title: string; slug: string };
 }
 
+/** What a Screening rule did to a New application, mirroring ApplicationMarker in apps/api/src/overview/overview.ts. */
+export type ApplicationMarker = { type: 'flagged'; flags: ScreeningFlag[] } | { type: 'rejected'; reasons: string[] };
+
+/** A row of New applications; an ordinary one has no marker. */
+export interface NewApplication extends OverviewApplication {
+  marker: ApplicationMarker | null;
+}
+
 /** A Job as the company overview lists it. */
 export interface OverviewJob {
   title: string;
@@ -699,6 +707,15 @@ export interface OverviewRecentJob extends OverviewJob {
   lastApplicationAt: string | null;
 }
 
+/** Expose only what the UI needs. */
+function toOverviewApplication({ id, submittedAt, candidate, job }: OverviewApplication): OverviewApplication {
+  return { id, submittedAt, candidate: { name: candidate.name }, job: { title: job.title, slug: job.slug } };
+}
+
+function toNewApplication(row: NewApplication): NewApplication {
+  return { ...toOverviewApplication(row), marker: row.marker };
+}
+
 /** What the API gives this Member on the company overview. */
 export interface CompanyOverview {
   /** False for a company with no Job of any status. */
@@ -706,7 +723,7 @@ export interface CompanyOverview {
   /** Draft Jobs: the newest few, and how many there are. Only for those who manage Jobs. */
   unfinishedDrafts?: { items: OverviewJob[]; total: number };
   /** The Member's Unseen Applications: the newest few, and how many there are. */
-  newApplications: { items: OverviewApplication[]; total: number };
+  newApplications: { items: NewApplication[]; total: number };
   /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
   waitingForRating?: { items: OverviewApplication[]; total: number };
   /** Up to three open Jobs, the latest activity first. */
@@ -743,21 +760,11 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
     },
     newApplications: {
       total: newApplications.total,
-      items: newApplications.items.map(({ id, submittedAt, candidate, job }) => ({
-        id,
-        submittedAt,
-        candidate: { name: candidate.name },
-        job: { title: job.title, slug: job.slug },
-      })),
+      items: newApplications.items.map(toNewApplication),
     },
     waitingForRating: waitingForRating && {
       total: waitingForRating.total,
-      items: waitingForRating.items.map(({ id, submittedAt, candidate, job }) => ({
-        id,
-        submittedAt,
-        candidate: { name: candidate.name },
-        job: { title: job.title, slug: job.slug },
-      })),
+      items: waitingForRating.items.map(toOverviewApplication),
     },
     recentJobs: recentJobs.map(({ title, slug, openedAt, lastApplicationAt }) => ({
       title,

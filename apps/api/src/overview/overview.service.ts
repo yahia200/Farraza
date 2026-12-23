@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { canManageJobs } from '@repo/shared';
+import { canManageJobs, ruleReasonText, screeningDisplay } from '@repo/shared';
 import type { Membership } from '../companies/company.js';
 import {
   NEW_APPLICATIONS_SHOWN,
@@ -8,6 +8,8 @@ import {
   RECENT_JOBS_SHOWN,
   UNFINISHED_DRAFTS_SHOWN,
   WAITING_FOR_RATING_SHOWN,
+  type NewApplicationRecord,
+  type NewApplicationRow,
   type OpenJobActivity,
   type Overview,
   type OverviewApplication,
@@ -32,6 +34,26 @@ function findQuietJobs(openJobs: OpenJobActivity[]) {
     .sort((a, b) => lastActivityAt(a) - lastActivityAt(b));
 }
 
+/** Rejected outranks Flagged: one that is both is marked Rejected only. */
+function toRow({
+  status,
+  flags,
+  events,
+  ...row
+}: NewApplicationRecord): NewApplicationRow {
+  if (status === 'rejected') {
+    const { rejected } = screeningDisplay(events, flags);
+    return {
+      ...row,
+      marker: { type: 'rejected', reasons: rejected.map(ruleReasonText) },
+    };
+  }
+  return {
+    ...row,
+    marker: flags.length > 0 ? { type: 'flagged', flags } : null,
+  };
+}
+
 /**
  * Decides which sections of the overview a role gets. Reading it has no policy:
  * CompanyMemberGuard is the access check, as for the board and the Application detail.
@@ -53,6 +75,8 @@ export class OverviewService {
       companyId,
       membershipId: viewer.membershipId,
       submittedAfter: viewer.applicationsSeenBefore,
+      // Everyone but interviewers, so that a wrong Screening rule gets noticed.
+      includeAutoRejected: membership.role !== 'interviewer',
     };
     const canManage = canManageJobs(membership.role);
     const [items, total, hasJobs, openJobs, unfinishedDrafts] =
@@ -88,7 +112,7 @@ export class OverviewService {
 
     return {
       hasJobs,
-      newApplications: { items, total },
+      newApplications: { items: items.map(toRow), total },
       ...(waitingForRating && { waitingForRating }),
       recentJobs,
       ...(quietJobs && { quietJobs }),

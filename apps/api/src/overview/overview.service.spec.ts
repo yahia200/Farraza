@@ -2,8 +2,14 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberRole, Membership } from '../companies/company.js';
-import type { JobStatus } from '../jobs/job.js';
+import type { JobStatus, StageKind } from '../jobs/job.js';
+import {
+  type ApplicationStatus,
+  EVENT_FOR_STAGE,
+  STATUS_FOR_STAGE,
+} from '../pipeline/pipeline.js';
 import type {
+  NewApplicationRecord,
   NewApplicationsQuery,
   OpenJobActivity,
   OverviewApplication,
@@ -22,7 +28,8 @@ type PublicApi<T> = { [K in keyof T]: T[K] };
 
 interface SeededApplication {
   companyId: string;
-  row: OverviewApplication;
+  status: ApplicationStatus;
+  row: Omit<NewApplicationRecord, 'status'>;
 }
 
 interface SeededJob extends OverviewDraft {
@@ -34,7 +41,7 @@ interface SeededJob extends OverviewDraft {
   lastApplicationAt: Date | null;
 }
 
-/** Holds only active Applications of open Jobs: those two filters are the real query's. */
+/** Holds only Applications of open Jobs: that filter is the real query's. */
 class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   private readonly viewers = new Map<string, OverviewViewer>();
   private readonly applications: SeededApplication[] = [];
@@ -63,10 +70,13 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     const id = `application-${this.nextId++}`;
     this.applications.push({
       companyId,
+      status: 'active',
       row: {
         id,
         submittedAt: new Date(submittedAt),
         candidate: { name: candidateName },
+        events: [],
+        flags: [],
         job: {
           title: jobTitle,
           slug: jobTitle.toLowerCase().replaceAll(' ', '-'),
@@ -112,6 +122,63 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     });
   }
 
+  /** Test setup: the flag Screening rules that fired on the Application at submit. */
+  seedFlags(applicationId: string, ...reasons: string[]): void {
+    this.find(applicationId).row.flags = reasons.map((reason, index) => ({
+      ruleId: `rule-${index + 1}`,
+      questionKey: `question-${index + 1}`,
+      questionLabel: `Question ${index + 1}`,
+      reason,
+    }));
+  }
+
+  /**
+   * Test setup: a reject Screening rule fired at submit, which left the Application rejected
+   * with an `auto_rejected` event, as `ApplicationsService.submit` does.
+   */
+  seedAutoRejection(applicationId: string, ...reasons: string[]): void {
+    const application = this.find(applicationId);
+    application.status = 'rejected';
+    application.row.events.push({
+      type: 'auto_rejected',
+      data: {
+        rules: reasons.map((reason, index) => ({
+          ruleId: `reject-rule-${index + 1}`,
+          questionKey: `question-${index + 1}`,
+          questionLabel: `Question ${index + 1}`,
+          outcome: 'reject',
+          reason,
+        })),
+      },
+    });
+  }
+
+  /** Test setup: the same with the older event data, `{ fieldKey, fieldLabel }`, without a reason. */
+  seedOldAutoRejection(applicationId: string, fieldLabel: string): void {
+    const application = this.find(applicationId);
+    application.status = 'rejected';
+    application.row.events.push({
+      type: 'auto_rejected',
+      data: { fieldKey: 'question-1', fieldLabel },
+    });
+  }
+
+  /**
+   * Test setup: a colleague moves the Application to a Stage of this kind, which sets its status
+   * and appends an event, as `PipelineRepository.move` does.
+   */
+  seedMove(applicationId: string, kind: StageKind): void {
+    const application = this.find(applicationId);
+    application.status = STATUS_FOR_STAGE[kind];
+    application.row.events.push({ type: EVENT_FOR_STAGE[kind], data: {} });
+  }
+
+  private find(applicationId: string): SeededApplication {
+    return this.applications.find(
+      (application) => application.row.id === applicationId,
+    )!;
+  }
+
   /** Test setup: the Member has a view row for the Application. */
   seedView(userId: string, applicationId: string): void {
     this.views.push({ membershipId: `membership-${userId}`, applicationId });
@@ -151,7 +218,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   async findNewApplications(
     query: NewApplicationsQuery,
     limit: number,
-  ): Promise<OverviewApplication[]> {
+  ): Promise<NewApplicationRecord[]> {
     return this.unseen(query).slice(0, limit);
   }
 
@@ -192,8 +259,17 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
 
   private waiting({ companyId, userId, excludedIds }: WaitingForRatingQuery) {
     return this.applications
-      .filter((application) => application.companyId === companyId)
-      .map((application) => application.row)
+      .filter(
+        (application) =>
+          application.companyId === companyId &&
+          application.status === 'active',
+      )
+      .map(({ row: { id, submittedAt, candidate, job } }) => ({
+        id,
+        submittedAt,
+        candidate,
+        job,
+      }))
       .filter((row) => this.inInterviewStage.has(row.id))
       .filter(
         (row) =>
@@ -221,10 +297,24 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     companyId,
     membershipId,
     submittedAfter,
+    includeAutoRejected,
   }: NewApplicationsQuery) {
     return this.applications
       .filter((application) => application.companyId === companyId)
-      .map((application) => application.row)
+      .flatMap(({ status, row }): NewApplicationRecord[] => {
+        if (status === 'active') {
+          return [{ ...row, status, events: [] }];
+        }
+        const autoRejected =
+          includeAutoRejected &&
+          status === 'rejected' &&
+          row.events.some((event) => event.type === 'auto_rejected') &&
+          !row.events.some((event) => event.type === 'rejected');
+        const events = row.events.filter(
+          (event) => event.type === 'auto_rejected',
+        );
+        return autoRejected ? [{ ...row, status, events }] : [];
+      })
       .filter((row) => row.submittedAt > submittedAfter)
       .filter(
         (row) =>
@@ -270,6 +360,184 @@ describe('OverviewService', () => {
     service = moduleRef.get(OverviewService);
   });
 
+  describe('Markers on New applications', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+    });
+
+    it('marks a flagged Application Flagged, with the rule reasons', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedFlags(ada, 'Years of experience was 2, minimum 5');
+
+      const { newApplications } = await service.get(member('olivia'));
+
+      expect(newApplications.items[0]?.marker).toEqual({
+        type: 'flagged',
+        flags: [
+          {
+            ruleId: 'rule-1',
+            questionKey: 'question-1',
+            questionLabel: 'Question 1',
+            reason: 'Years of experience was 2, minimum 5',
+          },
+        ],
+      });
+    });
+
+    it('lists an Unseen auto-rejected Application, marked Rejected with the rule reasons', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedAutoRejection(
+        ada,
+        'Years of experience was 2, minimum 5',
+        'Able to work on-site was No',
+      );
+
+      const { newApplications } = await service.get(member('olivia'));
+
+      expect(newApplications.total).toBe(1);
+      expect(newApplications.items[0]?.marker).toEqual({
+        type: 'rejected',
+        reasons: [
+          'Years of experience was 2, minimum 5',
+          'Able to work on-site was No',
+        ],
+      });
+    });
+
+    it.each(['owner', 'admin', 'recruiter'] as const)(
+      'shows auto-rejected Applications to a %s',
+      async (role) => {
+        const ada = repository.seedApplication(
+          'acme',
+          'Ada',
+          '2026-02-01T09:00:00Z',
+        );
+        repository.seedAutoRejection(ada, 'Years of experience was 2');
+
+        const { newApplications } = await service.get(member('olivia', role));
+
+        expect(newApplications.total).toBe(1);
+        expect(newApplications.items).toHaveLength(1);
+      },
+    );
+
+    it('shows an interviewer no auto-rejected Application, in the rows or the count', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedAutoRejection(ada, 'Years of experience was 2');
+      const grace = repository.seedApplication(
+        'acme',
+        'Grace',
+        '2026-02-02T09:00:00Z',
+      );
+      repository.seedFlags(grace, 'Years of experience was 4');
+
+      const { newApplications } = await service.get(
+        member('olivia', 'interviewer'),
+      );
+
+      expect(newApplications.total).toBe(1);
+      expect(newApplications.items.map((row) => row.candidate.name)).toEqual([
+        'Grace',
+      ]);
+    });
+
+    it('marks one that is both flagged and auto-rejected Rejected only', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedAutoRejection(ada, 'Years of experience was 2');
+      repository.seedFlags(ada, 'Notice period was 90 days');
+
+      const { newApplications } = await service.get(member('olivia'));
+
+      expect(newApplications.items[0]?.marker).toEqual({
+        type: 'rejected',
+        reasons: ['Years of experience was 2'],
+      });
+    });
+
+    it('leaves out an Application a colleague rejected by hand, and a hired one', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedMove(ada, 'rejected');
+      const grace = repository.seedApplication(
+        'acme',
+        'Grace',
+        '2026-02-02T09:00:00Z',
+      );
+      repository.seedMove(grace, 'hired');
+
+      await expect(service.get(member('olivia'))).resolves.toMatchObject({
+        newApplications: { total: 0, items: [] },
+      });
+    });
+
+    it('keeps an auto-rejected one a colleague moved back, without the Rejected marker', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedAutoRejection(ada, 'Years of experience was 2');
+      repository.seedMove(ada, 'normal');
+
+      const { newApplications } = await service.get(member('olivia'));
+
+      expect(newApplications.total).toBe(1);
+      expect(newApplications.items[0]?.marker).toBeNull();
+    });
+
+    it('drops it again once a colleague then rejects it by hand', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedAutoRejection(ada, 'Years of experience was 2');
+      repository.seedMove(ada, 'normal');
+      repository.seedMove(ada, 'rejected');
+
+      await expect(service.get(member('olivia'))).resolves.toMatchObject({
+        newApplications: { total: 0, items: [] },
+      });
+    });
+
+    it('gives the reason of an event from before Screening rules as the question it was about', async () => {
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+      );
+      repository.seedOldAutoRejection(ada, 'Are you able to work on-site?');
+
+      const { newApplications } = await service.get(member('olivia'));
+
+      expect(newApplications.items[0]?.marker).toEqual({
+        type: 'rejected',
+        reasons: [
+          'Their answer to “Are you able to work on-site?” matched a rule.',
+        ],
+      });
+    });
+  });
+
   describe('New applications', () => {
     beforeEach(() => {
       repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
@@ -299,12 +567,14 @@ describe('OverviewService', () => {
             submittedAt: new Date('2026-02-02T09:00:00Z'),
             candidate: { name: 'Grace' },
             job: { title: 'Product Designer', slug: 'product-designer' },
+            marker: null,
           },
           {
             id: ada,
             submittedAt: new Date('2026-02-01T09:00:00Z'),
             candidate: { name: 'Ada' },
             job: { title: 'Engineer', slug: 'engineer' },
+            marker: null,
           },
         ],
       });
