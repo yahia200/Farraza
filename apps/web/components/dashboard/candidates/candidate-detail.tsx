@@ -16,6 +16,7 @@ import { CandidateRatings } from './candidate-ratings';
 import { CandidateRequirements } from './candidate-requirements';
 import { CandidateStageBadges } from './candidate-stage-badges';
 import { formatAnswer } from './format-answer';
+import { MarkSeen } from './mark-seen';
 
 /**
  * One candidate's application: contact details, stage, the answers to the
@@ -67,6 +68,7 @@ export async function CandidateDetail({
 
   return (
     <>
+      <MarkSeen companySlug={companySlug} jobSlug={jobSlug} applicationId={application.id} />
       <SheetHeader className="gap-3 border-b pr-14">
         <div className="flex flex-col gap-1">
           <SheetTitle className="text-lg">{candidate.name}</SheetTitle>

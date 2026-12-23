@@ -232,6 +232,22 @@ export class PipelineRepository {
     return new Map(rows.map((row) => [row.id, row.fields as FormFields]));
   }
 
+  /**
+   * Writes the membership's `application_views` row for the Application, false if the user is no
+   * longer a member. Insert-or-ignore on UNIQUE (membership_id, application_id), so opening it again
+   * changes nothing and the first `seen_at` stays (`onConflict: 'skip'`, as in
+   * `EmbeddingMatchRepository.saveRequirementVectors`).
+   */
+  async markSeen(companyId: string, userId: string, applicationId: string): Promise<boolean> {
+    const membership = await this.prisma.db.orm.public.Membership.select('id').where({ companyId, userId }).first();
+    if (!membership) return false;
+    await this.prisma.db.orm.public.ApplicationView.createAndCount(
+      [{ companyId, membershipId: membership.id, applicationId }],
+      { onConflict: 'skip', conflictOn: ['membershipId', 'applicationId'] },
+    );
+    return true;
+  }
+
   /** The application's current stage, or null if it isn't in this job. */
   async findStageOf(companyId: string, jobId: string, applicationId: string): Promise<string | null> {
     const row = await this.applications.where({ id: applicationId, companyId, jobId }).first();
