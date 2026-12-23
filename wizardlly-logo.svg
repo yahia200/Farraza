@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Full-bleed background in the company's brand color: the app's round avatar crops the corners. -->
+  <rect width="512" height="512" fill="#8b20bd"/>
+  <!-- Hat: a bent cone on a wide brim. -->
+  <path fill="#ffffff" d="M146 344 C190 262 214 168 262 116 C288 90 334 94 372 138 C340 132 318 140 312 160 C326 222 344 284 370 344 Z"/>
+  <ellipse cx="256" cy="360" rx="170" ry="40" fill="#ffffff"/>
+  <!-- Band. -->
+  <path fill="#ffc83d" d="M168 300 C222 318 296 318 352 298 L366 334 C300 358 214 358 148 338 Z"/>
+  <!-- Stars. -->
+  <path fill="#8b20bd" d="M254 190 L266 220 L298 222 L273 242 L282 273 L254 256 L226 273 L235 242 L210 222 L242 220 Z"/>
+  <path fill="#ffc83d" d="M134 140 Q141 172 172 180 Q141 188 134 220 Q127 188 96 180 Q127 172 134 140 Z"/>
+  <path fill="#ffc83d" d="M392 222 Q397 241 416 246 Q397 251 392 270 Q387 251 368 246 Q387 241 392 222 Z"/>
+</svg>
