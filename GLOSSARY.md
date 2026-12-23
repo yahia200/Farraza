@@ -84,6 +84,10 @@ _Avoid_: Step, column, status (status is the Application's outcome, derived from
 Changing which Stage an Application sits in. Every move is recorded in the Application's history.
 _Avoid_: Transition, drag
 
+**Unseen**:
+An Application that a given Member has never opened or marked as seen. It is per Member: one person opening it does not clear it for anyone else, and for a Member who joins later only Applications submitted after they joined can be unseen. The UI calls these "New applications"; there is no time window.
+_Avoid_: Unread, recent (recent is about when something was submitted)
+
 **Note**:
 A free-text comment a Member leaves on an Application. Append-only — notes are never edited or deleted.
 _Avoid_: Comment, remark
@@ -111,6 +115,10 @@ _Avoid_: Auto-reject rule (the old name, from when reject was the only outcome),
 **Requirement**:
 Something a manager says a Candidate should have, written for a Job in plain words, such as "Has run Postgres in production", and marked must-have or nice-to-have. Each Requirement may list the keywords and synonyms that count as evidence of it in a CV; one with no keywords is "not checked" by keyword match (neither found nor missing) and is only looked at by the embedding match. A Requirement is checked against the CV text only, never the form answers (that is a Screening rule's job), and it only advises: a must-have the CV does not mention is flagged for a reviewer, and nothing is ever rejected or moved because of a Requirement. A CV whose text cannot be read never counts as missing a Requirement.
 _Avoid_: Criterion (a Criterion is a Rating dimension), Skill, Screening rule (a Screening rule checks a form answer and can reject)
+
+**Quiet job**:
+An open Job that has received no Application for 14 days, counted only once it has been open that long, so a newly opened Job is never quiet.
+_Avoid_: Stale, inactive, dead
 
 **Application limit**:
 The most Applications a Job accepts. When a Job reaches it, its public form stops taking new Applications.
