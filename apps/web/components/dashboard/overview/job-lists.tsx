@@ -6,10 +6,10 @@ import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { CopyJobLinkButton } from '@/components/dashboard/jobs/copy-job-link-button';
 import { LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
+import { ShowAllLink, ShowAllSkeleton } from '@/components/dashboard/overview/show-all-link';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { LocalDate } from '@/components/local-time';
 import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview } from '@/lib/dal';
@@ -77,9 +77,7 @@ function JobList<Job extends { title: string; slug: string }>({
           {total !== undefined && <Badge variant="secondary">{total}</Badge>}
         </CardTitle>
         <CardAction>
-          <Link href={`/dashboard/${companySlug}/jobs`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            Show all<span className="sr-only"> jobs</span>
-          </Link>
+          <ShowAllLink href={`/dashboard/${companySlug}/jobs`} subject="jobs" />
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -137,9 +135,7 @@ function JobListSkeleton({
             <Skeleton className="h-6 w-28" />
             {count && <Skeleton className="h-5 w-8 rounded-3xl" />}
           </div>
-          <CardAction>
-            <Skeleton className="h-8 w-20 rounded-4xl" />
-          </CardAction>
+          <ShowAllSkeleton />
         </CardHeader>
         <CardContent>
           {Array.from({ length: rows }, (_, row) => (

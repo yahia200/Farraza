@@ -4,13 +4,12 @@ import Link from 'next/link';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
+import { ShowAllLink, ShowAllSkeleton } from '@/components/dashboard/overview/show-all-link';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview } from '@/lib/dal';
-
-const HEADING = 'flex items-center justify-between gap-4';
 
 /**
  * The company's draft Jobs on the overview: the newest few and the total, each opening its form
@@ -28,15 +27,13 @@ export function UnfinishedDrafts({
   return (
     <Card>
       <CardHeader>
-        <div className={HEADING}>
-          <CardTitle className="flex items-center gap-2">
-            <h2>Unfinished drafts</h2>
-            <Badge variant="secondary">{total}</Badge>
-          </CardTitle>
-          <Link href={`/dashboard/${companySlug}/jobs`} className={`${LINK} text-muted-foreground hover:text-foreground`}>
-            Show all
-          </Link>
-        </div>
+        <CardTitle className="flex items-center gap-2">
+          <h2>Unfinished drafts</h2>
+          <Badge variant="secondary">{total}</Badge>
+        </CardTitle>
+        <CardAction>
+          <ShowAllLink href={`/dashboard/${companySlug}/jobs`} subject="jobs" />
+        </CardAction>
       </CardHeader>
       <CardContent>
         <ul>
@@ -66,13 +63,11 @@ export function UnfinishedDraftsSkeleton() {
     <SkeletonGroup label="Loading unfinished drafts">
       <Card aria-hidden="true">
         <CardHeader>
-          <div className={HEADING}>
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-6 w-36" />
-              <Skeleton className="h-5 w-8 rounded-3xl" />
-            </div>
-            <Skeleton className="h-4 w-16" />
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-6 w-36" />
+            <Skeleton className="h-5 w-8 rounded-3xl" />
           </div>
+          <ShowAllSkeleton />
         </CardHeader>
         <CardContent>
           {Array.from({ length: 3 }, (_, row) => (
