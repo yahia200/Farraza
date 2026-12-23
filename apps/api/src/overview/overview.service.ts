@@ -3,8 +3,10 @@ import { canManageJobs } from '@repo/shared';
 import type { Membership } from '../companies/company.js';
 import {
   NEW_APPLICATIONS_SHOWN,
-  UNFINISHED_DRAFTS_SHOWN,
   type Overview,
+  type OverviewApplication,
+  UNFINISHED_DRAFTS_SHOWN,
+  WAITING_FOR_RATING_SHOWN,
 } from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
 
@@ -39,11 +41,33 @@ export class OverviewService {
         ? this.unfinishedDrafts(companyId)
         : undefined,
     ]);
+
+    // Waiting for your rating: only for interviewers, without what New applications shows.
+    const waitingForRating =
+      membership.role === 'interviewer'
+        ? await this.waitingForRating(companyId, membership.userId, items)
+        : undefined;
+
     return {
       hasJobs,
       newApplications: { items, total },
+      ...(waitingForRating && { waitingForRating }),
       ...(unfinishedDrafts && { unfinishedDrafts }),
     };
+  }
+
+  /** Skips what `shown` already lists, so each Application appears once on the page. */
+  private async waitingForRating(
+    companyId: string,
+    userId: string,
+    shown: OverviewApplication[],
+  ) {
+    const query = { companyId, userId, excludedIds: shown.map(({ id }) => id) };
+    const [items, total] = await Promise.all([
+      this.overview.findWaitingForRating(query, WAITING_FOR_RATING_SHOWN),
+      this.overview.countWaitingForRating(query),
+    ]);
+    return { items, total };
   }
 
   private async unfinishedDrafts(companyId: string) {

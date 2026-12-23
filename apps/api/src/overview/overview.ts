@@ -4,6 +4,9 @@
 /** How many rows of New applications the overview shows; the total is counted separately. */
 export const NEW_APPLICATIONS_SHOWN = 5;
 
+/** How many rows of Waiting for your rating the overview shows; the total is counted separately. */
+export const WAITING_FOR_RATING_SHOWN = 5;
+
 /** The signed-in Member as the overview needs them: whose views count, and from when. */
 export interface OverviewViewer {
   membershipId: string;
@@ -17,6 +20,17 @@ export interface NewApplicationsQuery {
   membershipId: string;
   /** Only Applications submitted after this can be Unseen. */
   submittedAfter: Date;
+}
+
+/**
+ * Which Applications wait for one Member's Rating: active, on an open Job, in a Stage whose
+ * public label is `interview`, not rated by `userId` and not in `excludedIds`.
+ */
+export interface WaitingForRatingQuery {
+  companyId: string;
+  userId: string;
+  /** Applications the overview already shows elsewhere. */
+  excludedIds: string[];
 }
 
 /** One row of an Application list on the overview. Nothing read from a CV and no score is here. */
@@ -43,6 +57,13 @@ export interface Overview {
     /** At most `NEW_APPLICATIONS_SHOWN`, newest first. */
     items: OverviewApplication[];
     /** All of them, not only the ones in `items`. */
+    total: number;
+  };
+  /** Interviewers only: the key is left out for every other role. */
+  waitingForRating?: {
+    /** At most `WAITING_FOR_RATING_SHOWN`, oldest submitted first. */
+    items: OverviewApplication[];
+    /** All of them, not only the ones in `items`, without those under New applications. */
     total: number;
   };
   /** Draft Jobs. Absent for a Member who doesn't manage Jobs. */

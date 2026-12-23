@@ -224,6 +224,7 @@ model Application {
   formVersion FormVersion @relation(fields: [formVersionId], references: [id], onDelete: NoAction)
   stage       Stage       @relation(fields: [stageId], references: [id], onDelete: NoAction)
   views       ApplicationView[]
+  ratings     Rating[]
 
   @@unique([jobId, candidateId])
   // One application per job per email, and per phone: a second email can't get a second application in.

@@ -564,6 +564,21 @@
                   "namespace": "public"
                 }
               },
+              "ratings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "applicationId"
+                  ]
+                },
+                "to": {
+                  "model": "Rating",
+                  "namespace": "public"
+                }
+              },
               "stage": {
                 "cardinality": "N:1",
                 "nullable": false,

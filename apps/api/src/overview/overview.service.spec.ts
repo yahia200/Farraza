@@ -8,6 +8,7 @@ import type {
   OverviewApplication,
   OverviewDraft,
   OverviewViewer,
+  WaitingForRatingQuery,
 } from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
 import { OverviewService } from './overview.service.js';
@@ -35,6 +36,8 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   private readonly applications: SeededApplication[] = [];
   private readonly views: { membershipId: string; applicationId: string }[] =
     [];
+  private readonly inInterviewStage = new Set<string>();
+  private readonly ratings: { userId: string; applicationId: string }[] = [];
   private readonly jobs: SeededJob[] = [];
   private nextId = 1;
 
@@ -90,6 +93,16 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     this.views.push({ membershipId: `membership-${userId}`, applicationId });
   }
 
+  /** Test setup: the Application sits in a Stage whose public label is `interview`. */
+  seedInterviewStage(...applicationIds: string[]): void {
+    for (const id of applicationIds) this.inInterviewStage.add(id);
+  }
+
+  /** Test setup: the Member has rated the Application. */
+  seedRating(userId: string, applicationId: string): void {
+    this.ratings.push({ userId, applicationId });
+  }
+
   async findViewer(
     companyId: string,
     userId: string,
@@ -140,6 +153,33 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     return this.jobs
       .filter((job) => job.companyId === companyId && job.status === 'draft')
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async findWaitingForRating(
+    query: WaitingForRatingQuery,
+    limit: number,
+  ): Promise<OverviewApplication[]> {
+    return this.waiting(query).slice(0, limit);
+  }
+
+  async countWaitingForRating(query: WaitingForRatingQuery): Promise<number> {
+    return this.waiting(query).length;
+  }
+
+  private waiting({ companyId, userId, excludedIds }: WaitingForRatingQuery) {
+    return this.applications
+      .filter((application) => application.companyId === companyId)
+      .map((application) => application.row)
+      .filter((row) => this.inInterviewStage.has(row.id))
+      .filter(
+        (row) =>
+          !this.ratings.some(
+            (rating) =>
+              rating.userId === userId && rating.applicationId === row.id,
+          ),
+      )
+      .filter((row) => !excludedIds.includes(row.id))
+      .sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime());
   }
 
   private unseen({
@@ -312,6 +352,138 @@ describe('OverviewService', () => {
       await expect(service.get(member('gone'))).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('Waiting for your rating', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'ivan', '2026-03-01T00:00:00Z');
+    });
+
+    it('lists the Applications in an interview Stage oldest first, also those submitted before the Member joined', async () => {
+      const grace = repository.seedApplication(
+        'acme',
+        'Grace',
+        '2026-02-02T09:00:00Z',
+        'Product Designer',
+      );
+      const ada = repository.seedApplication(
+        'acme',
+        'Ada',
+        '2026-02-01T09:00:00Z',
+        'Engineer',
+      );
+      repository.seedApplication('acme', 'Screened', '2026-02-01T08:00:00Z');
+      repository.seedInterviewStage(grace, ada);
+
+      const { waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(waitingForRating).toEqual({
+        total: 2,
+        items: [
+          {
+            id: ada,
+            submittedAt: new Date('2026-02-01T09:00:00Z'),
+            candidate: { name: 'Ada' },
+            job: { title: 'Engineer', slug: 'engineer' },
+          },
+          {
+            id: grace,
+            submittedAt: new Date('2026-02-02T09:00:00Z'),
+            candidate: { name: 'Grace' },
+            job: { title: 'Product Designer', slug: 'product-designer' },
+          },
+        ],
+      });
+    });
+
+    /** Submitted before Ivan joined, so never under New applications. */
+    const seedToRate = (name: string, submittedAt: string) => {
+      const id = repository.seedApplication('acme', name, submittedAt);
+      repository.seedInterviewStage(id);
+      return id;
+    };
+
+    const names = (rows: OverviewApplication[] = []) =>
+      rows.map((row) => row.candidate.name);
+
+    it.each(['owner', 'admin', 'recruiter'] as const)(
+      'is not given to a %s',
+      async (role) => {
+        seedToRate('Ada', '2026-02-01T09:00:00Z');
+
+        const overview = await service.get(member('ivan', role));
+
+        expect(overview).not.toHaveProperty('waitingForRating');
+      },
+    );
+
+    it('shows the 5 oldest and counts all of them', async () => {
+      for (const day of ['07', '06', '05', '04', '03', '02', '01']) {
+        seedToRate(`Candidate ${day}`, `2026-02-${day}T09:00:00Z`);
+      }
+
+      const { waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(waitingForRating?.total).toBe(7);
+      expect(names(waitingForRating?.items)).toEqual([
+        'Candidate 01',
+        'Candidate 02',
+        'Candidate 03',
+        'Candidate 04',
+        'Candidate 05',
+      ]);
+    });
+
+    it('skips only what New applications shows, not every Unseen one, and counts what is left', async () => {
+      for (const day of ['01', '02', '03', '04', '05', '06', '07']) {
+        seedToRate(`Unseen ${day}`, `2026-03-${day}T09:00:00Z`);
+      }
+
+      const { newApplications, waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(names(newApplications.items)).toEqual([
+        'Unseen 07',
+        'Unseen 06',
+        'Unseen 05',
+        'Unseen 04',
+        'Unseen 03',
+      ]);
+      expect(waitingForRating?.total).toBe(2);
+      expect(names(waitingForRating?.items)).toEqual([
+        'Unseen 01',
+        'Unseen 02',
+      ]);
+    });
+
+    it('drops an Application once the Member rates it, whatever colleagues rated', async () => {
+      const ada = seedToRate('Ada', '2026-02-01T09:00:00Z');
+      const grace = seedToRate('Grace', '2026-02-02T09:00:00Z');
+      repository.seedRating('rita', grace);
+      repository.seedRating('ivan', ada);
+
+      const { waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(waitingForRating?.total).toBe(1);
+      expect(names(waitingForRating?.items)).toEqual(['Grace']);
+    });
+
+    it('is empty when there is nothing to rate', async () => {
+      repository.seedRating('ivan', seedToRate('Ada', '2026-02-01T09:00:00Z'));
+
+      const { waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(waitingForRating).toEqual({ total: 0, items: [] });
     });
   });
 

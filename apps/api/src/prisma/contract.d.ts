@@ -538,9 +538,11 @@ export namespace Models {
     company: public_Company;
     formVersion: public_FormVersion;
     job: public_Job;
+    ratings: public_Rating[];
     stage: public_Stage;
     views: public_ApplicationView[];
-    readonly [RelationKeys]?: 'candidate' | 'company' | 'formVersion' | 'job' | 'stage' | 'views';
+    readonly [RelationKeys]?:
+      'candidate' | 'company' | 'formVersion' | 'job' | 'ratings' | 'stage' | 'views';
   };
   export type public_ApplicationEvent = {
     actorId: FieldOutputTypes['public']['ApplicationEvent']['actorId'];
@@ -3934,6 +3936,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['jobId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly ratings: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Rating';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['applicationId'];
                 };
               };
               readonly stage: {

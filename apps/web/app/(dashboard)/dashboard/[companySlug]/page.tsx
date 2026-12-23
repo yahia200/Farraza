@@ -8,6 +8,7 @@ import { NewApplications, NewApplicationsSkeleton } from '@/components/dashboard
 import { NoJobs } from '@/components/dashboard/overview/no-jobs';
 import { RefreshWhenShownAgain } from '@/components/dashboard/overview/refresh-when-shown-again';
 import { UnfinishedDrafts, UnfinishedDraftsSkeleton } from '@/components/dashboard/overview/unfinished-drafts';
+import { WaitingForRating, WaitingForRatingSkeleton } from '@/components/dashboard/overview/waiting-for-rating';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getOverview } from '@/lib/dal';
@@ -41,6 +42,7 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
             fallback={
               <>
                 <NewApplicationsSkeleton />
+                {company.role === 'interviewer' && <WaitingForRatingSkeleton />}
                 {canManageJobs(company.role) && <UnfinishedDraftsSkeleton />}
               </>
             }
@@ -62,6 +64,9 @@ async function OverviewSections({ companySlug, canManage }: { companySlug: strin
         <NewApplications companySlug={companySlug} newApplications={overview.newApplications} />
       ) : (
         <NoJobs canManage={canManage} />
+      )}
+      {overview.waitingForRating && (
+        <WaitingForRating companySlug={companySlug} waitingForRating={overview.waitingForRating} />
       )}
       {overview.unfinishedDrafts && (
         <UnfinishedDrafts companySlug={companySlug} drafts={overview.unfinishedDrafts} />
