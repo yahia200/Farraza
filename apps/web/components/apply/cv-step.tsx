@@ -31,7 +31,6 @@ export function CvStep({
   onBusyChange,
   onPick,
   filledCount,
-  onUndoFill,
 }: {
   companySlug: string;
   jobSlug: string;
@@ -47,8 +46,6 @@ export function CvStep({
   onPick: (file: File | null) => void;
   /** How many form values are still untouched suggestions from the CV (0 hides the notice). */
   filledCount: number;
-  /** Clears the untouched suggestions. */
-  onUndoFill: () => void;
 }) {
   const [sending, setSending] = useState(false);
   const label = required ? 'Upload your CV' : 'Upload your CV (optional)';
@@ -71,9 +68,10 @@ export function CvStep({
           onBusyChange(busy);
         }}
         onPick={onPick}
+        hideDropzoneWithFile
       />
 
-      <CvAutofillNotice count={filledCount} onUndo={onUndoFill} />
+      <CvAutofillNotice count={filledCount} />
 
       <QuestionnaireError>
         {error ??

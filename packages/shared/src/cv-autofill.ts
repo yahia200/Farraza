@@ -11,8 +11,8 @@ import type { CvSuggestions } from './cv-contacts.js';
  * state and returns a new one; nothing mutates.
  *
  * The rule the whole feature rests on: autofill only ever writes to an EMPTY value, and a value the
- * applicant changes (`touchAutofill`) stops being a suggestion, so Undo and a CV replacement never
- * discard the applicant's own work.
+ * applicant changes (`touchAutofill`) stops being a suggestion, so a CV replacement or removal never
+ * discards the applicant's own work.
  */
 export interface CvAutofillState {
   /** Form path -> the suggested value currently in the form, not yet changed by the applicant. */
@@ -67,7 +67,7 @@ export function touchAutofill(state: CvAutofillState, path: string): CvAutofillS
   return { ...state, untouched: rest };
 }
 
-/** Undo: the paths to clear (only untouched suggestions) and the emptied state. */
+/** Clearing on CV replacement or removal: the paths to clear (only untouched suggestions) and the emptied state. */
 export function undoAutofill(state: CvAutofillState): {
   state: CvAutofillState;
   clear: string[];

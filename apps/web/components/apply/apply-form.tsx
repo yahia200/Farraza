@@ -439,7 +439,6 @@ export function ApplyForm({
                   onBusyChange={(busy) => setStepUploading(CV_STEP, busy)}
                   onPick={autofill.pick}
                   filledCount={autofill.filled}
-                  onUndoFill={autofill.undo}
                 />
               )}
             />

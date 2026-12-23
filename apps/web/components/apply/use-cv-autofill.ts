@@ -184,6 +184,5 @@ export function useCvAutofill(
     setFilled(autofillCount(next));
   }, []);
 
-  // `undo` (the notice's button) is `clearSuggestions`: it clears only the untouched suggestions.
-  return { cvText, cvTextForSubmit, filled, pick, touch, undo: clearSuggestions };
+  return { cvText, cvTextForSubmit, filled, pick, touch };
 }

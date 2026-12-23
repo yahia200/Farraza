@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   contentTypeOf,
@@ -52,6 +53,7 @@ export function UploadControl({
   onChange,
   onBusyChange,
   onPick,
+  hideDropzoneWithFile = false,
 }: {
   companySlug: string;
   jobSlug: string;
@@ -70,6 +72,11 @@ export function UploadControl({
    * refused). Not called for "Try again". The CV step uses it to start reading the CV's text.
    */
   onPick?: (file: File | null) => void;
+  /**
+   * The drop zone leaves while a file is shown and comes back when it is removed, so another file
+   * can only be picked after Remove. The CV step uses it.
+   */
+  hideDropzoneWithFile?: boolean;
 }) {
   const inputId = useId();
   const [upload, setUpload] = useState<Upload | null>(null);
@@ -78,6 +85,13 @@ export function UploadControl({
   /** True while the length of a video or audio file is being read. */
   const [measuring, setMeasuring] = useState(false);
   const current = useRef<AbortController | null>(null);
+  const reduceMotion = useReducedMotion();
+  // Both halves of the swap (zone out, file in, and back) share this, so the height in between
+  // moves one way only. Without `hideDropzoneWithFile` nothing is animated.
+  const swap = {
+    duration: hideDropzoneWithFile && !reduceMotion ? 0.3 : 0,
+    ease: [0.23, 1, 0.32, 1] as const,
+  };
 
   // Leaving the page (or this step being unmounted) stops a transfer in progress.
   useEffect(() => () => current.current?.abort(), []);
@@ -208,54 +222,84 @@ export function UploadControl({
   return (
     <QuestionnaireChoices className="flex flex-col gap-3">
       {/* The zone's file input is what gets keyboard focus (Enter or Space opens the chooser);
-          dropping a file is an addition for pointers. Several files at once are refused. */}
-      <FileDropzone
-        accept={accept}
-        disabled={sending}
-        aria-describedby={`${inputId}-status`}
-        title={shown ? 'Drop a different file here, or browse' : undefined}
-        onFiles={([file]) => void send(file)}
-        onReject={(message) => {
-          setUpload(null);
-          onPick?.(null);
-          setRejection(message);
-        }}
-      />
+          dropping a file is an addition for pointers. Several files at once are refused.
+          The height collapse follows `components/dashboard/branding-card.tsx`. `overflow-hidden`
+          would clip the zone's focus ring, hence the -m-1 / p-1 pair.
+          The collapsed bottom margin (-8px, with the -4px top) cancels the column's `gap-3`, so
+          nothing jumps when the zone is unmounted. */}
+      <AnimatePresence initial={false}>
+        {!(hideDropzoneWithFile && shown) && (
+          <motion.div
+            key="dropzone"
+            className="-m-1 overflow-hidden"
+            initial={{ opacity: 0, height: 0, marginBottom: -8 }}
+            animate={{ opacity: 1, height: 'auto', marginBottom: -4 }}
+            exit={{ opacity: 0, height: 0, marginBottom: -8 }}
+            transition={swap}
+          >
+            <div className="p-1">
+              <FileDropzone
+                accept={accept}
+                disabled={sending}
+                aria-describedby={`${inputId}-status`}
+                title={shown ? 'Drop a different file here, or browse' : undefined}
+                onFiles={([file]) => void send(file)}
+                onReject={(message) => {
+                  setUpload(null);
+                  onPick?.(null);
+                  setRejection(message);
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div id={`${inputId}-status`} aria-live="polite" className="flex flex-col gap-2">
         {measuring && <p className="text-sm text-muted-foreground">Checking the length of your file…</p>}
         {rejection && <p className="text-sm text-destructive">{rejection}</p>}
 
-        {shown && (
-          <FileUploadItem
-            name={shown.file.name}
-            sizeBytes={shown.file.size}
-            contentType={contentTypeOf(shown.file)}
-            state={state}
-            percent={shown.status === 'sending' ? shown.percent : undefined}
-            description={
-              shown.status === 'compressing'
-                ? 'Reducing the image size…'
-                : shown.status === 'failed'
-                  ? shown.message
-                  : shown.status === 'sending'
-                    ? undefined // the item's own "Uploading · 42%"
-                    : [
-                        formatFileSize(shown.file.size),
-                        shown.reducedFrom !== undefined && `reduced from ${formatFileSize(shown.reducedFrom)}`,
-                        shown.status === 'sent' && 'uploaded',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-            }
-            onRemove={remove}
-            onRetry={
-              shown.status === 'failed'
-                ? () => void send(shown.file, { reduce: false, reducedFrom: shown.reducedFrom })
-                : undefined
-            }
-          />
-        )}
+        <AnimatePresence initial={false}>
+          {shown && (
+            <motion.div
+              key="file"
+              className="overflow-hidden"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={swap}
+            >
+              <FileUploadItem
+                name={shown.file.name}
+                sizeBytes={shown.file.size}
+                contentType={contentTypeOf(shown.file)}
+                state={state}
+                percent={shown.status === 'sending' ? shown.percent : undefined}
+                description={
+                  shown.status === 'compressing'
+                    ? 'Reducing the image size…'
+                    : shown.status === 'failed'
+                      ? shown.message
+                      : shown.status === 'sending'
+                        ? undefined // the item's own "Uploading · 42%"
+                        : [
+                            formatFileSize(shown.file.size),
+                            shown.reducedFrom !== undefined && `reduced from ${formatFileSize(shown.reducedFrom)}`,
+                            shown.status === 'sent' && 'uploaded',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                }
+                onRemove={remove}
+                onRetry={
+                  shown.status === 'failed'
+                    ? () => void send(shown.file, { reduce: false, reducedFrom: shown.reducedFrom })
+                    : undefined
+                }
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <QuestionnaireInput
