@@ -4,7 +4,7 @@
 
 **Blocked by:** 02, 03.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] "Show all" on the new list opens `/dashboard/[companySlug]/new-applications`.
 - [ ] Same rows, markers and rules as the overview, including what an Interviewer does not see.

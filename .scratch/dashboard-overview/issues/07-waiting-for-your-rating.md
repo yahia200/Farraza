@@ -4,7 +4,7 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Shown to Interviewers only: active Applications of open Jobs, in a Stage whose public label is `interview`, that this Member has not rated. Ones submitted before they joined count too.
 - [ ] A row shows the Candidate's name (opening the Application), the Job title and when it was submitted.

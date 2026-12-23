@@ -4,7 +4,7 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] **Unfinished drafts**, for Members who manage Jobs: draft Jobs, newest first, 5 and the total count. Each title opens its form builder. "Show all" opens the Jobs page. Hidden when there are none.
 - [ ] A **New job** button sits beside the company name for Members who manage Jobs, and works like the one on the Jobs page.

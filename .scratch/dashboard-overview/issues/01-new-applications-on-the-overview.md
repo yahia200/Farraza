@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Memberships have `applications_seen_before`, starting at the join date, and there is an `application_views` table: one row per membership and Application with `seen_at`, unique on the pair, deleted with either. `docs/db-schema.md` is updated.
 - [ ] One overview endpoint answers Members of the company only. The service decides what a role gets.

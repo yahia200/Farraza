@@ -4,7 +4,7 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Once the candidate sheet is on screen, the browser tells the API the Application was seen, from wherever the sheet was opened. Every role may.
 - [ ] Loading the Application's data marks nothing.

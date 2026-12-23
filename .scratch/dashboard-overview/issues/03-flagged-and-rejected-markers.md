@@ -4,7 +4,7 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] A flagged row is marked **Flagged**, with the rule's reason in a tooltip.
 - [ ] Unseen auto-rejected Applications join the list, marked **Rejected**, with the reason in a tooltip.

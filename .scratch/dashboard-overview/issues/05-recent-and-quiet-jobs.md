@@ -4,7 +4,7 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] **Recent jobs**, for every role: 3 open Jobs, ordered by the later of the date opened and the last Application.
 - [ ] Each shows its title (opening that Job's candidates), when the last Application arrived or "Opened <date>" if there are none, and copy apply link. "Show all" opens the Jobs page.
