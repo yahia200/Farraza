@@ -2,13 +2,14 @@
 
 import { useId, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ImageUpIcon, Trash2Icon } from 'lucide-react';
+import { ImageUpIcon, LinkIcon, Trash2Icon } from 'lucide-react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { LOGO_CONTENT_TYPES } from '@repo/shared';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
 import { prepareLogo } from '@/lib/prepare-logo';
 import { initials } from './initials';
@@ -18,9 +19,9 @@ import { useLogoPreview, type CurrentLogo, type LogoFormValues } from './logo-fo
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 /**
- * The logo control of all three company forms: a preview, "Upload image", "Remove" and the link
- * field. Picking a file clears the link and typing a link drops the file, so only one of them is
- * waiting to be saved. Nothing changes on the server until Save.
+ * The logo control of all three company forms: a preview, "Upload image", "Use a link" (the link
+ * field, in a popover) and "Remove". Picking a file clears the link and typing a link drops the
+ * file, so only one of them is waiting to be saved. Nothing changes on the server until Save.
  */
 export function LogoField<T extends LogoFormValues>({
   form: parentForm,
@@ -45,6 +46,7 @@ export function LogoField<T extends LogoFormValues>({
   // Counts every choice, so a slow shrink can't overwrite what was chosen after it.
   const choice = useRef(0);
   const [preparing, setPreparing] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   const preview = useLogoPreview(form.control, current);
 
   const enter = { duration: reduceMotion ? 0 : 0.3, ease: EASE_OUT };
@@ -111,7 +113,7 @@ export function LogoField<T extends LogoFormValues>({
             <Field data-invalid={fieldState.invalid || fileState.invalid} aria-labelledby={`${id}-title`}>
               <FieldTitle id={`${id}-title`}>Logo</FieldTitle>
               <FieldDescription id={`${id}-hint`}>PNG, JPEG or WebP, up to 2 MB.</FieldDescription>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <AnimatePresence initial={false} mode="popLayout">
                   <motion.span
                     key={preview.kind === 'file' ? preview.src : preview.kind}
@@ -145,6 +147,39 @@ export function LogoField<T extends LogoFormValues>({
                       {preparing ? <Spinner data-icon="inline-start" /> : <ImageUpIcon data-icon="inline-start" />}
                       Upload image
                     </Button>
+                    <Popover open={linkOpen} onOpenChange={setLinkOpen}>
+                      <PopoverTrigger
+                        render={<Button type="button" variant="outline" />}
+                        aria-invalid={fieldState.invalid}
+                        aria-describedby={`${id}-hint`}
+                      >
+                        <LinkIcon data-icon="inline-start" />
+                        Use a link
+                      </PopoverTrigger>
+                      <PopoverContent align="start" collisionPadding={16} className="w-80 max-w-[calc(100vw-2rem)] gap-2">
+                        <Input
+                          {...field}
+                          type="url"
+                          aria-label="Logo link"
+                          placeholder="https://example.com/logo.png"
+                          aria-invalid={fieldState.invalid}
+                          onChange={(event) => {
+                            field.onChange(event);
+                            if (!event.target.value) return;
+                            abandonPick();
+                            set('logoFile', null);
+                            set('logoRemoved', false);
+                          }}
+                          // The popover is portalled out of the <form>, so Enter wouldn't do anything on its own.
+                          onKeyDown={(event) => {
+                            if (event.key !== 'Enter') return;
+                            event.preventDefault();
+                            setLinkOpen(false);
+                          }}
+                        />
+                        {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                      </PopoverContent>
+                    </Popover>
                     <AnimatePresence initial={false}>
                       {preview.kind !== 'none' && (
                         <motion.span key="remove" initial={hidden} animate={shown} exit={gone} className="flex">
@@ -158,23 +193,9 @@ export function LogoField<T extends LogoFormValues>({
                   </>
                 )}
               </div>
-              <Input
-                {...field}
-                type="url"
-                aria-label="Logo link"
-                aria-describedby={`${id}-hint`}
-                placeholder="Or paste a link: https://example.com/logo.png"
-                aria-invalid={fieldState.invalid}
-                onChange={(event) => {
-                  field.onChange(event);
-                  if (!event.target.value) return;
-                  abandonPick();
-                  set('logoFile', null);
-                  set('logoRemoved', false);
-                }}
-              />
-              {(fileState.invalid || fieldState.invalid) && (
-                <FieldError errors={[fileState.error, fieldState.error].filter(Boolean)} />
+              {/* The link's error shows in the popover while it is open, and here once it is closed. */}
+              {(fileState.invalid || (fieldState.invalid && !linkOpen)) && (
+                <FieldError errors={[fileState.error, linkOpen ? undefined : fieldState.error].filter(Boolean)} />
               )}
             </Field>
           )}
