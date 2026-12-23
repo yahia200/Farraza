@@ -10,7 +10,7 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useActiveCompany } from './active-company';
-import { NAV_ITEMS } from './nav-items';
+import { isNavItemActive, NAV_ITEMS } from './nav-items';
 
 
 /**
@@ -71,8 +71,7 @@ function NavLinks() {
       <SidebarMenu>
         {NAV_ITEMS.map((item) => {
           const href = base + item.path;
-          // Overview matches only itself; the others also match their sub-pages.
-          const isActive = item.path === '' ? pathname === href : pathname.startsWith(href);
+          const isActive = isNavItemActive(item.path, pathname, base);
           return (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton render={<Link href={href} />} isActive={isActive} tooltip={item.title}>

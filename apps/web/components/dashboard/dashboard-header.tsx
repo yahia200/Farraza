@@ -5,7 +5,7 @@ import { useParams, usePathname } from 'next/navigation';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from '@/components/ui/breadcrumb';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { NAV_ITEMS } from './nav-items';
+import { isNavItemActive, NAV_ITEMS } from './nav-items';
 
 /**
  * Header from shadcn block sidebar-07: sidebar toggle plus the current page's
@@ -41,8 +41,6 @@ function PageName() {
     return <BreadcrumbPage>{OTHER_PAGES[pathname]}</BreadcrumbPage>;
   }
   const base = `/dashboard/${companySlug}`;
-  const page = [...NAV_ITEMS]
-    .reverse()
-    .find((item) => pathname === base + item.path || (item.path && pathname.startsWith(base + item.path)));
+  const page = NAV_ITEMS.find((item) => isNavItemActive(item.path, pathname, base));
   return <BreadcrumbPage>{page?.title ?? 'Dashboard'}</BreadcrumbPage>;
 }
