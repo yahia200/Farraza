@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   NewApplicationsQuery,
   OverviewApplication,
+  OverviewDraft,
   OverviewViewer,
 } from './overview.js';
 
@@ -65,6 +66,35 @@ export class OverviewRepository {
       total: aggregate.count(),
     }));
     return total;
+  }
+
+  /** Whether the company has a Job of any status. */
+  async hasJobs(companyId: string): Promise<boolean> {
+    const row = await this.prisma.db.orm.public.Job.select('id')
+      .where({ companyId })
+      .first();
+    return row !== null;
+  }
+
+  /** Up to `limit` of the company's draft Jobs, newest first (the id breaks ties). */
+  async findDrafts(companyId: string, limit: number): Promise<OverviewDraft[]> {
+    const rows = await this.drafts(companyId)
+      .select('title', 'slug')
+      .orderBy([(job) => job.createdAt.desc(), (job) => job.id.desc()])
+      .limit(limit)
+      .all();
+    return rows.map(({ title, slug }) => ({ title, slug }));
+  }
+
+  async countDrafts(companyId: string): Promise<number> {
+    const { total } = await this.drafts(companyId).aggregate((aggregate) => ({
+      total: aggregate.count(),
+    }));
+    return total;
+  }
+
+  private drafts(companyId: string) {
+    return this.prisma.db.orm.public.Job.where({ companyId, status: 'draft' });
   }
 
   /**

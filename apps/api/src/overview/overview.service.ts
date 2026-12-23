@@ -1,6 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { canManageJobs } from '@repo/shared';
 import type { Membership } from '../companies/company.js';
-import { NEW_APPLICATIONS_SHOWN, type Overview } from './overview.js';
+import {
+  NEW_APPLICATIONS_SHOWN,
+  UNFINISHED_DRAFTS_SHOWN,
+  type Overview,
+} from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
 
 /**
@@ -25,10 +30,27 @@ export class OverviewService {
       membershipId: viewer.membershipId,
       submittedAfter: viewer.applicationsSeenBefore,
     };
-    const [items, total] = await Promise.all([
+    const [items, total, hasJobs, unfinishedDrafts] = await Promise.all([
       this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
       this.overview.countNewApplications(query),
+      this.overview.hasJobs(companyId),
+      // Unfinished drafts: only for those who manage Jobs.
+      canManageJobs(membership.role)
+        ? this.unfinishedDrafts(companyId)
+        : undefined,
     ]);
-    return { newApplications: { items, total } };
+    return {
+      hasJobs,
+      newApplications: { items, total },
+      ...(unfinishedDrafts && { unfinishedDrafts }),
+    };
+  }
+
+  private async unfinishedDrafts(companyId: string) {
+    const [items, total] = await Promise.all([
+      this.overview.findDrafts(companyId, UNFINISHED_DRAFTS_SHOWN),
+      this.overview.countDrafts(companyId),
+    ]);
+    return { items, total };
   }
 }

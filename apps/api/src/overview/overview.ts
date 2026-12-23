@@ -27,11 +27,28 @@ export interface OverviewApplication {
   job: { title: string; slug: string };
 }
 
+/** How many rows of Unfinished drafts the overview shows; the total is counted separately. */
+export const UNFINISHED_DRAFTS_SHOWN = 5;
+
+/** One row of Unfinished drafts: a draft Job. */
+export interface OverviewDraft {
+  title: string;
+  slug: string;
+}
+
 export interface Overview {
+  /** False for a company with no Job of any status: New applications is replaced then. */
+  hasJobs: boolean;
   newApplications: {
     /** At most `NEW_APPLICATIONS_SHOWN`, newest first. */
     items: OverviewApplication[];
     /** All of them, not only the ones in `items`. */
+    total: number;
+  };
+  /** Draft Jobs. Absent for a Member who doesn't manage Jobs. */
+  unfinishedDrafts?: {
+    /** At most `UNFINISHED_DRAFTS_SHOWN`, newest first. */
+    items: OverviewDraft[];
     total: number;
   };
 }

@@ -2,9 +2,11 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MemberRole, Membership } from '../companies/company.js';
+import type { JobStatus } from '../jobs/job.js';
 import type {
   NewApplicationsQuery,
   OverviewApplication,
+  OverviewDraft,
   OverviewViewer,
 } from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
@@ -21,12 +23,19 @@ interface SeededApplication {
   row: OverviewApplication;
 }
 
+interface SeededJob extends OverviewDraft {
+  companyId: string;
+  status: JobStatus;
+  createdAt: Date;
+}
+
 /** Holds only active Applications of open Jobs: those two filters are the real query's. */
 class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   private readonly viewers = new Map<string, OverviewViewer>();
   private readonly applications: SeededApplication[] = [];
   private readonly views: { membershipId: string; applicationId: string }[] =
     [];
+  private readonly jobs: SeededJob[] = [];
   private nextId = 1;
 
   /** Test setup: a Member of the company who joined at `joinedAt`. */
@@ -60,6 +69,22 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     return id;
   }
 
+  /** Test setup: a Job of the company, whatever its status. */
+  seedJob(
+    companyId: string,
+    title: string,
+    status: JobStatus,
+    createdAt = '2026-01-10T00:00:00Z',
+  ): void {
+    this.jobs.push({
+      companyId,
+      title,
+      slug: title.toLowerCase().replaceAll(' ', '-'),
+      status,
+      createdAt: new Date(createdAt),
+    });
+  }
+
   /** Test setup: the Member has a view row for the Application. */
   seedView(userId: string, applicationId: string): void {
     this.views.push({ membershipId: `membership-${userId}`, applicationId });
@@ -81,6 +106,26 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
 
   async countNewApplications(query: NewApplicationsQuery): Promise<number> {
     return this.unseen(query).length;
+  }
+
+  async hasJobs(companyId: string): Promise<boolean> {
+    return this.jobs.some((job) => job.companyId === companyId);
+  }
+
+  async findDrafts(companyId: string, limit: number): Promise<OverviewDraft[]> {
+    return this.drafts(companyId)
+      .slice(0, limit)
+      .map(({ title, slug }) => ({ title, slug }));
+  }
+
+  async countDrafts(companyId: string): Promise<number> {
+    return this.drafts(companyId).length;
+  }
+
+  private drafts(companyId: string) {
+    return this.jobs
+      .filter((job) => job.companyId === companyId && job.status === 'draft')
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   private unseen({
@@ -224,7 +269,7 @@ describe('OverviewService', () => {
       );
       repository.seedView('olivia', ada);
 
-      await expect(service.get(member('olivia'))).resolves.toEqual({
+      await expect(service.get(member('olivia'))).resolves.toMatchObject({
         newApplications: { total: 0, items: [] },
       });
       await expect(
@@ -233,7 +278,7 @@ describe('OverviewService', () => {
     });
 
     it('keeps the section, empty, when there is nothing new', async () => {
-      await expect(service.get(member('olivia'))).resolves.toEqual({
+      await expect(service.get(member('olivia'))).resolves.toMatchObject({
         newApplications: { total: 0, items: [] },
       });
     });
@@ -254,5 +299,98 @@ describe('OverviewService', () => {
         NotFoundException,
       );
     });
+  });
+
+  describe('Unfinished drafts', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+    });
+
+    it('lists the draft Jobs of the company newest first, with the title and slug', async () => {
+      repository.seedJob('acme', 'Engineer', 'draft', '2026-02-01T00:00:00Z');
+      repository.seedJob('acme', 'Designer', 'draft', '2026-02-02T00:00:00Z');
+      repository.seedJob('acme', 'Recruiter', 'open', '2026-02-03T00:00:00Z');
+      repository.seedJob('acme', 'Writer', 'closed', '2026-02-04T00:00:00Z');
+      repository.seedJob('globex', 'Chemist', 'draft', '2026-02-05T00:00:00Z');
+
+      const { unfinishedDrafts } = await service.get(member('olivia'));
+
+      expect(unfinishedDrafts).toEqual({
+        total: 2,
+        items: [
+          { title: 'Designer', slug: 'designer' },
+          { title: 'Engineer', slug: 'engineer' },
+        ],
+      });
+    });
+
+    it('shows the 5 newest drafts and counts all of them', async () => {
+      for (const day of ['01', '02', '03', '04', '05', '06', '07']) {
+        repository.seedJob(
+          'acme',
+          `Draft ${day}`,
+          'draft',
+          `2026-02-${day}T00:00:00Z`,
+        );
+      }
+
+      const { unfinishedDrafts } = await service.get(member('olivia'));
+
+      expect(unfinishedDrafts?.total).toBe(7);
+      expect(unfinishedDrafts?.items.map((job) => job.title)).toEqual([
+        'Draft 07',
+        'Draft 06',
+        'Draft 05',
+        'Draft 04',
+        'Draft 03',
+      ]);
+    });
+
+    it.each(['owner', 'admin', 'recruiter'] as const)(
+      'gives the drafts to a %s',
+      async (role) => {
+        repository.seedJob('acme', 'Engineer', 'draft');
+
+        const { unfinishedDrafts } = await service.get(member('olivia', role));
+
+        expect(unfinishedDrafts?.total).toBe(1);
+      },
+    );
+
+    it('gives an interviewer no drafts section at all', async () => {
+      repository.seedJob('acme', 'Engineer', 'draft');
+
+      const overview = await service.get(member('olivia', 'interviewer'));
+
+      expect(overview).not.toHaveProperty('unfinishedDrafts');
+    });
+  });
+
+  describe('A company with no Jobs', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+    });
+
+    it.each(['owner', 'admin', 'recruiter', 'interviewer'] as const)(
+      'is told apart for a %s',
+      async (role) => {
+        repository.seedJob('globex', 'Chemist', 'open');
+
+        const overview = await service.get(member('olivia', role));
+
+        expect(overview.hasJobs).toBe(false);
+      },
+    );
+
+    it.each(['draft', 'open', 'closed'] as const)(
+      'is not one whose only Job is %s',
+      async (status) => {
+        repository.seedJob('acme', 'Engineer', status);
+
+        const overview = await service.get(member('olivia', 'interviewer'));
+
+        expect(overview.hasJobs).toBe(true);
+      },
+    );
   });
 });
