@@ -4,6 +4,7 @@ import type {
   NewApplicationsQuery,
   OverviewApplication,
   OverviewViewer,
+  WaitingForRatingQuery,
 } from './overview.js';
 
 function toOverviewApplication(row: {
@@ -65,6 +66,53 @@ export class OverviewRepository {
       total: aggregate.count(),
     }));
     return total;
+  }
+
+  /** Up to `limit` of them, oldest submitted first (the id breaks ties). */
+  async findWaitingForRating(
+    query: WaitingForRatingQuery,
+    limit: number,
+  ): Promise<OverviewApplication[]> {
+    const rows = await this.waitingForRating(query)
+      .select('id', 'submittedAt')
+      .include('candidate')
+      .include('job')
+      .orderBy([
+        (application) => application.submittedAt.asc(),
+        (application) => application.id.asc(),
+      ])
+      .limit(limit)
+      .all();
+    return rows.map(toOverviewApplication);
+  }
+
+  async countWaitingForRating(query: WaitingForRatingQuery): Promise<number> {
+    const { total } = await this.waitingForRating(query).aggregate(
+      (aggregate) => ({ total: aggregate.count() }),
+    );
+    return total;
+  }
+
+  /** `WaitingForRatingQuery` as a filter; the rows and the count share it. */
+  private waitingForRating({
+    companyId,
+    userId,
+    excludedIds,
+  }: WaitingForRatingQuery) {
+    return this.prisma.db.orm.public.Application.where({
+      companyId,
+      status: 'active',
+    })
+      .where((application) =>
+        application.job.some((job) => job.status.eq('open')),
+      )
+      .where((application) =>
+        application.stage.some((stage) => stage.publicLabel.eq('interview')),
+      )
+      .where((application) =>
+        application.ratings.none((rating) => rating.userId.eq(userId)),
+      )
+      .where((application) => application.id.notIn(excludedIds));
   }
 
   /**
