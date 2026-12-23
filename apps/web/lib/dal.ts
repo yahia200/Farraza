@@ -712,6 +712,10 @@ function toOverviewApplication({ id, submittedAt, candidate, job }: OverviewAppl
   return { id, submittedAt, candidate: { name: candidate.name }, job: { title: job.title, slug: job.slug } };
 }
 
+function toOverviewJob({ title, slug }: OverviewJob): OverviewJob {
+  return { title, slug };
+}
+
 function toNewApplication(row: NewApplication): NewApplication {
   return { ...toOverviewApplication(row), marker: row.marker };
 }
@@ -792,7 +796,7 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
     hasJobs,
     unfinishedDrafts: unfinishedDrafts && {
       total: unfinishedDrafts.total,
-      items: unfinishedDrafts.items.map(({ title, slug }) => ({ title, slug })),
+      items: unfinishedDrafts.items.map(toOverviewJob),
     },
     newApplications: {
       total: newApplications.total,
@@ -810,7 +814,7 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
     })),
     quietJobs: quietJobs && {
       total: quietJobs.total,
-      items: quietJobs.items.map(({ title, slug }) => ({ title, slug })),
+      items: quietJobs.items.map(toOverviewJob),
     },
   };
 }

@@ -8,6 +8,9 @@ import { newApplicationsPath, toNewApplicationsPage, type NewApplicationsPage } 
 
 /** Actions of the company overview and its lists (apps/api/src/overview). */
 
+/** For a 404: the API answers it to anyone who is not a member. */
+const NOT_A_MEMBER = "You're no longer a member of this company. Reload the page.";
+
 export type MarkAllSeenResult = ActionFailure<never> & { ok?: boolean };
 
 /**
@@ -25,7 +28,7 @@ export async function markAllApplicationsSeen(companySlug: string): Promise<Mark
   }
   if (!response.ok) {
     return failureFromResponse(response, [], {
-      404: () => ({ formError: "You're no longer a member of this company. Reload the page." }),
+      404: () => ({ formError: NOT_A_MEMBER }),
     });
   }
 
@@ -46,7 +49,7 @@ export async function loadNewApplications(companySlug: string, after: string): P
   }
   if (!response.ok) {
     return failureFromResponse(response, [], {
-      404: () => ({ formError: "You're no longer a member of this company. Reload the page." }),
+      404: () => ({ formError: NOT_A_MEMBER }),
     });
   }
   return { page: toNewApplicationsPage((await response.json()) as NewApplicationsPage) };
