@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { BrandingCard } from '@/components/dashboard/branding-card';
 import { CompanyPage, PageTitle } from '@/components/dashboard/company-page';
+import { QuietJobs, QuietJobsSkeleton, RecentJobs, RecentJobsSkeleton } from '@/components/dashboard/overview/job-lists';
 import { NewApplications, NewApplicationsSkeleton } from '@/components/dashboard/overview/new-applications';
 import { RefreshWhenShownAgain } from '@/components/dashboard/overview/refresh-when-shown-again';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
@@ -20,6 +21,8 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
             <Skeleton className="h-7 w-40" />
           </SkeletonGroup>
           <NewApplicationsSkeleton />
+          <RecentJobsSkeleton />
+          <QuietJobsSkeleton />
         </div>
       }
     >
@@ -27,7 +30,15 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
         <>
           <PageTitle title={company.name} />
           <BrandingCard company={company} />
-          <Suspense fallback={<NewApplicationsSkeleton />}>
+          <Suspense
+            fallback={
+              <>
+                <NewApplicationsSkeleton />
+                <RecentJobsSkeleton />
+                <QuietJobsSkeleton />
+              </>
+            }
+          >
             <OverviewSections companySlug={company.slug} />
           </Suspense>
         </>
@@ -42,6 +53,8 @@ async function OverviewSections({ companySlug }: { companySlug: string }) {
   return (
     <>
       <NewApplications companySlug={companySlug} newApplications={overview.newApplications} />
+      <RecentJobs companySlug={companySlug} jobs={overview.recentJobs} />
+      {overview.quietJobs && <QuietJobs companySlug={companySlug} quietJobs={overview.quietJobs} />}
       <RefreshWhenShownAgain payload={overview.newApplications.items} />
     </>
   );
