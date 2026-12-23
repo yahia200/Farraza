@@ -16,6 +16,10 @@
       "model": "ApplicationRequirementResult",
       "namespace": "public"
     },
+    "application_views": {
+      "model": "ApplicationView",
+      "namespace": "public"
+    },
     "applications": {
       "model": "Application",
       "namespace": "public"
@@ -575,6 +579,21 @@
                   "model": "Stage",
                   "namespace": "public"
                 }
+              },
+              "views": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "applicationId"
+                  ]
+                },
+                "to": {
+                  "model": "ApplicationView",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -1073,6 +1092,100 @@
               },
               "namespaceId": "public",
               "table": "application_requirement_results"
+            }
+          },
+          "ApplicationView": {
+            "fields": {
+              "applicationId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "companyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "membershipId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "seenAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "application": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "applicationId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Application",
+                  "namespace": "public"
+                }
+              },
+              "membership": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "membershipId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Membership",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "applicationId": {
+                  "column": "application_id"
+                },
+                "companyId": {
+                  "column": "company_id"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "membershipId": {
+                  "column": "membership_id"
+                },
+                "seenAt": {
+                  "column": "seen_at"
+                }
+              },
+              "namespaceId": "public",
+              "table": "application_views"
             }
           },
           "Candidate": {
@@ -2454,6 +2567,13 @@
           },
           "Membership": {
             "fields": {
+              "applicationsSeenBefore": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
               "companyId": {
                 "nullable": false,
                 "type": {
@@ -2528,10 +2648,28 @@
                   "model": "User",
                   "namespace": "public"
                 }
+              },
+              "views": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "membershipId"
+                  ]
+                },
+                "to": {
+                  "model": "ApplicationView",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
               "fields": {
+                "applicationsSeenBefore": {
+                  "column": "applications_seen_before"
+                },
                 "companyId": {
                   "column": "company_id"
                 },
@@ -4224,6 +4362,116 @@
               "uniques": [
                 {
                   "columns": [
+                    "application_id"
+                  ]
+                }
+              ]
+            },
+            "application_views": {
+              "columns": {
+                "application_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "company_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "default": {
+                    "expression": "gen_random_uuid()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "membership_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "seen_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "application_views_application_id_idx_e32e1f6e"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "application_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "application_views"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "applications"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "application_views_membership_id_idx_01435d73"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "membership_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "application_views"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "memberships"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "application_id"
+                  ],
+                  "name": "application_views_application_id_idx_e32e1f6e",
+                  "prefix": "application_views_application_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "membership_id"
+                  ],
+                  "name": "application_views_membership_id_idx_01435d73",
+                  "prefix": "application_views_membership_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "membership_id",
                     "application_id"
                   ]
                 }
@@ -6025,6 +6273,15 @@
                 }
               ],
               "columns": {
+                "applications_seen_before": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
                 "company_id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -7444,7 +7701,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c0d3128a10e42439db3a5907cdefd21366aded65f6a8da6406b0ce813990067f"
+    "storageHash": "8ee0887abb4d6783ef7804757497c05e5b12a392056008dfe62ffef67422cbfb"
   },
   "execution": {
     "executionHash": "e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf",

@@ -71,9 +71,12 @@ model Membership {
   companyId Uuid              @map("company_id")
   role      MemberRole
   createdAt TimestamptzJsDate @default(now()) @map("created_at")
+  /// Every Application submitted before this counts as seen by this Member. Starts at the join date (same default as created_at); "mark all as seen" moves it to now.
+  applicationsSeenBefore TimestamptzJsDate @default(now()) @map("applications_seen_before")
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  views   ApplicationView[]
 
   @@unique([userId, companyId])
   @@index([companyId])
@@ -220,6 +223,7 @@ model Application {
   candidate   Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   formVersion FormVersion @relation(fields: [formVersionId], references: [id], onDelete: NoAction)
   stage       Stage       @relation(fields: [stageId], references: [id], onDelete: NoAction)
+  views       ApplicationView[]
 
   @@unique([jobId, candidateId])
   // One application per job per email, and per phone: a second email can't get a second application in.
@@ -285,6 +289,21 @@ model Rating {
   @@check(expression: sql`overall BETWEEN 1 AND 5`, name: "ratings_overall_range")
   @@check(expression: sql`jsonb_typeof(criteria) = 'object'`, name: "ratings_criteria_object")
   @@map("ratings")
+}
+
+/// A Member has seen an Application, so it is no longer Unseen for them. One row per membership and Application, deleted with either.
+model ApplicationView {
+  id            Uuid              @id @default(sql`gen_random_uuid()`)
+  companyId     Uuid              @map("company_id")
+  membershipId  Uuid              @map("membership_id")
+  applicationId Uuid              @map("application_id")
+  seenAt        TimestamptzJsDate @default(now()) @map("seen_at")
+
+  membership  Membership  @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, applicationId])
+  @@map("application_views")
 }
 
 enum FilePurpose {

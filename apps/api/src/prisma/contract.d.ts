@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c0d3128a10e42439db3a5907cdefd21366aded65f6a8da6406b0ce813990067f'>;
+  StorageHashBase<'8ee0887abb4d6783ef7804757497c05e5b12a392056008dfe62ffef67422cbfb'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -539,7 +539,8 @@ export namespace Models {
     formVersion: public_FormVersion;
     job: public_Job;
     stage: public_Stage;
-    readonly [RelationKeys]?: 'candidate' | 'company' | 'formVersion' | 'job' | 'stage';
+    views: public_ApplicationView[];
+    readonly [RelationKeys]?: 'candidate' | 'company' | 'formVersion' | 'job' | 'stage' | 'views';
   };
   export type public_ApplicationEvent = {
     actorId: FieldOutputTypes['public']['ApplicationEvent']['actorId'];
@@ -584,6 +585,16 @@ export namespace Models {
     company: public_Company;
     job: public_Job;
     readonly [RelationKeys]?: 'application' | 'company' | 'job';
+  };
+  export type public_ApplicationView = {
+    applicationId: FieldOutputTypes['public']['ApplicationView']['applicationId'];
+    companyId: FieldOutputTypes['public']['ApplicationView']['companyId'];
+    id: FieldOutputTypes['public']['ApplicationView']['id'];
+    membershipId: FieldOutputTypes['public']['ApplicationView']['membershipId'];
+    seenAt: FieldOutputTypes['public']['ApplicationView']['seenAt'];
+    application: public_Application;
+    membership: public_Membership;
+    readonly [RelationKeys]?: 'application' | 'membership';
   };
   export type public_Candidate = {
     companyId: FieldOutputTypes['public']['Candidate']['companyId'];
@@ -726,6 +737,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'company' | 'job';
   };
   export type public_Membership = {
+    applicationsSeenBefore: FieldOutputTypes['public']['Membership']['applicationsSeenBefore'];
     companyId: FieldOutputTypes['public']['Membership']['companyId'];
     createdAt: FieldOutputTypes['public']['Membership']['createdAt'];
     id: FieldOutputTypes['public']['Membership']['id'];
@@ -733,7 +745,8 @@ export namespace Models {
     userId: FieldOutputTypes['public']['Membership']['userId'];
     company: public_Company;
     user: public_User;
-    readonly [RelationKeys]?: 'company' | 'user';
+    views: public_ApplicationView[];
+    readonly [RelationKeys]?: 'company' | 'user' | 'views';
   };
   export type public_MfaFailure = {
     at: FieldOutputTypes['public']['MfaFailure']['at'];
@@ -870,6 +883,7 @@ export declare const models: {
     ApplicationEvent: Models.public_ApplicationEvent;
     ApplicationMatchScore: Models.public_ApplicationMatchScore;
     ApplicationRequirementResult: Models.public_ApplicationRequirementResult;
+    ApplicationView: Models.public_ApplicationView;
     Candidate: Models.public_Candidate;
     Company: Models.public_Company;
     CvChunkEmbedding: Models.public_CvChunkEmbedding;
@@ -1261,6 +1275,89 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'applications';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly application_views: {
+              columns: {
+                readonly application_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly company_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'gen_random_uuid()';
+                  };
+                  readonly many: false;
+                };
+                readonly membership_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly seen_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['membership_id', 'application_id'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'application_views_application_id_idx_e32e1f6e';
+                  readonly prefix: 'application_views_application_id_idx';
+                  readonly columns: readonly ['application_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'application_views_membership_id_idx_01435d73';
+                  readonly prefix: 'application_views_membership_id_idx';
+                  readonly columns: readonly ['membership_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'application_views';
+                    readonly columns: readonly ['application_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'applications';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'application_views';
+                    readonly columns: readonly ['membership_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'memberships';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -2556,6 +2653,13 @@ type ContractBase = Omit<
             };
             readonly memberships: {
               columns: {
+                readonly applications_seen_before: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
                 readonly company_id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -3642,6 +3746,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'ApplicationRequirementResult';
     };
+    readonly application_views: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ApplicationView';
+    };
     readonly applications: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Application';
@@ -3838,6 +3946,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['stageId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly views: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ApplicationView';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['applicationId'];
                 };
               };
             };
@@ -4123,6 +4242,70 @@ type ContractBase = Omit<
                 readonly missedMustHave: { readonly column: 'missed_must_have' };
                 readonly results: { readonly column: 'results' };
                 readonly version: { readonly column: 'version' };
+              };
+            };
+          };
+          readonly ApplicationView: {
+            readonly fields: {
+              readonly applicationId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly companyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly membershipId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly seenAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly application: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Application';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['applicationId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly membership: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Membership';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['membershipId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'application_views';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly applicationId: { readonly column: 'application_id' };
+                readonly companyId: { readonly column: 'company_id' };
+                readonly id: { readonly column: 'id' };
+                readonly membershipId: { readonly column: 'membership_id' };
+                readonly seenAt: { readonly column: 'seen_at' };
               };
             };
           };
@@ -4970,6 +5153,13 @@ type ContractBase = Omit<
           };
           readonly Membership: {
             readonly fields: {
+              readonly applicationsSeenBefore: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
               readonly companyId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -5016,11 +5206,23 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly views: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ApplicationView';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['membershipId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'memberships';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly applicationsSeenBefore: { readonly column: 'applications_seen_before' };
                 readonly companyId: { readonly column: 'company_id' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly id: { readonly column: 'id' };

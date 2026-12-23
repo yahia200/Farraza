@@ -1,0 +1,91 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  NewApplicationsQuery,
+  OverviewApplication,
+  OverviewViewer,
+} from './overview.js';
+
+function toOverviewApplication(row: {
+  id: string;
+  submittedAt: Date;
+  candidate: { name: string };
+  job: { title: string; slug: string };
+}): OverviewApplication {
+  return {
+    id: row.id,
+    submittedAt: row.submittedAt,
+    candidate: { name: row.candidate.name },
+    job: { title: row.job.title, slug: row.job.slug },
+  };
+}
+
+@Injectable()
+export class OverviewRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findViewer(
+    companyId: string,
+    userId: string,
+  ): Promise<OverviewViewer | null> {
+    const row = await this.prisma.db.orm.public.Membership.select(
+      'id',
+      'applicationsSeenBefore',
+    )
+      .where({ companyId, userId })
+      .first();
+    return row
+      ? {
+          membershipId: row.id,
+          applicationsSeenBefore: row.applicationsSeenBefore,
+        }
+      : null;
+  }
+
+  /** Up to `limit` of the Unseen Applications, newest first (the id breaks ties). */
+  async findNewApplications(
+    query: NewApplicationsQuery,
+    limit: number,
+  ): Promise<OverviewApplication[]> {
+    const rows = await this.unseen(query)
+      .select('id', 'submittedAt')
+      .include('candidate')
+      .include('job')
+      .orderBy([
+        (application) => application.submittedAt.desc(),
+        (application) => application.id.desc(),
+      ])
+      .limit(limit)
+      .all();
+    return rows.map(toOverviewApplication);
+  }
+
+  async countNewApplications(query: NewApplicationsQuery): Promise<number> {
+    const { total } = await this.unseen(query).aggregate((aggregate) => ({
+      total: aggregate.count(),
+    }));
+    return total;
+  }
+
+  /**
+   * One Member's Unseen Applications: active, on an open Job, submitted after `submittedAfter`,
+   * with no `application_views` row for this membership. The rows and the count share it.
+   */
+  private unseen({
+    companyId,
+    membershipId,
+    submittedAfter,
+  }: NewApplicationsQuery) {
+    return this.prisma.db.orm.public.Application.where({
+      companyId,
+      status: 'active',
+    })
+      .where((application) => application.submittedAt.gt(submittedAfter))
+      .where((application) =>
+        application.job.some((job) => job.status.eq('open')),
+      )
+      .where((application) =>
+        application.views.none((view) => view.membershipId.eq(membershipId)),
+      );
+  }
+}

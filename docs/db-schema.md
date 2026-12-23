@@ -102,6 +102,7 @@ Links a user to a company with a role.
 | `company_id` | `companyId` | `uuid` | NOT NULL, FK → `companies.id` ON DELETE CASCADE |
 | `role` | `role` | `text` (`MemberRole`) | NOT NULL |
 | `created_at` | `createdAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
+| `applications_seen_before` | `applicationsSeenBefore` | `timestamptz` | NOT NULL, DEFAULT `now()`: every Application submitted up to this moment counts as seen by this Member (§7, "Unseen"). Starts at the join date, because no insert sets either column. Memberships that already existed when the column was added got the time of that schema change |
 
 - UNIQUE (`user_id`, `company_id`)
 - INDEX (`company_id`), INDEX (`user_id`)
@@ -544,6 +545,19 @@ What embedding match made of one Application: one row per Application, advisory,
 - A stale row (its `requirements_version` below the Job's current version) is the Re-check second stage's to find (ticket 11), and so are no row, a `pending` row not updated for 15 minutes (`PENDING_STALE_MINUTES`) and `not_scored / embedder_failed`. A row whose `model` differs from the configured one, or `model_changed`, is the re-embed command's (`embedding-match/reembed.main.ts`).
 - Read by three repositories, none of them `EmbeddingMatchRepository` (which only writes this table): `PipelineRepository` (members only, no public route), and, with raw SQL because the ORM cannot join it to files and CV texts, `RecheckRepository` (`countNeedingWithScores` / `findNeedingWithScores`: a `LEFT JOIN` from the Job's Applications, so filtered by the Application's `company_id` and `job_id`) and `ReembedRepository` (`countStale` / `findStale`: every row of **every company** whose `model` differs from the configured one or whose reason is `model_changed`, a deliberate exception to the rule in §7, run only by the re-embed command and never from a request). `PipelineRepository`: the board reads `status`, `reason`, `score` of every row of the Job in ONE query (`findMatchScores`, filtered by `company_id` and `job_id`) and sends each card `matchScore` (`score`, only when `scored`) and `matchState` (`pending` reads `scoring`; no row reads null). The detail reads the one row with its `scores` and the Requirements of `(job_id, requirements_version)` from `job_requirement_versions`, and sends a band per Requirement (`bandOf` on read) and the state; the stored `scores` themselves are never sent. See `.claude/rules/api.md`, "Embedding match on the board and detail".
 
+### 3.28 `application_views` (model `ApplicationView`)
+A Member has seen an Application, so it is no longer **Unseen** for them. One row per membership and Application. Nothing writes rows yet: company overview ticket 02 adds the writes.
+
+| Column | Field | Type | Constraints |
+|---|---|---|---|
+| `id` | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |
+| `company_id` | `companyId` | `uuid` | NOT NULL, **no FK** (copied from the membership) |
+| `membership_id` | `membershipId` | `uuid` | NOT NULL, FK → `memberships.id` ON DELETE CASCADE |
+| `application_id` | `applicationId` | `uuid` | NOT NULL, FK → `applications.id` ON DELETE CASCADE |
+| `seen_at` | `seenAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
+
+- UNIQUE (`membership_id`, `application_id`), plus Prisma's INDEX (`membership_id`) and INDEX (`application_id`).
+
 ## 4. JSONB shapes
 
 The database does not validate these. The application does, using the Zod schemas and parsers in `packages/shared` (`@repo/shared`).
@@ -692,6 +706,7 @@ These are the relations declared in `contract.prisma`. Columns marked "no FK" ab
 - A `user` has many `memberships`, `sessions`, `identities`, `email_tokens`, `refresh_tokens`, one `mfa_totp`, and many `mfa_recovery_codes` and `mfa_failures`, and is referenced by `jobs.created_by`, `notes.author_id`, `ratings.user_id` and `oidc_states.link_user_id`.
 - A `job` has many `form_versions`, `stages`, `applications`, `files`, `cv_texts`, `job_requirement_versions`, `application_requirement_results`, `requirement_embeddings`, `cv_chunk_embeddings` and `application_match_scores`.
 - A `candidate` has many `applications`.
+- A `membership` has many `application_views`, and so does an `application`.
 - An `application` belongs to one `job`, one `candidate`, one `form_version`, and one `stage`, and has many `application_events`, `notes`, `ratings`, and `files`, and at most one `application_requirement_results` and one `application_match_scores`, and many `cv_chunk_embeddings`.
 
 ### The external `bullmq` schema
@@ -714,12 +729,13 @@ Prisma works out table creation order and constraint names from the contract. Co
 The database cannot check these, so the services must:
 
 - `company_id` on a child row equals the `company_id` of its parent. It is copied from the parent on insert, and every read filters by it.
-- Columns without an FK (`application_events.company_id`/`from_stage_id`/`to_stage_id`/`actor_id`, `notes.company_id`, `ratings.company_id`, `form_versions.created_by`, `oidc_states.link_session_id`, `jobs.highlighted_question_keys`, `jobs.rating_criteria`, `jobs.screening_rules`) hold valid ids at the time of writing. `jobs.highlighted_question_keys` holds Question keys inside a JSONB array (so Postgres could not enforce an FK anyway), checked when they are written, not afterwards: see the next rule. `jobs.rating_criteria` holds catalog keys (strings, not ids of any table) inside a JSONB array: they are checked when written (`saveRatingCriteriaSchema`: only keys in `RATING_CRITERIA`, at most five, no repeats), and because the catalog is append-only they stay valid forever.
+- Columns without an FK (`application_events.company_id`/`from_stage_id`/`to_stage_id`/`actor_id`, `notes.company_id`, `ratings.company_id`, `application_views.company_id`, `form_versions.created_by`, `oidc_states.link_session_id`, `jobs.highlighted_question_keys`, `jobs.rating_criteria`, `jobs.screening_rules`) hold valid ids at the time of writing. `jobs.highlighted_question_keys` holds Question keys inside a JSONB array (so Postgres could not enforce an FK anyway), checked when they are written, not afterwards: see the next rule. `jobs.rating_criteria` holds catalog keys (strings, not ids of any table) inside a JSONB array: they are checked when written (`saveRatingCriteriaSchema`: only keys in `RATING_CRITERIA`, at most five, no repeats), and because the catalog is append-only they stay valid forever.
 - `jobs.screening_rules` holds question keys and option ids inside a JSONB array (no FK possible), checked when written by `parseScreeningRules` against the latest published form, not afterwards. It is replaced in one unconditional `UPDATE` (`JobsRepository.replaceScreeningRules`), the same deliberate exception as the two lists above: a setting, so last-write-wins loses no data.
 - Publishing a `form_versions` draft is refused (400) when the Job's stored `screening_rules` would point at nothing in the draft: `FormsService.publish` checks every rule's `questionKey` is still a top-level question of the same type and every `condition.optionIds` entry is still one of its options (`brokenScreeningRules`). Relabelling, adding and reordering are fine. Saving a draft is never blocked.
 - `jobs.rating_criteria` is replaced in one unconditional `UPDATE` (`JobsRepository.replaceRatingCriteria`), the same deliberate exception to conditional writes as the Highlighted questions: it is a preference, so last-write-wins loses no data. Saving it never changes or deletes a Rating; a Criterion the Job dropped keeps its old scores on the Ratings that have them.
 - A Rating (`ratings`) is written only by `PipelineService.rate` for the **caller's own** row (the user comes from the session, never the body), on an Application of the caller's company and the URL's Job (else 404), in any status, and only with Criteria scores that are in the Job's current `rating_criteria` (else 400, paths `criteria.<key>`). The new `criteria` is the Member's existing object, minus each key sent as `null`, plus each number sent; every other key is kept, so a score for a Criterion the Job dropped survives a re-rate. The read of the old row, the upsert and the `rated` event are one transaction. The write is deliberately last-write-wins, an exception to the conditional-write rule: it is the Member's own preference-like data, and the worst case of two tabs saving at once is a slightly wrong `previous` in the event. Ratings are never removed through the API, and never appear on a public route.
 - `jobs.highlighted_question_keys` is saved only after `checkHighlightKeys` (`@repo/shared`) accepts every key against the job's **latest published** form version: each must be a top-level Question of a single-answer type (not a file, a Repeating group or a group's sub-question). A job with no published version can't save any (409). A key can go stale later, when a newer published version drops the Question; stale keys are **not** removed at publish. Anything that reads the list filters it against the latest published form, and the next save replaces the whole list. That save is one unconditional `UPDATE`, a deliberate exception to the conditional writes used everywhere else (`.claude/rules/api.md`, "Concurrency and error conventions"): the list is a display preference, so two people saving at once is last-write-wins and loses no data.
+- An Application is **Unseen** for a membership when it is `active`, its Job is `open`, it was submitted **after** that membership's `applications_seen_before`, and there is no `application_views` row for the pair. Nothing stores this: `OverviewRepository` works it out on each read, the same way for the rows and for the total.
 - `applications.stage_id` belongs to the same job as the application. A move is rejected unless the target is one of the job's stages.
 - `applications.form_version_id` is the job's latest published version at submit time, and `applications.answers` is valid against its fields.
 - A published `form_versions` row is never modified. Draft updates and publishing are conditional on `published_at IS NULL`.
