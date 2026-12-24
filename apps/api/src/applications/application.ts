@@ -147,6 +147,8 @@ export interface NewApplication {
   matchScore: NewMatchScore | null;
   /** Whether the Job's `last_application_at` was old enough, when read, to be moved to this submit. */
   refreshLastApplicationAt: boolean;
+  /** Whether a reject Screening rule fired; stored so the overview need not read the events. */
+  screeningRejected: boolean;
   source: string | null;
   events: Array<{
     type: 'applied' | 'auto_rejected' | 'flagged';

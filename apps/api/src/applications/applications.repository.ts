@@ -256,6 +256,7 @@ export class ApplicationsRepository {
           status: input.status,
           answers: input.answers,
           flags: input.flags,
+          screeningRejected: input.screeningRejected,
           source: input.source,
         });
 
