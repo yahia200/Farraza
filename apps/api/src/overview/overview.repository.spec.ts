@@ -12,6 +12,7 @@ const newApplications = {
 const waitingForRating = {
   companyId: 'company-1',
   userId: 'user-1',
+  interviewStageIds: ['stage-1'],
   excludedIds: [],
 };
 
