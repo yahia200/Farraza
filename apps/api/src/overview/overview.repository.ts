@@ -203,12 +203,25 @@ export class OverviewRepository {
       .all();
   }
 
-  async countNewApplications(query: NewApplicationsQuery): Promise<number> {
+  /**
+   * How many Unseen Applications there are, counting no further than `upTo`. It selects ids under a
+   * LIMIT instead of `count(*)`, which would read every one of them. Newest first, because a Member
+   * has usually seen the older ones, and the index would walk past all of them first.
+   */
+  async countNewApplicationsUpTo(
+    query: NewApplicationsQuery,
+    upTo: number,
+  ): Promise<number> {
     const openJobIds = await this.findOpenJobIds(query.companyId);
-    const { total } = await this.unseen(query, openJobIds).aggregate(
-      (aggregate) => ({ total: aggregate.count() }),
-    );
-    return total;
+    const rows = await this.unseen(query, openJobIds)
+      .select('id')
+      .orderBy([
+        (application) => application.submittedAt.desc(),
+        (application) => application.id.desc(),
+      ])
+      .limit(upTo)
+      .all();
+    return rows.length;
   }
 
   /**

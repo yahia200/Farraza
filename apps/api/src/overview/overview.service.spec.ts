@@ -266,8 +266,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .slice(0, limit);
   }
 
-  async countNewApplications(query: NewApplicationsQuery): Promise<number> {
-    return this.unseen(query).length;
+  async countNewApplicationsUpTo(
+    query: NewApplicationsQuery,
+    upTo: number,
+  ): Promise<number> {
+    return Math.min(this.unseen(query).length, upTo);
   }
 
   async hasJobs(companyId: string): Promise<boolean> {
@@ -656,6 +659,29 @@ describe('OverviewService', () => {
         'Candidate 03',
       ]);
     });
+
+    it.each([
+      { unseen: 99, total: 99 },
+      // 100 is where counting stops: it means "more than 99".
+      { unseen: 100, total: 100 },
+      { unseen: 130, total: 100 },
+    ])(
+      'answers a total of $total for $unseen Unseen Applications',
+      async ({ unseen, total }) => {
+        for (let i = 0; i < unseen; i++) {
+          repository.seedApplication(
+            'acme',
+            `Candidate ${i}`,
+            '2026-02-01T09:00:00Z',
+          );
+        }
+
+        const { newApplications } = await service.get(member('olivia'));
+
+        expect(newApplications.total).toBe(total);
+        expect(newApplications.items).toHaveLength(5);
+      },
+    );
 
     it('does not list or count what was submitted before the Member joined', async () => {
       repository.seedMember('acme', 'late', '2026-03-01T00:00:00Z');

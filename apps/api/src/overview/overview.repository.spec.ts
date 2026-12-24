@@ -79,6 +79,32 @@ describe('OverviewRepository lists', () => {
     expect(db.columnsRead('jobs')).toEqual(['slug', 'title']);
   });
 
+  it('counts New applications by reading ids under a LIMIT, not with count(*)', async () => {
+    const statements: { sql: string }[] = [];
+    const db = recordingDb((sql) => {
+      statements.push({ sql });
+      return sql.includes('FROM "public"."applications"')
+        ? [{ id: 'application-1' }, { id: 'application-2' }]
+        : [];
+    });
+
+    await expect(
+      new OverviewRepository(db.prisma).countNewApplicationsUpTo(
+        newApplications,
+        100,
+      ),
+    ).resolves.toBe(2);
+
+    expect(db.columnsRead('applications')).toEqual(['id']);
+    const count = statements.find(({ sql }) =>
+      sql.includes('FROM "public"."applications"'),
+    );
+    // Newest first: a Member has usually seen the older ones, which would be walked past first.
+    expect(count?.sql).toContain(
+      'ORDER BY "applications"."submitted_at" DESC, "applications"."id" DESC LIMIT 100',
+    );
+  });
+
   it('returns each New application with its candidate and Job', async () => {
     const db = recordingDb(answer);
 

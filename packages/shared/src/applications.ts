@@ -8,6 +8,17 @@ import { phoneSchema } from './phone.js';
 export const newApplicationsSortSchema = z.enum(['job_asc', 'job_desc']);
 export type NewApplicationsSort = z.output<typeof newApplicationsSortSchema>;
 
+/**
+ * A Member's New applications are counted no further than this, so a large backlog costs no more
+ * to count than a small one. A total below it is exact; this value means "this many or more".
+ */
+export const NEW_APPLICATIONS_COUNT_LIMIT = 100;
+
+/** The total of New applications as the web shows it: "99+" once counting stopped. */
+export function formatNewApplicationsTotal(total: number): string {
+  return total < NEW_APPLICATIONS_COUNT_LIMIT ? String(total) : `${NEW_APPLICATIONS_COUNT_LIMIT - 1}+`;
+}
+
 export const submitApplicationSchema = z.strictObject({
   name: z
     .string()
