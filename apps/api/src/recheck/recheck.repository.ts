@@ -12,11 +12,15 @@ export interface CurrentRequirements {
 export interface RecheckCandidate {
   applicationId: string;
   text: string;
-  /** Set only by `findNeedingWithScores` (Layer 3 on): which steps this Application still needs. */
-  needsKeywords?: boolean;
-  needsScore?: boolean;
-  /** Set only by `findNeedingWithScores`: when the CV text was written (`cv_texts.created_at`). */
-  cvCreatedAt?: Date;
+}
+
+/** A candidate as `findNeedingWithScores` reads it (Layer 3 on). */
+export interface ScoredRecheckCandidate extends RecheckCandidate {
+  /** Which steps this Application still needs. */
+  needsKeywords: boolean;
+  needsScore: boolean;
+  /** When the CV text was written (`cv_texts.created_at`). */
+  cvCreatedAt: Date;
 }
 
 // The Applications a Re-check works on (docs/db-schema.md §3.24): not rejected, CV text
@@ -151,7 +155,7 @@ export class RecheckRepository {
     version: number,
     limit: number,
     after: string | null = null,
-  ): Promise<RecheckCandidate[]> {
+  ): Promise<ScoredRecheckCandidate[]> {
     // The FROM/JOIN/WHERE block must stay identical to the one in countNeedingWithScores (see there).
     if (version <= 0) return [];
     const plan = this.prisma.db.raw.sql`

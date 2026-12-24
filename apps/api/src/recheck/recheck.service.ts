@@ -15,6 +15,7 @@ import {
   RecheckRepository,
   type CurrentRequirements,
   type RecheckCandidate,
+  type ScoredRecheckCandidate,
 } from './recheck.repository.js';
 
 /** What a queued run carries: ids only, so a retry always re-reads the current Requirements. */
@@ -144,13 +145,16 @@ export class RecheckService {
       // Both selections walk by id from the cursor, so each Application is read and tried once per
       // version. That also ends a run while the embedder is down, when an Application that ended
       // "embedder failed" still needs scoring.
-      const chunk: RecheckCandidate[] = layer3
+      const chunk: (RecheckCandidate | ScoredRecheckCandidate)[] = layer3
         ? await this.repository.findNeedingWithScores(companyId, jobId, current.version, chunkSize, after)
         : await this.repository.findNeeding(companyId, jobId, current.version, chunkSize, after);
       if (chunk.length === 0) break;
 
-      for (const { applicationId, text, needsKeywords = true, needsScore = false, cvCreatedAt } of chunk) {
-        if (needsKeywords) {
+      for (const candidate of chunk) {
+        const { applicationId, text } = candidate;
+        // Without Layer 3, an Application is selected for the keyword step alone.
+        const scored = 'needsScore' in candidate ? candidate : null;
+        if (!scored || scored.needsKeywords) {
           const results = matchRequirements(current.requirements, text);
           await this.repository.saveResult({
             companyId,
@@ -164,10 +168,10 @@ export class RecheckService {
         // The Layer 3 step. Its outcome is already stored by the scoring service (a score, or a
         // "not scored" reason); an error that is not the embedder's (the database) fails the run.
         // The selection joins `cv_texts` on `readable`, so the CV text is already in hand.
-        if (needsScore) {
+        if (scored?.needsScore) {
           await this.embeddingMatch.score(
             { companyId, jobId, applicationId },
-            { run: scoring, cv: { status: 'readable', text, createdAt: cvCreatedAt! } },
+            { run: scoring, cv: { status: 'readable', text, createdAt: scored.cvCreatedAt } },
           );
         }
       }
