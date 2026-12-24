@@ -73,16 +73,11 @@ export class OverviewService {
 
   async get(membership: CallerMembership): Promise<Overview> {
     const companyId = membership.company.id;
-    // New applications: every role gets it.
-    const query = this.unseenBy(membership);
     const canManage = canManageJobs(membership.role);
-    const [items, total, hasJobs, openJobs, unfinishedDrafts] =
+    const [{ items, total }, hasJobs, openJobs, unfinishedDrafts] =
       await Promise.all([
-        this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
-        this.overview.countNewApplicationsUpTo(
-          query,
-          NEW_APPLICATIONS_COUNT_LIMIT,
-        ),
+        // New applications: every role gets it.
+        this.unseenRowsAndTotal(membership),
         this.overview.hasJobs(companyId),
         this.overview.findOpenJobs(companyId),
         // Unfinished drafts: only for those who manage Jobs.
@@ -130,7 +125,7 @@ export class OverviewService {
     sort?: NewApplicationsSort,
   ): Promise<NewApplicationsPage> {
     const rows = await this.overview.findNewApplications(
-      this.unseenBy(membership),
+      await this.unseenBy(membership),
       // One more than a page, to know whether another page follows.
       NEW_APPLICATIONS_PAGE_SIZE + 1,
       after,
@@ -147,20 +142,34 @@ export class OverviewService {
   /**
    * Which Applications are New to this Member: the same rule for the overview and "Show all".
    * The membership is the one CompanyMemberGuard read for this request, so it is not read again.
+   * The open Jobs are read here, so that the rows and the total share one read.
    */
-  private unseenBy({
+  private async unseenBy({
     id,
     company,
     role,
     applicationsSeenBefore,
-  }: CallerMembership): NewApplicationsQuery {
+  }: CallerMembership): Promise<NewApplicationsQuery> {
     return {
       companyId: company.id,
       membershipId: id,
       submittedAfter: applicationsSeenBefore,
       // Everyone but interviewers, so that a wrong Screening rule gets noticed.
       includeAutoRejected: role !== 'interviewer',
+      openJobIds: await this.overview.findOpenJobIds(company.id),
     };
+  }
+
+  private async unseenRowsAndTotal(membership: CallerMembership) {
+    const query = await this.unseenBy(membership);
+    const [items, total] = await Promise.all([
+      this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
+      this.overview.countNewApplicationsUpTo(
+        query,
+        NEW_APPLICATIONS_COUNT_LIMIT,
+      ),
+    ]);
+    return { items, total };
   }
 
   /** Skips what `shown` already lists, so each Application appears once on the page. */

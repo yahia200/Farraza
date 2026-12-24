@@ -244,6 +244,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     return true;
   }
 
+  /** The fake holds only Applications of open Jobs, so the ids filter nothing here. */
+  async findOpenJobIds(companyId: string): Promise<string[]> {
+    return [`open-jobs-of-${companyId}`];
+  }
+
   async findNewApplications(
     query: NewApplicationsQuery,
     limit: number,
@@ -607,6 +612,14 @@ describe('OverviewService', () => {
   describe('New applications', () => {
     beforeEach(() => {
       repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+    });
+
+    it('reads the open Job ids once, for both the rows and the total', async () => {
+      const reads = vi.spyOn(repository, 'findOpenJobIds');
+
+      await service.get(member('olivia'));
+
+      expect(reads).toHaveBeenCalledOnce();
     });
 
     it('lists the Unseen Applications newest first, with the Candidate, the Job and when it was submitted', async () => {

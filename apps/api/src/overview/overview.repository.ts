@@ -82,10 +82,7 @@ export class OverviewRepository {
     // column keeps microseconds and a `Date` only milliseconds, so a time sent back by the caller
     // would skip or repeat rows. It is the table's EXISTS over itself, hence the alias.
     const last = this.prisma.db.sql.public.applications.as('last_shown');
-    const rows = await this.unseen(
-      query,
-      await this.findOpenJobIds(query.companyId),
-    )
+    const rows = await this.unseen(query)
       .with(
         (unseen) =>
           after !== undefined &&
@@ -193,8 +190,7 @@ export class OverviewRepository {
     query: NewApplicationsQuery,
     upTo: number,
   ): Promise<number> {
-    const openJobIds = await this.findOpenJobIds(query.companyId);
-    const rows = await this.unseen(query, openJobIds)
+    const rows = await this.unseen(query)
       .select('id')
       .orderBy([
         (application) => application.submittedAt.desc(),
@@ -209,7 +205,7 @@ export class OverviewRepository {
    * The ids the Unseen filter lists Applications of. Read first and passed as values, so that the
    * filter is checked inside the company's index instead of joining `jobs`.
    */
-  private async findOpenJobIds(companyId: string): Promise<string[]> {
+  async findOpenJobIds(companyId: string): Promise<string[]> {
     const jobs = await this.prisma.db.orm.public.Job.select('id')
       .where({ companyId, status: 'open' })
       .all();
@@ -307,7 +303,7 @@ export class OverviewRepository {
 
   /**
    * The company's open Jobs, each with its stored `last_application_at`, which can lag the newest
-   * Application by up to `LAST_APPLICATION_REFRESH_MS`. In no particular order.
+   * Application by up to 12 hours (`lastApplicationStaleBefore`). In no particular order.
    */
   async findOpenJobs(companyId: string): Promise<OpenJobActivity[]> {
     const jobs = await this.prisma.db.orm.public.Job.select(
@@ -333,15 +329,13 @@ export class OverviewRepository {
    * `application_views` row for this membership, and active or (with `includeAutoRejected`) still
    * where a Screening rule put them. The rows and the count share it.
    */
-  private unseen(
-    {
-      companyId,
-      membershipId,
-      submittedAfter,
-      includeAutoRejected,
-    }: NewApplicationsQuery,
-    openJobIds: string[],
-  ) {
+  private unseen({
+    companyId,
+    membershipId,
+    submittedAfter,
+    includeAutoRejected,
+    openJobIds,
+  }: NewApplicationsQuery) {
     return this.prisma.db.orm.public.Application.where({ companyId })
       .where((application, { fns }) => {
         const active = application.status.eq('active');

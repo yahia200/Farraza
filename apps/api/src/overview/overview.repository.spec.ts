@@ -7,6 +7,7 @@ const newApplications = {
   membershipId: 'membership-1',
   submittedAfter: new Date('2026-01-01T00:00:00Z'),
   includeAutoRejected: true,
+  openJobIds: ['job-1'],
 };
 
 const waitingForRating = {
@@ -46,8 +47,17 @@ describe('OverviewRepository lists', () => {
     ).resolves.toEqual([]);
 
     expect(db.columnsRead('candidates')).toEqual(['name']);
-    // `id` is the open-Job ids the Unseen filter looks up first.
-    expect(db.columnsRead('jobs')).toEqual(['id', 'slug', 'title']);
+    expect(db.columnsRead('jobs')).toEqual(['slug', 'title']);
+  });
+
+  it('reads the open Jobs as ids only', async () => {
+    const db = recordingDb();
+
+    await expect(
+      new OverviewRepository(db.prisma).findOpenJobIds('company-1'),
+    ).resolves.toEqual([]);
+
+    expect(db.columnsRead('jobs')).toEqual(['id']);
   });
 
   it('reads only the Job title of the row a page sorted by Job starts after', async () => {

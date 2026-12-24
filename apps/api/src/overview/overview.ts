@@ -32,6 +32,8 @@ export interface NewApplicationsQuery {
   submittedAfter: Date;
   /** Whether Applications a Screening rule rejected are listed too, or only active ones. */
   includeAutoRejected: boolean;
+  /** The company's open Jobs: only their Applications are listed. */
+  openJobIds: string[];
 }
 
 /**
