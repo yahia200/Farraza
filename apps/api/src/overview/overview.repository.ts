@@ -235,6 +235,20 @@ export class OverviewRepository {
     return this.prisma.db.orm.public.Job.where({ companyId, status: 'draft' });
   }
 
+  /** The ids of the Stages of the company's open Jobs whose public label is `interview`. */
+  async findInterviewStageIds(companyId: string): Promise<string[]> {
+    const jobs = await this.prisma.db.orm.public.Job.where({
+      companyId,
+      status: 'open',
+    })
+      .select('id')
+      .include('stages', (stages) =>
+        stages.where({ publicLabel: 'interview' }).select('id'),
+      )
+      .all();
+    return jobs.flatMap((job) => job.stages.map((stage) => stage.id));
+  }
+
   /** Up to `limit` of them, oldest submitted first (the id breaks ties). */
   async findWaitingForRating(
     query: WaitingForRatingQuery,
@@ -260,22 +274,21 @@ export class OverviewRepository {
     return total;
   }
 
-  /** `WaitingForRatingQuery` as a filter; the rows and the count share it. */
+  /**
+   * `WaitingForRatingQuery` as a filter; the rows and the count share it. There is no filter on
+   * the Job: an Application's Stage is one of its Job's, and the ids are of open Jobs only.
+   */
   private waitingForRating({
     companyId,
     userId,
+    interviewStageIds,
     excludedIds,
   }: WaitingForRatingQuery) {
     return this.prisma.db.orm.public.Application.where({
       companyId,
       status: 'active',
     })
-      .where((application) =>
-        application.job.some((job) => job.status.eq('open')),
-      )
-      .where((application) =>
-        application.stage.some((stage) => stage.publicLabel.eq('interview')),
-      )
+      .where((application) => application.stageId.in(interviewStageIds))
       .where((application) =>
         application.ratings.none((rating) => rating.userId.eq(userId)),
       )
