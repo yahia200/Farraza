@@ -9,11 +9,13 @@ import {
 import { EMBEDDER, EmbedderError, type EmbedKind, type Embedder } from '../embedding/embedder.js';
 import type {
   ChunkVector,
+  CvTextRow,
   NotScoredReason,
   RequirementVector,
   ScoreOptions,
   ScoreOutcome,
   ScoreTarget,
+  StoredChunkVector,
 } from './embedding-match.js';
 import { EmbeddingMatchRepository } from './embedding-match.repository.js';
 
@@ -43,7 +45,8 @@ export class EmbeddingMatchService {
     const { companyId, jobId, applicationId } = target;
     if (!this.embedder) return { outcome: 'disabled' };
 
-    const current = await this.repository.findCurrentRequirements(companyId, jobId);
+    const { run } = options;
+    const current = run?.requirements ?? (await this.repository.findCurrentRequirements(companyId, jobId));
     if (!current || current.requirements.length === 0) {
       // The Requirements were emptied after the submit wrote its `pending` row. There is nothing to
       // score against, so drop the row ("no row = no state"), or the card reads "Scoring..." for
@@ -52,7 +55,7 @@ export class EmbeddingMatchService {
       return { outcome: 'no_requirements' };
     }
 
-    const cv = await this.repository.findCvText(companyId, jobId, applicationId);
+    const cv = options.cv ?? (await this.repository.findCvText(companyId, jobId, applicationId));
     if (!cv) return { outcome: 'no_cv' };
 
     const requirementsVersion = current.version;
@@ -76,22 +79,29 @@ export class EmbeddingMatchService {
 
     let requirementVectors: RequirementVector[];
     let chunkVectors: ChunkVector[];
+    let embeddedNow = false;
     try {
-      requirementVectors = await this.ensureRequirementVectors(
-        companyId,
-        jobId,
-        requirementsVersion,
-        current.requirements,
-        this.embedder,
-      );
-      const embedded = await this.embedChecked(this.embedder, chunks, 'document');
-      chunkVectors = embedded.vectors.map((vector, chunkIndex) => ({
-        chunkIndex,
-        chunkerVersion: CHUNKER_VERSION,
-        model: embedded.model,
-        dimensions: embedded.dimensions,
-        vector,
-      }));
+      requirementVectors =
+        run?.requirementVectors ??
+        (await this.ensureRequirementVectors(
+          companyId,
+          jobId,
+          requirementsVersion,
+          current.requirements,
+          this.embedder,
+        ));
+      if (run) run.requirementVectors = requirementVectors;
+      const stored = await this.repository.findChunkVectors(companyId, jobId, applicationId);
+      // The only source of the model's current vector length: a Requirement vector it made. With
+      // none (the stored ones are another model's) the scorer refuses the pair whatever the length.
+      const { model } = this.embedder;
+      const dimensions = requirementVectors.find((row) => row.model === model)?.dimensions;
+      if (isStillCurrent(stored, { cv, chunkCount: chunks.length, model, dimensions })) {
+        chunkVectors = stored;
+      } else {
+        chunkVectors = await this.embedChunks(this.embedder, chunks);
+        embeddedNow = true;
+      }
     } catch (error) {
       if (!(error instanceof EmbedderError)) throw error;
       this.logger.warn(`Embedding failed for application ${applicationId}: ${error.message}`);
@@ -101,7 +111,9 @@ export class EmbeddingMatchService {
 
     // Kept even if the scoring below refuses (a model change): the CV's vectors are valid for the
     // model that made them, and a later re-embed of the Requirements can use them.
-    await this.repository.replaceChunkVectors(companyId, jobId, applicationId, chunkVectors);
+    if (embeddedNow) {
+      await this.repository.replaceChunkVectors(companyId, jobId, applicationId, chunkVectors);
+    }
 
     const byRequirement: Record<string, EmbeddedVector> = {};
     for (const row of requirementVectors) byRequirement[row.requirementId] = row;
@@ -177,6 +189,18 @@ export class EmbeddingMatchService {
     return this.repository.findRequirementVectors(companyId, jobId, version);
   }
 
+  /** Embeds the CV's chunks as documents, into the rows `replaceChunkVectors` stores. */
+  private async embedChunks(embedder: Embedder, chunks: string[]): Promise<ChunkVector[]> {
+    const embedded = await this.embedChecked(embedder, chunks, 'document');
+    return embedded.vectors.map((vector, chunkIndex) => ({
+      chunkIndex,
+      chunkerVersion: CHUNKER_VERSION,
+      model: embedded.model,
+      dimensions: embedded.dimensions,
+      vector,
+    }));
+  }
+
   /**
    * Embeds `texts` and checks what the database cannot: one vector per text, each as long as the
    * declared `dimensions` (ADR-0008, gate result: a wrong-length `real[]` is accepted by Postgres).
@@ -192,4 +216,26 @@ export class EmbeddingMatchService {
     }
     return result;
   }
+}
+
+/**
+ * Whether the stored chunk vectors are what embedding the CV now would give, so it need not be:
+ * one per chunk, made by this chunker version and this model, as long as the model's vectors are
+ * now (ADR-0008: vectors of another model or length are never compared), and written after the CV
+ * text they were cut from.
+ */
+function isStillCurrent(
+  stored: StoredChunkVector[],
+  now: { cv: CvTextRow; chunkCount: number; model: string; dimensions: number | undefined },
+): boolean {
+  return (
+    stored.length === now.chunkCount &&
+    stored.every(
+      (chunk) =>
+        chunk.chunkerVersion === CHUNKER_VERSION &&
+        chunk.model === now.model &&
+        (now.dimensions === undefined || chunk.dimensions === now.dimensions) &&
+        chunk.createdAt >= now.cv.createdAt,
+    )
+  );
 }

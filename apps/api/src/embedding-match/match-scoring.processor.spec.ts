@@ -2,7 +2,7 @@ import type { Requirement } from '@repo/shared';
 import type { Job } from 'bullmq';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EmbedderError, type EmbedKind, type Embedder, type EmbedResult } from '../embedding/embedder.js';
-import type { CvTextRow, MatchScoreInput, RequirementVector, ChunkVector, CurrentRequirements, ScoreTarget } from './embedding-match.js';
+import type { CvTextRow, MatchScoreInput, RequirementVector, ChunkVector, CurrentRequirements, ScoreTarget, StoredChunkVector } from './embedding-match.js';
 import type { EmbeddingMatchRepository } from './embedding-match.repository.js';
 import { EmbeddingMatchService } from './embedding-match.service.js';
 import { MatchScoringProcessor } from './match-scoring.processor.js';
@@ -30,10 +30,10 @@ class InMemoryRepository implements PublicApi<EmbeddingMatchRepository> {
   row: { status: string; reason?: string } | null = { status: 'pending' };
   readonly saves: MatchScoreInput[] = [];
   private readonly requirementVectors: RequirementVector[] = [];
-  private chunkVectors: ChunkVector[] = [];
+  private chunkVectors: StoredChunkVector[] = [];
 
   async findCvText(): Promise<CvTextRow | null> {
-    return { status: 'readable', text: CV };
+    return { status: 'readable', text: CV, createdAt: new Date(0) };
   }
   async findCurrentRequirements(): Promise<CurrentRequirements | null> {
     return { version: 1, requirements: [postgres] };
@@ -49,7 +49,7 @@ class InMemoryRepository implements PublicApi<EmbeddingMatchRepository> {
     }
   }
   async replaceChunkVectors(_c: string, _j: string, _a: string, rows: ChunkVector[]) {
-    this.chunkVectors = rows;
+    this.chunkVectors = rows.map((row) => ({ ...row, createdAt: new Date() }));
   }
   async findChunkVectors() {
     return this.chunkVectors;
@@ -67,12 +67,13 @@ class InMemoryRepository implements PublicApi<EmbeddingMatchRepository> {
 
 /** Embeds everything as the same vector, so a CV always scores 1; can be told to be down. */
 class FakeEmbedder implements Embedder {
+  readonly model = 'fake-model';
   down = false;
   calls = 0;
   async embed(texts: string[], _kind: EmbedKind): Promise<EmbedResult> {
     this.calls++;
     if (this.down) throw new EmbedderError('connection refused');
-    return { vectors: texts.map(() => [1, 0, 0]), model: 'fake-model', dimensions: 3 };
+    return { vectors: texts.map(() => [1, 0, 0]), model: this.model, dimensions: 3 };
   }
 }
 
