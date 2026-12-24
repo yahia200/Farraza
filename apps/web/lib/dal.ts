@@ -499,6 +499,12 @@ export interface ApplicationDetailView {
   /** That version's CV setting: whether the applicant was asked for a CV. */
   cvMode: CvMode;
   answers: Answers;
+  /**
+   * What the applicant sent: the CV and the answers to file questions, mirroring
+   * ApplicationDetail.files. Metadata only: a download link lasts minutes, so it is minted per click
+   * by the `getFileDownloadUrl` action and must never be created in a cached function.
+   */
+  files: ApplicationFileView[];
   /** Set when a reject Screening rule moved the application to Rejected: the questions of the rules that fired. */
   autoRejectedBy: AutoRejectedBy | null;
   /** The flag rules that fired at submit, with their reasons (members only), mirroring ApplicationDetail.flags. `[]` for none. */
@@ -551,6 +557,15 @@ export async function getApplication(
     fields: detail.fields,
     cvMode: detail.cvMode,
     answers: detail.answers,
+    files: detail.files.map(({ id, purpose, fieldKey, originalName, mimeType, sizeBytes, durationSeconds }) => ({
+      id,
+      purpose,
+      fieldKey,
+      originalName,
+      mimeType,
+      sizeBytes,
+      durationSeconds,
+    })),
     autoRejectedBy: autoRejected ? autoRejectedByOf(autoRejected.data) : null,
     flags: detail.flags ?? [],
     cvState: detail.cvState ?? 'none',
@@ -623,41 +638,6 @@ export interface ApplicationFileView {
   sizeBytes: number;
   /** What the browser declared for video and audio. */
   durationSeconds: number | null;
-}
-
-/**
- * The files an application's applicant sent (GET .../applications/:id/files). Cached like the
- * rest of the detail because a submitted application's files never change, but it holds
- * metadata only: a download link lasts minutes, so it is minted per click by the
- * `getFileDownloadUrl` action and must never be created in a cached function. Throws when the
- * files can't be loaded, so a failure isn't cached; the caller decides how to show it.
- */
-export async function getApplicationFiles(
-  companySlug: string,
-  jobSlug: string,
-  applicationId: string,
-): Promise<ApplicationFileView[]> {
-  'use cache: private';
-
-  const response = await apiFetch(
-    `${jobsPath(companySlug, jobSlug)}/applications/${encodeURIComponent(applicationId)}/files`,
-  );
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the application's files (HTTP ${response.status}).`);
-  }
-  const files = (await response.json()) as ApplicationFileView[];
-  return files.map(({ id, purpose, fieldKey, originalName, mimeType, sizeBytes, durationSeconds }) => ({
-    id,
-    purpose,
-    fieldKey,
-    originalName,
-    mimeType,
-    sizeBytes,
-    durationSeconds,
-  }));
 }
 
 export interface OverviewApplication {

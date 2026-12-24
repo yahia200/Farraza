@@ -10,7 +10,7 @@ import { DownloadFileButton } from '@/components/dashboard/candidates/download-f
 import { FileViewer } from '@/components/dashboard/candidates/file-viewers';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getApplication, getApplicationFiles } from '@/lib/dal';
+import { getApplication } from '@/lib/dal';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'File preview · Farraza' };
@@ -39,11 +39,11 @@ async function FilePreview({
 }) {
   const { companySlug, jobSlug, applicationId, fileId } = await params;
 
-  // The application first: the API answers 404 to non-members and for an application outside this
-  // job, which is the page's 404. The files list then only has to be searched for the id.
+  // The API answers 404 to non-members and for an application outside this job, which is the page's
+  // 404. The application's files come with it, so they only have to be searched for the id.
   const application = await getApplication(companySlug, jobSlug, applicationId);
   if (!application) notFound();
-  const file = (await getApplicationFiles(companySlug, jobSlug, applicationId)).find((f) => f.id === fileId);
+  const file = application.files.find((f) => f.id === fileId);
   if (!file) notFound();
 
   const backHref = candidatesHref(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`, {

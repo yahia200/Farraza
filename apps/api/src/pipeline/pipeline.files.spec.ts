@@ -7,13 +7,14 @@ import type { JobWithStages } from '../jobs/job.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { StorageService } from '../storage/storage.service.js';
 import { DOWNLOAD_URL_TTL_SECONDS } from '../storage/storage.js';
-import type { ApplicationFile, DownloadableFile } from './pipeline.js';
+import type { DownloadableFile } from './pipeline.js';
 import type { PipelineRepository } from './pipeline.repository.js';
 import { PipelineService } from './pipeline.service.js';
 
 // What a recruiter or interviewer can do with an Application's files, through the service. The
 // real PipelineService runs against hand-written in-memory fakes (the pattern of
-// applications.service.spec.ts). The fake repository mirrors the SQL rules that matter here: a
+// applications.service.spec.ts). The list itself comes with the detail (pipeline.detail.spec.ts and
+// pipeline.repository.spec.ts); here are the links to one file. The fake repository mirrors the SQL rules that matter here: a
 // file is found only for its own company, job and Application, and only once it is uploaded. Those
 // rules are checked against the real database by hand.
 
@@ -27,18 +28,9 @@ interface StoredRow extends DownloadableFile {
 }
 
 class InMemoryPipelineRepository
-  implements Pick<PublicApi<PipelineRepository>, 'findFiles' | 'findFile'>
+  implements Pick<PublicApi<PipelineRepository>, 'findFile'>
 {
-  private readonly applications: Array<{
-    id: string;
-    companyId: string;
-    jobId: string;
-  }> = [];
   private readonly files: StoredRow[] = [];
-
-  seedApplication(companyId: string, jobId: string, id: string): void {
-    this.applications.push({ id, companyId, jobId });
-  }
 
   seedFile(row: Partial<StoredRow> & { id: string }): void {
     this.files.push({
@@ -55,35 +47,6 @@ class InMemoryPipelineRepository
       storageKey: `companies/company-1/jobs/job-1/files/${row.id}`,
       ...row,
     });
-  }
-
-  async findFiles(
-    companyId: string,
-    jobId: string,
-    applicationId: string,
-  ): Promise<ApplicationFile[] | null> {
-    const found = this.applications.some(
-      (a) =>
-        a.id === applicationId && a.companyId === companyId && a.jobId === jobId,
-    );
-    if (!found) return null;
-    return this.files
-      .filter(
-        (f) =>
-          f.companyId === companyId &&
-          f.jobId === jobId &&
-          f.applicationId === applicationId &&
-          f.status === 'uploaded',
-      )
-      .map((f) => ({
-        id: f.id,
-        purpose: f.purpose,
-        fieldKey: f.fieldKey,
-        originalName: f.originalName,
-        mimeType: f.mimeType,
-        sizeBytes: f.sizeBytes,
-        durationSeconds: f.durationSeconds,
-      }));
   }
 
   async findFile(
@@ -176,90 +139,6 @@ describe('files on an Application (recruiter side)', () => {
       storage as unknown as StorageService,
       {} as FormsRepository,
     );
-    repository.seedApplication('company-1', 'job-1', 'application-1');
-    repository.seedApplication('company-1', 'job-1', 'application-2');
-    repository.seedApplication('company-2', 'job-2', 'application-9');
-  });
-
-  describe('listing', () => {
-    it('lists the Application\'s files with name, type and size, but no storage key', async () => {
-      repository.seedFile({ id: 'file-cv', originalName: 'Mona CV.pdf', sizeBytes: 2048 });
-      repository.seedFile({
-        id: 'file-intro',
-        purpose: 'answer',
-        fieldKey: 'field-1',
-        originalName: 'intro.mp4',
-        mimeType: 'video/mp4',
-        sizeBytes: 5_000_000,
-        durationSeconds: 42,
-      });
-
-      const files = await service.listFiles(member('company-1', 'recruiter'), 'engineer', 'application-1');
-
-      expect(files).toEqual([
-        {
-          id: 'file-cv',
-          purpose: 'cv',
-          fieldKey: null,
-          originalName: 'Mona CV.pdf',
-          mimeType: 'application/pdf',
-          sizeBytes: 2048,
-          durationSeconds: null,
-        },
-        {
-          id: 'file-intro',
-          purpose: 'answer',
-          fieldKey: 'field-1',
-          originalName: 'intro.mp4',
-          mimeType: 'video/mp4',
-          sizeBytes: 5_000_000,
-          durationSeconds: 42,
-        },
-      ]);
-    });
-
-    it('lists nothing for an Application without files', async () => {
-      const files = await service.listFiles(member('company-1', 'recruiter'), 'engineer', 'application-2');
-
-      expect(files).toEqual([]);
-    });
-
-    it('does not list files that are still pending or belong to another Application', async () => {
-      repository.seedFile({ id: 'file-pending', status: 'pending', applicationId: null });
-      repository.seedFile({ id: 'file-other', applicationId: 'application-2' });
-
-      const files = await service.listFiles(member('company-1', 'recruiter'), 'engineer', 'application-1');
-
-      expect(files).toEqual([]);
-    });
-
-    it.each<MemberRole>(['owner', 'admin', 'recruiter', 'interviewer'])(
-      'lets a %s see the files',
-      async (role) => {
-        repository.seedFile({ id: 'file-cv' });
-
-        const files = await service.listFiles(member('company-1', role), 'engineer', 'application-1');
-
-        expect(files.map((f) => f.id)).toEqual(['file-cv']);
-      },
-    );
-
-    it('answers 404 for a member of another company', async () => {
-      repository.seedFile({ id: 'file-cv' });
-
-      await expect(
-        service.listFiles(member('company-2', 'owner'), 'engineer', 'application-1'),
-      ).rejects.toBeInstanceOf(NotFoundException);
-    });
-
-    it('answers 404 when the Application is not in that company\'s job', async () => {
-      await expect(
-        service.listFiles(member('company-1', 'owner'), 'engineer', 'application-9'),
-      ).rejects.toBeInstanceOf(NotFoundException);
-      await expect(
-        service.listFiles(member('company-1', 'owner'), 'engineer', 'no-such-application'),
-      ).rejects.toBeInstanceOf(NotFoundException);
-    });
   });
 
   describe('download link', () => {

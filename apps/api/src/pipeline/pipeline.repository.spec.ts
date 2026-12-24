@@ -48,11 +48,29 @@ const ratingRow = {
   updated_at: AT,
   user: [],
 };
+const fileRow = {
+  id: 'file-1',
+  company_id: 'company-1',
+  job_id: 'job-1',
+  application_id: 'application-1',
+  purpose: 'cv',
+  field_key: null,
+  status: 'uploaded',
+  storage_key: 'companies/company-1/jobs/job-1/files/file-1',
+  original_name: 'Ada CV.pdf',
+  mime_type: 'application/pdf',
+  size_bytes: 2048,
+  duration_seconds: null,
+  uploaded_at: AT,
+  created_at: AT,
+};
 
 const answer = (sql: string) => {
   if (sql.includes('FROM "public"."applications"')) return [applicationRow];
   if (sql.includes('FROM "public"."notes"')) return [noteRow];
   if (sql.includes('FROM "public"."ratings"')) return [ratingRow];
+  if (sql.includes('FROM "public"."files"')) return [fileRow];
+  if (sql.includes('FROM "public"."cv_texts"')) return [{ status: 'readable' }];
   return [];
 };
 
@@ -93,7 +111,129 @@ describe('PipelineRepository.findDetail', () => {
     expect(detail?.ratings.map((rating) => rating.userName)).toEqual([null]);
   });
 
+  it("reads the applicant's files once, for the list and for the CV's text", async () => {
+    const db = recordingDb(answer);
+
+    const detail = await findDetail(db);
+
+    expect(detail?.files).toEqual([
+      {
+        id: 'file-1',
+        purpose: 'cv',
+        fieldKey: null,
+        originalName: 'Ada CV.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 2048,
+        durationSeconds: null,
+      },
+    ]);
+    expect(detail?.cvState).toBe('readable');
+    expect(db.statementsReading('files')).toBe(1);
+    // The tenant, Job and Application filters; a pending file never has an Application.
+    const [sql] = db.statements.filter((statement) =>
+      statement.includes('FROM "public"."files"'),
+    );
+    for (const column of ['company_id', 'job_id', 'application_id', 'status']) {
+      expect(sql).toContain(`"files"."${column}" = $`);
+    }
+  });
+
   it('answers null for an application that is not in the job', async () => {
     await expect(findDetail(recordingDb())).resolves.toBeNull();
+  });
+});
+
+describe('PipelineRepository.findDetail: the Requirements', () => {
+  const requirement = (text: string) => [
+    { id: 'requirement-1', text, tier: 'must_have', keywords: ['sql'] },
+  ];
+  const resultRow = {
+    id: 'result-1',
+    company_id: 'company-1',
+    job_id: 'job-1',
+    application_id: 'application-1',
+    version: 1,
+    results: {},
+    missed_must_have: true,
+    checked_at: AT,
+  };
+  const scoreRow = {
+    id: 'score-1',
+    company_id: 'company-1',
+    job_id: 'job-1',
+    application_id: 'application-1',
+    status: 'pending',
+    reason: null,
+    requirements_version: 1,
+    model: null,
+    scores: {},
+    score: null,
+    created_at: AT,
+    updated_at: AT,
+  };
+  const withRows = (scoredVersion: number) =>
+    recordingDb((sql) => {
+      if (sql.includes('FROM "public"."application_requirement_results"'))
+        return [resultRow];
+      if (sql.includes('FROM "public"."application_match_scores"')) {
+        return [{ ...scoreRow, requirements_version: scoredVersion }];
+      }
+      if (sql.includes('FROM "public"."job_requirement_versions"')) {
+        return [
+          { version: 1, requirements: requirement('SQL') },
+          { version: 2, requirements: requirement('Postgres') },
+        ];
+      }
+      return answer(sql);
+    });
+
+  it.each([
+    ['the check and the match share a version', 1, 'SQL'],
+    ['the match was scored against a newer one', 2, 'Postgres'],
+  ])(
+    'reads them in one query when %s',
+    async (_case, scoredVersion, scoredText) => {
+      const db = withRows(scoredVersion);
+
+      const detail = await findDetail(db);
+
+      expect(detail?.requirementCheck?.requirements[0]?.text).toBe('SQL');
+      expect(detail?.embeddingMatch?.requirements[0]?.text).toBe(scoredText);
+      expect(db.statementsReading('job_requirement_versions')).toBe(1);
+    },
+  );
+
+  it('does not read them for an Application that was never checked or scored', async () => {
+    const db = recordingDb(answer);
+
+    await findDetail(db);
+
+    expect(db.statementsReading('job_requirement_versions')).toBe(0);
+  });
+});
+
+describe('PipelineRepository.markSeen', () => {
+  const markSeen = (db: ReturnType<typeof recordingDb>) =>
+    new PipelineRepository(db.prisma).markSeen(
+      'company-1',
+      'user-1',
+      'engineer',
+      'application-1',
+    );
+
+  it('checks and writes in one statement that keeps the first view', async () => {
+    const db = recordingDb(() => [{ n: 1 }]);
+
+    await expect(markSeen(db)).resolves.toBe(true);
+
+    expect(db.statements).toHaveLength(1);
+    expect(db.statements[0]).toContain('INSERT INTO application_views');
+    expect(db.statements[0]).toContain(
+      'ON CONFLICT (membership_id, application_id) DO NOTHING',
+    );
+  });
+
+  it('answers false when there is no such Application or membership to mark', async () => {
+    await expect(markSeen(recordingDb(() => [{ n: 0 }]))).resolves.toBe(false);
   });
 });

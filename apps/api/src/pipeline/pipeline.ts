@@ -132,6 +132,8 @@ export interface ApplicationDetail {
   /** The CV setting of the form version the applicant saw, so the sheet knows whether a CV was asked for. */
   cvMode: CvMode;
   answers: Answers;
+  /** What the applicant sent: the CV and the answers to file questions, oldest first. No storage keys. */
+  files: ApplicationFile[];
   /** The flag-outcome Screening rules that fired at submit, with their reasons (members only); `[]` for none. */
   flags: ScreeningFlag[];
   events: ApplicationEventView[];

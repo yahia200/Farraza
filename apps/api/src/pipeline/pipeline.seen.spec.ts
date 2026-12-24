@@ -3,7 +3,6 @@ import type { AuthorizationService } from '@nestjs/authorization';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MemberRole, Membership } from '../companies/company.js';
 import type { FormsRepository } from '../forms/forms.repository.js';
-import type { JobWithStages } from '../jobs/job.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { StorageService } from '../storage/storage.service.js';
 import type { PipelineRepository } from './pipeline.repository.js';
@@ -11,14 +10,20 @@ import { PipelineService } from './pipeline.service.js';
 
 // Marking an Application as seen by one Member (it then leaves their New applications on the
 // company overview). The real PipelineService runs against hand-written in-memory fakes, as in
-// pipeline.files.spec.ts. The insert-or-ignore itself is the real query's.
+// pipeline.files.spec.ts. The insert-or-ignore itself is the real query's (pipeline.repository.spec.ts
+// covers what is sent).
 
 type PublicApi<T> = { [K in keyof T]: T[K] };
 
 class InMemoryPipelineRepository implements Pick<
   PublicApi<PipelineRepository>,
-  'findStageOf' | 'markSeen'
+  'markSeen'
 > {
+  private readonly jobs = [
+    { companyId: 'acme', id: 'job-1', slug: 'engineer' },
+    { companyId: 'acme', id: 'job-2', slug: 'designer' },
+    { companyId: 'globex', id: 'job-3', slug: 'engineer' },
+  ];
   private readonly members = new Set<string>();
   private readonly applications: {
     id: string;
@@ -42,49 +47,25 @@ class InMemoryPipelineRepository implements Pick<
       .map((view) => view.slice(userId.length + 1));
   }
 
-  async findStageOf(
+  /** Mirrors the one statement: company, Job slug, Application and membership must all match. */
+  async markSeen(
     companyId: string,
-    jobId: string,
+    userId: string,
+    jobSlug: string,
     applicationId: string,
-  ): Promise<string | null> {
+  ): Promise<boolean> {
+    const job = this.jobs.find(
+      (j) => j.companyId === companyId && j.slug === jobSlug,
+    );
     const found = this.applications.some(
       (a) =>
         a.id === applicationId &&
         a.companyId === companyId &&
-        a.jobId === jobId,
+        a.jobId === job?.id,
     );
-    return found ? `stage-of-${jobId}` : null;
-  }
-
-  async markSeen(
-    companyId: string,
-    userId: string,
-    applicationId: string,
-  ): Promise<boolean> {
-    if (!this.members.has(`${companyId}:${userId}`)) return false;
+    if (!found || !this.members.has(`${companyId}:${userId}`)) return false;
     this.views.add(`${userId}:${applicationId}`);
     return true;
-  }
-}
-
-/** Mirrors JobsService.get: a job is visible only inside its own company, else 404. */
-class FakeJobs implements Pick<PublicApi<JobsService>, 'get'> {
-  private readonly jobs = [
-    { companyId: 'acme', id: 'job-1', slug: 'engineer' },
-    { companyId: 'acme', id: 'job-2', slug: 'designer' },
-    { companyId: 'globex', id: 'job-3', slug: 'engineer' },
-  ];
-
-  async get(membership: Membership, jobSlug: string): Promise<JobWithStages> {
-    const found = this.jobs.find(
-      (job) => job.companyId === membership.company.id && job.slug === jobSlug,
-    );
-    if (!found) throw new NotFoundException();
-    return {
-      id: found.id,
-      slug: found.slug,
-      stages: [{ id: `stage-of-${found.id}` }],
-    } as JobWithStages;
   }
 }
 
@@ -113,7 +94,8 @@ describe('marking an Application as seen', () => {
     repository = new InMemoryPipelineRepository();
     service = new PipelineService(
       repository as unknown as PipelineRepository,
-      new FakeJobs() as unknown as JobsService,
+      // The one statement finds the Job itself, so nothing else is loaded.
+      {} as JobsService,
       {} as AuthorizationService,
       {} as StorageService,
       {} as FormsRepository,

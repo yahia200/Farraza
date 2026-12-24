@@ -9,6 +9,7 @@ import type { StorageService } from '../storage/storage.service.js';
 import type { ScreeningFlag } from '@repo/shared';
 import type {
   ApplicationDetailRow,
+  ApplicationFile,
   CvState,
   EmbeddingMatchRow,
   RatingRow,
@@ -40,6 +41,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
     cvState: CvState;
     requirementCheck: RequirementCheckRow | null;
     embeddingMatch: EmbeddingMatchRow | null;
+    files: ApplicationFile[];
   }[] = [];
   private readonly ratings: StoredRating[] = [];
   /** How many times `findDetail` ran: the detail must not cost a query per Rating. */
@@ -53,6 +55,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
     cvState?: CvState;
     requirementCheck?: RequirementCheckRow | null;
     embeddingMatch?: EmbeddingMatchRow | null;
+    files?: ApplicationFile[];
   }): void {
     this.applications.push({
       companyId: 'company-1',
@@ -61,6 +64,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
       cvState: 'none',
       requirementCheck: null,
       embeddingMatch: null,
+      files: [],
       ...row,
     });
   }
@@ -102,6 +106,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
       fields: [],
       cvMode: 'off',
       answers: {},
+      files: found.files,
       flags: found.flags,
       cvState: found.cvState,
       requirementCheck: found.requirementCheck,
@@ -261,6 +266,24 @@ describe('PipelineService.detail: Ratings and their summary', () => {
 
     expect(repository.detailReads).toBe(1);
   });
+
+  it.each<MemberRole>(['owner', 'admin', 'recruiter', 'interviewer'])(
+    "gives a %s the applicant's files in the same answer",
+    async (role) => {
+      const cv: ApplicationFile = {
+        id: 'file-cv',
+        purpose: 'cv',
+        fieldKey: null,
+        originalName: 'Ada CV.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 2048,
+        durationSeconds: null,
+      };
+      repository.seedApplication({ id: 'app-with-cv', files: [cv] });
+
+      expect((await detail(member('company-1', role), 'app-with-cv')).files).toEqual([cv]);
+    },
+  );
 
   describe('flags', () => {
     const flag: ScreeningFlag = {

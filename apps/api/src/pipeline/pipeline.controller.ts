@@ -31,16 +31,6 @@ export class PipelineController {
     return this.pipeline.detail(membership, jobSlug, applicationId);
   }
 
-  @Get(':applicationId/files')
-  @Can.Anyone()
-  files(
-    @CurrentMembership() membership: Membership,
-    @Param('jobSlug') jobSlug: string,
-    @Param('applicationId', ParseUUIDPipe) applicationId: string,
-  ) {
-    return this.pipeline.listFiles(membership, jobSlug, applicationId);
-  }
-
   /** A fresh link every call (never cached): `{ url, expiresInSeconds }`. */
   @Get(':applicationId/files/:fileId/download')
   @Can.Anyone()

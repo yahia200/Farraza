@@ -13,7 +13,8 @@ export function recordingDb(answer: (sql: string) => Row[] = () => []) {
   const statements: string[] = [];
   const query = async (statement: string | { text: string }) => {
     const sql = typeof statement === 'string' ? statement : statement.text;
-    statements.push(sql);
+    // The client sets up each connection it takes with `set_config`: not a repository's statement.
+    if (!sql.startsWith('SELECT set_config(')) statements.push(sql);
     const rows = answer(sql);
     return { rows, rowCount: rows.length, fields: [] };
   };
@@ -29,6 +30,14 @@ export function recordingDb(answer: (sql: string) => Row[] = () => []) {
 
   return {
     prisma: { db } as unknown as PrismaService,
+    /** Every statement sent, in order. */
+    statements: statements as readonly string[],
+    /** How many statements select from `table` (as their own `FROM`, not as a join). */
+    statementsReading(table: string): number {
+      return statements.filter((sql) =>
+        sql.includes(`FROM "public"."${table}"`),
+      ).length;
+    },
     /** The columns of `table` that any statement reads back, sorted. Filters and joins don't count. */
     columnsRead(table: string): string[] {
       // A table the query already names gets an alias (`jobs_2`), and an EXISTS reads `AS "_exists"`.

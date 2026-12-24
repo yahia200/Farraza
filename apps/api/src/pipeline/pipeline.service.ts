@@ -260,18 +260,6 @@ export class PipelineService {
   }
 
   /**
-   * The files an Application's applicant sent: the CV and the answers to file questions. Any member
-   * may read them, interviewers included (same as `detail`: the membership guard and the job lookup
-   * are the access check), so there is no policy call.
-   */
-  async listFiles(membership: Membership, jobSlug: string, applicationId: string) {
-    const job = await this.jobs.get(membership, jobSlug);
-    const files = await this.pipeline.findFiles(membership.company.id, job.id, applicationId);
-    if (!files) throw new NotFoundException();
-    return files;
-  }
-
-  /**
    * A short-lived link that downloads one file under the applicant's own file name. Opening a file
    * writes no history event. The link is minted per request and must never be cached.
    */
@@ -329,11 +317,13 @@ export class PipelineService {
    * call, like `detail`: whoever can open an Application may mark it, every role included.
    */
   async markSeen(membership: Membership, jobSlug: string, applicationId: string): Promise<void> {
-    const job = await this.jobs.get(membership, jobSlug);
-    // 404 for another company's Application, or one of another Job than the one addressed.
-    await this.currentStageOf(membership, job, applicationId);
-    const marked = await this.pipeline.markSeen(membership.company.id, membership.userId, applicationId);
-    // The guard found the membership a moment ago; it was removed since.
+    const marked = await this.pipeline.markSeen(
+      membership.company.id,
+      membership.userId,
+      jobSlug,
+      applicationId,
+    );
+    // No such Job or Application in this company's Job, or the membership was removed just now.
     if (!marked) throw new NotFoundException();
   }
 
