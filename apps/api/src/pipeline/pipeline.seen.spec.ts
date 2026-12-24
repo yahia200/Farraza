@@ -1,11 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import type { AuthorizationService } from '@nestjs/authorization';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type {
-  CallerMembership,
-  MemberRole,
-  Membership,
-} from '../companies/company.js';
+import type { CallerMembership, MemberRole } from '../companies/company.js';
 import type { FormsRepository } from '../forms/forms.repository.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { StorageService } from '../storage/storage.service.js';
