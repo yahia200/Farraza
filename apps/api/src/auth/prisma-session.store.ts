@@ -5,6 +5,7 @@ import {
   type SessionStore,
 } from '@nestjs/authentication';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { USER_FIELDS } from '../users/user.js';
 
 type JsonValue =
   | string
@@ -35,9 +36,7 @@ export class PrismaSessionStore implements SessionStore {
   async getSession(id: string): Promise<SessionRecord | undefined> {
     const row = await this.sessions
       .where({ id })
-      .include('user', (user) =>
-        user.select('id', 'email', 'emailVerified', 'name'),
-      )
+      .include('user', (user) => user.select(...USER_FIELDS))
       .first();
     if (!row) return undefined;
     const { user } = row;

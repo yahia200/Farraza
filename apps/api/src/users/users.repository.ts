@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { User } from './user.js';
+import { USER_FIELDS, type User } from './user.js';
 
 const normalize = (email: string) => email.trim().normalize('NFC').toLowerCase();
 
@@ -25,7 +25,7 @@ export class UsersRepository {
   /** For the rest of the app, which never needs the password hash, so it stays unread. */
   async findById(id: string): Promise<User | null> {
     const row = await this.users
-      .select('id', 'email', 'emailVerified', 'name')
+      .select(...USER_FIELDS)
       .where({ id })
       .first();
     return row ? toUser(row) : null;
@@ -33,7 +33,7 @@ export class UsersRepository {
 
   async findByEmail(email: string): Promise<User | null> {
     const row = await this.users
-      .select('id', 'email', 'emailVerified', 'name')
+      .select(...USER_FIELDS)
       .where({ email: normalize(email) })
       .first();
     return row ? toUser(row) : null;
