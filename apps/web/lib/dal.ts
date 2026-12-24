@@ -721,7 +721,10 @@ export interface CompanyOverview {
   hasJobs: boolean;
   /** Draft Jobs: the newest few, and how many there are. Only for those who manage Jobs. */
   unfinishedDrafts?: { items: OverviewJob[]; total: number };
-  /** The Member's Unseen Applications: the newest few, and how many there are. */
+  /**
+   * The Member's Unseen Applications: the newest few, and how many there are. The API stops counting
+   * at `NEW_APPLICATIONS_COUNT_LIMIT`; show the total with `formatNewApplicationsTotal`.
+   */
   newApplications: { items: NewApplication[]; total: number };
   /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
   waitingForRating?: { items: OverviewApplication[]; total: number };

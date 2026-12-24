@@ -1,6 +1,7 @@
 'use client';
 
 import { AnimatePresence } from 'motion/react';
+import { formatNewApplicationsTotal } from '@repo/shared';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { CARD_TITLE, HEADER_ACTION } from '@/components/dashboard/overview/list-classes';
 import { MarkAllSeenButton } from '@/components/dashboard/overview/mark-all-seen-button';
@@ -16,7 +17,7 @@ import type { CompanyOverview } from '@/lib/dal';
 const ACTION = `${HEADER_ACTION} empty:hidden max-sm:col-span-full max-sm:col-start-1 max-sm:row-start-2`;
 
 /**
- * The Member's Unseen Applications on the company overview: the newest few and the total, with
+ * The Member's Unseen Applications on the company overview: the newest few and the total ("99+" above 99), with
  * "Show all" to the page of all of them when there are more. The section stays when there are none. The
  * table's rows fade in and out (`DataTable`'s `animateRows`).
  */
@@ -32,7 +33,7 @@ export function NewApplications({
       <CardHeader className="items-center">
         <CardTitle className={CARD_TITLE}>
           <h2>New applications</h2>
-          {total > 0 && <Badge variant="secondary">{total}</Badge>}
+          {total > 0 && <Badge variant="secondary">{formatNewApplicationsTotal(total)}</Badge>}
         </CardTitle>
         <CardAction className={`flex items-center gap-1 ${ACTION}`}>
           <AnimatePresence initial={false}>

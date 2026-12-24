@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { submitApplicationSchema } from './applications.js';
+import { formatNewApplicationsTotal, submitApplicationSchema } from './applications.js';
 
 const contact = {
   name: 'Ada Lovelace',
@@ -28,5 +28,17 @@ describe('submitApplicationSchema', () => {
 
   it('still refuses unknown keys', () => {
     expect(submitApplicationSchema.safeParse({ ...contact, resume: 'x' }).success).toBe(false);
+  });
+});
+
+describe('formatNewApplicationsTotal', () => {
+  it('shows a total up to 99 as it is', () => {
+    expect(formatNewApplicationsTotal(1)).toBe('1');
+    expect(formatNewApplicationsTotal(99)).toBe('99');
+  });
+
+  it('shows "99+" for 100, where the API stops counting, and for anything above', () => {
+    expect(formatNewApplicationsTotal(100)).toBe('99+');
+    expect(formatNewApplicationsTotal(250)).toBe('99+');
   });
 });

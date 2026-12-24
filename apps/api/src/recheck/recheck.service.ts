@@ -6,6 +6,7 @@ import type { Queue } from 'bullmq';
 import type { Membership } from '../companies/company.js';
 import type { ScoringRun } from '../embedding-match/embedding-match.js';
 import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
+import type { JobWithRequirements } from '../jobs/job.js';
 import { JobPolicy } from '../jobs/job.policy.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
@@ -56,7 +57,7 @@ export class RecheckService {
    */
   async count(membership: Membership, jobSlug: string): Promise<{ count: number }> {
     const job = await this.jobs.getWithRequirements(membership, jobSlug);
-    return { count: await this.countNeeding(membership.company.id, job.id, job.requirementsVersion) };
+    return { count: await this.countNeeding(membership.company.id, job.id, currentOf(job)) };
   }
 
   /**
@@ -80,7 +81,7 @@ export class RecheckService {
       await existing.remove();
     }
 
-    const total = await this.countNeeding(membership.company.id, job.id, job.requirementsVersion);
+    const total = await this.countNeeding(membership.company.id, job.id, currentOf(job));
     if (total === 0) return this.status(membership, jobSlug);
 
     const data: RecheckJobData = { companyId: membership.company.id, jobId: job.id, total };
@@ -103,13 +104,15 @@ export class RecheckService {
   }
 
   /**
-   * The processor body. Loops until nothing needs a Re-check: each chunk re-reads the Job's
-   * current Requirements version number first (the list and its vectors are read only when that
-   * number changes), takes the next `chunkSize` Applications still behind it,
+   * The processor body. Walks the Applications that need a Re-check once, in id order: each chunk
+   * re-reads the Job's current Requirements version number first (the list and its vectors are read
+   * only when that number changes), takes the next `chunkSize` behind it after the last one done,
    * writes their results (upserts, so a retried or re-run chunk is safe) and reports progress. An
-   * edit saved mid-run therefore makes the next chunk use the new version, and the Applications
-   * already done become "behind" again, so the run ends with everything on the latest version.
-   * `total` is `processed` plus what still needs a Re-check, so it grows if an edit lands.
+   * edit saved mid-run therefore makes the next chunk use the new version and start over, so the
+   * run ends with everything on the latest version.
+   * `total` is counted when the run starts and again only after such an edit (`processed` plus
+   * what needs the new version). An Application that falls behind afterwards, below the cursor, is
+   * left for the next Re-check, and one submitted mid-run is checked at submit.
    */
   async run(
     data: Pick<RecheckJobData, 'companyId' | 'jobId'>,
@@ -118,7 +121,9 @@ export class RecheckService {
   ): Promise<{ processed: number }> {
     const { companyId, jobId } = data;
     let processed = 0;
-    // Layer 3 only: the last Application of the previous chunk, and the version it was read under.
+    // What the run has to get through: counted when the run starts and again after an edit.
+    let total = 0;
+    // The last Application of the previous chunk: the next one starts after it.
     let after: string | null = null;
     // What has been read of the version being worked on, shared by every Application scored.
     let scoring: ScoringRun | null = null;
@@ -132,16 +137,16 @@ export class RecheckService {
         scoring = { requirements };
         // An edit landed: Applications before the cursor are behind again, so start over.
         after = null;
+        total = processed + (await this.countNeeding(companyId, jobId, requirements));
       }
       const current: CurrentRequirements = scoring.requirements;
-      // Layer 3 is on only when an embedder is configured and there is something to score against.
-      const layer3 = this.embeddingMatch.enabled && current.requirements.length > 0;
-      // The cursor is what ends the run while the embedder is down: an Application that ended
-      // "embedder failed" still needs scoring, so "finished ones leave the selection" is not
-      // enough on its own. With Layer 3 off the old selection and loop are used unchanged.
+      const layer3 = this.scoresToo(current);
+      // Both selections walk by id from the cursor, so each Application is read and tried once per
+      // version. That also ends a run while the embedder is down, when an Application that ended
+      // "embedder failed" still needs scoring.
       const chunk: RecheckCandidate[] = layer3
         ? await this.repository.findNeedingWithScores(companyId, jobId, current.version, chunkSize, after)
-        : await this.repository.findNeeding(companyId, jobId, current.version, chunkSize);
+        : await this.repository.findNeeding(companyId, jobId, current.version, chunkSize, after);
       if (chunk.length === 0) break;
 
       for (const { applicationId, text, needsKeywords = true, needsScore = false, cvCreatedAt } of chunk) {
@@ -169,24 +174,27 @@ export class RecheckService {
 
       processed += chunk.length;
       after = chunk[chunk.length - 1]!.applicationId;
-      const remaining = layer3
-        ? await this.repository.countNeedingWithScores(companyId, jobId, current.version, after)
-        : await this.repository.countNeeding(companyId, jobId, current.version);
-      await report({ processed, total: processed + remaining });
+      // Never past the total: an Application that turned up after the count can still be picked up.
+      total = Math.max(total, processed);
+      await report({ processed, total });
     }
+
+    // Counted ones can leave the selection before their turn (rejected, say): end on done, not short.
+    if (processed < total) await report({ processed, total: processed });
 
     return { processed };
   }
 
+  /** Layer 3 is on only when an embedder is configured and there is something to score against. */
+  private scoresToo(current: CurrentRequirements): boolean {
+    return this.embeddingMatch.enabled && current.requirements.length > 0;
+  }
+
   /** The count a run would work through: the keyword step alone, or with the Layer 3 step. */
-  private async countNeeding(companyId: string, jobId: string, version: number): Promise<number> {
-    if (this.embeddingMatch.enabled) {
-      const current = await this.repository.findCurrentRequirements(companyId, jobId);
-      if (current && current.requirements.length > 0) {
-        return this.repository.countNeedingWithScores(companyId, jobId, version);
-      }
-    }
-    return this.repository.countNeeding(companyId, jobId, version);
+  private countNeeding(companyId: string, jobId: string, current: CurrentRequirements): Promise<number> {
+    return this.scoresToo(current)
+      ? this.repository.countNeedingWithScores(companyId, jobId, current.version)
+      : this.repository.countNeeding(companyId, jobId, current.version);
   }
 
   private async toStatus(queued: {
@@ -212,6 +220,11 @@ export class RecheckService {
       },
     };
   }
+}
+
+/** The Job's current Requirements as `JobsService.getWithRequirements` read them (version 0: none saved). */
+function currentOf(job: JobWithRequirements): CurrentRequirements {
+  return { version: job.requirementsVersion, requirements: job.requirements };
 }
 
 function asProgress(value: unknown): RecheckProgress | null {

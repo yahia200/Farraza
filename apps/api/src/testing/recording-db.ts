@@ -11,10 +11,19 @@ type Row = Record<string, unknown>;
  */
 export function recordingDb(answer: (sql: string) => Row[] = () => []) {
   const statements: string[] = [];
-  const query = async (statement: string | { text: string }) => {
+  const sent: { sql: string; values: unknown[] }[] = [];
+  const query = async (
+    statement: string | { text: string; values?: unknown[] },
+    values?: unknown[],
+  ) => {
     const sql = typeof statement === 'string' ? statement : statement.text;
     // The client sets up each connection it takes with `set_config`: not a repository's statement.
     if (!sql.startsWith('SELECT set_config(')) statements.push(sql);
+    sent.push({
+      sql,
+      values:
+        values ?? (typeof statement === 'string' ? [] : statement.values) ?? [],
+    });
     const rows = answer(sql);
     return { rows, rowCount: rows.length, fields: [] };
   };
@@ -37,6 +46,16 @@ export function recordingDb(answer: (sql: string) => Row[] = () => []) {
       return statements.filter((sql) =>
         sql.includes(`FROM "public"."${table}"`),
       ).length;
+    },
+    /** What each UPDATE of `table` that writes `column` set it to, in the order sent. */
+    valuesSet(table: string, column: string): unknown[] {
+      const parameter = new RegExp(
+        `^UPDATE "public"\\."${table}" SET .*?"${column}" = \\$(\\d+)`,
+      );
+      return sent.flatMap(({ sql, values }) => {
+        const match = parameter.exec(sql);
+        return match ? [values[Number(match[1]) - 1]] : [];
+      });
     },
     /** The columns of `table` that any statement reads back, sorted. Filters and joins don't count. */
     columnsRead(table: string): string[] {

@@ -30,6 +30,8 @@ type PublicApi<T> = { [K in keyof T]: T[K] };
 interface SeededApplication {
   companyId: string;
   status: ApplicationStatus;
+  /** `applications.screening_rejected`: still where a reject Screening rule put it. */
+  screeningRejected: boolean;
   row: Omit<NewApplicationRecord, 'status'>;
 }
 
@@ -91,6 +93,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     this.applications.push({
       companyId,
       status: 'active',
+      screeningRejected: false,
       row: {
         id,
         submittedAt: new Date(submittedAt),
@@ -159,6 +162,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   seedAutoRejection(applicationId: string, ...reasons: string[]): void {
     const application = this.find(applicationId);
     application.status = 'rejected';
+    application.screeningRejected = true;
     application.row.events.push({
       type: 'auto_rejected',
       data: {
@@ -177,6 +181,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   seedOldAutoRejection(applicationId: string, fieldLabel: string): void {
     const application = this.find(applicationId);
     application.status = 'rejected';
+    application.screeningRejected = true;
     application.row.events.push({
       type: 'auto_rejected',
       data: { fieldKey: 'question-1', fieldLabel },
@@ -184,12 +189,13 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }
 
   /**
-   * Test setup: a colleague moves the Application to a Stage of this kind, which sets its status
-   * and appends an event, as `PipelineRepository.move` does.
+   * Test setup: a colleague moves the Application to a Stage of this kind, which sets its status,
+   * clears `screeningRejected` and appends an event, as `PipelineRepository.move` does.
    */
   seedMove(applicationId: string, kind: StageKind): void {
     const application = this.find(applicationId);
     application.status = STATUS_FOR_STAGE[kind];
+    application.screeningRejected = false;
     application.row.events.push({ type: EVENT_FOR_STAGE[kind], data: {} });
   }
 
@@ -260,8 +266,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .slice(0, limit);
   }
 
-  async countNewApplications(query: NewApplicationsQuery): Promise<number> {
-    return this.unseen(query).length;
+  async countNewApplicationsUpTo(
+    query: NewApplicationsQuery,
+    upTo: number,
+  ): Promise<number> {
+    return Math.min(this.unseen(query).length, upTo);
   }
 
   async hasJobs(companyId: string): Promise<boolean> {
@@ -354,19 +363,16 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }: NewApplicationsQuery) {
     return this.applications
       .filter((application) => application.companyId === companyId)
-      .flatMap(({ status, row }): NewApplicationRecord[] => {
+      .flatMap(({ status, screeningRejected, row }): NewApplicationRecord[] => {
         if (status === 'active') {
           return [{ ...row, status, events: [] }];
         }
-        const autoRejected =
-          includeAutoRejected &&
-          status === 'rejected' &&
-          row.events.some((event) => event.type === 'auto_rejected') &&
-          !row.events.some((event) => event.type === 'rejected');
         const events = row.events.filter(
           (event) => event.type === 'auto_rejected',
         );
-        return autoRejected ? [{ ...row, status, events }] : [];
+        return includeAutoRejected && screeningRejected
+          ? [{ ...row, status: 'rejected', events }]
+          : [];
       })
       .filter((row) => row.submittedAt > submittedAfter)
       .filter(
@@ -653,6 +659,29 @@ describe('OverviewService', () => {
         'Candidate 03',
       ]);
     });
+
+    it.each([
+      { unseen: 99, total: 99 },
+      // 100 is where counting stops: it means "more than 99".
+      { unseen: 100, total: 100 },
+      { unseen: 130, total: 100 },
+    ])(
+      'answers a total of $total for $unseen Unseen Applications',
+      async ({ unseen, total }) => {
+        for (let i = 0; i < unseen; i++) {
+          repository.seedApplication(
+            'acme',
+            `Candidate ${i}`,
+            '2026-02-01T09:00:00Z',
+          );
+        }
+
+        const { newApplications } = await service.get(member('olivia'));
+
+        expect(newApplications.total).toBe(total);
+        expect(newApplications.items).toHaveLength(5);
+      },
+    );
 
     it('does not list or count what was submitted before the Member joined', async () => {
       repository.seedMember('acme', 'late', '2026-03-01T00:00:00Z');
