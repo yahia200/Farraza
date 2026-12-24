@@ -283,13 +283,18 @@ describe('RecheckService', () => {
     }).compile();
 
     // Only company-1 owns job-1, as the real JobsService would answer.
+    const get = async (membership: Membership, jobSlug: string) => {
+      if (membership.company.id !== company.id || jobSlug !== job.slug) {
+        throw new NotFoundException();
+      }
+      return job;
+    };
     const jobs = {
-      get: async (membership: Membership, jobSlug: string) => {
-        if (membership.company.id !== company.id || jobSlug !== job.slug) {
-          throw new NotFoundException();
-        }
-        const current = await repo.findCurrentRequirements(company.id, job.id);
-        return { ...job, requirementsVersion: current?.version ?? 0 };
+      get,
+      getWithRequirements: async (membership: Membership, jobSlug: string) => {
+        const found = await get(membership, jobSlug);
+        const current = await repo.findCurrentRequirements(company.id, found.id);
+        return { ...found, requirementsVersion: current?.version ?? 0 };
       },
     } as unknown as JobsService;
 

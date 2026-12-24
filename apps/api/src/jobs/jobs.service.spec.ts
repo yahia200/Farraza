@@ -30,7 +30,7 @@ import { saveHighlightedQuestionsSchema } from './dto/save-highlighted-questions
 import { saveRatingCriteriaSchema } from './dto/save-rating-criteria.dto.js';
 import { saveRequirementsSchema } from './dto/save-requirements.dto.js';
 import { saveScreeningRulesSchema } from './dto/save-screening-rules.dto.js';
-import type { Job, JobWithStages, RequirementVersion } from './job.js';
+import type { Job, JobWithRequirements, JobWithStages, RequirementVersion } from './job.js';
 import { JobPolicy } from './job.policy.js';
 import type { JobsRepository } from './jobs.repository.js';
 import { JobsService } from './jobs.service.js';
@@ -49,6 +49,8 @@ type PublicApi<T> = { [K in keyof T]: T[K] };
 
 class InMemoryJobsRepository implements PublicApi<JobsRepository> {
   private readonly jobs: { companyId: string; job: JobWithStages }[] = [];
+  /** How many times the current Requirements were read. */
+  requirementReads = 0;
   private readonly publishedFormJobIds = new Set<string>();
   private readonly requirementVersions: RequirementVersion[] = [];
   private readonly applicationStatuses = new Map<string, string[]>();
@@ -82,8 +84,6 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
       highlightedQuestionKeys: [],
       ratingCriteria: [],
       screeningRules: [],
-      requirements: [],
-      requirementsVersion: 0,
       stages: DEFAULT_STAGES.map((stage, index) => ({
         ...stage,
         id: `${id}-stage-${index}`,
@@ -105,13 +105,7 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
     const found = this.jobs.find(
       (row) => row.companyId === companyId && row.job.slug === slug,
     );
-    if (!found) return null;
-    const latest = this.latestVersion(found.job.id);
-    return {
-      ...found.job,
-      requirements: structuredClone(latest?.requirements ?? []),
-      requirementsVersion: latest?.version ?? 0,
-    };
+    return found ? { ...found.job } : null;
   }
 
   /** Test setup and assertions: every stored version of a job, oldest first. */
@@ -153,6 +147,7 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
   async findLatestRequirementVersion(
     jobId: string,
   ): Promise<RequirementVersion | null> {
+    this.requirementReads += 1;
     const latest = this.latestVersion(jobId);
     return latest ? structuredClone(latest) : null;
   }
@@ -240,7 +235,7 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
   slugExists(): Promise<boolean> {
     throw new Error('not implemented in this fake');
   }
-  createWithStages(): Promise<JobWithStages> {
+  createWithStages(): Promise<JobWithRequirements> {
     throw new Error('not implemented in this fake');
   }
   findAllForCompany(): Promise<Job[]> {
@@ -1091,7 +1086,7 @@ describe('JobsService', () => {
         requirements,
       });
     const current = (slug: string) =>
-      service.get(membershipWithRole('owner'), slug);
+      service.getDetail(membershipWithRole('owner'), slug);
 
     it('creates version 1 for a first save and reports it on the Job', async () => {
       const job = jobs.seedJob(company.id, 'Backend Engineer');
@@ -1103,6 +1098,17 @@ describe('JobsService', () => {
       const payload = await current(job.slug);
       expect(payload.requirements).toEqual(requirements);
       expect(payload.requirementsVersion).toBe(1);
+    });
+
+    it('are not read by the lookup other services share', async () => {
+      const job = jobs.seedJob(company.id, 'Backend Engineer');
+      await save(job.slug, [req(1)]);
+      jobs.requirementReads = 0;
+
+      const found = await service.get(membershipWithRole('owner'), job.slug);
+
+      expect(found).not.toHaveProperty('requirements');
+      expect(jobs.requirementReads).toBe(0);
     });
 
     it('reads as no Requirements and version 0 before any save', async () => {

@@ -5,6 +5,7 @@ import { DEFAULT_STAGES } from './job.js';
 import type {
   Job,
   JobStatus,
+  JobWithRequirements,
   JobWithStages,
   PublicLabel,
   RequirementVersion,
@@ -39,7 +40,7 @@ export class JobsRepository {
     slug: string;
     description: string | null;
     createdById: string;
-  }): Promise<JobWithStages> {
+  }): Promise<JobWithRequirements> {
     return this.prisma.db.transaction(async (tx) => {
       const jobRow = await tx.orm.public.Job.create(input);
 
@@ -74,13 +75,7 @@ export class JobsRepository {
       .include('stages')
       .first();
     if (!row) return null;
-    const latest = await this.findLatestRequirementVersion(row.id);
-    return {
-      ...toJob(row),
-      stages: sortStages(row.stages.map(toStage)),
-      requirements: latest?.requirements ?? [],
-      requirementsVersion: latest?.version ?? 0,
-    };
+    return { ...toJob(row), stages: sortStages(row.stages.map(toStage)) };
   }
 
   /**

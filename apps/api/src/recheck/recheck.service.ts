@@ -55,7 +55,7 @@ export class RecheckService {
    * when the Job has no version.
    */
   async count(membership: Membership, jobSlug: string): Promise<{ count: number }> {
-    const job = await this.jobs.get(membership, jobSlug);
+    const job = await this.jobs.getWithRequirements(membership, jobSlug);
     return { count: await this.countNeeding(membership.company.id, job.id, job.requirementsVersion) };
   }
 
@@ -71,7 +71,7 @@ export class RecheckService {
     jobSlug: string,
   ): Promise<RecheckStatus> {
     await this.authorization.authorize(JobPolicy, 'update', user, membership);
-    const job = await this.jobs.get(membership, jobSlug);
+    const job = await this.jobs.getWithRequirements(membership, jobSlug);
     const id = recheckJobId(job.id);
 
     const existing = await this.queue.getJob(id);

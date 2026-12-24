@@ -19,7 +19,7 @@ import type { SaveRatingCriteriaDto } from './dto/save-rating-criteria.dto.js';
 import type { SaveRequirementsDto } from './dto/save-requirements.dto.js';
 import type { SaveScreeningRulesDto } from './dto/save-screening-rules.dto.js';
 import type { UpdateJobDto } from './dto/update-job.dto.js';
-import type { Job, JobDetail, JobWithStages } from './job.js';
+import type { Job, JobDetail, JobWithRequirements, JobWithStages } from './job.js';
 import { JobPolicy } from './job.policy.js';
 import { JobsRepository } from './jobs.repository.js';
 import { isUniqueViolation } from '../common/db-errors.js';
@@ -32,7 +32,7 @@ export class JobsService {
     private readonly authorization: AuthorizationService,
   ) { }
 
-  async create(user: User, membership: Membership, dto: CreateJobDto): Promise<JobWithStages> {
+  async create(user: User, membership: Membership, dto: CreateJobDto): Promise<JobWithRequirements> {
     await this.authorization.authorize(JobPolicy, 'create', user, membership);
 
     const companyId = membership.company.id;
@@ -67,12 +67,22 @@ export class JobsService {
   }
 
   /**
-   * The manager-facing Job payload: `get` plus `requirementsLocked` (the Edit limit). A separate
-   * method because `get` is the lookup a dozen other services share, and they have no use for the
-   * extra query.
+   * `get` plus the Job's current Requirements. A separate method because `get` is the lookup a
+   * dozen other services share, and most have no use for the extra query.
    */
-  async getDetail(membership: Membership, jobSlug: string): Promise<JobDetail> {
+  async getWithRequirements(membership: Membership, jobSlug: string): Promise<JobWithRequirements> {
     const job = await this.get(membership, jobSlug);
+    const latest = await this.jobs.findLatestRequirementVersion(job.id);
+    return {
+      ...job,
+      requirements: latest?.requirements ?? [],
+      requirementsVersion: latest?.version ?? 0,
+    };
+  }
+
+  /** The manager-facing Job payload: `getWithRequirements` plus `requirementsLocked` (the Edit limit). */
+  async getDetail(membership: Membership, jobSlug: string): Promise<JobDetail> {
+    const job = await this.getWithRequirements(membership, jobSlug);
     return { ...job, requirementsLocked: await this.requirementsLocked(membership, job) };
   }
 
@@ -208,7 +218,7 @@ export class JobsService {
   ): Promise<{ requirements: Requirement[]; version: number }> {
     await this.authorization.authorize(JobPolicy, 'update', user, membership);
 
-    const job = await this.get(membership, jobSlug);
+    const job = await this.getWithRequirements(membership, jobSlug);
     if (await this.requirementsLocked(membership, job)) {
       throw new ConflictException(
         `This job has ${REQUIREMENT_EDIT_LIMIT} or more applications, so its requirements can no longer be changed.`,
