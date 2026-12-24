@@ -46,7 +46,7 @@ interface EmbedResponse {
 export class OllamaEmbedder implements Embedder {
   private readonly baseUrl: string;
   private readonly endpoint: string;
-  private readonly model: string;
+  readonly model: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
 
