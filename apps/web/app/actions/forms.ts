@@ -80,7 +80,7 @@ export async function publishForm(
     return toFailure(response);
   }
 
-  // The job header's "Open job" depends on having a published form (lib/dal.ts hasPublishedForm).
+  // The job header's "Open job" depends on having a published form (lib/dal.ts getJobForm).
   revalidatePath('/', 'layout');
   // Applicants see the new version on the public page.
   expirePublicJob(companySlug, jobSlug);

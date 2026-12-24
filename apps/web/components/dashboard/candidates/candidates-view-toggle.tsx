@@ -19,11 +19,11 @@ const VIEWS = [
  * page's `view` and there are no panels. The indicator moves once the new
  * page arrives. The open candidate (?application=) is kept when switching.
  *
- * The links use `prefetch` (= true): ?view= is URL data the shared App Shell
- * can't include, so true resolves each view before the click, from the board
- * read both views share (02-guides/optimizing-prefetching.md, "Resolve URL data
- * at prefetch time"; 03-api-reference/02-components/link.md, "prefetch").
- * Production only.
+ * The links have no `prefetch` prop on purpose: `prefetch` (= true) resolves
+ * ?view= ahead of the click, which is another server render, and another read of
+ * the board, for a view nobody may open
+ * (node_modules/next/dist/docs/app/api-reference/components/link.md,
+ * "prefetch"). The price is that switching views waits for that render.
  */
 export function CandidatesViewToggle({
   basePath,
@@ -42,13 +42,7 @@ export function CandidatesViewToggle({
             key={target}
             value={target}
             nativeButton={false}
-            render={
-              <Link
-                href={candidatesHref(basePath, { view: target, application })}
-                scroll={false}
-                prefetch
-              />
-            }
+            render={<Link href={candidatesHref(basePath, { view: target, application })} scroll={false} />}
           >
             <Icon />
             {label}
