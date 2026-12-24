@@ -1,6 +1,6 @@
 # Reducing database row reads: review of 2026-12-24
 
-Review only. No application code or schema was changed. Five reviewers took one chunk of the API each.
+Review only. No application code or schema was changed. Five reviewers took one chunk of the API each. Tickets 01 to 11 built the suggestions afterwards; [the last section](#measured-after-the-build) has what was measured then.
 
 ## How it was measured
 
@@ -10,6 +10,8 @@ Review only. No application code or schema was changed. Five reviewers took one 
 - Re-checked by the coordinating session: the two overview queries in A2 and A3, the flag-plus-index result in B1, and the `password_hash` columns in the captured SQL.
 
 ## Before and after, per action (large tenant)
+
+The "After" column here is the review's estimate. The measured figures are in the last section.
 
 | Action | Before | After all suggestions |
 |---|---|---|
@@ -40,7 +42,7 @@ Count query at a 30-day watermark: 5,277 rows, 4.5M index entries, 218-327 ms to
 `overview.repository.ts:264-282`, interviewers only. 16,226 to 582 rows per query (M), and there are two (count and list). Grows only with Applications in interview. No behaviour change. At this data size it saves pages (3,799 to 1,885 buffers) but not time (10 ms vs 16 ms).
 
 ### A4. Stop counting every Application on every job page
-`apps/api/src/jobs/jobs.service.ts:79-87`, `jobs.repository.ts:92-97`. The count only answers "are there 100 or more?" (`requirementsLocked`). Select at most 100 ids instead: 312 rows to 100, flat as the Job grows (M for the query), and about 10.9k index entries go away too. No behaviour change. A stored counter is not recommended: every submit would lock the Job row.
+`apps/api/src/jobs/jobs.service.ts:79-87`, `jobs.repository.ts:92-97`. The count only answers "are there 100 or more?" (`requirementsLocked`). Select at most 100 ids instead: 312 rows to 100, flat as the Job grows (M for the query), and about 10.9k index entries go away too (**wrong**, see "Corrections" in the last section). No behaviour change. A stored counter is not recommended: every submit would lock the Job row.
 
 ### A5. Select only what is used in includes
 `apps/api/src/pipeline/pipeline.repository.ts:277,284` include `author` and `user` whole, which loads **`password_hash` and email** into API memory (verified in the captured SQL; they are not returned to the browser). `listForCompany` and `findMember` do the same. Overview lists load whole Job rows including the description and JSONB columns (`overview.repository.ts:141,181,246`). Rows do not change; bytes and exposure do.
@@ -108,3 +110,65 @@ Behaviour change: totals above 99 are not exact. Without it, the count grows for
 - Abandoned uploads are never cleaned up.
 - `CLAUDE.md` points to Next's docs under `01-app/`; the installed folder is `app/`.
 - "Database billed by rows": Postgres hosts such as Neon bill compute time and storage, not rows (from memory, check the current pricing). Rows matter through latency and compute.
+
+## Measured after the build
+
+Measured on 2026-12-24 on `perf/row-reads` (tickets 01 to 11 merged).
+
+### How
+
+- A production build (`pnpm build`, then `next start -p 3252`), the real API on port 3251 and headless Chromium, hard loads. Ports 3000 and 3001 were not used.
+- Every statement the API sent was logged, then run again with its values under `EXPLAIN (ANALYZE, BUFFERS)` in a rolled-back transaction (JIT at the default). "Rows" and "index entries" mean what they mean above. Entries an index skips on its own `Index Cond` are not counted.
+- Database: `rowreads_scale`, with ticket 03's column and index applied (`prisma db update --db ... --no-advance-ref`), then `apps/api/scripts/backfill-screening-rejected.sql` and `vacuum analyze`. The `hiring` database was not touched.
+- Statement counts leave out the connection ping, Prisma's marker checks and BullMQ's own connections, except where said.
+- The scripts are scratch files outside the repo.
+
+### Before, estimate, measured
+
+"Before" and "Estimate" are copied from the review and were **not** measured again. "Measured" is all measured.
+
+| Action | Before (review) | Estimate (review) | Measured |
+|---|---|---|---|
+| Company overview, admin | 8 queries, 10,600 rows, 8.2M index entries (M) | 3-4 queries, 250-700 rows | Overview route: 11 statements (2 for auth, 9 of its own), 357 rows, 47 index entries, 1.2 ms. Whole page: 3 API requests, 562 rows |
+| Company overview, interviewer | 64,600 rows (M) | about 2,000 | Overview route: 1,809 rows, 15,246 index entries, 6.3 ms. Whole page: 3 requests, 2,014 rows |
+| "Show all" New applications, per page | 5,330 rows, 600 ms (M) | 26-50 rows | Page 1: 199 rows, 0.8 ms. Page 2: 609 rows, 552 index entries, 2.6 ms. Page 10: 52 rows (30-day watermark), 724 rows (400-day) |
+| Job Overview page load | 15 requests (M), 2,900 rows (E) | 5 requests, 345 rows or fewer | 3 requests, 317 rows, 6 index entries |
+| Candidates page load | 19 requests (M), 4,760 rows (E) | 7 requests, 1,885 rows | 5 requests, 1,848 rows, 21,466 index entries |
+| Open a candidate | 15 requests (M), 3,800 rows (E) | about 50 rows | 5 requests, 346-350 rows, 12 index entries. The detail route alone: 23-25 rows |
+| Board re-read after a rating or move | 1,530 rows (M) | 634 with C2 | After a rating: 1,520 rows, 21,454 index entries (C2 was dropped). A move was not measured |
+| Re-check, 120 applications, Layer 3 on | 1,215 statements (M) | about 370 | 373 statements, plus 25 and 385 on BullMQ's connections in two runs; 1 embed call (the 5 Requirement texts), no CV embedded again. Fake embedder |
+| Idle queue, always-on API | 144k statements a day (M) | about 8k a day | 144k a day, unchanged (200 statements in 120 s). B4 was dropped |
+
+Estimates the build did not meet:
+
+- **Admin overview, query count.** It is 9 queries, not 3-4. The list and the count each look up the open Job ids.
+- **"Show all".** A page can read more than it returns. At the 30-day watermark page 2 is a bitmap scan and a sort of the unseen Applications after the cursor (609 rows); at the 400-day watermark page 2 read 201 rows and page 10 read 724, as the review expected of later pages.
+- **Open a candidate.** The 350 rows are the whole page: about 200 are the company list (Postgres reads the whole 201-row `companies` table), 100 are the edit-limit count on the Job, and about 25 are the candidate.
+
+### The New applications cap at different watermarks
+
+The overview route read 357 rows and 47 index entries at a 30-day and at a 400-day watermark, with the total at "99+" in both.
+
+### Corrections
+
+**A4, "about 10.9k index entries go away too", is wrong.** `company-1` has 9,984 Applications, the Job measured has 312.
+
+- The app sends unnamed statements, so Postgres plans each with its values. The old `count(*)` then used the `job_id` index alone: 312 rows, no bitmap index entries.
+- Under a forced generic plan the old count did intersect the `company_id` index (about 10,450 entries), and so did the new query with `LIMIT 100`. The cap would not have removed them.
+- On today's schema neither plan intersects indexes: no bitmap index entries are read.
+
+The part about rows holds: 312 rows to 100.
+
+### Follow-ups for the owner (nothing was added or changed)
+
+1. **Index on `applications (job_id, id)`.** Each Re-check chunk still reads all of the Job's Application rows through the `job_id` index and sorts them to take 50 (measured: 312 rows read). The index would likely fix it (not tried).
+2. **The board's two marker reads** (missed must-haves and match scores) each intersect a `company_id` index and read about 10,600 index entries, about 21,000 per board read. It grows with the company, not the Job.
+3. **Interviewer "Waiting for your rating"** intersects the Stage index with `applications_unseen_idx` and reads about 7,500 entries in each of its two queries.
+4. **The open Job ids are read twice** on each overview.
+
+### Not verified
+
+- Production timings, or anything on Neon or Cloud Run.
+- A real embedder: the Re-check used a fake one.
+- The board re-read after a move.
+- The skeleton on a tab click (A1's trade-off).
