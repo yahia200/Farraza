@@ -93,6 +93,8 @@ model Job {
   createdById Uuid?                      @map("created_by")
   openedAt    TimestamptzJsDate?         @map("opened_at")
   closedAt    TimestamptzJsDate?         @map("closed_at")
+  /// When an Application was last submitted to this Job, written at submit only when the stored value is more than 12 hours old, so it can lag the newest one by that much. NULL with no Application.
+  lastApplicationAt TimestamptzJsDate?   @map("last_application_at")
   /// Highlighted questions: up to three Question keys (`highlightedQuestionKeysSchema` in @repo/shared). No FK: the keys live in form_versions.fields.
   highlightedQuestionKeys Jsonb          @default(json`[]`) @map("highlighted_question_keys")
   /// Rating Criteria: up to five catalog keys (`ratingCriteriaKeysSchema` in @repo/shared) raters may score. No FK: the keys come from a fixed catalog and live in a JSONB array.

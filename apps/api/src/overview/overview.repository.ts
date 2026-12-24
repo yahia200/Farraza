@@ -283,39 +283,25 @@ export class OverviewRepository {
   }
 
   /**
-   * The company's open Jobs, each with when its newest Application (of any status) was submitted:
-   * one query for the Jobs and one grouped query for all their dates. In no particular order.
+   * The company's open Jobs, each with its stored `last_application_at`, which can lag the newest
+   * Application by up to `LAST_APPLICATION_REFRESH_MS`. In no particular order.
    */
   async findOpenJobs(companyId: string): Promise<OpenJobActivity[]> {
     const jobs = await this.prisma.db.orm.public.Job.select(
-      'id',
       'title',
       'slug',
       'openedAt',
       'createdAt',
+      'lastApplicationAt',
     )
       .where({ companyId, status: 'open' })
       .all();
-    if (jobs.length === 0) return [];
-
-    const rows = await this.prisma.db.orm.public.Application.where({
-      companyId,
-    })
-      .where((application) => application.jobId.in(jobs.map((job) => job.id)))
-      .groupBy('jobId')
-      .aggregate((aggregate) => ({
-        lastApplicationAt: aggregate.max('submittedAt'),
-      }));
-    const lastByJob = new Map(
-      rows.map((row) => [row.jobId, row.lastApplicationAt]),
-    );
-
     return jobs.map((job) => ({
       title: job.title,
       slug: job.slug,
       // Opening a Job always sets `opened_at`; the column is only nullable for drafts.
       openedAt: job.openedAt ?? job.createdAt,
-      lastApplicationAt: lastByJob.get(job.id) ?? null,
+      lastApplicationAt: job.lastApplicationAt,
     }));
   }
 

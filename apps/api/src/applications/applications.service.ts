@@ -33,13 +33,14 @@ import { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
 import type { ScoreTarget } from '../embedding-match/embedding-match.js';
 import { SNIFF_BYTES, sniffFileType } from '../storage/file-sniff.js';
 import { StorageService } from '../storage/storage.service.js';
-import type {
-  FileToAttach,
-  FileToVerify,
-  NewCvText,
-  NewMatchScore,
-  NewRequirementResult,
-  OpenJob,
+import {
+  LAST_APPLICATION_REFRESH_MS,
+  type FileToAttach,
+  type FileToVerify,
+  type NewCvText,
+  type NewMatchScore,
+  type NewRequirementResult,
+  type OpenJob,
 } from './application.js';
 import { ApplicationsRepository } from './applications.repository.js';
 import type { CreateUploadDto } from './dto/create-upload.dto.js';
@@ -235,6 +236,9 @@ export class ApplicationsService {
       cvText,
       requirementResult: this.checkRequirements(found, cvText),
       matchScore,
+      refreshLastApplicationAt:
+        found.lastApplicationAt === null ||
+        Date.now() - found.lastApplicationAt.getTime() > LAST_APPLICATION_REFRESH_MS,
       source,
       events: [
         { type: 'applied', fromStageId: null, toStageId: found.firstStageId, data: { source } },

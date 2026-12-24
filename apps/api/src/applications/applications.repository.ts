@@ -3,13 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { companyLogo, type FilePurpose, type FormFields, type Requirement, type ScreeningRule } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type {
-  CompanyOpenJobs,
-  FileToVerify,
-  NewApplication,
-  NewPendingFile,
-  OpenJob,
-  SubmitResult,
+import {
+  LAST_APPLICATION_REFRESH_MS,
+  type CompanyOpenJobs,
+  type FileToVerify,
+  type NewApplication,
+  type NewPendingFile,
+  type OpenJob,
+  type SubmitResult,
 } from './application.js';
 
 /** Thrown inside the submit transaction to roll it back when a file can't be attached. */
@@ -178,6 +179,7 @@ export class ApplicationsRepository {
         : null,
       firstStageId: first.id,
       rejectedStageId: rejected.id,
+      lastApplicationAt: job.lastApplicationAt,
     };
   }
 
@@ -334,6 +336,17 @@ export class ApplicationsRepository {
             status: input.matchScore.status,
             reason: input.matchScore.status === 'not_scored' ? input.matchScore.reason : null,
           });
+        }
+        // Last, so the Job row stays locked as briefly as possible. The condition is checked again
+        // here: of two applicants who both read an old date, only the first one moves it.
+        if (input.refreshLastApplicationAt) {
+          const cutoff = new Date(application.submittedAt.getTime() - LAST_APPLICATION_REFRESH_MS);
+          await tx.orm.public.Job.where({ id: input.jobId, companyId: input.companyId })
+            .where((job, { fns }) =>
+              fns.or(job.lastApplicationAt.isNull(), job.lastApplicationAt.lt(cutoff)),
+            )
+            // No row is fine: someone else has just moved it.
+            .updateFirst({ lastApplicationAt: application.submittedAt });
         }
         return application.id;
       });

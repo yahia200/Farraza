@@ -100,7 +100,7 @@ export interface OpenJobActivity {
   slug: string;
   /** When it was last opened: reopening moves it. */
   openedAt: Date;
-  /** When its newest Application was submitted, whatever became of it. */
+  /** When an Application was last submitted to it, whatever became of it; up to 12 hours behind. */
   lastApplicationAt: Date | null;
 }
 

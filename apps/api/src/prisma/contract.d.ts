@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'8ee0887abb4d6783ef7804757497c05e5b12a392056008dfe62ffef67422cbfb'>;
+  StorageHashBase<'4ea8b34f5504bb76eae7c4abd78a167a30657a4e4aa9f53ea270d2575c395cf9'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -715,6 +715,7 @@ export namespace Models {
     description: FieldOutputTypes['public']['Job']['description'];
     highlightedQuestionKeys: FieldOutputTypes['public']['Job']['highlightedQuestionKeys'];
     id: FieldOutputTypes['public']['Job']['id'];
+    lastApplicationAt: FieldOutputTypes['public']['Job']['lastApplicationAt'];
     openedAt: FieldOutputTypes['public']['Job']['openedAt'];
     ratingCriteria: FieldOutputTypes['public']['Job']['ratingCriteria'];
     screeningRules: FieldOutputTypes['public']['Job']['screeningRules'];
@@ -2547,6 +2548,12 @@ type ContractBase = Omit<
                     readonly kind: 'function';
                     readonly expression: 'gen_random_uuid()';
                   };
+                  readonly many: false;
+                };
+                readonly last_application_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly opened_at: {
@@ -5008,6 +5015,13 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly lastApplicationAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
               readonly openedAt: {
                 readonly nullable: true;
                 readonly type: {
@@ -5088,6 +5102,7 @@ type ContractBase = Omit<
                 readonly description: { readonly column: 'description' };
                 readonly highlightedQuestionKeys: { readonly column: 'highlighted_question_keys' };
                 readonly id: { readonly column: 'id' };
+                readonly lastApplicationAt: { readonly column: 'last_application_at' };
                 readonly openedAt: { readonly column: 'opened_at' };
                 readonly ratingCriteria: { readonly column: 'rating_criteria' };
                 readonly screeningRules: { readonly column: 'screening_rules' };

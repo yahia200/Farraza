@@ -108,6 +108,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
     requirements?: { version: number; list: Requirement[] };
     logoUrl?: string | null;
     brandColor?: string | null;
+    lastApplicationAt?: Date;
   }): OpenJob {
     const job: OpenJob = {
       company: {
@@ -131,6 +132,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
       requirements: options.requirements ?? null,
       firstStageId: 'stage-applied',
       rejectedStageId: 'stage-rejected',
+      lastApplicationAt: options.lastApplicationAt ?? null,
     };
     this.companies.set(job.company.slug, job.company);
     this.jobRows.push({
@@ -1711,6 +1713,29 @@ describe('ApplicationsService', () => {
           );
         });
       });
+    });
+  });
+
+  // The conditional UPDATE itself is SQL, checked against the dev database.
+  describe("submit: the job's last application date", () => {
+    const HOUR = 60 * 60 * 1000;
+
+    async function submitAfter(lastApplicationAt?: Date) {
+      repository.seedJob({ slug: 'backend', cvMode: 'off', lastApplicationAt });
+      await service.submit('acme', 'backend', applicant());
+      return repository.applications[0]!.refreshLastApplicationAt;
+    }
+
+    it('is written for the first Application to a job', async () => {
+      expect(await submitAfter()).toBe(true);
+    });
+
+    it('is written when the stored date is more than 12 hours old', async () => {
+      expect(await submitAfter(new Date(Date.now() - 13 * HOUR))).toBe(true);
+    });
+
+    it('is left alone when the stored date is newer than that', async () => {
+      expect(await submitAfter(new Date(Date.now() - 11 * HOUR))).toBe(false);
     });
   });
 
