@@ -7,7 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
-import type { Membership } from '../companies/company.js';
+import type { CallerMembership, Membership } from '../companies/company.js';
 import { CompanyMemberGuard } from '../companies/company-member.guard.js';
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
 import {
@@ -23,7 +23,7 @@ export class OverviewController {
 
   @Get()
   @Can.Anyone()
-  get(@CurrentMembership() membership: Membership) {
+  get(@CurrentMembership() membership: CallerMembership) {
     return this.overview.get(membership);
   }
 
@@ -31,7 +31,7 @@ export class OverviewController {
   @Get('new-applications')
   @Can.Anyone()
   newApplications(
-    @CurrentMembership() membership: Membership,
+    @CurrentMembership() membership: CallerMembership,
     @Query({ schema: newApplicationsQuerySchema })
     { after, sort }: NewApplicationsQueryDto,
   ) {

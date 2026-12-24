@@ -14,6 +14,7 @@ import {
   type SaveRatingInput,
   type SubmitApplicationInput,
 } from '@repo/shared';
+import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-href';
 import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse, readApiError } from '@/lib/api';
 
@@ -223,7 +224,7 @@ export type AddNoteResult = ActionFailure<'body'> & { ok?: boolean };
  * Adds a note to an application (POST .../applications/:id/notes). Every role
  * may, interviewers included. Notes are append-only, so there is nothing to edit
  * or delete. The detail is cached (lib/dal.ts), so success refreshes the
- * candidates page the sheet is open on.
+ * Candidates layout and the sheet open on it.
  */
 export async function addApplicationNote(
   companySlug: string,
@@ -249,7 +250,7 @@ export async function addApplicationNote(
     });
   }
 
-  revalidatePath(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { ok: true };
 }
 
@@ -273,7 +274,6 @@ export async function moveApplication(
     return { formError: 'Choose a stage from this job.' };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const response = await apiFetch(`${applicationPath(companySlug, jobSlug, applicationId)}/move`, {
     method: 'POST',
     body: JSON.stringify(parsed.data),
@@ -290,12 +290,12 @@ export async function moveApplication(
     });
     if (response.status === 404 || response.status === 409) {
       // Refresh what the user sees: the page then shows where the candidate really is.
-      revalidatePath(candidatesPath);
+      revalidatePath(CANDIDATES_ROUTE, 'layout');
     }
     return failure;
   }
 
-  revalidatePath(candidatesPath);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { ok: true };
 }
 
@@ -323,7 +323,6 @@ export async function saveRating(
     return { formError: parsed.error.issues[0]?.message ?? 'Reload the page and try again.' };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const response = await apiFetch(`${applicationPath(companySlug, jobSlug, applicationId)}/rating`, {
     method: 'PUT',
     body: JSON.stringify(parsed.data),
@@ -339,11 +338,11 @@ export async function saveRating(
       409: (message) => ({ formError: message }),
     });
     if (response.status === 400 || response.status === 404) {
-      revalidatePath(candidatesPath);
+      revalidatePath(CANDIDATES_ROUTE, 'layout');
     }
     return failure;
   }
 
-  revalidatePath(candidatesPath);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { ok: true };
 }

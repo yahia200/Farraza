@@ -1,12 +1,11 @@
 import { flagMarkerLabel, ruleReasonText, screeningDisplay, type ShownRule, type StageKind } from '@repo/shared';
-import { unstable_rethrow } from 'next/navigation';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { LocalDate } from '@/components/local-time';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getApplication, getApplicationFiles, getCurrentUser } from '@/lib/dal';
+import { getApplication, getCurrentUser } from '@/lib/dal';
 import { toActivityItems } from './activity-items';
 import { CandidateAnswer } from './candidate-answer';
 import { CandidateActivity } from './candidate-activity';
@@ -21,7 +20,7 @@ import { MarkSeen } from './mark-seen';
 /**
  * One candidate's application: contact details, stage, the answers to the
  * form version they saw, the Ratings, and the activity timeline with a note composer. A
- * Server Component, rendered inside the sheet when the URL has ?application=<id>.
+ * Server Component, rendered inside the sheet on the candidate's route (candidates/[applicationId]).
  */
 export async function CandidateDetail({
   companySlug,
@@ -41,14 +40,9 @@ export async function CandidateDetail({
   /** The Job's rating Criteria now (catalog keys): the detail doesn't carry them, and the control scores only these. */
   ratingCriteria: string[];
 }) {
-  // Together, as they don't depend on each other. If the files can't be loaded, `files` is null
-  // and the sheet says so instead of claiming the candidate sent none.
-  const [application, files, currentUser] = await Promise.all([
+  // Together, as they don't depend on each other.
+  const [application, currentUser] = await Promise.all([
     getApplication(companySlug, jobSlug, applicationId),
-    getApplicationFiles(companySlug, jobSlug, applicationId).catch((error: unknown) => {
-      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
-      return null;
-    }),
     getCurrentUser(), // to find the viewer's own Rating; this renders inside the page's <Suspense>
   ]);
 
@@ -61,8 +55,8 @@ export async function CandidateDetail({
     );
   }
 
-  const { candidate, stage, fields, cvMode, answers, autoRejectedBy } = application;
-  const cv = files?.find((file) => file.purpose === 'cv');
+  const { candidate, stage, fields, cvMode, answers, files, autoRejectedBy } = application;
+  const cv = files.find((file) => file.purpose === 'cv');
   // Stored reasons (text), so a renamed question or an edited rule never changes what is shown.
   const screening = screeningDisplay(application.events, application.flags);
 
@@ -151,9 +145,7 @@ export async function CandidateDetail({
             <h3 id="candidate-cv" className="text-sm font-medium">
               CV
             </h3>
-            {files === null ? (
-              <p className="text-muted-foreground">Couldn&apos;t load the files. Reload the page to try again.</p>
-            ) : cv ? (
+            {cv ? (
               <CandidateFile file={cv} companySlug={companySlug} jobSlug={jobSlug} applicationId={application.id} />
             ) : (
               <p className="text-muted-foreground italic">No CV attached.</p>
@@ -181,7 +173,7 @@ export async function CandidateDetail({
                 const fileId = field.type === 'file' ? answers[field.key] : undefined;
                 const file =
                   typeof fileId === 'string'
-                    ? files?.find((f) => f.id === fileId && f.purpose === 'answer' && f.fieldKey === field.key)
+                    ? files.find((f) => f.id === fileId && f.purpose === 'answer' && f.fieldKey === field.key)
                     : undefined;
                 return (
                   <div key={field.key} className="flex flex-col gap-1">
@@ -201,9 +193,7 @@ export async function CandidateDetail({
                         ) : typeof fileId !== 'string' ? (
                           <span className="italic">No answer</span>
                         ) : (
-                          <span className="italic">
-                            {files === null ? "Couldn't load the files." : 'This file is no longer available.'}
-                          </span>
+                          <span className="italic">This file is no longer available.</span>
                         )
                       ) : (
                         <CandidateAnswer answer={answer} />

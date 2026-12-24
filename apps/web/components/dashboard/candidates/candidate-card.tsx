@@ -27,7 +27,7 @@ import { applicationDragData } from "./pipeline-drag";
  * The card is a div holding two siblings: a link (the name, then one block
  * per Highlighted question: the Question in small muted type over the
  * answer, clamped to two lines, "—" for none) that opens the detail sheet
- * (?application=<id>), and, for people who can move
+ * (the candidate's own route), and, for people who can move
  * candidates, the "Move to stage" Select. They are siblings because a
  * control can't sit inside a link (interactive content in <a> is invalid
  * HTML and a click on it would also follow the link).

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { FLUSH_FRAME, FRAME } from '@/components/data-table/frame';
 import { APPLICATION_ROW, NARROW_ONLY, WIDE_ONLY } from '@/components/dashboard/overview/list-classes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -240,7 +241,7 @@ export function ApplicationRowSkeletons({ rows }: { rows: number }) {
 }
 
 /** The New applications table: three columns, or the name with two lines under it when narrow. */
-export function NewApplicationsTableSkeleton({ rows }: { rows: number }) {
+export function NewApplicationsTableSkeleton({ rows, flush }: { rows: number; flush?: boolean }) {
   const line = (width: string) => (
     <div className="flex h-5 items-center">
       <Skeleton className={`h-4 ${width}`} />
@@ -248,7 +249,7 @@ export function NewApplicationsTableSkeleton({ rows }: { rows: number }) {
   );
   return (
     <div className="@container" aria-hidden="true">
-      <div className="overflow-hidden rounded-2xl border not-dark:bg-card">
+      <div className={flush ? FLUSH_FRAME : FRAME}>
         <Table>
           <TableHeader>
             <TableRow>

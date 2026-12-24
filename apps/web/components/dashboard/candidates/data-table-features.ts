@@ -16,7 +16,7 @@ import type { ApplicationSummary } from '@/lib/dal';
 export type CandidateRow = ApplicationSummary;
 
 export interface CandidatesTableMeta {
-  /** The candidates page; a row links to it with ?application=<id> to open the sheet. */
+  /** The candidates path; a row links below it, to the candidate's route, to open the sheet. */
   basePath: string;
 }
 

@@ -14,6 +14,7 @@ import { LocalDate } from '@/components/local-time';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { HighlightedQuestion } from '@/lib/dal';
 import { AverageRatingLabel } from './average-rating-label';
+import { candidatesHref } from './candidates-href';
 import { ContactActions } from './contact-actions';
 import type { CandidateRow, CandidatesTableFeatures } from './data-table-features';
 import { FlagMarker } from './flag-marker';
@@ -28,9 +29,9 @@ const candidateColumn = columnHelper.accessor((row) => row.candidate.name, {
   sortFn: 'text',
   cell: ({ row, table }) => (
     <div className="flex min-w-0 flex-col">
-      {/* Opens the detail sheet: its state lives in the URL (?application=<id>). */}
+      {/* Opens the detail sheet: the candidate's own route, shown over this table. */}
       <Link
-        href={`${table.options.meta?.basePath}?application=${row.original.id}`}
+        href={candidatesHref(table.options.meta!.basePath, { view: 'table', application: row.original.id })}
         scroll={false}
         className="truncate font-medium underline-offset-4 hover:underline"
       >

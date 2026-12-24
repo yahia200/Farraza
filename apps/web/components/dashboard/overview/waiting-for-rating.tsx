@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview } from '@/lib/dal';
+import { CARD_TITLE } from '@/components/dashboard/overview/list-classes';
 
 /**
  * The Applications an Interviewer still has to rate: the oldest few and the total. Hidden when
@@ -27,7 +28,7 @@ export function WaitingForRating({
         <Fade key="waiting-for-rating">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className={CARD_TITLE}>
                 <h2>Waiting for your rating</h2>
                 <Badge variant="secondary">{total}</Badge>
               </CardTitle>
@@ -55,7 +56,7 @@ export function WaitingForRatingSkeleton() {
       <Card aria-hidden="true">
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-7 w-48" />
             <Skeleton className="h-5 w-8 rounded-3xl" />
           </div>
         </CardHeader>

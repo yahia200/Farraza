@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'8ee0887abb4d6783ef7804757497c05e5b12a392056008dfe62ffef67422cbfb'>;
+  StorageHashBase<'960284d80ed1cd11a8d95e659947e216bf106f2e7f46800196bf107dcd56fb55'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -529,6 +529,7 @@ export namespace Models {
     jobId: FieldOutputTypes['public']['Application']['jobId'];
     phone: FieldOutputTypes['public']['Application']['phone'];
     rejectionNotifiedAt: FieldOutputTypes['public']['Application']['rejectionNotifiedAt'];
+    screeningRejected: FieldOutputTypes['public']['Application']['screeningRejected'];
     source: FieldOutputTypes['public']['Application']['source'];
     stageId: FieldOutputTypes['public']['Application']['stageId'];
     status: FieldOutputTypes['public']['Application']['status'];
@@ -715,6 +716,7 @@ export namespace Models {
     description: FieldOutputTypes['public']['Job']['description'];
     highlightedQuestionKeys: FieldOutputTypes['public']['Job']['highlightedQuestionKeys'];
     id: FieldOutputTypes['public']['Job']['id'];
+    lastApplicationAt: FieldOutputTypes['public']['Job']['lastApplicationAt'];
     openedAt: FieldOutputTypes['public']['Job']['openedAt'];
     ratingCriteria: FieldOutputTypes['public']['Job']['ratingCriteria'];
     screeningRules: FieldOutputTypes['public']['Job']['screeningRules'];
@@ -1439,6 +1441,16 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly screening_rejected: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly source: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1489,12 +1501,6 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'applications_company_id_idx_1303a718';
-                  readonly prefix: 'applications_company_id_idx';
-                  readonly columns: readonly ['company_id'];
-                  readonly unique: false;
-                },
-                {
                   readonly name: 'applications_form_version_id_idx_c2541c70';
                   readonly prefix: 'applications_form_version_id_idx';
                   readonly columns: readonly ['form_version_id'];
@@ -1518,6 +1524,19 @@ type ContractBase = Omit<
                   readonly columns: readonly ['stage_id'];
                   readonly unique: false;
                 },
+                {
+                  readonly name: 'applications_unseen_idx_d37c170a';
+                  readonly prefix: 'applications_unseen_idx';
+                  readonly columns: readonly [
+                    'company_id',
+                    'submitted_at',
+                    'id',
+                    'job_id',
+                    'status',
+                    'screening_rejected',
+                  ];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [
                 {
@@ -1529,18 +1548,6 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'candidates';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'applications';
-                    readonly columns: readonly ['company_id'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'companies';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1577,6 +1584,18 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'stages';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'applications';
+                    readonly columns: readonly ['company_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'companies';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -2547,6 +2566,12 @@ type ContractBase = Omit<
                     readonly kind: 'function';
                     readonly expression: 'gen_random_uuid()';
                   };
+                  readonly many: false;
+                };
+                readonly last_application_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly opened_at: {
@@ -3865,6 +3890,10 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                 };
               };
+              readonly screeningRejected: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly source: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -3987,6 +4016,7 @@ type ContractBase = Omit<
                 readonly jobId: { readonly column: 'job_id' };
                 readonly phone: { readonly column: 'phone' };
                 readonly rejectionNotifiedAt: { readonly column: 'rejection_notified_at' };
+                readonly screeningRejected: { readonly column: 'screening_rejected' };
                 readonly source: { readonly column: 'source' };
                 readonly stageId: { readonly column: 'stage_id' };
                 readonly status: { readonly column: 'status' };
@@ -5008,6 +5038,13 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly lastApplicationAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
               readonly openedAt: {
                 readonly nullable: true;
                 readonly type: {
@@ -5088,6 +5125,7 @@ type ContractBase = Omit<
                 readonly description: { readonly column: 'description' };
                 readonly highlightedQuestionKeys: { readonly column: 'highlighted_question_keys' };
                 readonly id: { readonly column: 'id' };
+                readonly lastApplicationAt: { readonly column: 'last_application_at' };
                 readonly openedAt: { readonly column: 'opened_at' };
                 readonly ratingCriteria: { readonly column: 'rating_criteria' };
                 readonly screeningRules: { readonly column: 'screening_rules' };

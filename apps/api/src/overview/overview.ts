@@ -3,7 +3,7 @@ import type { ScreeningFlag } from '@repo/shared';
 // The company overview (.scratch/dashboard-overview/spec.md). One response holds every section a
 // role gets; a section the role doesn't get, or that a later ticket adds, is its own key.
 
-/** How many rows of New applications the overview shows; the total is counted separately. */
+/** How many rows of New applications the overview shows; the total is counted separately, up to a limit. */
 export const NEW_APPLICATIONS_SHOWN = 5;
 
 /** How many rows the page of all New applications loads at a time. */
@@ -24,13 +24,6 @@ export const QUIET_AFTER_DAYS = 14;
 /** How many rows of Unfinished drafts the overview shows; the total is counted separately. */
 export const UNFINISHED_DRAFTS_SHOWN = 5;
 
-/** The signed-in Member as the overview needs them: whose views count, and from when. */
-export interface OverviewViewer {
-  membershipId: string;
-  /** Every Application submitted before this counts as seen: the join date, until "mark all as seen" moves it. */
-  applicationsSeenBefore: Date;
-}
-
 /** Which Applications are Unseen for one Member of one company. */
 export interface NewApplicationsQuery {
   companyId: string;
@@ -39,15 +32,19 @@ export interface NewApplicationsQuery {
   submittedAfter: Date;
   /** Whether Applications a Screening rule rejected are listed too, or only active ones. */
   includeAutoRejected: boolean;
+  /** The company's open Jobs: only their Applications are listed. */
+  openJobIds: string[];
 }
 
 /**
- * Which Applications wait for one Member's Rating: active, on an open Job, in a Stage whose
- * public label is `interview`, not rated by `userId` and not in `excludedIds`.
+ * Which Applications wait for one Member's Rating: active, in one of `interviewStageIds`, not
+ * rated by `userId` and not in `excludedIds`.
  */
 export interface WaitingForRatingQuery {
   companyId: string;
   userId: string;
+  /** The Stages of the company's open Jobs whose public label is `interview`; at least one. */
+  interviewStageIds: string[];
   /** Applications the overview already shows elsewhere. */
   excludedIds: string[];
 }
@@ -100,7 +97,7 @@ export interface OpenJobActivity {
   slug: string;
   /** When it was last opened: reopening moves it. */
   openedAt: Date;
-  /** When its newest Application was submitted, whatever became of it. */
+  /** When an Application was last submitted to it, whatever became of it; up to 12 hours behind. */
   lastApplicationAt: Date | null;
 }
 
@@ -110,7 +107,10 @@ export interface Overview {
   newApplications: {
     /** At most `NEW_APPLICATIONS_SHOWN`, newest first. */
     items: NewApplicationRow[];
-    /** All of them, not only the ones in `items`. */
+    /**
+     * All of them, not only the ones in `items`, counted no further than
+     * `NEW_APPLICATIONS_COUNT_LIMIT` (`@repo/shared`): that value means more than 99.
+     */
     total: number;
   };
   /** Interviewers only: the key is left out for every other role. */

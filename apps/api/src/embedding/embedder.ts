@@ -22,6 +22,12 @@ export interface EmbedResult {
 
 export interface Embedder {
   /**
+   * The configured model: what every `embed` result carries as `model`. Lets a caller tell
+   * whether vectors it has stored are still this model's without embedding anything.
+   */
+  readonly model: string;
+
+  /**
    * Embeds the texts. Blank texts (empty or whitespace only) are skipped: they
    * are never sent to the model and get no vector, so the result has exactly
    * one vector per non-blank input, in input order. Callers that need one

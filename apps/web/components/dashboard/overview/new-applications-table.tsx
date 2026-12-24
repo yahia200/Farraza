@@ -10,11 +10,14 @@ export function NewApplicationsTable({
   companySlug,
   data,
   sortable = false,
+  flush,
 }: {
   companySlug: string;
   data: NewApplicationRow[];
   /** Offers sorting by Job and date: on for "Show all", off for the overview's few newest. */
   sortable?: boolean;
+  /** Edge to edge in a card, as on the overview. */
+  flush?: boolean;
 }) {
   const table = useTable({
     features: newApplicationsTableFeatures,
@@ -31,7 +34,7 @@ export function NewApplicationsTable({
   return (
     // The columns follow the width of the table, not of the window.
     <div className="@container">
-      <DataTable table={table} emptyMessage="No new applications." animateRows />
+      <DataTable table={table} emptyMessage="No new applications." animateRows flush={flush} />
     </div>
   );
 }

@@ -8,16 +8,16 @@ import type {
   RequirementMatches,
   ScreeningFlag,
 } from '@repo/shared';
+import { bindText, bindUuid } from '../common/sql-params.js';
 import type { StageKind } from '../jobs/job.js';
+import { isForeignKeyViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ApplicationDetailRow,
   CardRow,
   CardRowWithAnswers,
   CvState,
-  EmbeddingMatchRow,
   MatchScoreSummary,
-  RequirementCheckRow,
   ApplicationFile,
   ApplicationStatus,
   DownloadableFile,
@@ -233,19 +233,39 @@ export class PipelineRepository {
   }
 
   /**
-   * Writes the membership's `application_views` row for the Application, false if the user is no
-   * longer a member. Insert-or-ignore on UNIQUE (membership_id, application_id), so opening it again
-   * changes nothing and the first `seen_at` stays (`onConflict: 'skip'`, as in
-   * `EmbeddingMatchRepository.saveRequirementVectors`).
+   * Writes the membership's `application_views` row for the Application, false if there is nothing
+   * to mark: no such Application under this company's Job, or the membership is gone. One
+   * statement. Insert-or-ignore on UNIQUE (membership_id, application_id), so opening it again
+   * changes nothing and the first `seen_at` stays. Raw SQL because the ORM has no insert from a
+   * select and `db.sql` no `WITH`. The count is of the rows found, not inserted, so a repeat is
+   * still true.
    */
-  async markSeen(companyId: string, userId: string, applicationId: string): Promise<boolean> {
-    const membership = await this.prisma.db.orm.public.Membership.select('id').where({ companyId, userId }).first();
-    if (!membership) return false;
-    await this.prisma.db.orm.public.ApplicationView.createAndCount(
-      [{ companyId, membershipId: membership.id, applicationId }],
-      { onConflict: 'skip', conflictOn: ['membershipId', 'applicationId'] },
-    );
-    return true;
+  async markSeen(companyId: string, membershipId: string, jobSlug: string, applicationId: string): Promise<boolean> {
+    const plan = this.prisma.db.raw.sql`
+      WITH seen AS (
+        SELECT a.company_id, a.id AS application_id
+        FROM applications a
+        JOIN jobs j ON j.id = a.job_id AND j.company_id = a.company_id
+        WHERE a.id = ${bindUuid(applicationId)}
+          AND a.company_id = ${bindUuid(companyId)}
+          AND j.slug = ${bindText(jobSlug)}
+      ), marked AS (
+        INSERT INTO application_views (company_id, membership_id, application_id)
+        SELECT company_id, ${bindUuid(membershipId)}, application_id FROM seen
+        ON CONFLICT (membership_id, application_id) DO NOTHING
+      )
+      SELECT count(*)::int AS n FROM seen
+    `
+      .returnsRow({ n: 'pg/int4@1' })
+      .build();
+    try {
+      const rows = await this.prisma.db.query(plan);
+      return (rows[0]?.n ?? 0) > 0;
+    } catch (error) {
+      // The foreign key: the membership was removed since CompanyMemberGuard read it.
+      if (isForeignKeyViolation(error)) return false;
+      throw error;
+    }
   }
 
   /** The application's current stage, or null if it isn't in this job. */
@@ -261,32 +281,40 @@ export class PipelineRepository {
   ): Promise<ApplicationDetailRow | null> {
     const row = await this.applications
       .where({ id: applicationId, companyId, jobId })
-      .include('candidate')
+      .include('candidate', (candidate) => candidate.select('id', 'name'))
       .include('formVersion')
       .include('stage')
       .first();
     if (!row) return null;
 
-    const [eventRows, noteRows, ratingRows, cvState, requirementCheck, embeddingMatch] = await Promise.all([
+    const [eventRows, noteRows, ratingRows, files, check, match] = await Promise.all([
       this.events
         .where({ applicationId })
         .orderBy((event) => event.createdAt.asc())
         .all(),
       this.notes
         .where({ applicationId })
-        .include('author')
+        .include('author', (author) => author.select('name'))
         .orderBy((note) => note.createdAt.asc())
         .all(),
       // One query for every Member's Rating with the author's name (the `user` relation is null once the
       // user is gone: `user_id` is SET NULL). The Application above is already this company's and Job's.
       this.ratings
         .where({ companyId, applicationId })
-        .include('user')
+        .include('user', (user) => user.select('name'))
         .orderBy((rating) => rating.createdAt.asc())
         .all(),
-      this.findCvState(companyId, applicationId),
-      this.findRequirementCheck(companyId, applicationId),
-      this.findEmbeddingMatch(companyId, jobId, applicationId),
+      this.findFiles(companyId, jobId, applicationId),
+      this.requirementResults.where({ companyId, applicationId }).first(),
+      // The chunk and Requirement vectors, and the CV text, are never read here.
+      this.matchScores.where({ companyId, jobId, applicationId }).first(),
+    ]);
+    const [cvState, requirements] = await Promise.all([
+      this.findCvState(
+        companyId,
+        files.find((file) => file.purpose === 'cv'),
+      ),
+      this.findRequirements(companyId, jobId, [check?.version, match?.requirementsVersion]),
     ]);
 
     return {
@@ -296,8 +324,9 @@ export class PipelineRepository {
       source: row.source,
       stage: { id: row.stage.id, name: row.stage.name, kind: row.stage.kind },
       candidate: {
-        id: row.candidate.id,
-        name: row.candidate.name,
+        // A refined to-one include is typed nullable; `candidate_id` is a required foreign key.
+        id: row.candidate!.id,
+        name: row.candidate!.name,
         // The contact details this application was sent with.
         email: row.email,
         phone: row.phone,
@@ -306,9 +335,27 @@ export class PipelineRepository {
       cvMode: row.formVersion.cvMode,
       answers: row.answers as Answers,
       flags: row.flags as ScreeningFlag[],
+      files,
       cvState,
-      requirementCheck,
-      embeddingMatch,
+      requirementCheck: check
+        ? {
+            version: check.version,
+            missedMustHave: check.missedMustHave,
+            // CHECKed objects/arrays, written only by the submit from the matcher and a parsed list.
+            results: check.results as RequirementMatches,
+            requirements: requirements.get(check.version) ?? [],
+          }
+        : null,
+      embeddingMatch: match
+        ? {
+            version: match.requirementsVersion,
+            status: match.status,
+            reason: match.reason,
+            // CHECKed to be an object, and written only by `EmbeddingMatchRepository.saveScore`.
+            scores: match.scores as Record<string, number>,
+            requirements: requirements.get(match.requirementsVersion) ?? [],
+          }
+        : null,
       events: eventRows.map((event) => ({
         id: event.id,
         type: event.type,
@@ -340,81 +387,42 @@ export class PipelineRepository {
    * `none` when it has no CV file or that file has no row. Only `status` is selected: the text itself
    * is never read by a route (ADR-0006).
    */
-  private async findCvState(companyId: string, applicationId: string): Promise<CvState> {
-    const file = await this.files
-      .select('id')
-      .where({ companyId, applicationId, purpose: 'cv', status: 'uploaded' })
-      .first();
-    if (!file) return 'none';
-    const text = await this.cvTexts.select('status').where({ companyId, fileId: file.id }).first();
+  private async findCvState(companyId: string, cv: ApplicationFile | undefined): Promise<CvState> {
+    if (!cv) return 'none';
+    const text = await this.cvTexts.select('status').where({ companyId, fileId: cv.id }).first();
     return text?.status ?? 'none';
   }
 
   /**
-   * The Application's stored Requirement result with the Requirements of the version it names,
-   * looked up by (Job, version) from the immutable `job_requirement_versions` row. Null with no result.
+   * The Requirements of each of these versions of the Job, by version number, from the immutable
+   * `job_requirement_versions` rows: one query however many numbers, none without any. The stored
+   * Requirement check and the embedding match usually name the same version.
    */
-  private async findRequirementCheck(
-    companyId: string,
-    applicationId: string,
-  ): Promise<RequirementCheckRow | null> {
-    const result = await this.requirementResults.where({ companyId, applicationId }).first();
-    if (!result) return null;
-    const version = await this.requirementVersions
-      .select('requirements')
-      .where({ companyId, jobId: result.jobId, version: result.version })
-      .first();
-    return {
-      version: result.version,
-      missedMustHave: result.missedMustHave,
-      // CHECKed objects/arrays, written only by the submit from the matcher and a parsed list.
-      results: result.results as RequirementMatches,
-      requirements: (version?.requirements ?? []) as Requirement[],
-    };
-  }
-
-  /**
-   * The Application's score row (by company, Job and Application) with the Requirements of the
-   * version it names, looked up by (Job, version) from the immutable `job_requirement_versions` row.
-   * Null with no row. The chunk and Requirement vectors, and the CV text, are never read here.
-   */
-  private async findEmbeddingMatch(
+  private async findRequirements(
     companyId: string,
     jobId: string,
-    applicationId: string,
-  ): Promise<EmbeddingMatchRow | null> {
-    const row = await this.matchScores.where({ companyId, jobId, applicationId }).first();
-    if (!row) return null;
-    const version = await this.requirementVersions
-      .select('requirements')
-      .where({ companyId, jobId, version: row.requirementsVersion })
-      .first();
-    return {
-      version: row.requirementsVersion,
-      status: row.status,
-      reason: row.reason,
-      // CHECKed to be an object, and written only by `EmbeddingMatchRepository.saveScore`.
-      scores: row.scores as Record<string, number>,
-      requirements: (version?.requirements ?? []) as Requirement[],
-    };
+    versions: readonly (number | undefined)[],
+  ): Promise<Map<number, Requirement[]>> {
+    const wanted = [...new Set(versions.filter((version) => version !== undefined))];
+    if (wanted.length === 0) return new Map();
+    const rows = await this.requirementVersions
+      .select('version', 'requirements')
+      .where({ companyId, jobId })
+      .where((row) => row.version.in(wanted))
+      .all();
+    return new Map(rows.map((row) => [row.version, row.requirements as Requirement[]]));
   }
 
   private get files() {
     return this.prisma.db.orm.public.File;
   }
 
-  /**
-   * The files attached to an Application, oldest first, or null if the Application isn't in this
-   * company's job. Pending files have no Application, so they never appear.
-   */
-  async findFiles(
+  /** The files attached to an Application, oldest first. Pending files have no Application. */
+  private async findFiles(
     companyId: string,
     jobId: string,
     applicationId: string,
-  ): Promise<ApplicationFile[] | null> {
-    const application = await this.applications.where({ id: applicationId, companyId, jobId }).first();
-    if (!application) return null;
-
+  ): Promise<ApplicationFile[]> {
     const rows = await this.files
       .where({ companyId, jobId, applicationId, status: 'uploaded' })
       .orderBy((file) => file.createdAt.asc())
@@ -448,7 +456,8 @@ export class PipelineRepository {
     return this.prisma.db.transaction(async (tx) => {
       const updated = await tx.orm.public.Application
         .where({ id: input.applicationId, stageId: input.from.id })
-        .updateFirst({ stageId: input.to.id, status });
+        // A moved Application is no longer where a reject Screening rule put it.
+        .updateFirst({ stageId: input.to.id, status, screeningRejected: false });
       if (!updated) return null;
 
       await tx.orm.public.ApplicationEvent.create({

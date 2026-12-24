@@ -7,6 +7,7 @@ import type {
   CvTextRow,
   MatchScoreInput,
   RequirementVector,
+  StoredChunkVector,
 } from './embedding-match.js';
 
 /**
@@ -28,8 +29,10 @@ export class EmbeddingMatchRepository {
       .where({ companyId, jobId, applicationId, purpose: 'cv', status: 'uploaded' })
       .first();
     if (!file) return null;
-    const row = await CvText.select('status', 'text').where({ companyId, jobId, fileId: file.id }).first();
-    return row ? { status: row.status, text: row.text } : null;
+    const row = await CvText.select('status', 'text', 'createdAt')
+      .where({ companyId, jobId, fileId: file.id })
+      .first();
+    return row ? { status: row.status, text: row.text, createdAt: row.createdAt } : null;
   }
 
   /** The Job's current Requirements: its highest `job_requirement_versions.version`, or null. */
@@ -85,7 +88,8 @@ export class EmbeddingMatchRepository {
     });
   }
 
-  async findChunkVectors(companyId: string, jobId: string, applicationId: string): Promise<ChunkVector[]> {
+  /** The Application's stored chunk vectors in chunk order; empty when it was never embedded. */
+  async findChunkVectors(companyId: string, jobId: string, applicationId: string): Promise<StoredChunkVector[]> {
     const rows = await this.prisma.db.orm.public.CvChunkEmbedding.where({ companyId, jobId, applicationId })
       .orderBy((c) => c.chunkIndex.asc())
       .all();
@@ -95,6 +99,7 @@ export class EmbeddingMatchRepository {
       model: row.model,
       dimensions: row.dimensions,
       vector: row.vector,
+      createdAt: row.createdAt,
     }));
   }
 

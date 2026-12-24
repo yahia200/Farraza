@@ -108,6 +108,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
     requirements?: { version: number; list: Requirement[] };
     logoUrl?: string | null;
     brandColor?: string | null;
+    lastApplicationAt?: Date;
   }): OpenJob {
     const job: OpenJob = {
       company: {
@@ -131,6 +132,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
       requirements: options.requirements ?? null,
       firstStageId: 'stage-applied',
       rejectedStageId: 'stage-rejected',
+      lastApplicationAt: options.lastApplicationAt ?? null,
     };
     this.companies.set(job.company.slug, job.company);
     this.jobRows.push({
@@ -1714,6 +1716,29 @@ describe('ApplicationsService', () => {
     });
   });
 
+  // The conditional UPDATE itself is SQL, checked against the dev database.
+  describe("submit: the job's last application date", () => {
+    const HOUR = 60 * 60 * 1000;
+
+    async function submitAfter(lastApplicationAt?: Date) {
+      repository.seedJob({ slug: 'backend', cvMode: 'off', lastApplicationAt });
+      await service.submit('acme', 'backend', applicant());
+      return repository.applications[0]!.refreshLastApplicationAt;
+    }
+
+    it('is written for the first Application to a job', async () => {
+      expect(await submitAfter()).toBe(true);
+    });
+
+    it('is written when the stored date is more than 12 hours old', async () => {
+      expect(await submitAfter(new Date(Date.now() - 13 * HOUR))).toBe(true);
+    });
+
+    it('is left alone when the stored date is newer than that', async () => {
+      expect(await submitAfter(new Date(Date.now() - 11 * HOUR))).toBe(false);
+    });
+  });
+
   describe('getPublicJob', () => {
     it('carries the CV setting and never an upload URL', async () => {
       repository.seedJob({ slug: 'backend', cvMode: 'required' });
@@ -1876,6 +1901,19 @@ describe('ApplicationsService', () => {
       await submit({ [WEEKENDS]: false });
 
       expect(repository.applications[0]).toMatchObject({ status: 'active', stageId: 'stage-applied' });
+    });
+
+    // The overview lists these as New until someone moves them, without reading the events.
+    it.each([
+      ['a reject rule fires', 'reject', false, true],
+      ['a flag rule fires', 'flag', false, false],
+      ['no rule fires', 'reject', true, false],
+    ] as const)('says whether screening rejected the Application: %s', async (_case, outcome, answer, expected) => {
+      seed([{ ...weekendsRule, outcome }]);
+
+      await submit({ [WEEKENDS]: answer });
+
+      expect(repository.applications[0]!.screeningRejected).toBe(expected);
     });
 
     it('flag only: leaves the Application where it started, with the flag stored and a flagged event', async () => {

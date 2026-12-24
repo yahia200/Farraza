@@ -12,6 +12,15 @@ import type {
   ScreeningRule,
 } from '@repo/shared';
 
+/**
+ * A submit moves `jobs.last_application_at` only when it is unset or older than this: 12 hours
+ * before the submit. This keeps concurrent applicants from queueing on the Job row; the stored
+ * date can lag by up to that much.
+ */
+export function lastApplicationStaleBefore(submittedAt: Date): Date {
+  return new Date(submittedAt.getTime() - 12 * 60 * 60 * 1000);
+}
+
 export interface OpenJob {
   company: { id: string; name: string; slug: string; logoUrl: string | null; brandColor: string | null };
   job: { id: string; title: string; description: string | null };
@@ -20,6 +29,8 @@ export interface OpenJob {
   screeningRules: ScreeningRule[];
   /** The job's current Requirements version (highest `job_requirement_versions.version`), or null if it never had one. Never leaves the API. */
   requirements: { version: number; list: Requirement[] } | null;
+  /** The job's stored `last_application_at`, read at submit to decide whether to move it. Never leaves the API. */
+  lastApplicationAt: Date | null;
   firstStageId: string;
   rejectedStageId: string;
 }
@@ -137,6 +148,10 @@ export interface NewApplication {
   requirementResult: NewRequirementResult | null;
   /** Saved in the same transaction; null when Layer 3 is off, there are no Requirements to score against, or no CV. */
   matchScore: NewMatchScore | null;
+  /** Whether the Job's `last_application_at` was old enough, when read, to be moved to this submit. */
+  refreshLastApplicationAt: boolean;
+  /** Whether a reject Screening rule fired; stored so the overview need not read the events. */
+  screeningRejected: boolean;
   source: string | null;
   events: Array<{
     type: 'applied' | 'auto_rejected' | 'flagged';

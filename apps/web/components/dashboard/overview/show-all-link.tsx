@@ -2,6 +2,7 @@
 
 import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
 import Link from 'next/link';
+import { HEADER_ACTION } from '@/components/dashboard/overview/list-classes';
 import { buttonVariants } from '@/components/ui/button';
 import { CardAction } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,9 +25,9 @@ export function ShowAllLink({ href, subject }: { href: string; subject: string }
 }
 
 /** `ShowAllLink` while its card loads. */
-export function ShowAllSkeleton() {
+export function ShowAllSkeleton({ className }: { className?: string }) {
   return (
-    <CardAction>
+    <CardAction className={cn(HEADER_ACTION, className)}>
       <Skeleton className="h-7 w-24 rounded-4xl" />
     </CardAction>
   );

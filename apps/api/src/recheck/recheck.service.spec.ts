@@ -10,7 +10,7 @@ import { JobPolicy } from '../jobs/job.policy.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
 import type { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
-import type { ScoreOutcome, ScoreTarget } from '../embedding-match/embedding-match.js';
+import type { ScoreOptions, ScoreOutcome, ScoreTarget } from '../embedding-match/embedding-match.js';
 import type { RecheckRepository } from './recheck.repository.js';
 import { PENDING_STALE_MINUTES } from './recheck.constants.js';
 import { RecheckService } from './recheck.service.js';
@@ -69,7 +69,23 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     return this.applications.find((a) => a.id === id)?.result ?? null;
   }
 
+  /** How many times a Requirements list was read (the version alone does not count). */
+  requirementReads = 0;
+  /** How many times the Applications needing a Re-check were counted, by either count. */
+  counts = 0;
+
+  async findCurrentVersion(_companyId: string, jobId: string) {
+    const list = this.versions.get(jobId) ?? [];
+    return list[list.length - 1]?.version ?? null;
+  }
+
   async findCurrentRequirements(_companyId: string, jobId: string) {
+    this.requirementReads += 1;
+    return this.latestVersion(jobId);
+  }
+
+  /** What a Job payload carries: not counted in `requirementReads`, which is the service's own. */
+  latestVersion(jobId: string) {
     const list = this.versions.get(jobId) ?? [];
     const latest = list[list.length - 1];
     return latest ? structuredClone(latest) : null;
@@ -89,11 +105,19 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
   }
 
   async countNeeding(_companyId: string, jobId: string, version: number) {
+    this.counts += 1;
     return version > 0 ? this.needing(jobId, version).length : 0;
   }
 
-  async findNeeding(_companyId: string, jobId: string, version: number, limit: number) {
+  async findNeeding(
+    _companyId: string,
+    jobId: string,
+    version: number,
+    limit: number,
+    after: string | null = null,
+  ) {
     return this.needing(jobId, version)
+      .filter((a) => after === null || a.id > after)
       .slice(0, limit)
       .map((a) => ({ applicationId: a.id, text: a.text }));
   }
@@ -108,7 +132,7 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     );
   }
 
-  private needingEither(jobId: string, version: number, after: string | null) {
+  private needingEither(jobId: string, version: number) {
     return this.applications
       .filter(
         (a) =>
@@ -116,14 +140,14 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
           a.status !== 'rejected' &&
           a.cv === 'readable' &&
           a.cvUploaded &&
-          (a.result === null || a.result.version < version || this.needsScore(a, version)) &&
-          (after === null || a.id > after),
+          (a.result === null || a.result.version < version || this.needsScore(a, version)),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  async countNeedingWithScores(_companyId: string, jobId: string, version: number, after: string | null = null) {
-    return version > 0 ? this.needingEither(jobId, version, after).length : 0;
+  async countNeedingWithScores(_companyId: string, jobId: string, version: number) {
+    this.counts += 1;
+    return version > 0 ? this.needingEither(jobId, version).length : 0;
   }
 
   async findNeedingWithScores(
@@ -133,13 +157,15 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     limit: number,
     after: string | null = null,
   ) {
-    return this.needingEither(jobId, version, after)
+    return this.needingEither(jobId, version)
+      .filter((a) => after === null || a.id > after)
       .slice(0, limit)
       .map((a) => ({
         applicationId: a.id,
         text: a.text,
         needsKeywords: a.result === null || a.result.version < version,
         needsScore: this.needsScore(a, version),
+        cvCreatedAt: new Date(0),
       }));
   }
 
@@ -172,18 +198,23 @@ class FakeEmbeddingMatch implements Pick<EmbeddingMatchService, 'enabled' | 'sco
   enabled = false;
   embedderUp = true;
   readonly scored: string[] = [];
+  /** What each `score` call was handed. */
+  readonly given: ScoreOptions[] = [];
   /** Test setup: throw on the n-th call (1-based), as a lost database connection would. */
   throwOnCall: number | null = null;
   private calls = 0;
 
   constructor(private readonly repo: InMemoryRecheckRepository) {}
 
-  async score(target: ScoreTarget): Promise<ScoreOutcome> {
+  async score(target: ScoreTarget, options: ScoreOptions = {}): Promise<ScoreOutcome> {
+    this.given.push(options);
     this.calls += 1;
     if (this.throwOnCall === this.calls) throw new Error('killed');
     const app = this.repo.applications.find((a) => a.id === target.applicationId)!;
-    const current = await this.repo.findCurrentRequirements(target.companyId, target.jobId);
-    const version = current!.version;
+    // As the real service: the run's version when it is given one.
+    const version =
+      options.run?.requirements.version ??
+      (await this.repo.findCurrentVersion(target.companyId, target.jobId))!;
     this.scored.push(target.applicationId);
     if (!this.embedderUp) {
       app.score = { version, status: 'not_scored', reason: 'embedder_failed' };
@@ -268,13 +299,22 @@ describe('RecheckService', () => {
     }).compile();
 
     // Only company-1 owns job-1, as the real JobsService would answer.
+    const get = async (membership: Membership, jobSlug: string) => {
+      if (membership.company.id !== company.id || jobSlug !== job.slug) {
+        throw new NotFoundException();
+      }
+      return job;
+    };
     const jobs = {
-      get: async (membership: Membership, jobSlug: string) => {
-        if (membership.company.id !== company.id || jobSlug !== job.slug) {
-          throw new NotFoundException();
-        }
-        const current = await repo.findCurrentRequirements(company.id, job.id);
-        return { ...job, requirementsVersion: current?.version ?? 0 };
+      get,
+      getWithRequirements: async (membership: Membership, jobSlug: string) => {
+        const found = await get(membership, jobSlug);
+        const current = repo.latestVersion(found.id);
+        return {
+          ...found,
+          requirements: current?.requirements ?? [],
+          requirementsVersion: current?.version ?? 0,
+        };
       },
     } as unknown as JobsService;
 
@@ -311,6 +351,15 @@ describe('RecheckService', () => {
 
       repo.seedVersion(job.id, [req('go', 'must_have', ['golang'])]);
       expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 2 });
+    });
+
+    it('takes the Requirements from the Job it has just read, not from a second read', async () => {
+      embeddingMatch.enabled = true;
+      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
+      repo.seedApplication({ id: 'a1', jobId: job.id });
+
+      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 1 });
+      expect(repo.requirementReads).toBe(0);
     });
 
     it('answers 404 for another tenant', async () => {
@@ -592,6 +641,55 @@ describe('RecheckService', () => {
       expect(await service.count(owner, slug)).toEqual({ count: 0 });
     });
 
+    it('reads the Requirements once per version, however many chunks, and shares one run', async () => {
+      repo.seedVersion(job.id, [go]);
+      for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: `${id} Go` });
+
+      await service.run(data, async () => {}, 1);
+
+      expect(repo.requirementReads).toBe(1);
+      expect(new Set(embeddingMatch.given.map((options) => options.run)).size).toBe(1);
+      expect(embeddingMatch.given.map((options) => options.cv)).toEqual([
+        { status: 'readable', text: 'a1 Go', createdAt: new Date(0) },
+        { status: 'readable', text: 'a2 Go', createdAt: new Date(0) },
+        { status: 'readable', text: 'a3 Go', createdAt: new Date(0) },
+      ]);
+    });
+
+    it('reads the Requirements again, and starts a new run, when the version changes mid-run', async () => {
+      repo.seedVersion(job.id, [go]);
+      for (const id of ['a1', 'a2']) repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust' });
+      repo.afterEachSave((saves) => {
+        if (saves === 1) repo.seedVersion(job.id, [req('rust', 'must_have', ['rust'])]);
+      });
+
+      await service.run(data, async () => {}, 1);
+
+      expect(repo.requirementReads).toBe(2);
+      expect([...new Set(embeddingMatch.given.map((options) => options.run?.requirements.version))]).toEqual([1, 2]);
+    });
+
+    it('counts once, and again only after an edit saved mid-run', async () => {
+      repo.seedVersion(job.id, [go]);
+      for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust' });
+      repo.afterEachSave((saves) => {
+        if (saves === 2) repo.seedVersion(job.id, [req('rust', 'must_have', ['rust'])]);
+      });
+      const reports: { processed: number; total: number }[] = [];
+
+      await service.run(data, async (p) => void reports.push(p), 1);
+
+      expect(repo.counts).toBe(2);
+      // The two done under the old version are behind again: two done, three still to do.
+      expect(reports).toEqual([
+        { processed: 1, total: 3 },
+        { processed: 2, total: 3 },
+        { processed: 3, total: 5 },
+        { processed: 4, total: 5 },
+        { processed: 5, total: 5 },
+      ]);
+    });
+
     it('re-scores everything against a Requirements version saved mid-run', async () => {
       repo.seedVersion(job.id, [go]);
       for (const id of ['a1', 'a2', 'a3', 'a4']) repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust' });
@@ -671,6 +769,60 @@ describe('RecheckService', () => {
         { processed: 4, total: 5 },
         { processed: 5, total: 5 },
       ]);
+    });
+
+    it('counts the total once, however many chunks', async () => {
+      repo.seedVersion(job.id, [go]);
+      for (const id of ['a1', 'a2', 'a3', 'a4', 'a5']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
+
+      await service.run(data, async () => {}, 2);
+
+      expect(repo.counts).toBe(1);
+    });
+
+    it('never reports more processed than the total when an Application turns up mid-run', async () => {
+      repo.seedVersion(job.id, [go]);
+      for (const id of ['a1', 'a2']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
+      repo.afterEachSave((saves) => {
+        if (saves === 1) repo.seedApplication({ id: 'z1', jobId: job.id, text: 'Go' });
+      });
+      const reports: { processed: number; total: number }[] = [];
+
+      await service.run(data, async (p) => void reports.push(p), 1);
+
+      expect(reports).toEqual([
+        { processed: 1, total: 2 },
+        { processed: 2, total: 2 },
+        { processed: 3, total: 3 },
+      ]);
+    });
+
+    it.each([1, 2])(
+      'ends at done when a counted Application is rejected before its turn (chunks of %i)',
+      async (chunkSize) => {
+        repo.seedVersion(job.id, [go]);
+        for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
+        repo.afterEachSave((saves) => {
+          if (saves === 1) repo.applications[2]!.status = 'rejected';
+        });
+        const reports: { processed: number; total: number }[] = [];
+
+        await service.run(data, async (p) => void reports.push(p), chunkSize);
+
+        expect(reports.at(-1)).toEqual({ processed: 2, total: 2 });
+      },
+    );
+
+    it('tries each Application once, even one that is behind again after its turn', async () => {
+      repo.seedVersion(job.id, [go]);
+      for (const id of ['a1', 'a2']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
+      // As a submit still on the older version landing after the run wrote its row.
+      repo.afterEachSave((saves) => {
+        if (saves > 3) throw new Error('walked the same Applications again');
+        if (saves === 1) repo.applications[0]!.result = null;
+      });
+
+      expect(await service.run(data, async () => {}, 1)).toEqual({ processed: 2 });
     });
 
     it('picks up an edit saved mid-run and ends on the latest version', async () => {

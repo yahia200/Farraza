@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   canManageJobs,
+  NEW_APPLICATIONS_COUNT_LIMIT,
   ruleReasonText,
   screeningDisplay,
   type NewApplicationsSort,
 } from '@repo/shared';
-import type { Membership } from '../companies/company.js';
+import type { CallerMembership, Membership } from '../companies/company.js';
 import {
   NEW_APPLICATIONS_PAGE_SIZE,
   NEW_APPLICATIONS_SHOWN,
@@ -70,15 +71,13 @@ function toRow({
 export class OverviewService {
   constructor(private readonly overview: OverviewRepository) {}
 
-  async get(membership: Membership): Promise<Overview> {
+  async get(membership: CallerMembership): Promise<Overview> {
     const companyId = membership.company.id;
-    // New applications: every role gets it.
-    const query = await this.unseenBy(membership);
     const canManage = canManageJobs(membership.role);
-    const [items, total, hasJobs, openJobs, unfinishedDrafts] =
+    const [{ items, total }, hasJobs, openJobs, unfinishedDrafts] =
       await Promise.all([
-        this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
-        this.overview.countNewApplications(query),
+        // New applications: every role gets it.
+        this.unseenRowsAndTotal(membership),
         this.overview.hasJobs(companyId),
         this.overview.findOpenJobs(companyId),
         // Unfinished drafts: only for those who manage Jobs.
@@ -121,7 +120,7 @@ export class OverviewService {
    * of the last row already shown. Newest first, or by Job title with `sort`.
    */
   async newApplications(
-    membership: Membership,
+    membership: CallerMembership,
     after?: string,
     sort?: NewApplicationsSort,
   ): Promise<NewApplicationsPage> {
@@ -140,24 +139,37 @@ export class OverviewService {
     };
   }
 
-  /** Which Applications are New to this Member: the same rule for the overview and "Show all". */
+  /**
+   * Which Applications are New to this Member: the same rule for the overview and "Show all".
+   * The membership is the one CompanyMemberGuard read for this request, so it is not read again.
+   * The open Jobs are read here, so that the rows and the total share one read.
+   */
   private async unseenBy({
+    id,
     company,
-    userId,
     role,
-  }: Membership): Promise<NewApplicationsQuery> {
-    const viewer = await this.overview.findViewer(company.id, userId);
-    // The guard found the membership a moment ago; it was removed since.
-    if (!viewer) {
-      throw new NotFoundException();
-    }
+    applicationsSeenBefore,
+  }: CallerMembership): Promise<NewApplicationsQuery> {
     return {
       companyId: company.id,
-      membershipId: viewer.membershipId,
-      submittedAfter: viewer.applicationsSeenBefore,
+      membershipId: id,
+      submittedAfter: applicationsSeenBefore,
       // Everyone but interviewers, so that a wrong Screening rule gets noticed.
       includeAutoRejected: role !== 'interviewer',
+      openJobIds: await this.overview.findOpenJobIds(company.id),
     };
+  }
+
+  private async unseenRowsAndTotal(membership: CallerMembership) {
+    const query = await this.unseenBy(membership);
+    const [items, total] = await Promise.all([
+      this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
+      this.overview.countNewApplicationsUpTo(
+        query,
+        NEW_APPLICATIONS_COUNT_LIMIT,
+      ),
+    ]);
+    return { items, total };
   }
 
   /** Skips what `shown` already lists, so each Application appears once on the page. */
@@ -166,7 +178,16 @@ export class OverviewService {
     userId: string,
     shown: OverviewApplication[],
   ) {
-    const query = { companyId, userId, excludedIds: shown.map(({ id }) => id) };
+    // Looked up first, so that only the Applications in those Stages are read.
+    const interviewStageIds =
+      await this.overview.findInterviewStageIds(companyId);
+    if (interviewStageIds.length === 0) return { items: [], total: 0 };
+    const query = {
+      companyId,
+      userId,
+      interviewStageIds,
+      excludedIds: shown.map(({ id }) => id),
+    };
     const [items, total] = await Promise.all([
       this.overview.findWaitingForRating(query, WAITING_FOR_RATING_SHOWN),
       this.overview.countWaitingForRating(query),

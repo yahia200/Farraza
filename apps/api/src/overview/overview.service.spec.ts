@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewApplicationsSort } from '@repo/shared';
-import type { MemberRole, Membership } from '../companies/company.js';
+import type { CallerMembership, MemberRole } from '../companies/company.js';
 import type { JobStatus, StageKind } from '../jobs/job.js';
 import {
   type ApplicationStatus,
@@ -15,7 +15,6 @@ import type {
   OpenJobActivity,
   OverviewApplication,
   OverviewDraft,
-  OverviewViewer,
   WaitingForRatingQuery,
 } from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
@@ -30,6 +29,8 @@ type PublicApi<T> = { [K in keyof T]: T[K] };
 interface SeededApplication {
   companyId: string;
   status: ApplicationStatus;
+  /** `applications.screening_rejected`: still where a reject Screening rule put it. */
+  screeningRejected: boolean;
   row: Omit<NewApplicationRecord, 'status'>;
 }
 
@@ -62,11 +63,15 @@ const sortedBy =
 
 /** Holds only Applications of open Jobs: that filter is the real query's. */
 class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
-  private readonly viewers = new Map<string, OverviewViewer>();
+  private readonly viewers = new Map<
+    string,
+    { membershipId: string; applicationsSeenBefore: Date }
+  >();
   private readonly applications: SeededApplication[] = [];
   private readonly views: { membershipId: string; applicationId: string }[] =
     [];
-  private readonly inInterviewStage = new Set<string>();
+  /** Application id to the interview Stage it sits in. */
+  private readonly inInterviewStage = new Map<string, string>();
   private readonly ratings: { userId: string; applicationId: string }[] = [];
   private readonly jobs: SeededJob[] = [];
   private nextId = 1;
@@ -90,6 +95,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     this.applications.push({
       companyId,
       status: 'active',
+      screeningRejected: false,
       row: {
         id,
         submittedAt: new Date(submittedAt),
@@ -158,6 +164,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   seedAutoRejection(applicationId: string, ...reasons: string[]): void {
     const application = this.find(applicationId);
     application.status = 'rejected';
+    application.screeningRejected = true;
     application.row.events.push({
       type: 'auto_rejected',
       data: {
@@ -176,6 +183,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   seedOldAutoRejection(applicationId: string, fieldLabel: string): void {
     const application = this.find(applicationId);
     application.status = 'rejected';
+    application.screeningRejected = true;
     application.row.events.push({
       type: 'auto_rejected',
       data: { fieldKey: 'question-1', fieldLabel },
@@ -183,12 +191,13 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }
 
   /**
-   * Test setup: a colleague moves the Application to a Stage of this kind, which sets its status
-   * and appends an event, as `PipelineRepository.move` does.
+   * Test setup: a colleague moves the Application to a Stage of this kind, which sets its status,
+   * clears `screeningRejected` and appends an event, as `PipelineRepository.move` does.
    */
   seedMove(applicationId: string, kind: StageKind): void {
     const application = this.find(applicationId);
     application.status = STATUS_FOR_STAGE[kind];
+    application.screeningRejected = false;
     application.row.events.push({ type: EVENT_FOR_STAGE[kind], data: {} });
   }
 
@@ -205,7 +214,10 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
 
   /** Test setup: the Application sits in a Stage whose public label is `interview`. */
   seedInterviewStage(...applicationIds: string[]): void {
-    for (const id of applicationIds) this.inInterviewStage.add(id);
+    for (const id of applicationIds) {
+      const { companyId, row } = this.find(id);
+      this.inInterviewStage.set(id, `${companyId}:${row.job.slug}:interview`);
+    }
   }
 
   /** Test setup: the Member has rated the Application. */
@@ -213,11 +225,9 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     this.ratings.push({ userId, applicationId });
   }
 
-  async findViewer(
-    companyId: string,
-    userId: string,
-  ): Promise<OverviewViewer | null> {
-    return this.viewers.get(`${companyId}:${userId}`) ?? null;
+  /** What CompanyMemberGuard reads of the Member on each request. */
+  viewerOf(companyId: string, userId: string) {
+    return this.viewers.get(`${companyId}:${userId}`);
   }
 
   async markAllSeen(
@@ -232,6 +242,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       applicationsSeenBefore: seenBefore,
     });
     return true;
+  }
+
+  /** The fake holds only Applications of open Jobs, so the ids filter nothing here. */
+  async findOpenJobIds(companyId: string): Promise<string[]> {
+    return [`open-jobs-of-${companyId}`];
   }
 
   async findNewApplications(
@@ -256,8 +271,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .slice(0, limit);
   }
 
-  async countNewApplications(query: NewApplicationsQuery): Promise<number> {
-    return this.unseen(query).length;
+  async countNewApplicationsUpTo(
+    query: NewApplicationsQuery,
+    upTo: number,
+  ): Promise<number> {
+    return Math.min(this.unseen(query).length, upTo);
   }
 
   async hasJobs(companyId: string): Promise<boolean> {
@@ -280,6 +298,14 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  async findInterviewStageIds(companyId: string): Promise<string[]> {
+    const ids = this.applications
+      .filter((application) => application.companyId === companyId)
+      .map(({ row }) => this.inInterviewStage.get(row.id))
+      .filter((id) => id !== undefined);
+    return [...new Set(ids)];
+  }
+
   async findWaitingForRating(
     query: WaitingForRatingQuery,
     limit: number,
@@ -291,7 +317,12 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     return this.waiting(query).length;
   }
 
-  private waiting({ companyId, userId, excludedIds }: WaitingForRatingQuery) {
+  private waiting({
+    companyId,
+    userId,
+    interviewStageIds,
+    excludedIds,
+  }: WaitingForRatingQuery) {
     return this.applications
       .filter(
         (application) =>
@@ -304,7 +335,9 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
         candidate,
         job,
       }))
-      .filter((row) => this.inInterviewStage.has(row.id))
+      .filter((row) =>
+        interviewStageIds.includes(this.inInterviewStage.get(row.id) ?? ''),
+      )
       .filter(
         (row) =>
           !this.ratings.some(
@@ -335,19 +368,16 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }: NewApplicationsQuery) {
     return this.applications
       .filter((application) => application.companyId === companyId)
-      .flatMap(({ status, row }): NewApplicationRecord[] => {
+      .flatMap(({ status, screeningRejected, row }): NewApplicationRecord[] => {
         if (status === 'active') {
           return [{ ...row, status, events: [] }];
         }
-        const autoRejected =
-          includeAutoRejected &&
-          status === 'rejected' &&
-          row.events.some((event) => event.type === 'auto_rejected') &&
-          !row.events.some((event) => event.type === 'rejected');
         const events = row.events.filter(
           (event) => event.type === 'auto_rejected',
         );
-        return autoRejected ? [{ ...row, status, events }] : [];
+        return includeAutoRejected && screeningRejected
+          ? [{ ...row, status: 'rejected', events }]
+          : [];
       })
       .filter((row) => row.submittedAt > submittedAfter)
       .filter(
@@ -362,25 +392,32 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }
 }
 
+let repository: InMemoryOverviewRepository;
+
+/** The membership as CompanyMemberGuard would read it now; for 'gone', one removed since. */
 const member = (
   userId: string,
   role: MemberRole = 'owner',
   companyId = 'acme',
-): Membership => ({
-  userId,
-  role,
-  company: {
-    id: companyId,
-    name: companyId,
-    slug: companyId,
-    logoUrl: null,
-    logoSource: null,
-    brandColor: null,
-  },
-});
+): CallerMembership => {
+  const viewer = repository.viewerOf(companyId, userId);
+  return {
+    id: viewer?.membershipId ?? `membership-${userId}`,
+    userId,
+    role,
+    applicationsSeenBefore: viewer?.applicationsSeenBefore ?? new Date(0),
+    company: {
+      id: companyId,
+      name: companyId,
+      slug: companyId,
+      logoUrl: null,
+      logoSource: null,
+      brandColor: null,
+    },
+  };
+};
 
 describe('OverviewService', () => {
-  let repository: InMemoryOverviewRepository;
   let service: OverviewService;
 
   beforeEach(async () => {
@@ -577,6 +614,14 @@ describe('OverviewService', () => {
       repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
     });
 
+    it('reads the open Job ids once, for both the rows and the total', async () => {
+      const reads = vi.spyOn(repository, 'findOpenJobIds');
+
+      await service.get(member('olivia'));
+
+      expect(reads).toHaveBeenCalledOnce();
+    });
+
     it('lists the Unseen Applications newest first, with the Candidate, the Job and when it was submitted', async () => {
       const ada = repository.seedApplication(
         'acme',
@@ -635,6 +680,29 @@ describe('OverviewService', () => {
       ]);
     });
 
+    it.each([
+      { unseen: 99, total: 99 },
+      // 100 is where counting stops: it means "more than 99".
+      { unseen: 100, total: 100 },
+      { unseen: 130, total: 100 },
+    ])(
+      'answers a total of $total for $unseen Unseen Applications',
+      async ({ unseen, total }) => {
+        for (let i = 0; i < unseen; i++) {
+          repository.seedApplication(
+            'acme',
+            `Candidate ${i}`,
+            '2026-02-01T09:00:00Z',
+          );
+        }
+
+        const { newApplications } = await service.get(member('olivia'));
+
+        expect(newApplications.total).toBe(total);
+        expect(newApplications.items).toHaveLength(5);
+      },
+    );
+
     it('does not list or count what was submitted before the Member joined', async () => {
       repository.seedMember('acme', 'late', '2026-03-01T00:00:00Z');
       repository.seedApplication('acme', 'Before', '2026-02-28T23:59:59Z');
@@ -686,12 +754,6 @@ describe('OverviewService', () => {
         expect(newApplications.total).toBe(1);
       },
     );
-
-    it('answers not found when the Member has just been removed from the company', async () => {
-      await expect(service.get(member('gone'))).rejects.toThrow(
-        NotFoundException,
-      );
-    });
   });
 
   describe('Waiting for your rating', () => {
@@ -823,6 +885,20 @@ describe('OverviewService', () => {
       );
 
       expect(waitingForRating).toEqual({ total: 0, items: [] });
+    });
+
+    it('reads no Application when the company has no interview Stage', async () => {
+      repository.seedApplication('acme', 'Ada', '2026-02-01T09:00:00Z');
+      const rows = vi.spyOn(repository, 'findWaitingForRating');
+      const total = vi.spyOn(repository, 'countWaitingForRating');
+
+      const { waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(waitingForRating).toEqual({ total: 0, items: [] });
+      expect(rows).not.toHaveBeenCalled();
+      expect(total).not.toHaveBeenCalled();
     });
   });
 
@@ -1092,12 +1168,6 @@ describe('OverviewService', () => {
         items: [],
         nextCursor: null,
       });
-    });
-
-    it('answers not found when the Member has just been removed from the company', async () => {
-      await expect(service.newApplications(member('gone'))).rejects.toThrow(
-        NotFoundException,
-      );
     });
   });
 

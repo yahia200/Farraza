@@ -87,8 +87,9 @@ export interface MyCompany {
 
 /**
  * The companies the signed-in user belongs to. An empty list means they
- * haven't finished onboarding. Actions that change memberships must call
- * revalidatePath() so this private cache doesn't serve a stale list.
+ * haven't finished onboarding. Actions that change memberships or a company
+ * (name, logo, color) must call revalidatePath() so this private cache, which
+ * getCompany() reads too, doesn't serve a stale list.
  */
 export async function getMyCompanies(): Promise<MyCompany[]> {
   'use cache: private';
@@ -107,23 +108,16 @@ export async function getMyCompanies(): Promise<MyCompany[]> {
 
 /**
  * One company the signed-in user belongs to, by slug, or the not-found page.
- * The API answers 404 to non-members as well, so this doubles as the
- * membership check for every /dashboard/[companySlug] page.
+ * Picked from getMyCompanies(), which the dashboard layout reads too, so a page
+ * load asks the API once. The list holds only your memberships, so this doubles
+ * as the membership check for every /dashboard/[companySlug] page.
  */
 export async function getCompany(slug: string): Promise<MyCompany> {
-  'use cache: private';
-
-  const response = await apiFetch(`/api/companies/${encodeURIComponent(slug)}`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (response.status === 404) {
+  const company = (await getMyCompanies()).find((mine) => mine.slug === slug);
+  if (!company) {
     notFound();
   }
-  if (!response.ok) {
-    throw new Error(`Could not load the company (HTTP ${response.status}).`);
-  }
-  return toMyCompany((await response.json()) as MyCompany);
+  return company;
 }
 
 /** Mirrors Member in apps/api/src/companies/company.ts (dates arrive as ISO strings). */
@@ -230,21 +224,6 @@ export async function getJob(companySlug: string, jobSlug: string): Promise<Load
     requirementsLocked: job.requirementsLocked,
     stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
   };
-}
-
-/** Whether the job has a published application form: required before it can be opened. */
-export async function hasPublishedForm(companySlug: string, jobSlug: string): Promise<boolean> {
-  'use cache: private';
-
-  const response = await apiFetch(`${jobsPath(companySlug, jobSlug)}/form`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the application form (HTTP ${response.status}).`);
-  }
-  const form = (await response.json()) as { published: unknown | null };
-  return form.published !== null;
 }
 
 /** Mirrors FormVersion in apps/api/src/forms/form.ts (dates arrive as ISO strings). */
@@ -394,7 +373,7 @@ export interface PipelineBoardView {
 /**
  * A job's pipeline board: its stages in order, each with its applications,
  * plus the Job's Highlighted questions. The table and the board views both
- * render from this one fetch (the table flattens it with `flattenBoard`).
+ * render from this one fetch (CandidatesViews flattens it for the table).
  */
 export async function getPipelineBoard(companySlug: string, jobSlug: string): Promise<PipelineBoardView> {
   'use cache: private';
@@ -433,11 +412,6 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
     .sort((a, b) => a.position - b.position);
   const highlightedQuestions = board.highlightedQuestions.map(({ key, label, kind }) => ({ key, label, kind }));
   return { columns, highlightedQuestions };
-}
-
-/** The board as one row per application, for the table view. */
-export function flattenBoard(columns: PipelineColumn[]): ApplicationSummary[] {
-  return columns.flatMap(({ applications, ...stage }) => applications.map((card) => ({ ...card, stage })));
 }
 
 /**
@@ -520,6 +494,12 @@ export interface ApplicationDetailView {
   /** That version's CV setting: whether the applicant was asked for a CV. */
   cvMode: CvMode;
   answers: Answers;
+  /**
+   * What the applicant sent: the CV and the answers to file questions, mirroring
+   * ApplicationDetail.files. Metadata only: a download link lasts minutes, so it is minted per click
+   * by the `getFileDownloadUrl` action and must never be created in a cached function.
+   */
+  files: ApplicationFileView[];
   /** Set when a reject Screening rule moved the application to Rejected: the questions of the rules that fired. */
   autoRejectedBy: AutoRejectedBy | null;
   /** The flag rules that fired at submit, with their reasons (members only), mirroring ApplicationDetail.flags. `[]` for none. */
@@ -572,6 +552,15 @@ export async function getApplication(
     fields: detail.fields,
     cvMode: detail.cvMode,
     answers: detail.answers,
+    files: detail.files.map(({ id, purpose, fieldKey, originalName, mimeType, sizeBytes, durationSeconds }) => ({
+      id,
+      purpose,
+      fieldKey,
+      originalName,
+      mimeType,
+      sizeBytes,
+      durationSeconds,
+    })),
     autoRejectedBy: autoRejected ? autoRejectedByOf(autoRejected.data) : null,
     flags: detail.flags ?? [],
     cvState: detail.cvState ?? 'none',
@@ -644,41 +633,6 @@ export interface ApplicationFileView {
   sizeBytes: number;
   /** What the browser declared for video and audio. */
   durationSeconds: number | null;
-}
-
-/**
- * The files an application's applicant sent (GET .../applications/:id/files). Cached like the
- * rest of the detail because a submitted application's files never change, but it holds
- * metadata only: a download link lasts minutes, so it is minted per click by the
- * `getFileDownloadUrl` action and must never be created in a cached function. Throws when the
- * files can't be loaded, so a failure isn't cached; the caller decides how to show it.
- */
-export async function getApplicationFiles(
-  companySlug: string,
-  jobSlug: string,
-  applicationId: string,
-): Promise<ApplicationFileView[]> {
-  'use cache: private';
-
-  const response = await apiFetch(
-    `${jobsPath(companySlug, jobSlug)}/applications/${encodeURIComponent(applicationId)}/files`,
-  );
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the application's files (HTTP ${response.status}).`);
-  }
-  const files = (await response.json()) as ApplicationFileView[];
-  return files.map(({ id, purpose, fieldKey, originalName, mimeType, sizeBytes, durationSeconds }) => ({
-    id,
-    purpose,
-    fieldKey,
-    originalName,
-    mimeType,
-    sizeBytes,
-    durationSeconds,
-  }));
 }
 
 export interface OverviewApplication {
@@ -762,7 +716,10 @@ export interface CompanyOverview {
   hasJobs: boolean;
   /** Draft Jobs: the newest few, and how many there are. Only for those who manage Jobs. */
   unfinishedDrafts?: { items: OverviewJob[]; total: number };
-  /** The Member's Unseen Applications: the newest few, and how many there are. */
+  /**
+   * The Member's Unseen Applications: the newest few, and how many there are. The API stops counting
+   * at `NEW_APPLICATIONS_COUNT_LIMIT`; show the total with `formatNewApplicationsTotal`.
+   */
   newApplications: { items: NewApplication[]; total: number };
   /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
   waitingForRating?: { items: OverviewApplication[]; total: number };
