@@ -41,6 +41,8 @@ export function recordingDb(answer: (sql: string) => Row[] = () => []) {
     prisma: { db } as unknown as PrismaService,
     /** Every statement sent, in order. */
     statements,
+    /** Every statement with its parameters, the client's own connection setup included. */
+    sent,
     /** How many statements select from `table` (as their own `FROM`, not as a join). */
     statementsReading(table: string): number {
       return statements.filter((sql) =>
