@@ -22,13 +22,20 @@ export class UsersRepository {
     return toUser(row);
   }
 
+  /** Also the session lookup behind every signed-in request, so the password hash stays unread. */
   async findById(id: string): Promise<User | null> {
-    const row = await this.users.where({ id }).first();
+    const row = await this.users
+      .select('id', 'email', 'emailVerified', 'name')
+      .where({ id })
+      .first();
     return row ? toUser(row) : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const row = await this.users.where({ email: normalize(email) }).first();
+    const row = await this.users
+      .select('id', 'email', 'emailVerified', 'name')
+      .where({ email: normalize(email) })
+      .first();
     return row ? toUser(row) : null;
   }
 

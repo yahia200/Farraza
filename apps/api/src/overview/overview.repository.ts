@@ -14,14 +14,15 @@ import type {
 function toOverviewApplication(row: {
   id: string;
   submittedAt: Date;
-  candidate: { name: string };
-  job: { title: string; slug: string };
+  // A refined to-one include is typed nullable; both foreign keys are required.
+  candidate: { name: string } | null;
+  job: { title: string; slug: string } | null;
 }): OverviewApplication {
   return {
     id: row.id,
     submittedAt: row.submittedAt,
-    candidate: { name: row.candidate.name },
-    job: { title: row.job.title, slug: row.job.slug },
+    candidate: { name: row.candidate!.name },
+    job: { title: row.job!.title, slug: row.job!.slug },
   };
 }
 
@@ -137,8 +138,8 @@ export class OverviewRepository {
           }),
       )
       .select('id', 'submittedAt', 'status', 'flags')
-      .include('candidate')
-      .include('job')
+      .include('candidate', (candidate) => candidate.select('name'))
+      .include('job', (job) => job.select('title', 'slug'))
       // The Job order first, as `orderBy` calls add up. `asc()` on a to-one relation's field: the
       // skill's queries-postgres.md, "Ordering by a relation".
       .with(
@@ -178,9 +179,9 @@ export class OverviewRepository {
       id: applicationId,
     })
       .select('id')
-      .include('job')
+      .include('job', (job) => job.select('title'))
       .first();
-    return row?.job.title ?? null;
+    return row?.job!.title ?? null;
   }
 
   /** The events that say which reject rules fired, read once for a whole list of rows. */
@@ -242,8 +243,8 @@ export class OverviewRepository {
   ): Promise<OverviewApplication[]> {
     const rows = await this.waitingForRating(query)
       .select('id', 'submittedAt')
-      .include('candidate')
-      .include('job')
+      .include('candidate', (candidate) => candidate.select('name'))
+      .include('job', (job) => job.select('title', 'slug'))
       .orderBy([
         (application) => application.submittedAt.asc(),
         (application) => application.id.asc(),
