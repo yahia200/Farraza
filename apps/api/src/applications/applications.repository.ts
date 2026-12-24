@@ -4,7 +4,7 @@ import { companyLogo, type FilePurpose, type FormFields, type Requirement, type 
 import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
-  LAST_APPLICATION_REFRESH_MS,
+  lastApplicationStaleBefore,
   type CompanyOpenJobs,
   type FileToVerify,
   type NewApplication,
@@ -341,7 +341,7 @@ export class ApplicationsRepository {
         // Last, so the Job row stays locked as briefly as possible. The condition is checked again
         // here: of two applicants who both read an old date, only the first one moves it.
         if (input.refreshLastApplicationAt) {
-          const cutoff = new Date(application.submittedAt.getTime() - LAST_APPLICATION_REFRESH_MS);
+          const cutoff = lastApplicationStaleBefore(application.submittedAt);
           await tx.orm.public.Job.where({ id: input.jobId, companyId: input.companyId })
             .where((job, { fns }) =>
               fns.or(job.lastApplicationAt.isNull(), job.lastApplicationAt.lt(cutoff)),

@@ -13,10 +13,13 @@ import type {
 } from '@repo/shared';
 
 /**
- * How old `jobs.last_application_at` must be before a submit moves it. This keeps concurrent
- * applicants from queueing on the Job row; the stored date can lag by up to this much.
+ * A submit moves `jobs.last_application_at` only when it is unset or older than this: 12 hours
+ * before the submit. This keeps concurrent applicants from queueing on the Job row; the stored
+ * date can lag by up to that much.
  */
-export const LAST_APPLICATION_REFRESH_MS = 12 * 60 * 60 * 1000;
+export function lastApplicationStaleBefore(submittedAt: Date): Date {
+  return new Date(submittedAt.getTime() - 12 * 60 * 60 * 1000);
+}
 
 export interface OpenJob {
   company: { id: string; name: string; slug: string; logoUrl: string | null; brandColor: string | null };

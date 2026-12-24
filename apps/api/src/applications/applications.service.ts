@@ -34,7 +34,7 @@ import type { ScoreTarget } from '../embedding-match/embedding-match.js';
 import { SNIFF_BYTES, sniffFileType } from '../storage/file-sniff.js';
 import { StorageService } from '../storage/storage.service.js';
 import {
-  LAST_APPLICATION_REFRESH_MS,
+  lastApplicationStaleBefore,
   type FileToAttach,
   type FileToVerify,
   type NewCvText,
@@ -239,7 +239,7 @@ export class ApplicationsService {
       matchScore,
       refreshLastApplicationAt:
         found.lastApplicationAt === null ||
-        Date.now() - found.lastApplicationAt.getTime() > LAST_APPLICATION_REFRESH_MS,
+        found.lastApplicationAt < lastApplicationStaleBefore(new Date()),
       source,
       events: [
         { type: 'applied', fromStageId: null, toStageId: found.firstStageId, data: { source } },
