@@ -5,6 +5,7 @@ import type { Column, ReactTable, RowData, TableFeatures } from '@tanstack/react
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
+import { FLUSH_FRAME, FRAME } from '@/components/data-table/frame';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -45,11 +46,14 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   table,
   emptyMessage = 'No results.',
   animateRows = false,
+  flush = false,
 }: {
   table: ReactTable<TFeatures, TData, unknown>;
   emptyMessage?: ReactNode;
   /** Rows fade in and out as they are added and removed. Needs a stable `getRowId` on the table. */
   animateRows?: boolean;
+  /** Fills a card edge to edge, with no border of its own. The card drops its side and bottom padding. */
+  flush?: boolean;
 }) {
   const rows = table.getRowModel().rows;
   const columnCount = (table as VisibilityTable).getVisibleLeafColumns?.().length ?? table.getAllLeafColumns().length;
@@ -76,7 +80,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   });
 
   return (
-    <div className="overflow-hidden rounded-2xl border not-dark:bg-card">
+    <div className={flush ? FLUSH_FRAME : FRAME}>
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (

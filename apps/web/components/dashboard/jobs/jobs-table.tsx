@@ -2,6 +2,7 @@
 
 import { CircleDotIcon, ListIcon, LockIcon, PencilIcon, type LucideIcon } from 'lucide-react';
 import { useTable } from '@tanstack/react-table';
+import { useSearchParams } from 'next/navigation';
 import { DataTable } from '@/components/data-table/data-table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { JobStatus } from '@/lib/dal';
@@ -19,18 +20,22 @@ const FILTER_ICONS: Record<JobStatus | 'all', LucideIcon> = {
   closed: LockIcon,
 };
 
-/** The jobs list: a status filter above the shared <DataTable>. */
+/**
+ * The jobs list: a status filter above the shared <DataTable>. The filter lives in the URL
+ * (?status=open|draft|closed, none means all), so other pages can link to a filtered list.
+ */
 export function JobsTable({ data, meta }: { data: JobRow[]; meta: JobsTableMeta }) {
+  const param = useSearchParams().get('status');
+  const active = FILTERS.find((filter) => filter === param) ?? 'all';
+
   const table = useTable({
     features: jobsTableFeatures,
     columns: jobColumns,
     data,
     meta,
     initialState: { sorting: [{ id: 'createdAt', desc: true }] },
+    state: { columnFilters: active === 'all' ? [] : [{ id: 'status', value: active }] },
   });
-
-  const statusColumn = table.getColumn('status');
-  const active = (statusColumn?.getFilterValue() as JobStatus | undefined) ?? 'all';
 
   return (
     <div className="flex flex-col gap-3">
@@ -46,7 +51,10 @@ export function JobsTable({ data, meta }: { data: JobRow[]; meta: JobsTableMeta 
         value={[active]}
         onValueChange={(value) => {
           const next = value[0] as JobStatus | 'all' | undefined;
-          statusColumn?.setFilterValue(next && next !== 'all' ? next : undefined);
+          // Next.js picks this up in useSearchParams without a server round trip
+          // (app/getting-started/linking-and-navigating.md, "Native History API").
+          const query = next && next !== 'all' ? `?status=${next}` : '';
+          window.history.replaceState(null, '', `${window.location.pathname}${query}`);
         }}
       >
         {FILTERS.map((filter) => {

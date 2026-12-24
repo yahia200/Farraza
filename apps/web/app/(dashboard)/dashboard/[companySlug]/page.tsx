@@ -4,7 +4,7 @@ import { canManageJobs } from '@repo/shared';
 import { BrandingCard } from '@/components/dashboard/branding-card';
 import { CompanyPage, PageTitle } from '@/components/dashboard/company-page';
 import { NewJobDialog } from '@/components/dashboard/jobs/new-job-dialog';
-import { QuietJobs, QuietJobsSkeleton, RecentJobs, RecentJobsSkeleton } from '@/components/dashboard/overview/job-lists';
+import { JobsCard, JobsCardSkeleton } from '@/components/dashboard/overview/job-lists';
 import { NewApplications, NewApplicationsSkeleton } from '@/components/dashboard/overview/new-applications';
 import { NoJobs } from '@/components/dashboard/overview/no-jobs';
 import { OverviewColumns } from '@/components/dashboard/overview/overview-columns';
@@ -27,7 +27,7 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
           <SkeletonGroup label="Loading overview">
             <Skeleton className="h-7 w-40" />
           </SkeletonGroup>
-          <OverviewColumns main={<NewApplicationsSkeleton />} side={<RecentJobsSkeleton />} />
+          <OverviewColumns main={<NewApplicationsSkeleton />} side={<JobsCardSkeleton />} />
         </div>
       }
     >
@@ -49,8 +49,7 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
                 }
                 side={
                   <>
-                    <RecentJobsSkeleton />
-                    {canManageJobs(company.role) && <QuietJobsSkeleton />}
+                    <JobsCardSkeleton toggle={canManageJobs(company.role)} />
                     {canManageJobs(company.role) && <UnfinishedDraftsSkeleton />}
                   </>
                 }
@@ -85,8 +84,7 @@ async function OverviewSections({ companySlug, canManage }: { companySlug: strin
         }
         side={
           <>
-            <RecentJobs companySlug={companySlug} jobs={overview.recentJobs} />
-            {overview.quietJobs && <QuietJobs companySlug={companySlug} quietJobs={overview.quietJobs} />}
+            <JobsCard companySlug={companySlug} recentJobs={overview.recentJobs} quietJobs={overview.quietJobs} />
             {overview.unfinishedDrafts && (
               <UnfinishedDrafts companySlug={companySlug} drafts={overview.unfinishedDrafts} />
             )}
