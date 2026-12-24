@@ -84,15 +84,16 @@ export class JobsRepository {
   }
 
   /**
-   * How many Applications the job holds, whatever their status (a rejected one still counts, so the
-   * number never goes down). One `count(*)` filtered by company and job; the Edit limit reads it.
-   * `count` comes back as a bigint-capable value in the types, hence `Number` (as `PrismaMfaStore`).
+   * How many Applications the job holds, counting no further than `upTo`, whatever their status (a
+   * rejected one still counts, so the number never goes down). The Edit limit reads it. It selects
+   * ids under a LIMIT instead of `count(*)`, which would read every Application of the Job.
    */
-  async countApplications(companyId: string, jobId: string): Promise<number> {
-    const { count } = await this.prisma.db.orm.public.Application.where({ companyId, jobId }).aggregate(
-      (aggregate) => ({ count: aggregate.count() }),
-    );
-    return Number(count);
+  async countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
+    const rows = await this.prisma.db.orm.public.Application.where({ companyId, jobId })
+      .select('id')
+      .limit(upTo)
+      .all();
+    return rows.length;
   }
 
   /** The job's current Requirements: its highest `job_requirement_versions.version`, or null. */
