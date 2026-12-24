@@ -229,6 +229,7 @@ export class ApplicationsService {
       formVersionId: found.form.id,
       stageId: placedIn,
       status: rejected ? 'rejected' : 'active',
+      screeningRejected: rejected,
       candidate: { email: dto.email, name: dto.name.trim(), phone: dto.phone.trim() },
       answers: parsed.answers,
       flags,

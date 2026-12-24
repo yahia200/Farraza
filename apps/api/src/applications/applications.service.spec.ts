@@ -1903,6 +1903,19 @@ describe('ApplicationsService', () => {
       expect(repository.applications[0]).toMatchObject({ status: 'active', stageId: 'stage-applied' });
     });
 
+    // The overview lists these as New until someone moves them, without reading the events.
+    it.each([
+      ['a reject rule fires', 'reject', false, true],
+      ['a flag rule fires', 'flag', false, false],
+      ['no rule fires', 'reject', true, false],
+    ] as const)('says whether screening rejected the Application: %s', async (_case, outcome, answer, expected) => {
+      seed([{ ...weekendsRule, outcome }]);
+
+      await submit({ [WEEKENDS]: answer });
+
+      expect(repository.applications[0]!.screeningRejected).toBe(expected);
+    });
+
     it('flag only: leaves the Application where it started, with the flag stored and a flagged event', async () => {
       seed([{ ...weekendsRule, outcome: 'flag' }]);
 

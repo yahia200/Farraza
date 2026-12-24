@@ -670,6 +670,8 @@ async function main() {
           formVersionId: form.id,
           stageId: stage.id,
           status: stage.kind === 'normal' ? 'active' : stage.kind,
+          // Set at submit by the API: true only for the ones a reject rule places here.
+          screeningRejected: rejected,
           answers: applicant.answers,
           flags,
           source: applicant.source ?? null,

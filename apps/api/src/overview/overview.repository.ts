@@ -101,7 +101,10 @@ export class OverviewRepository {
     // column keeps microseconds and a `Date` only milliseconds, so a time sent back by the caller
     // would skip or repeat rows. It is the table's EXISTS over itself, hence the alias.
     const last = this.prisma.db.sql.public.applications.as('last_shown');
-    const rows = await this.unseen(query)
+    const rows = await this.unseen(
+      query,
+      await this.findOpenJobIds(query.companyId),
+    )
       .with(
         (unseen) =>
           after !== undefined &&
@@ -201,10 +204,22 @@ export class OverviewRepository {
   }
 
   async countNewApplications(query: NewApplicationsQuery): Promise<number> {
-    const { total } = await this.unseen(query).aggregate((aggregate) => ({
-      total: aggregate.count(),
-    }));
+    const openJobIds = await this.findOpenJobIds(query.companyId);
+    const { total } = await this.unseen(query, openJobIds).aggregate(
+      (aggregate) => ({ total: aggregate.count() }),
+    );
     return total;
+  }
+
+  /**
+   * The ids the Unseen filter lists Applications of. Read first and passed as values, so that the
+   * filter is checked inside the company's index instead of joining `jobs`.
+   */
+  private async findOpenJobIds(companyId: string): Promise<string[]> {
+    const jobs = await this.prisma.db.orm.public.Job.select('id')
+      .where({ companyId, status: 'open' })
+      .all();
+    return jobs.map((job) => job.id);
   }
 
   /** Whether the company has a Job of any status. */
@@ -324,44 +339,23 @@ export class OverviewRepository {
    * `application_views` row for this membership, and active or (with `includeAutoRejected`) still
    * where a Screening rule put them. The rows and the count share it.
    */
-  private unseen({
-    companyId,
-    membershipId,
-    submittedAfter,
-    includeAutoRejected,
-  }: NewApplicationsQuery) {
-    // An EXISTS built with the SQL builder, because Application has no `events` relation to
-    // filter through (`fns.exists`: the ORM's `where` callback takes a subquery of `db.sql`).
-    const events = this.prisma.db.sql.public.application_events;
+  private unseen(
+    {
+      companyId,
+      membershipId,
+      submittedAfter,
+      includeAutoRejected,
+    }: NewApplicationsQuery,
+    openJobIds: string[],
+  ) {
     return this.prisma.db.orm.public.Application.where({ companyId })
       .where((application, { fns }) => {
         const active = application.status.eq('active');
         if (!includeAutoRejected) return active;
-        const eventOfType = (type: 'auto_rejected' | 'rejected') =>
-          events
-            .select('id')
-            .where((event, f) =>
-              f.and(
-                f.eq(event.company_id, companyId),
-                f.eq(event.application_id, application.id),
-                f.eq(event.type, type),
-              ),
-            );
-        // A move by hand to Rejected writes a `rejected` event, which the submit never does. So
-        // one that was moved back and then rejected by a colleague is not listed again.
-        return fns.or(
-          active,
-          fns.and(
-            application.status.eq('rejected'),
-            fns.exists(eventOfType('auto_rejected')),
-            fns.notExists(eventOfType('rejected')),
-          ),
-        );
+        return fns.or(active, application.screeningRejected.eq(true));
       })
       .where((application) => application.submittedAt.gt(submittedAfter))
-      .where((application) =>
-        application.job.some((job) => job.status.eq('open')),
-      )
+      .where((application) => application.jobId.in(openJobIds))
       .where((application) =>
         application.views.none((view) => view.membershipId.eq(membershipId)),
       );

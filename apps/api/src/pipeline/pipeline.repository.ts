@@ -449,7 +449,8 @@ export class PipelineRepository {
     return this.prisma.db.transaction(async (tx) => {
       const updated = await tx.orm.public.Application
         .where({ id: input.applicationId, stageId: input.from.id })
-        .updateFirst({ stageId: input.to.id, status });
+        // A moved Application is no longer where a reject Screening rule put it.
+        .updateFirst({ stageId: input.to.id, status, screeningRejected: false });
       if (!updated) return null;
 
       await tx.orm.public.ApplicationEvent.create({

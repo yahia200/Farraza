@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { StageKind } from '../jobs/job.js';
 import { recordingDb } from '../testing/recording-db.js';
 import { PipelineRepository } from './pipeline.repository.js';
 
@@ -19,6 +20,7 @@ const applicationRow = {
   answers: {},
   rejection_notified_at: null,
   flags: [],
+  screening_rejected: false,
   submitted_at: AT,
   updated_at: AT,
   candidate: [{ id: 'candidate-1', name: 'Ada' }],
@@ -47,6 +49,18 @@ const ratingRow = {
   created_at: AT,
   updated_at: AT,
   user: [],
+};
+
+const eventRow = {
+  id: 'event-1',
+  company_id: 'company-1',
+  application_id: 'application-1',
+  type: 'stage_changed',
+  from_stage_id: null,
+  to_stage_id: null,
+  actor_id: null,
+  data: {},
+  created_at: AT,
 };
 
 const answer = (sql: string) => {
@@ -96,4 +110,32 @@ describe('PipelineRepository.findDetail', () => {
   it('answers null for an application that is not in the job', async () => {
     await expect(findDetail(recordingDb())).resolves.toBeNull();
   });
+});
+
+// `applications.screening_rejected` is stored, so a move that left it set would keep a moved
+// Application listed as New; the service specs' fakes cannot show that.
+describe('PipelineRepository.move', () => {
+  it.each<StageKind>(['normal', 'hired', 'rejected'])(
+    'takes the Application away from where a reject rule put it, moving to a %s Stage',
+    async (kind) => {
+      // `updateFirst` and `create` each need their row back.
+      const db = recordingDb((sql) => {
+        if (sql.startsWith('UPDATE')) return [applicationRow];
+        if (sql.startsWith('INSERT')) return [eventRow];
+        return [];
+      });
+
+      await new PipelineRepository(db.prisma).move({
+        companyId: 'company-1',
+        applicationId: 'application-1',
+        actorId: 'user-1',
+        from: { id: 'stage-rejected', name: 'Rejected' },
+        to: { id: 'stage-2', name: 'Next', kind },
+      });
+
+      expect(db.valuesSet('applications', 'screening_rejected')).toEqual([
+        false,
+      ]);
+    },
+  );
 });

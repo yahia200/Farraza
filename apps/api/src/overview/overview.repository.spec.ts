@@ -46,7 +46,8 @@ describe('OverviewRepository lists', () => {
     ).resolves.toEqual([]);
 
     expect(db.columnsRead('candidates')).toEqual(['name']);
-    expect(db.columnsRead('jobs')).toEqual(['slug', 'title']);
+    // `id` is the open-Job ids the Unseen filter looks up first.
+    expect(db.columnsRead('jobs')).toEqual(['id', 'slug', 'title']);
   });
 
   it('reads only the Job title of the row a page sorted by Job starts after', async () => {

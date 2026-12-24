@@ -457,6 +457,13 @@
                   "kind": "scalar"
                 }
               },
+              "screeningRejected": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "source": {
                 "nullable": true,
                 "type": {
@@ -642,6 +649,9 @@
                 },
                 "rejectionNotifiedAt": {
                   "column": "rejection_notified_at"
+                },
+                "screeningRejected": {
+                  "column": "screening_rejected"
                 },
                 "source": {
                   "column": "source"
@@ -4588,6 +4598,15 @@
                   "dataType": "pg/timestamptz",
                   "nullable": true
                 },
+                "screening_rejected": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "source": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -4651,26 +4670,6 @@
                 },
                 {
                   "index": {
-                    "name": "applications_company_id_idx_1303a718"
-                  },
-                  "onDelete": "cascade",
-                  "source": {
-                    "columns": [
-                      "company_id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "applications"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "companies"
-                  }
-                },
-                {
-                  "index": {
                     "name": "applications_form_version_id_idx_c2541c70"
                   },
                   "source": {
@@ -4725,6 +4724,26 @@
                     "namespaceId": "public",
                     "tableName": "stages"
                   }
+                },
+                {
+                  "index": {
+                    "name": "applications_unseen_idx_d37c170a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "company_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "applications"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "companies"
+                  }
                 }
               ],
               "indexes": [
@@ -4734,14 +4753,6 @@
                   ],
                   "name": "applications_candidate_id_idx_2164cd9a",
                   "prefix": "applications_candidate_id_idx",
-                  "unique": false
-                },
-                {
-                  "columns": [
-                    "company_id"
-                  ],
-                  "name": "applications_company_id_idx_1303a718",
-                  "prefix": "applications_company_id_idx",
                   "unique": false
                 },
                 {
@@ -4775,6 +4786,19 @@
                   ],
                   "name": "applications_stage_id_idx_1ce9a73f",
                   "prefix": "applications_stage_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "company_id",
+                    "submitted_at",
+                    "id",
+                    "job_id",
+                    "status",
+                    "screening_rejected"
+                  ],
+                  "name": "applications_unseen_idx_d37c170a",
+                  "prefix": "applications_unseen_idx",
                   "unique": false
                 }
               ],
@@ -7731,7 +7755,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4ea8b34f5504bb76eae7c4abd78a167a30657a4e4aa9f53ea270d2575c395cf9"
+    "storageHash": "960284d80ed1cd11a8d95e659947e216bf106f2e7f46800196bf107dcd56fb55"
   },
   "execution": {
     "executionHash": "e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf",
