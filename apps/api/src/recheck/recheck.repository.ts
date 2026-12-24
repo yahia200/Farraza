@@ -50,9 +50,10 @@ export class RecheckRepository {
   }
 
   async countNeeding(companyId: string, jobId: string, version: number): Promise<number> {
-    // The FROM/JOIN/WHERE block must stay identical to the one in findNeeding: the progress total
-    // and the chunks must select the same rows. `db.raw.sql` takes whole queries only (no
-    // documented fragment composition; prisma-8 skill, references/queries.md), so it is repeated.
+    // The FROM/JOIN/WHERE block must stay identical to the one in findNeeding, apart from its
+    // cursor: the progress total and the chunks must select the same rows. `db.raw.sql` takes
+    // whole queries only (no documented fragment composition; prisma-8 skill,
+    // references/queries.md), so it is repeated.
     if (version <= 0) return 0;
     const plan = this.prisma.db.raw.sql`
       SELECT count(*)::int AS n
@@ -71,12 +72,16 @@ export class RecheckRepository {
     return rows[0]?.n ?? 0;
   }
 
-  /** Up to `limit` Applications still needing a Re-check, in id order, with their CV text. */
+  /**
+   * Up to `limit` Applications after `after` (null: from the start) still needing a Re-check, in
+   * id order, with their CV text.
+   */
   async findNeeding(
     companyId: string,
     jobId: string,
     version: number,
     limit: number,
+    after: string | null = null,
   ): Promise<RecheckCandidate[]> {
     // The FROM/JOIN/WHERE block must stay identical to the one in countNeeding (see there).
     if (version <= 0) return [];
@@ -89,6 +94,7 @@ export class RecheckRepository {
       WHERE a.company_id = ${bindUuid(companyId)}
         AND a.job_id = ${bindUuid(jobId)}
         AND a.status <> 'rejected'
+        AND a.id > ${bindUuid(after ?? START_OF_IDS)}
         AND (r.id IS NULL OR r.version < ${bindInt4(version)})
       ORDER BY a.id
       LIMIT ${bindInt4(limit)}
@@ -100,11 +106,11 @@ export class RecheckRepository {
   }
 
   /**
-   * Re-check with Layer 3 on: how many Applications still need the keyword step, the scoring step
-   * or both, after the Application `after` (null: from the start). The FROM/JOIN block is
-   * `countNeeding`'s plus a LEFT JOIN of `application_match_scores` (docs/db-schema.md §3.27); the
-   * WHERE block must stay identical to the one in findNeedingWithScores. An Application is
-   * counted once however many steps it needs.
+   * Re-check with Layer 3 on: how many Applications need the keyword step, the scoring step or
+   * both. The FROM/JOIN block is `countNeeding`'s plus a LEFT JOIN of `application_match_scores`
+   * (docs/db-schema.md §3.27); the WHERE block must stay identical to the one in
+   * findNeedingWithScores, apart from its cursor. An Application is counted once however many
+   * steps it needs.
    *
    * Needs the scoring step: no score row, one computed for an older Requirements version, one
    * still `pending` after `PENDING_STALE_MINUTES` (the submit-time job gave up without writing a
@@ -113,12 +119,7 @@ export class RecheckRepository {
    * purpose: only the re-embed command (ticket 11) clears it, and retrying it here would end the
    * same way. An unreadable CV is not selected at all (the `cv_texts` join).
    */
-  async countNeedingWithScores(
-    companyId: string,
-    jobId: string,
-    version: number,
-    after: string | null = null,
-  ): Promise<number> {
+  async countNeedingWithScores(companyId: string, jobId: string, version: number): Promise<number> {
     if (version <= 0) return 0;
     const plan = this.prisma.db.raw.sql`
       SELECT count(*)::int AS n
@@ -130,7 +131,6 @@ export class RecheckRepository {
       WHERE a.company_id = ${bindUuid(companyId)}
         AND a.job_id = ${bindUuid(jobId)}
         AND a.status <> 'rejected'
-        AND a.id > ${bindUuid(after ?? START_OF_IDS)}
         AND (
           r.id IS NULL OR r.version < ${bindInt4(version)}
           OR m.id IS NULL OR m.requirements_version < ${bindInt4(version)}
@@ -152,7 +152,7 @@ export class RecheckRepository {
     limit: number,
     after: string | null = null,
   ): Promise<RecheckCandidate[]> {
-    // The FROM/JOIN/WHERE block must stay identical to the one in countNeedingWithScores.
+    // The FROM/JOIN/WHERE block must stay identical to the one in countNeedingWithScores (see there).
     if (version <= 0) return [];
     const plan = this.prisma.db.raw.sql`
       SELECT a.id AS id, t.text AS text, t.created_at AS cv_created_at,
