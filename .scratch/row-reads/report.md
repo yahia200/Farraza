@@ -141,13 +141,21 @@ Measured on 2026-12-24 on `perf/row-reads` (tickets 01 to 11 merged).
 
 Estimates the build did not meet:
 
-- **Admin overview, query count.** It is 9 queries, not 3-4. The list and the count each look up the open Job ids.
+- **Admin overview, query count.** It is 9 queries, not 3-4. The list and the count each look up the open Job ids (read once since this measurement).
 - **"Show all".** A page can read more than it returns. At the 30-day watermark page 2 is a bitmap scan and a sort of the unseen Applications after the cursor (609 rows); at the 400-day watermark page 2 read 201 rows and page 10 read 724, as the review expected of later pages.
 - **Open a candidate.** The 350 rows are the whole page: about 200 are the company list (Postgres reads the whole 201-row `companies` table), 100 are the edit-limit count on the Job, and about 25 are the candidate.
 
 ### The New applications cap at different watermarks
 
 The overview route read 357 rows and 47 index entries at a 30-day and at a 400-day watermark, with the total at "99+" in both.
+
+The 1-day watermark was measured later (2026-12-24, 22:00 UTC), after the open Job ids became one read. This run called the overview's service and repository directly, so it leaves out the route's 2 auth statements:
+
+| Watermark | Overview's own statements | Rows | Index entries | Execution | New applications total |
+|---|---|---|---|---|---|
+| 1 day | 8 | 100 | 35 | 0.6 ms | 4 (of 13 submitted to open Jobs in that day) |
+| 30 days | 8 | 341 | 35 | 1.0 ms | "99+" |
+| 400 days | 8 | 341 | 35 | 0.8 ms | "99+" |
 
 ### Corrections
 
@@ -164,7 +172,7 @@ The part about rows holds: 312 rows to 100.
 1. **Index on `applications (job_id, id)`.** Each Re-check chunk still reads all of the Job's Application rows through the `job_id` index and sorts them to take 50 (measured: 312 rows read). The index would likely fix it (not tried).
 2. **The board's two marker reads** (missed must-haves and match scores) each intersect a `company_id` index and read about 10,600 index entries, about 21,000 per board read. It grows with the company, not the Job.
 3. **Interviewer "Waiting for your rating"** intersects the Stage index with `applications_unseen_idx` and reads about 7,500 entries in each of its two queries.
-4. **The open Job ids are read twice** on each overview.
+4. **The open Job ids were read twice** on each overview. Done after this measurement: they are read once.
 
 ### Not verified
 
