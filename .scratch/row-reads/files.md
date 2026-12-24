@@ -1,0 +1,134 @@
+# Files changed on perf/row-reads
+
+Every file that differs from `main`, with the subject of each commit that touched it (newest first). A = added, M = modified, D = deleted, R = renamed.
+
+- M `.claude/rules/api.md`: refactor(api): read the open job ids once for new applications; docs(api): re-measure row reads and update the rules; refactor(auth): join the session and membership lookups on every request; feat(api): stop counting New applications at 100 and show "99+"; feat(api): count a Re-check once per run; refactor(db): read a few hundred rows for New applications; feat(api): reuse stored CV vectors on Re-check; refactor(jobs): count at most 100 applications for the edit limit; feat(jobs): store when a Job last got an Application
+- M `.claude/rules/web.md`: docs(api): re-measure row reads and update the rules; refactor(web): make the candidate sheet its own route; feat(api): stop counting New applications at 100 and show "99+"; refactor(web): cache public careers and apply pages for hours; refactor(web): ask the API only for what a job page shows; feat(web): one jobs card and edge-to-edge tables on the overview
+- A `.scratch/row-reads/issues/01-load-only-the-names-screens-need.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/02-fewer-api-requests-per-page.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/03-cheap-new-applications-query.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/04-cap-new-applications-total.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/05-cheap-waiting-for-rating.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/06-count-at-most-100-applications.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/07-fewer-lookups-on-every-request.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/08-lighter-candidate-sheet-requests.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/09-candidate-sheet-own-route.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/10-recheck-reuses-cv-embeddings.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/11-recheck-counts-once.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/issues/13-remeasure-and-document.md`: docs(api): resolve the row-reads tickets; docs(api): spec and tickets for reading fewer rows
+- A `.scratch/row-reads/report.md`: docs(api): add the 1-day New applications measurement; docs(api): re-measure row reads and update the rules; docs(api): report on reducing database row reads
+- A `.scratch/row-reads/spec.md`: docs(api): spec and tickets for reading fewer rows
+- A `.trail/learnings/2026-12-23-new-applications-sorts-by-job-or-yahia.md`: docs(api): report on reducing database row reads
+- A `.trail/learnings/2026-12-24-a-new-storage-bucket-in-production-yahia.md`: docs(api): report on reducing database row reads
+- A `.trail/learnings/2026-12-24-a-table-inside-a-card-sits-yahia.md`: docs(api): report on reducing database row reads
+- A `.trail/learnings/2026-12-24-making-the-new-applications-count-cheap-yahia.md`: docs(api): report on reducing database row reads
+- A `.trail/learnings/2026-12-24-quiet-and-recent-jobs-use-a-yahia.md`: docs(api): report on reducing database row reads
+- A `.trail/learnings/2026-12-24-the-idle-background-queue-keeps-querying-yahia.md`: docs(api): report on reducing database row reads
+- M `apps/api/migrations/app/refs/db.json`: refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- A `apps/api/migrations/snapshots/4ea8b34f5504bb76eae7c4abd78a167a30657a4e4aa9f53ea270d2575c395cf9/contract.d.ts`: feat(jobs): store when a Job last got an Application
+- A `apps/api/migrations/snapshots/4ea8b34f5504bb76eae7c4abd78a167a30657a4e4aa9f53ea270d2575c395cf9/contract.json`: feat(jobs): store when a Job last got an Application
+- A `apps/api/migrations/snapshots/960284d80ed1cd11a8d95e659947e216bf106f2e7f46800196bf107dcd56fb55/contract.d.ts`: refactor(db): read a few hundred rows for New applications
+- A `apps/api/migrations/snapshots/960284d80ed1cd11a8d95e659947e216bf106f2e7f46800196bf107dcd56fb55/contract.json`: refactor(db): read a few hundred rows for New applications
+- A `apps/api/scripts/backfill-last-application-at.sql`: feat(jobs): store when a Job last got an Application
+- A `apps/api/scripts/backfill-screening-rejected.sql`: refactor(db): read a few hundred rows for New applications
+- M `apps/api/scripts/seed-landing.ts`: feat(jobs): store when a Job last got an Application
+- M `apps/api/scripts/seed-wizardlly.ts`: refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/applications/application.ts`: refactor(applications): state the last-application staleness rule once; refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/applications/applications.repository.spec.ts`: test(applications): pin the job date write as one UPDATE with no row lock
+- M `apps/api/src/applications/applications.repository.ts`: refactor(applications): state the last-application staleness rule once; refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/applications/applications.service.spec.ts`: refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/applications/applications.service.ts`: refactor(applications): state the last-application staleness rule once; refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/auth/prisma-session.store.ts`: refactor(auth): share the user column list; refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/auth/session-auth.provider.ts`: refactor(auth): join the session and membership lookups on every request
+- A `apps/api/src/auth/session-auth.spec.ts`: refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/common/db-errors.ts`: refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/common/sql-params.ts`: refactor(pipeline): open a candidate with fewer requests and queries
+- A `apps/api/src/companies/companies.repository.spec.ts`: refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/companies/companies.repository.ts`: refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/companies/companies.service.spec.ts`: refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/companies/company.ts`: refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/companies/current-membership.decorator.ts`: refactor(auth): join the session and membership lookups on every request
+- A `apps/api/src/companies/memberships/memberships.repository.spec.ts`: refactor(api): load only the user, job and candidate columns screens use
+- M `apps/api/src/companies/memberships/memberships.repository.ts`: refactor(api): load only the user, job and candidate columns screens use
+- M `apps/api/src/embedding-match/embedding-match.repository.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/embedding-match/embedding-match.service.spec.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/embedding-match/embedding-match.service.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/embedding-match/embedding-match.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/embedding-match/match-scoring.processor.spec.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/embedding-match/reembed.service.spec.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/embedding/embedder.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/embedding/ollama-embedder.ts`: feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/jobs/job.ts`: refactor(jobs): load Requirements only where they are used
+- M `apps/api/src/jobs/jobs.repository.ts`: refactor(jobs): load Requirements only where they are used; refactor(jobs): count at most 100 applications for the edit limit
+- M `apps/api/src/jobs/jobs.service.spec.ts`: refactor(jobs): load Requirements only where they are used; refactor(jobs): count at most 100 applications for the edit limit
+- M `apps/api/src/jobs/jobs.service.ts`: refactor(jobs): load Requirements only where they are used; refactor(jobs): count at most 100 applications for the edit limit
+- M `apps/api/src/overview/overview.controller.ts`: refactor(auth): join the session and membership lookups on every request
+- A `apps/api/src/overview/overview.repository.spec.ts`: refactor(api): read the open job ids once for new applications; feat(api): stop counting New applications at 100 and show "99+"; test(api): pass interview stage ids in the overview repository spec; refactor(api): load only the user, job and candidate columns screens use
+- M `apps/api/src/overview/overview.repository.ts`: refactor(api): read the open job ids once for new applications; refactor(auth): join the session and membership lookups on every request; feat(api): stop counting New applications at 100 and show "99+"; refactor(db): read a few hundred rows for New applications; refactor(api): load only the user, job and candidate columns screens use; refactor(api): read only interview-stage applications for waiting ratings; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/overview/overview.service.spec.ts`: refactor(api): read the open job ids once for new applications; refactor(auth): join the session and membership lookups on every request; feat(api): stop counting New applications at 100 and show "99+"; refactor(db): read a few hundred rows for New applications; refactor(api): read only interview-stage applications for waiting ratings
+- M `apps/api/src/overview/overview.service.ts`: refactor(api): read the open job ids once for new applications; refactor(auth): join the session and membership lookups on every request; feat(api): stop counting New applications at 100 and show "99+"; refactor(api): read only interview-stage applications for waiting ratings
+- M `apps/api/src/overview/overview.ts`: refactor(api): read the open job ids once for new applications; refactor(auth): join the session and membership lookups on every request; feat(api): stop counting New applications at 100 and show "99+"; refactor(api): read only interview-stage applications for waiting ratings; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/pipeline/pipeline.board.spec.ts`: refactor(jobs): load Requirements only where they are used
+- M `apps/api/src/pipeline/pipeline.controller.ts`: refactor(pipeline): open a candidate with fewer requests and queries; refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/pipeline/pipeline.detail.spec.ts`: refactor(pipeline): open a candidate with fewer requests and queries
+- M `apps/api/src/pipeline/pipeline.files.spec.ts`: refactor(pipeline): open a candidate with fewer requests and queries
+- M `apps/api/src/pipeline/pipeline.rating.spec.ts`: refactor(jobs): load Requirements only where they are used
+- A `apps/api/src/pipeline/pipeline.repository.spec.ts`: refactor(pipeline): open a candidate with fewer requests and queries; refactor(auth): join the session and membership lookups on every request; refactor(db): read a few hundred rows for New applications; refactor(api): load only the user, job and candidate columns screens use
+- M `apps/api/src/pipeline/pipeline.repository.ts`: refactor(pipeline): open a candidate with fewer requests and queries; refactor(auth): join the session and membership lookups on every request; refactor(db): read a few hundred rows for New applications; refactor(api): load only the user, job and candidate columns screens use
+- M `apps/api/src/pipeline/pipeline.seen.spec.ts`: test(pipeline): drop an import the merge left unused; refactor(pipeline): open a candidate with fewer requests and queries; refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/pipeline/pipeline.service.ts`: refactor(pipeline): open a candidate with fewer requests and queries; refactor(auth): join the session and membership lookups on every request
+- M `apps/api/src/pipeline/pipeline.ts`: refactor(pipeline): open a candidate with fewer requests and queries
+- M `apps/api/src/prisma/contract.d.ts`: refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/prisma/contract.json`: refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/prisma/contract.prisma`: refactor(db): read a few hundred rows for New applications; feat(jobs): store when a Job last got an Application
+- M `apps/api/src/recheck/recheck.repository.ts`: refactor(api): give scored re-check candidates their own type; feat(api): count a Re-check once per run; feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/recheck/recheck.service.spec.ts`: refactor(jobs): load Requirements only where they are used; feat(api): count a Re-check once per run; feat(api): reuse stored CV vectors on Re-check
+- M `apps/api/src/recheck/recheck.service.ts`: refactor(api): give scored re-check candidates their own type; refactor(jobs): load Requirements only where they are used; feat(api): count a Re-check once per run; feat(api): reuse stored CV vectors on Re-check
+- A `apps/api/src/testing/recording-db.ts`: test(applications): pin the job date write as one UPDATE with no row lock; refactor(pipeline): open a candidate with fewer requests and queries; refactor(auth): join the session and membership lookups on every request; refactor(api): load only the user, job and candidate columns screens use
+- M `apps/api/src/users/user.ts`: refactor(auth): share the user column list
+- A `apps/api/src/users/users.repository.spec.ts`: refactor(auth): join the session and membership lookups on every request; refactor(api): load only the user, job and candidate columns screens use
+- M `apps/api/src/users/users.repository.ts`: refactor(auth): share the user column list; refactor(auth): join the session and membership lookups on every request; refactor(api): load only the user, job and candidate columns screens use
+- A `apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/[applicationId]/page.tsx`: refactor(web): make the candidate sheet its own route
+- A `apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/layout.tsx`: refactor(web): build the candidates path in one helper; refactor(web): make the candidate sheet its own route
+- M `apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/page.tsx`: refactor(web): make the candidate sheet its own route
+- M `apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/layout.tsx`: refactor(web): ask the API only for what a job page shows
+- M `apps/web/app/(dashboard)/dashboard/[companySlug]/page.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/app/(viewer)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/[applicationId]/files/[fileId]/page.tsx`: refactor(web): build the candidates path in one helper; refactor(pipeline): open a candidate with fewer requests and queries
+- M `apps/web/app/actions/applications.ts`: refactor(web): make the candidate sheet its own route
+- M `apps/web/app/actions/companies.ts`: refactor(web): cache public careers and apply pages for hours
+- M `apps/web/app/actions/forms.ts`: refactor(web): ask the API only for what a job page shows
+- M `apps/web/app/actions/jobs.ts`: refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/candidates/candidate-card.tsx`: refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/candidates/candidate-detail.tsx`: refactor(web): make the candidate sheet its own route; refactor(pipeline): open a candidate with fewer requests and queries
+- M `apps/web/components/dashboard/candidates/candidate-sheet.tsx`: refactor(web): build the candidates path in one helper; refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/candidates/candidates-href.ts`: refactor(web): build the candidates path in one helper; refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/candidates/candidates-view-toggle.tsx`: refactor(web): make the candidate sheet its own route; refactor(web): ask the API only for what a job page shows
+- A `apps/web/components/dashboard/candidates/candidates-views.tsx`: refactor(web): build the candidates path in one helper; refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/candidates/columns.tsx`: refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/candidates/data-table-features.ts`: refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/candidates/file-preview-href.ts`: refactor(web): build the candidates path in one helper
+- A `apps/web/components/dashboard/candidates/use-candidates-view.ts`: refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/jobs/job-page-transition.tsx`: refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/jobs/job-page.tsx`: refactor(web): ask the API only for what a job page shows
+- M `apps/web/components/dashboard/jobs/job-tabs.tsx`: refactor(web): make the candidate sheet its own route; refactor(web): ask the API only for what a job page shows
+- M `apps/web/components/dashboard/jobs/jobs-table.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/jobs/settings/recheck-control.tsx`: refactor(web): make the candidate sheet its own route
+- M `apps/web/components/dashboard/overview/application-link.tsx`: refactor(web): build the candidates path in one helper
+- M `apps/web/components/dashboard/overview/job-lists.tsx`: refactor(web): build the candidates path in one helper; feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/overview/list-classes.ts`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/overview/new-applications-table.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/overview/new-applications.tsx`: feat(api): stop counting New applications at 100 and show "99+"; feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/overview/overview-columns.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/overview/show-all-link.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/overview/unfinished-drafts.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/overview/waiting-for-rating.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/dashboard/skeletons.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/components/data-table/data-table.tsx`: feat(web): one jobs card and edge-to-edge tables on the overview
+- A `apps/web/components/data-table/frame.ts`: feat(web): one jobs card and edge-to-edge tables on the overview
+- M `apps/web/lib/dal.ts`: refactor(web): make the candidate sheet its own route; refactor(pipeline): open a candidate with fewer requests and queries; feat(api): stop counting New applications at 100 and show "99+"; refactor(web): ask the API only for what a job page shows
+- M `apps/web/lib/public-jobs.ts`: refactor(web): cache public careers and apply pages for hours
+- M `apps/web/next.config.ts`: refactor(web): make the candidate sheet its own route
+- M `docs/db-schema.md`: refactor(applications): state the last-application staleness rule once; refactor(pipeline): open a candidate with fewer requests and queries; feat(api): stop counting New applications at 100 and show "99+"; feat(api): count a Re-check once per run; refactor(db): read a few hundred rows for New applications; feat(api): reuse stored CV vectors on Re-check; refactor(jobs): count at most 100 applications for the edit limit; feat(jobs): store when a Job last got an Application
+- M `packages/shared/src/applications.test.ts`: feat(api): stop counting New applications at 100 and show "99+"
+- M `packages/shared/src/applications.ts`: feat(api): stop counting New applications at 100 and show "99+"
+- A `.scratch/row-reads/files.md`: this list.
