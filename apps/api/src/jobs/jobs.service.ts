@@ -69,7 +69,7 @@ export class JobsService {
   /**
    * The manager-facing Job payload: `get` plus `requirementsLocked` (the Edit limit). A separate
    * method because `get` is the lookup a dozen other services share, and they have no use for the
-   * extra count query.
+   * extra query.
    */
   async getDetail(membership: Membership, jobSlug: string): Promise<JobDetail> {
     const job = await this.get(membership, jobSlug);
@@ -77,7 +77,11 @@ export class JobsService {
   }
 
   private async requirementsLocked(membership: Membership, job: JobWithStages): Promise<boolean> {
-    const held = await this.jobs.countApplications(membership.company.id, job.id);
+    const held = await this.jobs.countApplicationsUpTo(
+      membership.company.id,
+      job.id,
+      REQUIREMENT_EDIT_LIMIT,
+    );
     return held >= REQUIREMENT_EDIT_LIMIT;
   }
 

@@ -68,7 +68,8 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   private readonly applications: SeededApplication[] = [];
   private readonly views: { membershipId: string; applicationId: string }[] =
     [];
-  private readonly inInterviewStage = new Set<string>();
+  /** Application id to the interview Stage it sits in. */
+  private readonly inInterviewStage = new Map<string, string>();
   private readonly ratings: { userId: string; applicationId: string }[] = [];
   private readonly jobs: SeededJob[] = [];
   private nextId = 1;
@@ -211,7 +212,10 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
 
   /** Test setup: the Application sits in a Stage whose public label is `interview`. */
   seedInterviewStage(...applicationIds: string[]): void {
-    for (const id of applicationIds) this.inInterviewStage.add(id);
+    for (const id of applicationIds) {
+      const { companyId, row } = this.find(id);
+      this.inInterviewStage.set(id, `${companyId}:${row.job.slug}:interview`);
+    }
   }
 
   /** Test setup: the Member has rated the Application. */
@@ -286,6 +290,14 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  async findInterviewStageIds(companyId: string): Promise<string[]> {
+    const ids = this.applications
+      .filter((application) => application.companyId === companyId)
+      .map(({ row }) => this.inInterviewStage.get(row.id))
+      .filter((id) => id !== undefined);
+    return [...new Set(ids)];
+  }
+
   async findWaitingForRating(
     query: WaitingForRatingQuery,
     limit: number,
@@ -297,7 +309,12 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     return this.waiting(query).length;
   }
 
-  private waiting({ companyId, userId, excludedIds }: WaitingForRatingQuery) {
+  private waiting({
+    companyId,
+    userId,
+    interviewStageIds,
+    excludedIds,
+  }: WaitingForRatingQuery) {
     return this.applications
       .filter(
         (application) =>
@@ -310,7 +327,9 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
         candidate,
         job,
       }))
-      .filter((row) => this.inInterviewStage.has(row.id))
+      .filter((row) =>
+        interviewStageIds.includes(this.inInterviewStage.get(row.id) ?? ''),
+      )
       .filter(
         (row) =>
           !this.ratings.some(
@@ -826,6 +845,20 @@ describe('OverviewService', () => {
       );
 
       expect(waitingForRating).toEqual({ total: 0, items: [] });
+    });
+
+    it('reads no Application when the company has no interview Stage', async () => {
+      repository.seedApplication('acme', 'Ada', '2026-02-01T09:00:00Z');
+      const rows = vi.spyOn(repository, 'findWaitingForRating');
+      const total = vi.spyOn(repository, 'countWaitingForRating');
+
+      const { waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(waitingForRating).toEqual({ total: 0, items: [] });
+      expect(rows).not.toHaveBeenCalled();
+      expect(total).not.toHaveBeenCalled();
     });
   });
 

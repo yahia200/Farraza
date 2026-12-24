@@ -42,12 +42,14 @@ export interface NewApplicationsQuery {
 }
 
 /**
- * Which Applications wait for one Member's Rating: active, on an open Job, in a Stage whose
- * public label is `interview`, not rated by `userId` and not in `excludedIds`.
+ * Which Applications wait for one Member's Rating: active, in one of `interviewStageIds`, not
+ * rated by `userId` and not in `excludedIds`.
  */
 export interface WaitingForRatingQuery {
   companyId: string;
   userId: string;
+  /** The Stages of the company's open Jobs whose public label is `interview`; at least one. */
+  interviewStageIds: string[];
   /** Applications the overview already shows elsewhere. */
   excludedIds: string[];
 }
