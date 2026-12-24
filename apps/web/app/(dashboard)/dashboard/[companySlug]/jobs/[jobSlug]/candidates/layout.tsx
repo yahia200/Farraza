@@ -2,6 +2,7 @@ import { canManageJobs, canMoveApplications, highlightableQuestions } from '@rep
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { CandidateSheet } from '@/components/dashboard/candidates/candidate-sheet';
+import { candidatesPath } from '@/components/dashboard/candidates/candidates-href';
 import { CandidatesViews } from '@/components/dashboard/candidates/candidates-views';
 import { CandidatesViewToggle } from '@/components/dashboard/candidates/candidates-view-toggle';
 import { HighlightedQuestionsPicker } from '@/components/dashboard/candidates/highlighted-questions-picker';
@@ -62,7 +63,7 @@ async function Candidates({ company, job }: { company: MyCompany; job: LoadedJob
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <CandidatesViewToggle basePath={`/dashboard/${company.slug}/jobs/${job.slug}/candidates`} />
+        <CandidatesViewToggle basePath={candidatesPath(company.slug, job.slug)} />
         {pickerQuestions && (
           <HighlightedQuestionsPicker
             companySlug={company.slug}

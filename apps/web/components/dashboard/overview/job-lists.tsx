@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AutoHeight } from '@animate-ui/react/primitives/effects/auto-height';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
+import { candidatesPath } from '@/components/dashboard/candidates/candidates-href';
 import { CloseJobButton } from '@/components/dashboard/jobs/close-job-button';
 import { CopyJobLinkButton } from '@/components/dashboard/jobs/copy-job-link-button';
 import { CARD_TITLE, HEADER_ACTION, LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
@@ -169,7 +170,7 @@ function JobList<Job extends { title: string; slug: string }>({
           <Fade key={job.slug} asChild>
             <li className={`${JOB_ROW} ${ROW_HOVER}`}>
               <div className="min-w-0 wrap-anywhere">
-                <Link href={`/dashboard/${companySlug}/jobs/${job.slug}/candidates`} className={`${LINK} font-medium`}>
+                <Link href={candidatesPath(companySlug, job.slug)} className={`${LINK} font-medium`}>
                   {job.title}
                 </Link>
                 {detail && <p className="text-muted-foreground">{detail(job)}</p>}

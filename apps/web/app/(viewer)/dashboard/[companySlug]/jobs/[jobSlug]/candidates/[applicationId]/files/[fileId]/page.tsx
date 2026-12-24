@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { previewKindOf } from '@repo/shared';
-import { candidatesHref } from '@/components/dashboard/candidates/candidates-href';
+import { candidatesHref, candidatesPath } from '@/components/dashboard/candidates/candidates-href';
 import { fileDetails } from '@/components/dashboard/candidates/candidate-file';
 import { DownloadFileButton } from '@/components/dashboard/candidates/download-file-button';
 import { FileViewer } from '@/components/dashboard/candidates/file-viewers';
@@ -46,7 +46,7 @@ async function FilePreview({
   const file = application.files.find((f) => f.id === fileId);
   if (!file) notFound();
 
-  const backHref = candidatesHref(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`, {
+  const backHref = candidatesHref(candidatesPath(companySlug, jobSlug), {
     view: 'table',
     application: application.id,
   });

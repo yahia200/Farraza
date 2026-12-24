@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { useParams, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
-import { candidatesHref } from './candidates-href';
+import { candidatesHref, candidatesPath } from './candidates-href';
 import { useCandidatesView } from './use-candidates-view';
 
 /**
@@ -21,7 +21,7 @@ export function CandidateSheet({ children }: { children: ReactNode }) {
   const router = useRouter();
   const open = useSelectedLayoutSegment() !== null;
   const { companySlug, jobSlug } = useParams<{ companySlug: string; jobSlug: string }>();
-  const closeHref = candidatesHref(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`, {
+  const closeHref = candidatesHref(candidatesPath(companySlug, jobSlug), {
     view: useCandidatesView(),
   });
   const [dismissed, setDismissed] = useState(false);

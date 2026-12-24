@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { candidatesHref } from '@/components/dashboard/candidates/candidates-href';
+import { candidatesHref, candidatesPath } from '@/components/dashboard/candidates/candidates-href';
 import { LINK } from '@/components/dashboard/overview/list-classes';
 import type { OverviewApplication } from '@/lib/dal';
 
@@ -15,7 +15,7 @@ export function ApplicationLink({
 }) {
   return (
     <Link
-      href={candidatesHref(`/dashboard/${companySlug}/jobs/${application.job.slug}/candidates`, {
+      href={candidatesHref(candidatesPath(companySlug, application.job.slug), {
         view: 'table',
         application: application.id,
       })}

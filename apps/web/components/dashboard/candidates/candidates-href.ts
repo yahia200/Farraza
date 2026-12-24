@@ -5,6 +5,11 @@ export function parseView(value: string | string[] | null | undefined): Candidat
   return value === 'board' ? 'board' : 'table';
 }
 
+/** The path of a job's Candidates, without a query: what `candidatesHref` starts from. */
+export function candidatesPath(companySlug: string, jobSlug: string) {
+  return `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
+}
+
 /**
  * A link into a job's Candidates: the list, or with `application` that candidate's sheet, which is a
  * route of its own below the list (candidates/[applicationId]). ?view=board (omitted for the default

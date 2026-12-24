@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import type { HighlightedQuestion, JobStage, PipelineColumn } from '@/lib/dal';
+import { candidatesPath } from './candidates-href';
 import { CandidatesTable } from './candidates-table';
 import type { CandidateRow } from './data-table-features';
 import { PipelineBoard } from './pipeline-board';
@@ -29,7 +30,7 @@ export function CandidatesViews({
   canMove: boolean;
 }) {
   const view = useCandidatesView();
-  const basePath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
+  const basePath = candidatesPath(companySlug, jobSlug);
   // One row per application. Memoized: the table expects the same `data` between renders.
   const rows: CandidateRow[] = useMemo(
     () => columns.flatMap(({ applications, ...stage }) => applications.map((card) => ({ ...card, stage }))),

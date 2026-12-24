@@ -1,3 +1,5 @@
+import { candidatesPath } from './candidates-href';
+
 /**
  * The address of a file's preview page (app/(viewer)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/
  * [applicationId]/files/[fileId]). It carries only ids; the page loads the file's details and mints
@@ -9,8 +11,6 @@ export function filePreviewHref(file: {
   applicationId: string;
   fileId: string;
 }) {
-  const [company, job, application, id] = [file.companySlug, file.jobSlug, file.applicationId, file.fileId].map(
-    encodeURIComponent,
-  );
-  return `/dashboard/${company}/jobs/${job}/candidates/${application}/files/${id}`;
+  const candidates = candidatesPath(encodeURIComponent(file.companySlug), encodeURIComponent(file.jobSlug));
+  return `${candidates}/${encodeURIComponent(file.applicationId)}/files/${encodeURIComponent(file.fileId)}`;
 }
