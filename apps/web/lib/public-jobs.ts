@@ -48,8 +48,10 @@ const companyJobsTag = (companySlug: string) => `public-company-jobs:${companySl
 export async function getPublicJob(companySlug: string, jobSlug: string): Promise<PublicJob | null> {
   'use cache: remote';
   cacheTag(jobTag(companySlug, jobSlug), companyTag(companySlug));
-  // Changes expire the tags right away (expirePublicJob); this is the safety net.
-  cacheLife('minutes');
+  // Changes made through this app expire the tags right away (expirePublicJob). The lifetime only
+  // covers changes made outside it, which can take up to an hour to show
+  // (node_modules/next/dist/docs/app/api-reference/functions/cacheLife.md, "Preset cache profiles").
+  cacheLife('hours');
 
   const response = await fetch(
     apiUrl(`/api/public/${encodeURIComponent(companySlug)}/${encodeURIComponent(jobSlug)}`),
@@ -85,7 +87,7 @@ export function expirePublicJob(companySlug: string, jobSlug?: string) {
 export async function getCompanyJobs(companySlug: string): Promise<PublicCompanyJobs | null> {
   'use cache: remote';
   cacheTag(companyJobsTag(companySlug), companyTag(companySlug));
-  cacheLife('minutes');
+  cacheLife('hours');
 
   const response = await fetch(apiUrl(`/api/public/${encodeURIComponent(companySlug)}`));
   if (response.status === 404) {
@@ -122,7 +124,7 @@ export function expireCompanyJobs(companySlug: string) {
 export async function getBranding(companySlug: string): Promise<PublicBranding | null> {
   'use cache: remote';
   cacheTag(companyTag(companySlug));
-  cacheLife('minutes');
+  cacheLife('hours');
 
   const response = await fetch(
     apiUrl(`/api/public/${encodeURIComponent(companySlug)}/branding`),
