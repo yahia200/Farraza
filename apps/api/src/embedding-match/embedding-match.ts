@@ -24,10 +24,17 @@ export interface ChunkVector extends StoredVector {
   chunkerVersion: number;
 }
 
+/** A chunk vector read back: when it was written is what dates it against the CV text. */
+export interface StoredChunkVector extends ChunkVector {
+  createdAt: Date;
+}
+
 /** The Application's CV text row, found through its uploaded CV file. */
 export interface CvTextRow {
   status: 'readable' | 'unreadable' | 'failed';
   text: string;
+  /** A `cv_texts` row is never updated, so a changed CV is a newer row. */
+  createdAt: Date;
 }
 
 export interface CurrentRequirements {
@@ -75,7 +82,21 @@ export type ScoreOutcome =
    */
   | { outcome: 'embedder_failed' };
 
+/**
+ * What a Re-check has already read of one Requirements version, shared by every Application it
+ * scores against that version (versions are immutable, so it cannot go stale).
+ */
+export interface ScoringRun {
+  readonly requirements: CurrentRequirements;
+  /** Filled by the first `score` that reads or embeds them. */
+  requirementVectors?: RequirementVector[];
+}
+
 export interface ScoreOptions {
+  /** Score against this version instead of reading the Job's current one. */
+  run?: ScoringRun;
+  /** The Application's CV text, when the caller has already read it. */
+  cv?: CvTextRow;
   /**
    * True when the caller will run the scoring again if the embedder fails (a queue attempt that is
    * not the last). The failure is then returned as `embedder_failed` without writing a row. False

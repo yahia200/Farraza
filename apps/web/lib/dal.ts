@@ -87,8 +87,9 @@ export interface MyCompany {
 
 /**
  * The companies the signed-in user belongs to. An empty list means they
- * haven't finished onboarding. Actions that change memberships must call
- * revalidatePath() so this private cache doesn't serve a stale list.
+ * haven't finished onboarding. Actions that change memberships or a company
+ * (name, logo, color) must call revalidatePath() so this private cache, which
+ * getCompany() reads too, doesn't serve a stale list.
  */
 export async function getMyCompanies(): Promise<MyCompany[]> {
   'use cache: private';
@@ -107,23 +108,16 @@ export async function getMyCompanies(): Promise<MyCompany[]> {
 
 /**
  * One company the signed-in user belongs to, by slug, or the not-found page.
- * The API answers 404 to non-members as well, so this doubles as the
- * membership check for every /dashboard/[companySlug] page.
+ * Picked from getMyCompanies(), which the dashboard layout reads too, so a page
+ * load asks the API once. The list holds only your memberships, so this doubles
+ * as the membership check for every /dashboard/[companySlug] page.
  */
 export async function getCompany(slug: string): Promise<MyCompany> {
-  'use cache: private';
-
-  const response = await apiFetch(`/api/companies/${encodeURIComponent(slug)}`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (response.status === 404) {
+  const company = (await getMyCompanies()).find((mine) => mine.slug === slug);
+  if (!company) {
     notFound();
   }
-  if (!response.ok) {
-    throw new Error(`Could not load the company (HTTP ${response.status}).`);
-  }
-  return toMyCompany((await response.json()) as MyCompany);
+  return company;
 }
 
 /** Mirrors Member in apps/api/src/companies/company.ts (dates arrive as ISO strings). */
@@ -230,21 +224,6 @@ export async function getJob(companySlug: string, jobSlug: string): Promise<Load
     requirementsLocked: job.requirementsLocked,
     stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
   };
-}
-
-/** Whether the job has a published application form: required before it can be opened. */
-export async function hasPublishedForm(companySlug: string, jobSlug: string): Promise<boolean> {
-  'use cache: private';
-
-  const response = await apiFetch(`${jobsPath(companySlug, jobSlug)}/form`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the application form (HTTP ${response.status}).`);
-  }
-  const form = (await response.json()) as { published: unknown | null };
-  return form.published !== null;
 }
 
 /** Mirrors FormVersion in apps/api/src/forms/form.ts (dates arrive as ISO strings). */

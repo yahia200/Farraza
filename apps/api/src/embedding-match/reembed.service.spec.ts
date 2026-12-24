@@ -7,6 +7,7 @@ import type {
   CvTextRow,
   MatchScoreInput,
   RequirementVector,
+  StoredChunkVector,
 } from './embedding-match.js';
 import type { EmbeddingMatchRepository } from './embedding-match.repository.js';
 import { EmbeddingMatchService } from './embedding-match.service.js';
@@ -34,7 +35,7 @@ const POSTGRES_CV = 'Ten years of postgres administration, replication and tunin
 class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<ReembedRepository> {
   readonly cvs = new Map<string, { jobId: string; cv: CvTextRow }>();
   readonly requirementVectors: (RequirementVector & { jobId: string; version: number })[] = [];
-  readonly chunkVectors: (ChunkVector & { applicationId: string })[] = [];
+  readonly chunkVectors: (StoredChunkVector & { applicationId: string })[] = [];
   readonly scores = new Map<string, MatchScoreInput>();
   private readonly versions = new Map<string, CurrentRequirements[]>();
 
@@ -46,8 +47,9 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     return version;
   }
 
-  seedApplication(id: string, jobId: string, cv: CvTextRow | null): void {
-    if (cv) this.cvs.set(id, { jobId, cv });
+  /** Every seeded CV predates every stored vector. */
+  seedApplication(id: string, jobId: string, cv: Pick<CvTextRow, 'status' | 'text'> | null): void {
+    if (cv) this.cvs.set(id, { jobId, cv: { ...cv, createdAt: new Date(0) } });
   }
 
   async findCvText(_companyId: string, jobId: string, applicationId: string) {
@@ -78,7 +80,8 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
 
   async replaceChunkVectors(_companyId: string, _jobId: string, applicationId: string, rows: ChunkVector[]) {
     this.removeChunks((c) => c.applicationId === applicationId);
-    for (const row of rows) this.chunkVectors.push({ ...structuredClone(row), applicationId });
+    const createdAt = new Date();
+    for (const row of rows) this.chunkVectors.push({ ...structuredClone(row), createdAt, applicationId });
   }
 
   async findChunkVectors(_companyId: string, _jobId: string, applicationId: string) {

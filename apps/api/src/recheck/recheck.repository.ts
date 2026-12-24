@@ -15,6 +15,8 @@ export interface RecheckCandidate {
   /** Set only by `findNeedingWithScores` (Layer 3 on): which steps this Application still needs. */
   needsKeywords?: boolean;
   needsScore?: boolean;
+  /** Set only by `findNeedingWithScores`: when the CV text was written (`cv_texts.created_at`). */
+  cvCreatedAt?: Date;
 }
 
 // The Applications a Re-check works on (docs/db-schema.md §3.24): not rejected, CV text
@@ -25,6 +27,15 @@ export interface RecheckCandidate {
 @Injectable()
 export class RecheckRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** The Job's highest `job_requirement_versions.version`, or null: the list is not read. */
+  async findCurrentVersion(companyId: string, jobId: string): Promise<number | null> {
+    const row = await this.prisma.db.orm.public.JobRequirementVersion.select('version')
+      .where({ companyId, jobId })
+      .orderBy((v) => v.version.desc())
+      .first();
+    return row?.version ?? null;
+  }
 
   /** The Job's current Requirements: its highest `job_requirement_versions.version`, or null. */
   async findCurrentRequirements(
@@ -144,7 +155,7 @@ export class RecheckRepository {
     // The FROM/JOIN/WHERE block must stay identical to the one in countNeedingWithScores.
     if (version <= 0) return [];
     const plan = this.prisma.db.raw.sql`
-      SELECT a.id AS id, t.text AS text,
+      SELECT a.id AS id, t.text AS text, t.created_at AS cv_created_at,
         (r.id IS NULL OR r.version < ${bindInt4(version)}) AS needs_keywords,
         (
           m.id IS NULL OR m.requirements_version < ${bindInt4(version)}
@@ -174,6 +185,7 @@ export class RecheckRepository {
         text: 'pg/text@1',
         needs_keywords: 'pg/bool@1',
         needs_score: 'pg/bool@1',
+        cv_created_at: 'pg/timestamptz-date@1',
       })
       .build();
     const rows = await this.prisma.db.runtime().query(plan);
@@ -182,6 +194,7 @@ export class RecheckRepository {
       text: row.text,
       needsKeywords: row.needs_keywords,
       needsScore: row.needs_score,
+      cvCreatedAt: row.cv_created_at,
     }));
   }
 

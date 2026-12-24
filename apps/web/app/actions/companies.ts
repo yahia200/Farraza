@@ -58,6 +58,8 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   const { slug } = (await response.json()) as { slug: string };
   // The cached company list (lib/dal.ts) is now out of date.
   revalidatePath('/', 'layout');
+  // Someone may have visited /{slug} before the company existed; drop that cached "not found".
+  expirePublicJob(slug);
   return { slug };
 }
 

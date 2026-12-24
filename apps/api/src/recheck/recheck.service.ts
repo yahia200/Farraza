@@ -4,12 +4,17 @@ import { AuthorizationService } from '@nestjs/authorization';
 import { matchRequirements, missedMustHave } from '@repo/shared';
 import type { Queue } from 'bullmq';
 import type { Membership } from '../companies/company.js';
+import type { ScoringRun } from '../embedding-match/embedding-match.js';
 import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import { JobPolicy } from '../jobs/job.policy.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
 import { RECHECK_CHUNK_SIZE, RECHECK_QUEUE, recheckJobId } from './recheck.constants.js';
-import { RecheckRepository, type RecheckCandidate } from './recheck.repository.js';
+import {
+  RecheckRepository,
+  type CurrentRequirements,
+  type RecheckCandidate,
+} from './recheck.repository.js';
 
 /** What a queued run carries: ids only, so a retry always re-reads the current Requirements. */
 export interface RecheckJobData {
@@ -99,7 +104,8 @@ export class RecheckService {
 
   /**
    * The processor body. Loops until nothing needs a Re-check: each chunk re-reads the Job's
-   * current Requirements version first, takes the next `chunkSize` Applications still behind it,
+   * current Requirements version number first (the list and its vectors are read only when that
+   * number changes), takes the next `chunkSize` Applications still behind it,
    * writes their results (upserts, so a retried or re-run chunk is safe) and reports progress. An
    * edit saved mid-run therefore makes the next chunk use the new version, and the Applications
    * already done become "behind" again, so the run ends with everything on the latest version.
@@ -114,18 +120,22 @@ export class RecheckService {
     let processed = 0;
     // Layer 3 only: the last Application of the previous chunk, and the version it was read under.
     let after: string | null = null;
-    let cursorVersion = 0;
+    // What has been read of the version being worked on, shared by every Application scored.
+    let scoring: ScoringRun | null = null;
 
     for (;;) {
-      const current = await this.repository.findCurrentRequirements(companyId, jobId);
-      if (!current) break;
-      // Layer 3 is on only when an embedder is configured and there is something to score against.
-      const layer3 = this.embeddingMatch.enabled && current.requirements.length > 0;
-      if (current.version !== cursorVersion) {
+      const version = await this.repository.findCurrentVersion(companyId, jobId);
+      if (version === null) break;
+      if (version !== scoring?.requirements.version) {
+        const requirements = await this.repository.findCurrentRequirements(companyId, jobId);
+        if (!requirements) break;
+        scoring = { requirements };
         // An edit landed: Applications before the cursor are behind again, so start over.
         after = null;
-        cursorVersion = current.version;
       }
+      const current: CurrentRequirements = scoring.requirements;
+      // Layer 3 is on only when an embedder is configured and there is something to score against.
+      const layer3 = this.embeddingMatch.enabled && current.requirements.length > 0;
       // The cursor is what ends the run while the embedder is down: an Application that ended
       // "embedder failed" still needs scoring, so "finished ones leave the selection" is not
       // enough on its own. With Layer 3 off the old selection and loop are used unchanged.
@@ -134,7 +144,7 @@ export class RecheckService {
         : await this.repository.findNeeding(companyId, jobId, current.version, chunkSize);
       if (chunk.length === 0) break;
 
-      for (const { applicationId, text, needsKeywords = true, needsScore = false } of chunk) {
+      for (const { applicationId, text, needsKeywords = true, needsScore = false, cvCreatedAt } of chunk) {
         if (needsKeywords) {
           const results = matchRequirements(current.requirements, text);
           await this.repository.saveResult({
@@ -148,7 +158,13 @@ export class RecheckService {
         }
         // The Layer 3 step. Its outcome is already stored by the scoring service (a score, or a
         // "not scored" reason); an error that is not the embedder's (the database) fails the run.
-        if (needsScore) await this.embeddingMatch.score({ companyId, jobId, applicationId });
+        // The selection joins `cv_texts` on `readable`, so the CV text is already in hand.
+        if (needsScore) {
+          await this.embeddingMatch.score(
+            { companyId, jobId, applicationId },
+            { run: scoring, cv: { status: 'readable', text, createdAt: cvCreatedAt! } },
+          );
+        }
       }
 
       processed += chunk.length;

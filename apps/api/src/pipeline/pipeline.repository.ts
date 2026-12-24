@@ -261,7 +261,7 @@ export class PipelineRepository {
   ): Promise<ApplicationDetailRow | null> {
     const row = await this.applications
       .where({ id: applicationId, companyId, jobId })
-      .include('candidate')
+      .include('candidate', (candidate) => candidate.select('id', 'name'))
       .include('formVersion')
       .include('stage')
       .first();
@@ -274,14 +274,14 @@ export class PipelineRepository {
         .all(),
       this.notes
         .where({ applicationId })
-        .include('author')
+        .include('author', (author) => author.select('name'))
         .orderBy((note) => note.createdAt.asc())
         .all(),
       // One query for every Member's Rating with the author's name (the `user` relation is null once the
       // user is gone: `user_id` is SET NULL). The Application above is already this company's and Job's.
       this.ratings
         .where({ companyId, applicationId })
-        .include('user')
+        .include('user', (user) => user.select('name'))
         .orderBy((rating) => rating.createdAt.asc())
         .all(),
       this.findCvState(companyId, applicationId),
@@ -296,8 +296,9 @@ export class PipelineRepository {
       source: row.source,
       stage: { id: row.stage.id, name: row.stage.name, kind: row.stage.kind },
       candidate: {
-        id: row.candidate.id,
-        name: row.candidate.name,
+        // A refined to-one include is typed nullable; `candidate_id` is a required foreign key.
+        id: row.candidate!.id,
+        name: row.candidate!.name,
         // The contact details this application was sent with.
         email: row.email,
         phone: row.phone,

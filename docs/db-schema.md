@@ -509,7 +509,7 @@ The vector of one **Requirement**'s sentence for one Job and Requirements versio
 - A Requirements version is immutable, so its vectors are too. A changed model leaves the old rows in place and the Application ends "not scored (model changed)" until a deliberate re-embed (ticket 11). Deleted with the Job or company.
 
 ### 3.26 `cv_chunk_embeddings` (model `CvChunkEmbedding`)
-The vector of one chunk of an Application's CV text (`chunkCvText` in `@repo/shared`), embedded as a *document*. **The chunk text is not stored**: it is recomputed from `cv_texts` (§3.22) with the same `chunker_version`. Replaced as a whole set whenever the Application is scored again. **Never read by a route.**
+The vector of one chunk of an Application's CV text (`chunkCvText` in `@repo/shared`), embedded as a *document*. **The chunk text is not stored**: it is recomputed from `cv_texts` (§3.22) with the same `chunker_version`. Replaced as a whole set whenever the CV is embedded again; a scoring run reuses the stored set, and writes nothing here, when it has one row per chunk, all with the current `CHUNKER_VERSION`, the configured model and that model's vector length (read from the version's Requirement vectors), and none older than the CV's `cv_texts.created_at`. **Never read by a route.**
 
 | Column | Field | Type | Constraints |
 |---|---|---|---|

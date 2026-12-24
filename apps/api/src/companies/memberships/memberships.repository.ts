@@ -10,13 +10,14 @@ export class MembershipsRepository {
   async listForCompany(companyId: string): Promise<Member[]> {
     const rows = await this.prisma.db.orm.public.Membership
       .where({ companyId })
-      .include('user')
+      .include('user', (user) => user.select('name', 'email'))
       .all();
 
+    // A refined to-one include is typed nullable; `user_id` is a required foreign key.
     return rows.map((row) => ({
       userId: row.userId,
-      name: row.user.name,
-      email: row.user.email,
+      name: row.user!.name,
+      email: row.user!.email,
       role: row.role,
       joinedAt: row.createdAt,
     }));
@@ -38,14 +39,14 @@ export class MembershipsRepository {
   async findMember(companyId: string, userId: string): Promise<Member | null> {
     const row = await this.prisma.db.orm.public.Membership
       .where({ companyId, userId })
-      .include('user')
+      .include('user', (user) => user.select('name', 'email'))
       .first();
 
     return row
       ? {
         userId: row.userId,
-        name: row.user.name,
-        email: row.user.email,
+        name: row.user!.name,
+        email: row.user!.email,
         role: row.role,
         joinedAt: row.createdAt,
       }

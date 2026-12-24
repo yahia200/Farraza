@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { recordingDb } from '../testing/recording-db.js';
+import { OverviewRepository } from './overview.repository.js';
+
+const newApplications = {
+  companyId: 'company-1',
+  membershipId: 'membership-1',
+  submittedAfter: new Date('2026-01-01T00:00:00Z'),
+  includeAutoRejected: true,
+};
+
+const waitingForRating = {
+  companyId: 'company-1',
+  userId: 'user-1',
+  interviewStageIds: ['stage-1'],
+  excludedIds: [],
+};
+
+// The row as Postgres sends it: column names, with each included relation as a JSON array.
+const listedRow = {
+  id: 'application-1',
+  submitted_at: '2026-01-02 03:04:05+00',
+  status: 'active',
+  flags: [],
+  candidate: [{ name: 'Ada' }],
+  job: [{ title: 'Backend', slug: 'backend' }],
+};
+const listed = {
+  id: 'application-1',
+  submittedAt: new Date('2026-01-02T03:04:05Z'),
+  candidate: { name: 'Ada' },
+  job: { title: 'Backend', slug: 'backend' },
+};
+const answer = (sql: string) =>
+  sql.includes('FROM "public"."applications"') ? [listedRow] : [];
+
+describe('OverviewRepository lists', () => {
+  it('lists New applications reading only the candidate name and the Job title and slug', async () => {
+    const db = recordingDb();
+
+    await expect(
+      new OverviewRepository(db.prisma).findNewApplications(
+        newApplications,
+        10,
+      ),
+    ).resolves.toEqual([]);
+
+    expect(db.columnsRead('candidates')).toEqual(['name']);
+    // `id` is the open-Job ids the Unseen filter looks up first.
+    expect(db.columnsRead('jobs')).toEqual(['id', 'slug', 'title']);
+  });
+
+  it('reads only the Job title of the row a page sorted by Job starts after', async () => {
+    const db = recordingDb();
+
+    await expect(
+      new OverviewRepository(db.prisma).findNewApplications(
+        newApplications,
+        10,
+        'application-1',
+        'job_asc',
+      ),
+    ).resolves.toEqual([]);
+
+    expect(db.columnsRead('jobs')).toEqual(['title']);
+  });
+
+  it('lists Waiting for your rating reading only the candidate name and the Job title and slug', async () => {
+    const db = recordingDb();
+
+    await expect(
+      new OverviewRepository(db.prisma).findWaitingForRating(
+        waitingForRating,
+        5,
+      ),
+    ).resolves.toEqual([]);
+
+    expect(db.columnsRead('candidates')).toEqual(['name']);
+    expect(db.columnsRead('jobs')).toEqual(['slug', 'title']);
+  });
+
+  it('returns each New application with its candidate and Job', async () => {
+    const db = recordingDb(answer);
+
+    await expect(
+      new OverviewRepository(db.prisma).findNewApplications(
+        { ...newApplications, includeAutoRejected: false },
+        1,
+      ),
+    ).resolves.toEqual([
+      { ...listed, status: 'active', flags: [], events: [] },
+    ]);
+  });
+
+  it('returns each application Waiting for your rating, with others excluded', async () => {
+    const db = recordingDb(answer);
+
+    await expect(
+      new OverviewRepository(db.prisma).findWaitingForRating(
+        { ...waitingForRating, excludedIds: ['application-2'] },
+        1,
+      ),
+    ).resolves.toEqual([listed]);
+    expect(db.columnsRead('candidates')).toEqual(['name']);
+  });
+});
