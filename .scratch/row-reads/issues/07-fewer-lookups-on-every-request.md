@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] 4 queries become 2 on a guarded request, verified in captured SQL
 - [ ] Missing company and non-member still answer the same way they do today

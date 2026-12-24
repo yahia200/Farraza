@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] No embedding call for a CV whose stored chunks match the current model, length and chunker version
 - [ ] A changed model, chunker or CV still re-embeds

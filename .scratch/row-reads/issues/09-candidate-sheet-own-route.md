@@ -4,7 +4,7 @@
 
 **Blocked by:** 02, 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Opening a candidate requests only what the sheet shows
 - [ ] Direct load, refresh, back and forward work on a candidate's URL

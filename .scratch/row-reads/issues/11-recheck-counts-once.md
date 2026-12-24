@@ -4,7 +4,7 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The total is counted when a run starts and again only if the Requirements version changes
 - [ ] Progress never passes the total or stalls short of done

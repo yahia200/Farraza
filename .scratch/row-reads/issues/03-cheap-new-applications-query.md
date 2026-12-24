@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `applications.screening_rejected` is set at submit and cleared by every change that takes an Application away from where a reject rule put it
 - [ ] Unseen rows and total are the same as before for admins, recruiters and interviewers, including: auto-rejected, moved back to active, and rejected again by hand

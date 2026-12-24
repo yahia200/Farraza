@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The sheet makes no second request for files; an endpoint left without a caller is removed
 - [ ] Requirements are not read twice for one detail request, and routes that don't use them no longer load them

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] No query behind candidate detail selects `password_hash`, and member queries select it nowhere
 - [ ] Every `include` of a user, job or candidate on these reads names only the columns used

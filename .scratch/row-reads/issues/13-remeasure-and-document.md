@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 to 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Each row of the report's before and after table is measured again on the integrated branch, or marked as not measured with the reason
 - [ ] Web request counts are checked on a production build that does not use ports 3000 or 3001

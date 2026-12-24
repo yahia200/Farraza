@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] No `prefetch` prop on the job tabs or the view toggle; comments and `.claude/rules/web.md` say why
 - [ ] One request for the job form per job page at most

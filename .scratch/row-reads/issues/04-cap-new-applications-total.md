@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The API reads at most 100 rows to answer the total, and the response makes "more than 99" unambiguous in the shared types
 - [ ] Every place the web shows this total shows "99+" above 99, and "Show all" still appears when there are more than are listed

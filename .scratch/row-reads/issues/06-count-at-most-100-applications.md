@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Both callers of the count (job detail and saving Requirements) read at most 100 rows
 - [ ] Locked and unlocked behave as before at 99, 100 and more
