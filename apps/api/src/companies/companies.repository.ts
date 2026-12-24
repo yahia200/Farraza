@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { companyLogo } from '@repo/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { Company, CompanyWithRole, MemberRole, Membership } from './company.js';
+import type { CallerMembership, Company, CompanyWithRole, MemberRole } from './company.js';
 import { isUniqueViolation } from '../common/db-errors.js';
 
 @Injectable()
@@ -57,15 +57,27 @@ export class CompaniesRepository {
     }));
   }
 
-  async findMembership(userId: string, companySlug: string): Promise<Membership | null> {
-    const company = await this.companies.where({ slug: companySlug }).first();
-    if (!company) return null;
-
-    const row = await this.memberships
-      .where({ userId, companyId: company.id })
+  /**
+   * The company and the user's membership of it, in one statement. Null when there is no such
+   * company or the user is not a member, which CompanyMemberGuard answers alike.
+   */
+  async findMembership(userId: string, companySlug: string): Promise<CallerMembership | null> {
+    const company = await this.companies
+      .where({ slug: companySlug })
+      .include('memberships', (memberships) =>
+        memberships.where({ userId }).select('id', 'role', 'applicationsSeenBefore'),
+      )
       .first();
-
-    return row ? { userId, role: row.role as MemberRole, company: this.toCompany(company) } : null;
+    // At most one: UNIQUE (user_id, company_id).
+    const row = company?.memberships[0];
+    if (!company || !row) return null;
+    return {
+      id: row.id,
+      userId,
+      role: row.role as MemberRole,
+      applicationsSeenBefore: row.applicationsSeenBefore,
+      company: this.toCompany(company),
+    };
   }
 
   /**

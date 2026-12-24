@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
-import type { Membership } from '../companies/company.js';
+import type { CallerMembership, Membership } from '../companies/company.js';
 import { CompanyMemberGuard } from '../companies/company-member.guard.js';
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
 import type { User } from '../users/user.js';
@@ -60,7 +60,7 @@ export class PipelineController {
   @Can.Anyone()
   @HttpCode(204)
   markSeen(
-    @CurrentMembership() membership: Membership,
+    @CurrentMembership() membership: CallerMembership,
     @Param('jobSlug') jobSlug: string,
     @Param('applicationId', ParseUUIDPipe) applicationId: string,
   ) {

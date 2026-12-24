@@ -6,7 +6,7 @@ import {
   screeningDisplay,
   type NewApplicationsSort,
 } from '@repo/shared';
-import type { Membership } from '../companies/company.js';
+import type { CallerMembership, Membership } from '../companies/company.js';
 import {
   NEW_APPLICATIONS_PAGE_SIZE,
   NEW_APPLICATIONS_SHOWN,
@@ -71,10 +71,10 @@ function toRow({
 export class OverviewService {
   constructor(private readonly overview: OverviewRepository) {}
 
-  async get(membership: Membership): Promise<Overview> {
+  async get(membership: CallerMembership): Promise<Overview> {
     const companyId = membership.company.id;
     // New applications: every role gets it.
-    const query = await this.unseenBy(membership);
+    const query = this.unseenBy(membership);
     const canManage = canManageJobs(membership.role);
     const [items, total, hasJobs, openJobs, unfinishedDrafts] =
       await Promise.all([
@@ -125,12 +125,12 @@ export class OverviewService {
    * of the last row already shown. Newest first, or by Job title with `sort`.
    */
   async newApplications(
-    membership: Membership,
+    membership: CallerMembership,
     after?: string,
     sort?: NewApplicationsSort,
   ): Promise<NewApplicationsPage> {
     const rows = await this.overview.findNewApplications(
-      await this.unseenBy(membership),
+      this.unseenBy(membership),
       // One more than a page, to know whether another page follows.
       NEW_APPLICATIONS_PAGE_SIZE + 1,
       after,
@@ -144,21 +144,20 @@ export class OverviewService {
     };
   }
 
-  /** Which Applications are New to this Member: the same rule for the overview and "Show all". */
-  private async unseenBy({
+  /**
+   * Which Applications are New to this Member: the same rule for the overview and "Show all".
+   * The membership is the one CompanyMemberGuard read for this request, so it is not read again.
+   */
+  private unseenBy({
+    id,
     company,
-    userId,
     role,
-  }: Membership): Promise<NewApplicationsQuery> {
-    const viewer = await this.overview.findViewer(company.id, userId);
-    // The guard found the membership a moment ago; it was removed since.
-    if (!viewer) {
-      throw new NotFoundException();
-    }
+    applicationsSeenBefore,
+  }: CallerMembership): NewApplicationsQuery {
     return {
       companyId: company.id,
-      membershipId: viewer.membershipId,
-      submittedAfter: viewer.applicationsSeenBefore,
+      membershipId: id,
+      submittedAfter: applicationsSeenBefore,
       // Everyone but interviewers, so that a wrong Screening rule gets noticed.
       includeAutoRejected: role !== 'interviewer',
     };

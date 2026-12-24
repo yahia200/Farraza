@@ -24,13 +24,6 @@ export const QUIET_AFTER_DAYS = 14;
 /** How many rows of Unfinished drafts the overview shows; the total is counted separately. */
 export const UNFINISHED_DRAFTS_SHOWN = 5;
 
-/** The signed-in Member as the overview needs them: whose views count, and from when. */
-export interface OverviewViewer {
-  membershipId: string;
-  /** Every Application submitted before this counts as seen: the join date, until "mark all as seen" moves it. */
-  applicationsSeenBefore: Date;
-}
-
 /** Which Applications are Unseen for one Member of one company. */
 export interface NewApplicationsQuery {
   companyId: string;

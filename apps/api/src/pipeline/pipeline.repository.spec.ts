@@ -230,12 +230,12 @@ describe('PipelineRepository.markSeen', () => {
   const markSeen = (db: ReturnType<typeof recordingDb>) =>
     new PipelineRepository(db.prisma).markSeen(
       'company-1',
-      'user-1',
+      'membership-1',
       'engineer',
       'application-1',
     );
 
-  it('checks and writes in one statement that keeps the first view', async () => {
+  it('checks and writes in one statement that keeps the first view, without reading the membership', async () => {
     const db = recordingDb(() => [{ n: 1 }]);
 
     await expect(markSeen(db)).resolves.toBe(true);
@@ -245,10 +245,24 @@ describe('PipelineRepository.markSeen', () => {
     expect(db.statements[0]).toContain(
       'ON CONFLICT (membership_id, application_id) DO NOTHING',
     );
+    expect(db.statements[0]).not.toContain('memberships');
   });
 
-  it('answers false when there is no such Application or membership to mark', async () => {
+  it('answers false when there is no such Application under that Job', async () => {
     await expect(markSeen(recordingDb(() => [{ n: 0 }]))).resolves.toBe(false);
+  });
+
+  // What the database says when the membership was removed after the guard read it.
+  it('answers false when the membership is gone', async () => {
+    const db = recordingDb((sql) => {
+      if (!sql.includes('INSERT INTO application_views')) return [];
+      throw Object.assign(new Error('violates foreign key constraint'), {
+        code: '23503',
+        severity: 'ERROR',
+      });
+    });
+
+    await expect(markSeen(db)).resolves.toBe(false);
   });
 });
 

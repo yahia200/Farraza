@@ -19,7 +19,7 @@ const answer = (sql: string) =>
   sql.includes('FROM "public"."users"') ? [userRow] : [];
 
 describe('UsersRepository lookups', () => {
-  // The session lookup behind every signed-in request, candidate detail and member lists included.
+  // Behind password reset and Google sign-in.
   it('finds a user by id without reading the password hash', async () => {
     const db = recordingDb(answer);
 

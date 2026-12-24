@@ -22,7 +22,7 @@ export class UsersRepository {
     return toUser(row);
   }
 
-  /** Also the session lookup behind every signed-in request, so the password hash stays unread. */
+  /** For the rest of the app, which never needs the password hash, so it stays unread. */
   async findById(id: string): Promise<User | null> {
     const row = await this.users
       .select('id', 'email', 'emailVerified', 'name')

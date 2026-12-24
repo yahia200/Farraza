@@ -10,6 +10,7 @@ import type {
 } from '@repo/shared';
 import { bindText, bindUuid } from '../common/sql-params.js';
 import type { StageKind } from '../jobs/job.js';
+import { isForeignKeyViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ApplicationDetailRow,
@@ -232,34 +233,39 @@ export class PipelineRepository {
   }
 
   /**
-   * Writes the caller's `application_views` row for the Application, false if there is nothing to
-   * mark: no such Application under this company's Job, or the user is no longer a member. One
+   * Writes the membership's `application_views` row for the Application, false if there is nothing
+   * to mark: no such Application under this company's Job, or the membership is gone. One
    * statement. Insert-or-ignore on UNIQUE (membership_id, application_id), so opening it again
    * changes nothing and the first `seen_at` stays. Raw SQL because the ORM has no insert from a
    * select and `db.sql` no `WITH`. The count is of the rows found, not inserted, so a repeat is
    * still true.
    */
-  async markSeen(companyId: string, userId: string, jobSlug: string, applicationId: string): Promise<boolean> {
+  async markSeen(companyId: string, membershipId: string, jobSlug: string, applicationId: string): Promise<boolean> {
     const plan = this.prisma.db.raw.sql`
       WITH seen AS (
-        SELECT a.company_id, m.id AS membership_id, a.id AS application_id
+        SELECT a.company_id, a.id AS application_id
         FROM applications a
         JOIN jobs j ON j.id = a.job_id AND j.company_id = a.company_id
-        JOIN memberships m ON m.company_id = a.company_id AND m.user_id = ${bindUuid(userId)}
         WHERE a.id = ${bindUuid(applicationId)}
           AND a.company_id = ${bindUuid(companyId)}
           AND j.slug = ${bindText(jobSlug)}
       ), marked AS (
         INSERT INTO application_views (company_id, membership_id, application_id)
-        SELECT company_id, membership_id, application_id FROM seen
+        SELECT company_id, ${bindUuid(membershipId)}, application_id FROM seen
         ON CONFLICT (membership_id, application_id) DO NOTHING
       )
       SELECT count(*)::int AS n FROM seen
     `
       .returnsRow({ n: 'pg/int4@1' })
       .build();
-    const rows = await this.prisma.db.query(plan);
-    return (rows[0]?.n ?? 0) > 0;
+    try {
+      const rows = await this.prisma.db.query(plan);
+      return (rows[0]?.n ?? 0) > 0;
+    } catch (error) {
+      // The foreign key: the membership was removed since CompanyMemberGuard read it.
+      if (isForeignKeyViolation(error)) return false;
+      throw error;
+    }
   }
 
   /** The application's current stage, or null if it isn't in this job. */

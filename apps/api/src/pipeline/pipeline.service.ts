@@ -13,7 +13,7 @@ import {
   type RatingCriteriaScores,
 } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
-import type { Membership } from '../companies/company.js';
+import type { CallerMembership, Membership } from '../companies/company.js';
 import type { JobWithStages } from '../jobs/job.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
@@ -316,10 +316,10 @@ export class PipelineService {
    * This Member has had the Application on screen, so it is no longer Unseen for them. No policy
    * call, like `detail`: whoever can open an Application may mark it, every role included.
    */
-  async markSeen(membership: Membership, jobSlug: string, applicationId: string): Promise<void> {
+  async markSeen(membership: CallerMembership, jobSlug: string, applicationId: string): Promise<void> {
     const marked = await this.pipeline.markSeen(
       membership.company.id,
-      membership.userId,
+      membership.id,
       jobSlug,
       applicationId,
     );

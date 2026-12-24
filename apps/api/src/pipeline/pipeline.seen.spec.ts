@@ -1,7 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import type { AuthorizationService } from '@nestjs/authorization';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { MemberRole, Membership } from '../companies/company.js';
+import type {
+  CallerMembership,
+  MemberRole,
+  Membership,
+} from '../companies/company.js';
 import type { FormsRepository } from '../forms/forms.repository.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { StorageService } from '../storage/storage.service.js';
@@ -24,6 +28,7 @@ class InMemoryPipelineRepository implements Pick<
     { companyId: 'acme', id: 'job-2', slug: 'designer' },
     { companyId: 'globex', id: 'job-3', slug: 'engineer' },
   ];
+  /** `<companyId>:<membershipId>` of the memberships that exist. */
   private readonly members = new Set<string>();
   private readonly applications: {
     id: string;
@@ -33,7 +38,7 @@ class InMemoryPipelineRepository implements Pick<
   private readonly views = new Set<string>();
 
   seedMember(companyId: string, userId: string): void {
-    this.members.add(`${companyId}:${userId}`);
+    this.members.add(`${companyId}:membership-${userId}`);
   }
 
   seedApplication(companyId: string, jobId: string, id: string): void {
@@ -43,14 +48,14 @@ class InMemoryPipelineRepository implements Pick<
   /** What the Member has seen: the `application_views` rows of their membership. */
   seenBy(userId: string): string[] {
     return [...this.views]
-      .filter((view) => view.startsWith(`${userId}:`))
-      .map((view) => view.slice(userId.length + 1));
+      .filter((view) => view.startsWith(`membership-${userId}:`))
+      .map((view) => view.slice(`membership-${userId}:`.length));
   }
 
   /** Mirrors the one statement: company, Job slug, Application and membership must all match. */
   async markSeen(
     companyId: string,
-    userId: string,
+    membershipId: string,
     jobSlug: string,
     applicationId: string,
   ): Promise<boolean> {
@@ -63,8 +68,9 @@ class InMemoryPipelineRepository implements Pick<
         a.companyId === companyId &&
         a.jobId === job?.id,
     );
-    if (!found || !this.members.has(`${companyId}:${userId}`)) return false;
-    this.views.add(`${userId}:${applicationId}`);
+    if (!found || !this.members.has(`${companyId}:${membershipId}`))
+      return false;
+    this.views.add(`${membershipId}:${applicationId}`);
     return true;
   }
 }
@@ -73,9 +79,11 @@ const member = (
   userId: string,
   role: MemberRole = 'owner',
   companyId = 'acme',
-): Membership => ({
+): CallerMembership => ({
+  id: `membership-${userId}`,
   userId,
   role,
+  applicationsSeenBefore: new Date('2026-01-01T00:00:00Z'),
   company: {
     id: companyId,
     name: companyId,
