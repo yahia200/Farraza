@@ -45,7 +45,13 @@ function JobTabLinks() {
 
 /** Without `base` (the static shell), the tabs show but aren't links yet. */
 function TabList({ base, pathname }: { base?: string; pathname?: string }) {
-  const current = base === undefined ? null : (TABS.find((tab) => pathname === base + tab.path)?.title ?? null);
+  // A section stays selected on the routes below it (a candidate is /candidates/<id>). Overview has
+  // no path of its own, so it matches only itself.
+  const current =
+    base === undefined
+      ? null
+      : (TABS.find((tab) => pathname === base + tab.path || (tab.path && pathname?.startsWith(`${base}${tab.path}/`)))
+          ?.title ?? null);
   return (
     <Tabs value={current} aria-label="Job sections" className="w-full">
       <TabsList variant="line" className="w-full border-b px-0 *:-mb-1">

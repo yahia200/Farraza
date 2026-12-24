@@ -20,7 +20,7 @@ import { MarkSeen } from './mark-seen';
 /**
  * One candidate's application: contact details, stage, the answers to the
  * form version they saw, the Ratings, and the activity timeline with a note composer. A
- * Server Component, rendered inside the sheet when the URL has ?application=<id>.
+ * Server Component, rendered inside the sheet on the candidate's route (candidates/[applicationId]).
  */
 export async function CandidateDetail({
   companySlug,

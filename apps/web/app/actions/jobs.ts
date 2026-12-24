@@ -23,6 +23,7 @@ import {
   type ScreeningRule,
   type UpdateJobInput,
 } from '@repo/shared';
+import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-href';
 import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse, readApiError } from '@/lib/api';
 import { expireCompanyJobs, expirePublicJob } from '@/lib/public-jobs';
@@ -146,7 +147,6 @@ export async function saveHighlightedQuestions(
     return { formError: parsed.error.issues[0]?.message ?? RELOAD_MESSAGE };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const response = await apiFetch(`${jobsPath(companySlug, jobSlug)}/highlighted-questions`, {
     method: 'PUT',
     body: JSON.stringify(parsed.data),
@@ -163,13 +163,13 @@ export async function saveHighlightedQuestions(
     });
     if (response.status === 400 || response.status === 409) {
       // The picker was built from an older form: refresh it so it lists what the form asks now.
-      revalidatePath(candidatesPath);
+      revalidatePath(CANDIDATES_ROUTE, 'layout');
     }
     return failure;
   }
 
   const saved = (await response.json()) as { keys: string[] };
-  revalidatePath(candidatesPath);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { keys: saved.keys };
 }
 
@@ -193,7 +193,6 @@ export async function saveRatingCriteria(
     return { formError: parsed.error.issues[0]?.message ?? RELOAD_MESSAGE };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const settingsPath = `/dashboard/${companySlug}/jobs/${jobSlug}/settings`;
   const response = await apiFetch(`${jobsPath(companySlug, jobSlug)}/rating-criteria`, {
     method: 'PUT',
@@ -209,14 +208,14 @@ export async function saveRatingCriteria(
       404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
     });
     if (response.status === 400) {
-      revalidatePath(candidatesPath);
+      revalidatePath(CANDIDATES_ROUTE, 'layout');
       revalidatePath(settingsPath);
     }
     return failure;
   }
 
   const saved = (await response.json()) as { keys: string[] };
-  revalidatePath(candidatesPath);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   revalidatePath(settingsPath);
   return { keys: saved.keys };
 }
@@ -268,7 +267,7 @@ export async function saveScreeningRules(
 
   const saved = (await response.json()) as { rules: ScreeningRule[] };
   revalidatePath(settingsPath);
-  revalidatePath(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { rules: saved.rules };
 }
 
@@ -391,8 +390,8 @@ export async function getRecheckStatus(companySlug: string, jobSlug: string): Pr
  * Called by the Re-check control when a run has finished: the board, table and sheet read the stored
  * results through `use cache: private` DAL functions (lib/dal.ts), which nothing else invalidates, so
  * without this they kept showing the pre-run markers (found in the ticket 09 browser pass). Revalidates
- * the candidates path only; it reads nothing and changes nothing.
+ * the Candidates layout only; it reads nothing and changes nothing.
  */
-export async function refreshCandidates(companySlug: string, jobSlug: string): Promise<void> {
-  revalidatePath(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`);
+export async function refreshCandidates(): Promise<void> {
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
 }

@@ -373,7 +373,7 @@ export interface PipelineBoardView {
 /**
  * A job's pipeline board: its stages in order, each with its applications,
  * plus the Job's Highlighted questions. The table and the board views both
- * render from this one fetch (the table flattens it with `flattenBoard`).
+ * render from this one fetch (CandidatesViews flattens it for the table).
  */
 export async function getPipelineBoard(companySlug: string, jobSlug: string): Promise<PipelineBoardView> {
   'use cache: private';
@@ -412,11 +412,6 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
     .sort((a, b) => a.position - b.position);
   const highlightedQuestions = board.highlightedQuestions.map(({ key, label, kind }) => ({ key, label, kind }));
   return { columns, highlightedQuestions };
-}
-
-/** The board as one row per application, for the table view. */
-export function flattenBoard(columns: PipelineColumn[]): ApplicationSummary[] {
-  return columns.flatMap(({ applications, ...stage }) => applications.map((card) => ({ ...card, stage })));
 }
 
 /**

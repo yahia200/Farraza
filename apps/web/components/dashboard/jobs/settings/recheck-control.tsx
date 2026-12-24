@@ -149,7 +149,7 @@ export function RecheckControl({
         setCount(null);
         void refreshCount();
         // Drops the cached board, table and sheet so the new markers show (they never revalidate otherwise).
-        void refreshCandidates(companySlug, jobSlug).catch(() => {});
+        void refreshCandidates().catch(() => {});
         return;
       }
       timer = setTimeout(tick, POLL_INTERVAL_MS);
