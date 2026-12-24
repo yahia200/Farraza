@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   canManageJobs,
+  NEW_APPLICATIONS_COUNT_LIMIT,
   ruleReasonText,
   screeningDisplay,
   type NewApplicationsSort,
@@ -78,7 +79,10 @@ export class OverviewService {
     const [items, total, hasJobs, openJobs, unfinishedDrafts] =
       await Promise.all([
         this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
-        this.overview.countNewApplications(query),
+        this.overview.countNewApplicationsUpTo(
+          query,
+          NEW_APPLICATIONS_COUNT_LIMIT,
+        ),
         this.overview.hasJobs(companyId),
         this.overview.findOpenJobs(companyId),
         // Unfinished drafts: only for those who manage Jobs.
