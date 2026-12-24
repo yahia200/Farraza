@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewApplicationsSort } from '@repo/shared';
-import type { MemberRole, Membership } from '../companies/company.js';
+import type { CallerMembership, MemberRole } from '../companies/company.js';
 import type { JobStatus, StageKind } from '../jobs/job.js';
 import {
   type ApplicationStatus,
@@ -15,7 +15,6 @@ import type {
   OpenJobActivity,
   OverviewApplication,
   OverviewDraft,
-  OverviewViewer,
   WaitingForRatingQuery,
 } from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
@@ -64,7 +63,10 @@ const sortedBy =
 
 /** Holds only Applications of open Jobs: that filter is the real query's. */
 class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
-  private readonly viewers = new Map<string, OverviewViewer>();
+  private readonly viewers = new Map<
+    string,
+    { membershipId: string; applicationsSeenBefore: Date }
+  >();
   private readonly applications: SeededApplication[] = [];
   private readonly views: { membershipId: string; applicationId: string }[] =
     [];
@@ -223,11 +225,9 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     this.ratings.push({ userId, applicationId });
   }
 
-  async findViewer(
-    companyId: string,
-    userId: string,
-  ): Promise<OverviewViewer | null> {
-    return this.viewers.get(`${companyId}:${userId}`) ?? null;
+  /** What CompanyMemberGuard reads of the Member on each request. */
+  viewerOf(companyId: string, userId: string) {
+    return this.viewers.get(`${companyId}:${userId}`);
   }
 
   async markAllSeen(
@@ -384,25 +384,32 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }
 }
 
+let repository: InMemoryOverviewRepository;
+
+/** The membership as CompanyMemberGuard would read it now; for 'gone', one removed since. */
 const member = (
   userId: string,
   role: MemberRole = 'owner',
   companyId = 'acme',
-): Membership => ({
-  userId,
-  role,
-  company: {
-    id: companyId,
-    name: companyId,
-    slug: companyId,
-    logoUrl: null,
-    logoSource: null,
-    brandColor: null,
-  },
-});
+): CallerMembership => {
+  const viewer = repository.viewerOf(companyId, userId);
+  return {
+    id: viewer?.membershipId ?? `membership-${userId}`,
+    userId,
+    role,
+    applicationsSeenBefore: viewer?.applicationsSeenBefore ?? new Date(0),
+    company: {
+      id: companyId,
+      name: companyId,
+      slug: companyId,
+      logoUrl: null,
+      logoSource: null,
+      brandColor: null,
+    },
+  };
+};
 
 describe('OverviewService', () => {
-  let repository: InMemoryOverviewRepository;
   let service: OverviewService;
 
   beforeEach(async () => {
@@ -708,12 +715,6 @@ describe('OverviewService', () => {
         expect(newApplications.total).toBe(1);
       },
     );
-
-    it('answers not found when the Member has just been removed from the company', async () => {
-      await expect(service.get(member('gone'))).rejects.toThrow(
-        NotFoundException,
-      );
-    });
   });
 
   describe('Waiting for your rating', () => {
@@ -1128,12 +1129,6 @@ describe('OverviewService', () => {
         items: [],
         nextCursor: null,
       });
-    });
-
-    it('answers not found when the Member has just been removed from the company', async () => {
-      await expect(service.newApplications(member('gone'))).rejects.toThrow(
-        NotFoundException,
-      );
     });
   });
 

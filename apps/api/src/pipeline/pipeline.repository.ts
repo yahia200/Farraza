@@ -9,6 +9,7 @@ import type {
   ScreeningFlag,
 } from '@repo/shared';
 import type { StageKind } from '../jobs/job.js';
+import { isForeignKeyViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ApplicationDetailRow,
@@ -233,19 +234,23 @@ export class PipelineRepository {
   }
 
   /**
-   * Writes the membership's `application_views` row for the Application, false if the user is no
-   * longer a member. Insert-or-ignore on UNIQUE (membership_id, application_id), so opening it again
-   * changes nothing and the first `seen_at` stays (`onConflict: 'skip'`, as in
+   * Writes the membership's `application_views` row for the Application, false if the membership is
+   * gone. Insert-or-ignore on UNIQUE (membership_id, application_id), so opening it again changes
+   * nothing and the first `seen_at` stays (`onConflict: 'skip'`, as in
    * `EmbeddingMatchRepository.saveRequirementVectors`).
    */
-  async markSeen(companyId: string, userId: string, applicationId: string): Promise<boolean> {
-    const membership = await this.prisma.db.orm.public.Membership.select('id').where({ companyId, userId }).first();
-    if (!membership) return false;
-    await this.prisma.db.orm.public.ApplicationView.createAndCount(
-      [{ companyId, membershipId: membership.id, applicationId }],
-      { onConflict: 'skip', conflictOn: ['membershipId', 'applicationId'] },
-    );
-    return true;
+  async markSeen(companyId: string, membershipId: string, applicationId: string): Promise<boolean> {
+    try {
+      await this.prisma.db.orm.public.ApplicationView.createAndCount(
+        [{ companyId, membershipId, applicationId }],
+        { onConflict: 'skip', conflictOn: ['membershipId', 'applicationId'] },
+      );
+      return true;
+    } catch (error) {
+      // The foreign key: the membership was removed since CompanyMemberGuard read it.
+      if (isForeignKeyViolation(error)) return false;
+      throw error;
+    }
   }
 
   /** The application's current stage, or null if it isn't in this job. */

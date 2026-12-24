@@ -54,7 +54,7 @@ class InMemoryCompaniesRepository implements PublicApi<CompaniesRepository> {
     return [];
   }
 
-  async findMembership(): Promise<Membership | null> {
+  async findMembership(): Promise<null> {
     return null;
   }
 

@@ -27,9 +27,21 @@ export class PrismaSessionStore implements SessionStore {
     return this.prisma.db.orm.public.Session;
   }
 
+  /**
+   * Behind every signed-in request: the session and its user in one statement. The user goes in
+   * `extra`, which `SessionAuth` reads and the library never stores or puts on `request.session`.
+   * The password hash stays unread.
+   */
   async getSession(id: string): Promise<SessionRecord | undefined> {
-    const row = await this.sessions.where({ id }).first();
-    return row ? toRecord(row) : undefined;
+    const row = await this.sessions
+      .where({ id })
+      .include('user', (user) =>
+        user.select('id', 'email', 'emailVerified', 'name'),
+      )
+      .first();
+    if (!row) return undefined;
+    const { user } = row;
+    return { ...toRecord(row), ...(user && { extra: { user } }) };
   }
 
   async createSession(record: SessionRecord): Promise<void> {

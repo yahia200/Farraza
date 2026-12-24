@@ -139,3 +139,41 @@ describe('PipelineRepository.move', () => {
     },
   );
 });
+
+// The membership id is the one CompanyMemberGuard read, so marking does not look it up again.
+describe('PipelineRepository.markSeen', () => {
+  it('writes the view without reading the membership', async () => {
+    const db = recordingDb();
+
+    await expect(
+      new PipelineRepository(db.prisma).markSeen(
+        'company-1',
+        'membership-1',
+        'application-1',
+      ),
+    ).resolves.toBe(true);
+
+    expect(db.statements.filter((sql) => sql.includes('memberships'))).toEqual(
+      [],
+    );
+  });
+
+  // What the database says when the membership was removed after the guard read it.
+  it('answers false when the membership is gone', async () => {
+    const db = recordingDb((sql) => {
+      if (!sql.startsWith('INSERT')) return [];
+      throw Object.assign(new Error('violates foreign key constraint'), {
+        code: '23503',
+        severity: 'ERROR',
+      });
+    });
+
+    await expect(
+      new PipelineRepository(db.prisma).markSeen(
+        'company-1',
+        'membership-1',
+        'application-1',
+      ),
+    ).resolves.toBe(false);
+  });
+});

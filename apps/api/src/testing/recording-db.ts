@@ -38,6 +38,8 @@ export function recordingDb(answer: (sql: string) => Row[] = () => []) {
 
   return {
     prisma: { db } as unknown as PrismaService,
+    /** Every statement sent, in order. */
+    statements,
     /** What each UPDATE of `table` that writes `column` set it to, in the order sent. */
     valuesSet(table: string, column: string): unknown[] {
       const parameter = new RegExp(

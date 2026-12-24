@@ -7,7 +7,6 @@ import type {
   OpenJobActivity,
   OverviewApplication,
   OverviewDraft,
-  OverviewViewer,
   WaitingForRatingQuery,
 } from './overview.js';
 
@@ -45,24 +44,6 @@ function toNewApplicationRecord(
 @Injectable()
 export class OverviewRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  async findViewer(
-    companyId: string,
-    userId: string,
-  ): Promise<OverviewViewer | null> {
-    const row = await this.prisma.db.orm.public.Membership.select(
-      'id',
-      'applicationsSeenBefore',
-    )
-      .where({ companyId, userId })
-      .first();
-    return row
-      ? {
-          membershipId: row.id,
-          applicationsSeenBefore: row.applicationsSeenBefore,
-        }
-      : null;
-  }
 
   /**
    * Moves the membership's `applications_seen_before`, false if the user is no longer a member.
