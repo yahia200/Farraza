@@ -166,7 +166,16 @@ export class OverviewService {
     userId: string,
     shown: OverviewApplication[],
   ) {
-    const query = { companyId, userId, excludedIds: shown.map(({ id }) => id) };
+    // Looked up first, so that only the Applications in those Stages are read.
+    const interviewStageIds =
+      await this.overview.findInterviewStageIds(companyId);
+    if (interviewStageIds.length === 0) return { items: [], total: 0 };
+    const query = {
+      companyId,
+      userId,
+      interviewStageIds,
+      excludedIds: shown.map(({ id }) => id),
+    };
     const [items, total] = await Promise.all([
       this.overview.findWaitingForRating(query, WAITING_FOR_RATING_SHOWN),
       this.overview.countWaitingForRating(query),

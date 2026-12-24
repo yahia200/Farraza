@@ -60,9 +60,9 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
     this.applicationStatuses.set(job.id, [...existing, ...new Array<string>(count).fill(status)]);
   }
 
-  /** Every Application counts, whatever its status (mirrors the real unfiltered count). */
-  async countApplications(_companyId: string, jobId: string): Promise<number> {
-    return this.applicationStatuses.get(jobId)?.length ?? 0;
+  /** Every Application counts, whatever its status; never more than `upTo` (as the real query). */
+  async countApplicationsUpTo(_companyId: string, jobId: string, upTo: number): Promise<number> {
+    return Math.min(this.applicationStatuses.get(jobId)?.length ?? 0, upTo);
   }
 
   /** Test setup: a draft job with the default stages. */
