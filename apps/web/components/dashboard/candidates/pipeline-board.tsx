@@ -80,7 +80,12 @@ export function PipelineBoard({
       addMove({ applicationId, toStageId });
       let result: MoveApplicationResult;
       try {
-        result = await moveApplication(companySlug, jobSlug, applicationId, toStageId);
+        // The column the card is shown in, our own move in progress included: Server Actions run one at
+        // a time, so that move has landed by then. The server's column would refuse a quick second move.
+        result = await moveApplication(companySlug, jobSlug, applicationId, {
+          stageId: toStageId,
+          fromStageId: from.id,
+        });
       } catch {
         // The request itself failed (offline, server down). The card snaps back when the transition ends; no error boundary.
         result = { formError: 'Check your connection and try again.' };
