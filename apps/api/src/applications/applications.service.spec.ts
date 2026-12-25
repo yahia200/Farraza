@@ -334,6 +334,8 @@ class FakeStorage
   readonly deleted: string[] = [];
   /** Test setup: make deleting fail, as an unreachable bucket would. */
   failDeletes = false;
+  /** Test setup: reading this key fails, as it does when the bucket does not answer in time. */
+  failReadsOf: string | null = null;
 
   /** Test setup: the browser has PUT these bytes. */
   put(key: string, bytes: Uint8Array): void {
@@ -360,6 +362,7 @@ class FakeStorage
       this.waiting.reverse().forEach((release) => release());
       this.waiting = [];
     });
+    if (key === this.failReadsOf) throw new Error('bucket did not answer in time');
     const object = this.objects.get(key);
     return object ? { bytes: object.subarray(0, length), sizeBytes: object.length } : null;
   }
@@ -1446,6 +1449,34 @@ describe('ApplicationsService', () => {
             undefined,
           ]);
           expect(repository.applications).toHaveLength(0);
+        });
+
+        it('removes nothing when the bucket does not answer, not even a bad file beside it, and the same submit works later', async () => {
+          const sample = await uploadAttachment(SAMPLE, samplePdf(), { contentType: CV_PDF_TYPE });
+          const photo = await uploadAttachment(PHOTO, sampleWindowsExecutable());
+          const sampleKey = repository.file(sample)!.storageKey;
+          const photoKey = repository.file(photo)!.storageKey;
+          const submit = (answers: Record<string, string>) =>
+            service.submit('acme', 'backend', applicant({ answers }));
+          storage.failReadsOf = sampleKey;
+
+          const failure = await submit({ [SAMPLE]: sample, [PHOTO]: photo }).catch((e: unknown) => e);
+
+          // Not a field error: the applicant is not told that a file is bad.
+          expect(failure).toBeInstanceOf(Error);
+          expect(failure).not.toBeInstanceOf(BadRequestException);
+          expect(storage.deleted).toEqual([]);
+          expect(storage.has(sampleKey)).toBe(true);
+          expect(storage.has(photoKey)).toBe(true);
+          expect(repository.file(sample)).toMatchObject({ status: 'pending' });
+          expect(repository.file(photo)).toMatchObject({ status: 'pending' });
+          expect(repository.applications).toHaveLength(0);
+
+          storage.failReadsOf = null;
+          await submit({ [SAMPLE]: sample });
+
+          expect(repository.file(sample)).toMatchObject({ status: 'uploaded' });
+          expect(repository.applications).toHaveLength(1);
         });
 
         it('attaches several good files at once, each with its own type', async () => {
