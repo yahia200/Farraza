@@ -19,7 +19,7 @@ import { apiFetch, hasSessionCookie } from './api';
 
 /**
  * Data Access Layer: the one place that resolves "who is signed in".
- * Pattern: node_modules/next/dist/docs/01-app/02-guides/authentication-with-cache-components.md (Step 1)
+ * Pattern: node_modules/next/dist/docs/app/guides/authentication-with-cache-components.md (Step 1)
  */
 
 export interface CurrentUser {

@@ -17,7 +17,7 @@ import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
  * Password reset Server Actions (API: apps/api/src/auth/password-reset.controller.ts).
  * Like the other auth actions they re-validate with the shared schema, since
  * anything can call a Server Action, and talk to the API from the server.
- * Docs: node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md
+ * Docs: node_modules/next/dist/docs/app/getting-started/mutating-data.md
  */
 
 export type ForgotPasswordFailure = ActionFailure<'email'>;

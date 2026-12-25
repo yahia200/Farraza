@@ -62,7 +62,7 @@ export function MemberActions({ member, meta }: { member: MemberRow; meta: Membe
   function onRoleChange(role: AssignableRole) {
     if (role === member.role) return;
     // Server Action from an event handler, inside a transition for the pending state:
-    // node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md
+    // node_modules/next/dist/docs/app/getting-started/mutating-data.md
     startChanging(async () => {
       let result: MemberActionResult;
       try {

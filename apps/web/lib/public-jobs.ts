@@ -20,7 +20,7 @@ import { apiUrl } from './api';
  * and on serverless hosting (Vercel) instances don't share or keep memory, so
  * most visits would miss. On Vercel the remote cache is its Runtime Cache
  * (https://vercel.com/docs/caching/runtime-cache); locally it falls back to memory.
- * Docs: node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache-remote.md
+ * Docs: node_modules/next/dist/docs/app/api-reference/directives/use-cache-remote.md
  */
 
 export interface PublicJob {
@@ -70,7 +70,7 @@ export async function getPublicJob(companySlug: string, jobSlug: string): Promis
  * Drops the cached public page after a change, so the next visitor gets fresh
  * data. Without `jobSlug`, every job of the company (name, logo or color changed).
  * updateTag only works in Server Actions, which is where all changes happen.
- * Docs: node_modules/next/dist/docs/01-app/03-api-reference/04-functions/updateTag.md
+ * Docs: node_modules/next/dist/docs/app/api-reference/functions/updateTag.md
  */
 export function expirePublicJob(companySlug: string, jobSlug?: string) {
   updateTag(jobSlug ? jobTag(companySlug, jobSlug) : companyTag(companySlug));

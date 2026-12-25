@@ -7,7 +7,7 @@ import { fromValidationErrors, GENERIC_FAILURE_MESSAGE, type ActionFailure } fro
 /**
  * Talks to the NestJS API from the Next.js server (the "backend for frontend").
  * The browser never calls the API directly, so API_URL stays server-only.
- * See node_modules/next/dist/docs/01-app/02-guides/backend-for-frontend.md
+ * See node_modules/next/dist/docs/app/guides/backend-for-frontend.md
  */
 
 /** The API's session cookie (@nestjs/authentication default: `__Host-sid`). */
@@ -140,7 +140,7 @@ export async function failureFromResponse<F extends string>(
  * Copies the API's `Set-Cookie` for the session onto the response to the
  * browser, so the cookie lives on the web app's origin.
  * Only works in a Server Function or Route Handler (cookies().set rule):
- * node_modules/next/dist/docs/01-app/03-api-reference/04-functions/cookies.md
+ * node_modules/next/dist/docs/app/api-reference/functions/cookies.md
  */
 export async function relaySessionCookie(response: Response): Promise<void> {
   const header = response.headers

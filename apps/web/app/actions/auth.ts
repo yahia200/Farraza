@@ -11,7 +11,7 @@ import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 /**
  * Auth Server Actions. They run on the Next.js server, call the API and
  * relay its session cookie to the browser.
- * Docs: node_modules/next/dist/docs/01-app/02-guides/authentication.md
+ * Docs: node_modules/next/dist/docs/app/guides/authentication.md
  */
 
 const AUTH_FIELDS = ['name', 'email', 'password'] as const;

@@ -22,7 +22,7 @@ import {
  *   `{ arrayBuffer }` in the browser; types in `lib/index.d.ts`), plus `jszip` for the header and
  *   footer parts mammoth skips (`@repo/shared` `docx-text.ts`).
  * Both are loaded with `import()` only when a CV is picked
- * (`node_modules/next/dist/docs/01-app/02-guides/lazy-loading.md`, "Loading External Libraries"),
+ * (`node_modules/next/dist/docs/app/guides/lazy-loading.md`, "Loading External Libraries"),
  * so the apply page's first load does not grow.
  *
  * Never throws and never rejects: any failure, a file of another type, or a timeout is
