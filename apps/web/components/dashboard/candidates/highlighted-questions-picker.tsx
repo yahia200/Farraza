@@ -156,10 +156,10 @@ export function HighlightedQuestionsPicker({
           )}
         </PopoverContent>
       </Popover>
-    {/* Outside the popover: the save finishes after it has closed. */}
-    <p role="status" className="sr-only">
-      {announcement}
-    </p>
+      {/* Outside the popover: the save finishes after it has closed. */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
     </>
   );
 }

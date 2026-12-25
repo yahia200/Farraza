@@ -10,7 +10,6 @@ import type {
   FormFields,
   Highlight,
   HighlightKind,
-  LeafFormField,
   LogoSource,
   RatingSummary,
   RatingValues,
