@@ -240,7 +240,7 @@ export interface RatingRow extends RatingValues {
 /** The detail as `PipelineRepository.findDetail` reads it, before the service resolves names and the summary. */
 export type ApplicationDetailRow = Omit<
   ApplicationDetail,
-  'ratings' | 'ratingSummary' | 'requirementCheck' | 'embeddingMatch'
+  'ratings' | 'ratingSummary' | 'requirementCheck' | 'embeddingMatch' | 'viewerId'
 > & {
   ratings: RatingRow[];
   requirementCheck: RequirementCheckRow | null;
