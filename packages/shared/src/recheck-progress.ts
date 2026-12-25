@@ -15,6 +15,8 @@ export const recheckStatusSchema = z.discriminatedUnion('state', [
     lastRun: z
       .object({ finishedAt: z.string().nullable(), processed: z.number(), failed: z.boolean() })
       .nullable(),
+    /** The Applications needing a Re-check; only an idle status carries it. */
+    count: z.number(),
   }),
 ]);
 
@@ -36,18 +38,19 @@ export function nextPoll(poll: RecheckPoll): { keepPolling: boolean; status?: Re
 }
 
 /**
- * The button: "Re-check N" when idle (disabled at zero, while the start request is in flight, and until
- * the count is known), "Re-checking… processed / total" and disabled while a run is active.
+ * The button: "Re-check N" when idle (disabled at zero and while the start request is in flight),
+ * "Re-checking… processed / total" and disabled while a run is active. A `null` status (nothing read
+ * yet) is "Re-check", disabled.
  */
-export function recheckButton(input: { count: number | null; status: RecheckStatus; starting: boolean }): {
+export function recheckButton(input: { status: RecheckStatus | null; starting: boolean }): {
   label: string;
   disabled: boolean;
   running: boolean;
 } {
-  const { count, status, starting } = input;
+  const { status, starting } = input;
+  if (status === null) return { label: 'Re-check', disabled: true, running: false };
   if (status.state === 'running') {
     return { label: `Re-checking… ${status.processed} / ${status.total}`, disabled: true, running: true };
   }
-  if (count === null) return { label: 'Re-check', disabled: true, running: false };
-  return { label: `Re-check ${count}`, disabled: starting || count === 0, running: false };
+  return { label: `Re-check ${status.count}`, disabled: starting || status.count === 0, running: false };
 }

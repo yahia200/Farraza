@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { nextPoll, parseRecheckStatus, recheckButton } from './recheck-progress.js';
 
 /** The Re-check control's logic (.scratch/keyword-match, ticket 08). Seam: these three functions. */
-const idle = { state: 'idle', lastRun: null } as const;
+const idle = { state: 'idle', lastRun: null, count: 7 } as const;
 const running = { state: 'running', processed: 12, total: 40 } as const;
 
 describe('recheckButton', () => {
   it('shows the count when idle and is enabled above zero', () => {
-    expect(recheckButton({ count: 7, status: idle, starting: false })).toEqual({
+    expect(recheckButton({ status: idle, starting: false })).toEqual({
       label: 'Re-check 7',
       disabled: false,
       running: false,
@@ -15,14 +15,14 @@ describe('recheckButton', () => {
   });
 
   it('is disabled at zero', () => {
-    expect(recheckButton({ count: 0, status: idle, starting: false })).toMatchObject({
+    expect(recheckButton({ status: { ...idle, count: 0 }, starting: false })).toMatchObject({
       label: 'Re-check 0',
       disabled: true,
     });
   });
 
-  it('shows progress and is disabled while a run is active, whatever the count', () => {
-    expect(recheckButton({ count: 7, status: running, starting: false })).toEqual({
+  it('shows progress and is disabled while a run is active', () => {
+    expect(recheckButton({ status: running, starting: false })).toEqual({
       label: 'Re-checking… 12 / 40',
       disabled: true,
       running: true,
@@ -30,11 +30,11 @@ describe('recheckButton', () => {
   });
 
   it('is disabled while the start request is in flight', () => {
-    expect(recheckButton({ count: 7, status: idle, starting: true })).toMatchObject({ disabled: true });
+    expect(recheckButton({ status: idle, starting: true })).toMatchObject({ disabled: true });
   });
 
-  it('is disabled until the count is known', () => {
-    expect(recheckButton({ count: null, status: idle, starting: false })).toMatchObject({
+  it('is disabled until the status is known', () => {
+    expect(recheckButton({ status: null, starting: false })).toMatchObject({
       label: 'Re-check',
       disabled: true,
     });
@@ -62,15 +62,14 @@ describe('parseRecheckStatus', () => {
       processed: 1,
       total: 3,
     });
-    expect(parseRecheckStatus({ state: 'idle', lastRun: { finishedAt: null, processed: 2, failed: true } })).toEqual({
-      state: 'idle',
-      lastRun: { finishedAt: null, processed: 2, failed: true },
-    });
-    expect(parseRecheckStatus({ state: 'idle', lastRun: null })).toEqual(idle);
+    const finished = { state: 'idle', lastRun: { finishedAt: null, processed: 2, failed: true }, count: 3 };
+    expect(parseRecheckStatus(finished)).toEqual(finished);
+    expect(parseRecheckStatus({ state: 'idle', lastRun: null, count: 7 })).toEqual(idle);
   });
 
   it('refuses anything else', () => {
     expect(parseRecheckStatus({ state: 'weird' })).toBeNull();
+    expect(parseRecheckStatus({ state: 'idle', lastRun: null })).toBeNull();
     expect(parseRecheckStatus(null)).toBeNull();
     expect(parseRecheckStatus({ state: 'running', processed: '1', total: 3 })).toBeNull();
   });

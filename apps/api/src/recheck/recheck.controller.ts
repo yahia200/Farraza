@@ -31,7 +31,7 @@ export class RecheckController {
     return this.recheck.start(user, membership, jobSlug);
   }
 
-  /** `{ state: 'running', processed, total }` or `{ state: 'idle', lastRun }`. */
+  /** `{ state: 'running', processed, total }` or `{ state: 'idle', lastRun, count }`. */
   @Get('status')
   @Can.Anyone()
   status(@CurrentMembership() membership: Membership, @Param('jobSlug') jobSlug: string) {

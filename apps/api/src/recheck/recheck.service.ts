@@ -37,6 +37,8 @@ export type RecheckStatus =
       state: 'idle';
       /** The last finished run of this Job, or null if it never ran (or the record was removed). */
       lastRun: { finishedAt: string | null; processed: number; failed: boolean } | null;
+      /** How many Applications a Re-check would touch now, as `count` answers. */
+      count: number;
     };
 
 const ACTIVE_STATES = new Set(['waiting', 'active', 'delayed', 'prioritized', 'waiting-children']);
@@ -78,12 +80,15 @@ export class RecheckService {
 
     const existing = await this.queue.getJob(id);
     if (existing) {
-      if (ACTIVE_STATES.has(await existing.getState())) return this.toStatus(existing);
+      if (ACTIVE_STATES.has(await existing.getState())) {
+        return this.toStatus(existing, membership.company.id, job.id);
+      }
       await existing.remove();
     }
 
     const total = await this.countNeeding(membership.company.id, job.id, currentOf(job));
-    if (total === 0) return this.status(membership, jobSlug);
+    // Any finished run was removed above, so there is no last run to report.
+    if (total === 0) return { state: 'idle', lastRun: null, count: 0 };
 
     const data: RecheckJobData = { companyId: membership.company.id, jobId: job.id, total };
     // Retried up to 3 times with a growing delay: the run is idempotent (`run`), so a retry only
@@ -93,15 +98,17 @@ export class RecheckService {
       attempts: 3,
       backoff: { type: 'exponential', delay: 5_000 },
     });
-    return this.toStatus(queued);
+    return this.toStatus(queued, membership.company.id, job.id);
   }
 
-  /** Idle, running with progress, or the last finished run. */
+  /** Running with progress, or idle with the last finished run and the count. */
   async status(membership: Membership, jobSlug: string): Promise<RecheckStatus> {
     const job = await this.jobs.get(membership, jobSlug);
     const queued = await this.queue.getJob(recheckJobId(job.id));
-    if (!queued) return { state: 'idle', lastRun: null };
-    return this.toStatus(queued);
+    if (!queued) {
+      return { state: 'idle', lastRun: null, count: await this.countNow(membership.company.id, job.id) };
+    }
+    return this.toStatus(queued, membership.company.id, job.id);
   }
 
   /**
@@ -201,13 +208,26 @@ export class RecheckService {
       : this.repository.countNeeding(companyId, jobId, current.version);
   }
 
-  private async toStatus(queued: {
-    data: unknown;
-    progress: unknown;
-    returnvalue: unknown;
-    finishedOn?: number;
-    getState(): Promise<string>;
-  }): Promise<RecheckStatus> {
+  /**
+   * The count for an idle status. Read only there, so polls during a run cost no extra query. Zero
+   * when the Job has no version.
+   */
+  private async countNow(companyId: string, jobId: string): Promise<number> {
+    const current = await this.repository.findCurrentRequirements(companyId, jobId);
+    return current ? this.countNeeding(companyId, jobId, current) : 0;
+  }
+
+  private async toStatus(
+    queued: {
+      data: unknown;
+      progress: unknown;
+      returnvalue: unknown;
+      finishedOn?: number;
+      getState(): Promise<string>;
+    },
+    companyId: string,
+    jobId: string,
+  ): Promise<RecheckStatus> {
     const state = await queued.getState();
     if (ACTIVE_STATES.has(state)) {
       const progress = asProgress(queued.progress);
@@ -222,6 +242,7 @@ export class RecheckService {
         processed: result?.processed ?? asProgress(queued.progress)?.processed ?? 0,
         failed: state !== 'completed',
       },
+      count: await this.countNow(companyId, jobId),
     };
   }
 }

@@ -411,7 +411,8 @@ describe('RecheckService', () => {
       const status = await service.start(user, membershipWithRole('owner'), slug);
 
       expect(queue.addCalls).toBe(0);
-      expect(status).toEqual({ state: 'idle', lastRun: null });
+      expect(status).toEqual({ state: 'idle', lastRun: null, count: 0 });
+      expect(repo.counts).toBe(1);
     });
 
     it('is refused for an interviewer and answers 404 for another tenant', async () => {
@@ -426,11 +427,55 @@ describe('RecheckService', () => {
   });
 
   describe('status', () => {
-    it('is idle with no last run before any run', async () => {
+    it('is idle with no last run before any run, with a count of zero without Requirements', async () => {
+      repo.seedApplication({ id: 'a1', jobId: job.id });
+
       expect(await service.status(membershipWithRole('owner'), slug)).toEqual({
         state: 'idle',
         lastRun: null,
+        count: 0,
       });
+    });
+
+    it('carries the count of Applications needing a Re-check when no run is active', async () => {
+      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
+      repo.seedApplication({ id: 'a1', jobId: job.id });
+      repo.seedApplication({ id: 'a2', jobId: job.id });
+
+      expect(await service.status(membershipWithRole('owner'), slug)).toEqual({
+        state: 'idle',
+        lastRun: null,
+        count: 2,
+      });
+    });
+
+    it('counts the Layer 3 work too when it is on', async () => {
+      embeddingMatch.enabled = true;
+      const v1 = repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
+      // A current keyword result and no score: only the Layer 3 selection picks it up.
+      repo.seedApplication({
+        id: 'a1',
+        jobId: job.id,
+        result: { version: v1, missedMustHave: false, results: {} },
+      });
+
+      expect(await service.status(membershipWithRole('owner'), slug)).toMatchObject({ count: 1 });
+    });
+
+    it('does not count while a run is active', async () => {
+      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
+      repo.seedApplication({ id: 'a1', jobId: job.id });
+      await service.start(user, membershipWithRole('owner'), slug);
+      repo.counts = 0;
+      repo.requirementReads = 0;
+
+      for (const state of ['waiting', 'active'] as const) {
+        queue.jobs.get(`recheck-${job.id}`)!.state = state;
+        await service.status(membershipWithRole('owner'), slug);
+      }
+
+      expect(repo.counts).toBe(0);
+      expect(repo.requirementReads).toBe(0);
     });
 
     it('shows progress while running and the last run once finished', async () => {
@@ -453,6 +498,8 @@ describe('RecheckService', () => {
       expect(await service.status(membershipWithRole('owner'), slug)).toEqual({
         state: 'idle',
         lastRun: { finishedAt: '2026-01-02T03:04:05.000Z', processed: 7, failed: false },
+        // The fake run wrote no result, so the one Application still needs a Re-check.
+        count: 1,
       });
 
       queued.state = 'failed';
