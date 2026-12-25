@@ -6,6 +6,7 @@ import { CompaniesModule } from '../companies/companies.module.js';
 import { EmbeddingMatchModule } from '../embedding-match/embedding-match.module.js';
 import { JobPolicy } from '../jobs/job.policy.js';
 import { JobsModule } from '../jobs/jobs.module.js';
+import { QueueStartup } from './queue-startup.js';
 import { RECHECK_QUEUE } from './recheck.constants.js';
 import { RecheckController } from './recheck.controller.js';
 import { RecheckProcessor } from './recheck.processor.js';
@@ -39,6 +40,6 @@ import { RecheckService } from './recheck.service.js';
     BullModule.registerQueue({ name: RECHECK_QUEUE }),
   ],
   controllers: [RecheckController],
-  providers: [RecheckService, RecheckRepository, RecheckProcessor, JobPolicy],
+  providers: [RecheckService, RecheckRepository, RecheckProcessor, QueueStartup, JobPolicy],
 })
 export class RecheckModule {}
