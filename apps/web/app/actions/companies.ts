@@ -91,7 +91,7 @@ export type CompanySettingsResult = ActionFailure<(typeof SETTINGS_FIELDS)[numbe
 
 /**
  * Saves a company's name, link and color. Stays on the page, so success is a result rather than a
- * redirect. A `logoUrl` left out keeps the logo (`planLogoSave` in @repo/shared decides).
+ * redirect. A field left out is kept (`changedFields` and `planLogoSave` in @repo/shared decide).
  */
 export async function updateCompanySettings(
   slug: string,
