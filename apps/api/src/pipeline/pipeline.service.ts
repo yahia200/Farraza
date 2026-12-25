@@ -256,6 +256,7 @@ export class PipelineService {
       embeddingMatch: embeddingMatchOf(matchRow),
       ratings,
       ratingSummary: summariseRatings(ratings),
+      viewerId: membership.userId,
     };
   }
 

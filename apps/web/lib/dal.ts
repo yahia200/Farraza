@@ -517,6 +517,8 @@ export interface ApplicationDetailView {
   ratings: RatingView[];
   /** The Average rating and the average per Criterion, over `ratings` (unrounded). */
   ratingSummary: RatingSummary;
+  /** The signed-in User's id: which of `ratings` is their own. */
+  viewerId: string;
 }
 
 /** One application in full, or null if it isn't in this job (the sheet says so). */
@@ -618,6 +620,7 @@ export async function getApplication(
       average: detail.ratingSummary.average,
       criteria: detail.ratingSummary.criteria,
     },
+    viewerId: detail.viewerId,
   };
 }
 
