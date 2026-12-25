@@ -28,6 +28,11 @@ export class MatchScoringQueue {
     return this.embedder !== null;
   }
 
+  /** Rejects when the queue's first connection failed; `QueueStartup` then stops the boot. */
+  async waitUntilReady(): Promise<void> {
+    await this.queue.waitUntilReady();
+  }
+
   /**
    * Queues one scoring job for the Application. The jobId is stable, so while a job for it is
    * waiting, delayed or active, a second call does nothing. Finished jobs are removed at once

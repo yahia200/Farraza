@@ -11,9 +11,10 @@ import { MatchScoringQueue } from './match-scoring.queue.js';
 // `BullModule.forRootAsync`, which is global; this module only registers its own queue. Moving that
 // root configuration to a shared module is a follow-up that touches `recheck/`.
 // `MatchScoringQueue` is what `ApplicationsModule` uses to queue a job after a submit.
+// `MatchScoringProcessor` is exported for `QueueStartup` (`recheck/`), which waits for its worker.
 @Module({
   imports: [BullModule.registerQueue({ name: MATCH_SCORING_QUEUE })],
   providers: [EmbeddingMatchService, EmbeddingMatchRepository, MatchScoringQueue, MatchScoringProcessor],
-  exports: [EmbeddingMatchService, MatchScoringQueue],
+  exports: [EmbeddingMatchService, MatchScoringQueue, MatchScoringProcessor],
 })
 export class EmbeddingMatchModule {}
