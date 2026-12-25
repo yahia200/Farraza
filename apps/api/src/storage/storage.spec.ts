@@ -2,8 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
-  HeadObjectCommand,
-  NotFound,
+  NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -102,50 +101,23 @@ describe('StorageService: checking and removing uploaded objects', () => {
       );
   }
 
-  describe('headObject', () => {
-    it("reports the object's size", async () => {
-      const send = stubSend(() => ({ ContentLength: 1234 }));
-
-      expect(await storage.headObject(key)).toEqual({ sizeBytes: 1234 });
-      const command = send.mock.calls[0]![0] as unknown as HeadObjectCommand;
-      expect(command).toBeInstanceOf(HeadObjectCommand);
-      expect(command.input).toEqual({ Bucket: 'test-bucket', Key: key });
-    });
-
-    it('reports a missing object as null, not as an error', async () => {
-      stubSend(() => {
-        throw new NotFound({
-          message: 'nope',
-          $metadata: { httpStatusCode: 404 },
-        });
-      });
-
-      expect(await storage.headObject(key)).toBeNull();
-    });
-
-    it('lets any other failure through', async () => {
-      stubSend(() => {
-        throw new Error('bucket unreachable');
-      });
-
-      await expect(storage.headObject(key)).rejects.toThrow(
-        'bucket unreachable',
-      );
-    });
-  });
-
   describe('readLeadingBytes', () => {
-    it('asks for exactly the first bytes, as a range, and returns them', async () => {
+    const body = (bytes: number[]) => ({
+      transformToByteArray: async () => Uint8Array.from(bytes),
+    });
+
+    it('asks for the first bytes as a range, and reports them with the size of the whole object', async () => {
       const send = stubSend(() => ({
-        Body: {
-          transformToByteArray: async () =>
-            Uint8Array.from([0x25, 0x50, 0x44, 0x46]),
-        },
+        Body: body([0x25, 0x50, 0x44, 0x46]),
+        ContentLength: 4,
+        ContentRange: 'bytes 0-3/1234',
       }));
 
-      expect(await storage.readLeadingBytes(key, 4)).toEqual(
-        Uint8Array.from([0x25, 0x50, 0x44, 0x46]),
-      );
+      expect(await storage.readLeadingBytes(key, 4)).toEqual({
+        bytes: Uint8Array.from([0x25, 0x50, 0x44, 0x46]),
+        sizeBytes: 1234,
+      });
+      expect(send).toHaveBeenCalledTimes(1);
       const command = send.mock.calls[0]![0] as unknown as GetObjectCommand;
       expect(command).toBeInstanceOf(GetObjectCommand);
       expect(command.input).toEqual({
@@ -155,12 +127,50 @@ describe('StorageService: checking and removing uploaded objects', () => {
       });
     });
 
-    it('returns nothing for an object with no body', async () => {
-      stubSend(() => ({}));
+    // A provider that ignores `Range` answers with the whole object and no Content-Range.
+    it('takes the length of the answer as the size when it is not a partial one', async () => {
+      stubSend(() => ({ Body: body([1, 2]), ContentLength: 2 }));
 
-      expect(await storage.readLeadingBytes(key, 4)).toEqual(
-        new Uint8Array(0),
-      );
+      expect(await storage.readLeadingBytes(key, 4)).toEqual({
+        bytes: Uint8Array.from([1, 2]),
+        sizeBytes: 2,
+      });
+    });
+
+    it('fails, without guessing a size, when the range does not name one', async () => {
+      stubSend(() => ({ Body: body([1]), ContentLength: 1, ContentRange: 'bytes 0-0/*' }));
+
+      await expect(storage.readLeadingBytes(key, 4)).rejects.toThrow('bytes 0-0/*');
+    });
+
+    it('reports a missing object as null, not as an error', async () => {
+      stubSend(() => {
+        throw new NoSuchKey({ message: 'nope', $metadata: { httpStatusCode: 404 } });
+      });
+
+      expect(await storage.readLeadingBytes(key, 4)).toBeNull();
+    });
+
+    // An object of no bytes has no first byte to give, so the bucket refuses the range.
+    it('reports an empty object, whose range cannot be satisfied, as holding nothing', async () => {
+      stubSend(() => {
+        throw Object.assign(new Error('The requested range is not satisfiable'), {
+          name: 'InvalidRange',
+        });
+      });
+
+      expect(await storage.readLeadingBytes(key, 4)).toEqual({
+        bytes: new Uint8Array(0),
+        sizeBytes: 0,
+      });
+    });
+
+    it('lets any other failure through', async () => {
+      stubSend(() => {
+        throw new Error('bucket unreachable');
+      });
+
+      await expect(storage.readLeadingBytes(key, 4)).rejects.toThrow('bucket unreachable');
     });
   });
 
