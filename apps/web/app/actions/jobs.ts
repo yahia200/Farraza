@@ -74,6 +74,7 @@ export async function createJob(companySlug: string, input: CreateJobInput): Pro
 
 export type UpdateJobResult = ActionFailure<JobField> & { saved?: boolean };
 
+/** Saves the details that were changed. A missing title or description is left as it is; an empty description removes it. */
 export async function updateJob(companySlug: string, jobSlug: string, input: UpdateJobInput): Promise<UpdateJobResult> {
   const parsed = updateJobSchema.safeParse(input);
   if (!parsed.success) {
@@ -82,7 +83,11 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
 
   const response = await apiFetch(jobsPath(companySlug, jobSlug), {
     method: 'PATCH',
-    body: JSON.stringify({ title: parsed.data.title, description: descriptionOrNull(parsed.data.description) }),
+    // JSON.stringify leaves out an undefined key, and the API leaves a missing field alone.
+    body: JSON.stringify({
+      title: parsed.data.title,
+      description: parsed.data.description === undefined ? undefined : descriptionOrNull(parsed.data.description),
+    }),
   });
   if (response.status === 401) {
     redirect('/sign-in');
