@@ -25,3 +25,7 @@ Decisions the spec did not settle:
 References: query builder `where` with `.in()` and `.select()`, `.claude/skills/prisma-8/` (queries-postgres.md), used as in the existing `findAutoRejections`.
 
 Not measured: the saving in reads is taken from the code and the specs, not from a run against a database. The new `stages` query is covered by `overview.repository.spec.ts` (recorded SQL), not run against Postgres.
+
+Browser and API check, 2026-12-25, merged branch against a local Postgres and RustFS with every web-to-API request logged:
+
+- An owner's overview showed 5 New applications with the real total of 12.

@@ -17,3 +17,8 @@
 - "One request fewer" is read from the code: `CandidateDetail` no longer calls `getCurrentUser()` (`GET /api/users/me`). When the dashboard layout had already read the current user in the same render, the private cache would have served it, so the saving is for renders where the layout is not rendered again, such as opening a candidate from the list. Not measured in a browser.
 - A signed-out request still redirects to `/sign-in`: `getApplication` does that on 401.
 - Test: `apps/api/src/pipeline/pipeline.detail.spec.ts` checks `viewerId` for all four roles. The web app has no tests.
+
+Browser and API check, 2026-12-25, merged branch against a local Postgres and RustFS with every web-to-API request logged:
+
+- Opening an Application from the list made no `users/me` request.
+- Fixed while finishing: the API did not compile, because the repository's `ApplicationDetailRow` inherited `viewerId` from `ApplicationDetail`. It is now left out there; the service adds it.

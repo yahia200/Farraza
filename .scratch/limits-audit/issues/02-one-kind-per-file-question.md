@@ -4,13 +4,26 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The menu offers the four file choices, and the kind can still be switched on the Question
-- [ ] A Question with no kind or more than one kind is refused
-- [ ] Each kind accepts its maximum and refuses 1 MB more, with a message naming the allowed range
-- [ ] Switching kind updates a size the recruiter never changed, and keeps one they did
-- [ ] Length limits for video and audio behave as before
-- [ ] The Applicant sees the kind and size the Question takes
-- [ ] Shared package tests cover every kind; database documentation is updated
-- [ ] Seed scripts still produce valid forms
+- [x] The menu offers the four file choices, and the kind can still be switched on the Question
+- [x] A Question with no kind or more than one kind is refused
+- [x] Each kind accepts its maximum and refuses 1 MB more, with a message naming the allowed range
+- [x] Switching kind updates a size the recruiter never changed, and keeps one they did
+- [x] Length limits for video and audio behave as before
+- [x] The Applicant sees the kind and size the Question takes
+- [x] Shared package tests cover every kind; database documentation is updated
+- [x] Seed scripts still produce valid forms
+
+## Comments
+
+- One table, `FILE_SIZE_MB` in `packages/shared/src/files.ts`, holds each kind's suggested size, maximum and the noun for its message, so the schema, the builder and the server agree.
+- The size range depends on the kind, so it is checked in a `superRefine` on the config rather than on `maxSizeMb` alone (`packages/shared/node_modules/zod/v4/classic/schemas.d.ts`).
+- The kind is a radio group, since exactly one can be chosen. A draft saved earlier with several kinds shows none selected until one is chosen.
+- Fixed while finishing: an unescaped apostrophe in a test name stopped `forms.service.spec.ts` from being parsed, so none of its tests ran.
+- `seed-landing-extras.ts` asks for one video of up to 100 MB, which is still valid.
+
+Browser and API check, 2026-12-25, merged branch against a local Postgres and RustFS with every web-to-API request logged:
+
+- The menu lists Document, Image, Video and Audio, starting at 5, 10, 100 and 10 MB. Switching an untouched Video to Document changed 100 to 5 and removed the length limit; 21 MB is refused with the range for documents.
+- What the Applicant sees was not opened in the browser: the text comes from the shared file rules, which the shared tests cover.

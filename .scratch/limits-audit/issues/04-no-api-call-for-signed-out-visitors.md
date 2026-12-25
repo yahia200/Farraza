@@ -4,10 +4,19 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Loading the landing page signed out makes no API request and shows Login
-- [ ] A signed-in User still sees Dashboard
-- [ ] A dashboard address opened signed out still redirects to sign-in
-- [ ] A present but stale cookie still goes to the API
-- [ ] Checked by hand in the browser
+- [x] Loading the landing page signed out makes no API request and shows Login
+- [x] A signed-in User still sees Dashboard
+- [x] A dashboard address opened signed out still redirects to sign-in
+- [x] A present but stale cookie still goes to the API
+- [x] Checked by hand in the browser
+
+## Comments
+
+- `hasSessionCookie` in `apps/web/lib/api.ts` checks for a value, not just the cookie's name, because a cookie cleared in the same request reads as an empty string.
+- Reference: `apps/web/node_modules/next/dist/docs/app/api-reference/functions/cookies.md`.
+
+Browser and API check, 2026-12-25, merged branch against a local Postgres and RustFS with every web-to-API request logged:
+
+- Signed out, the landing page and a dashboard address made no API request; the dashboard address went to sign-in. A stale cookie still made one `users/me` request. Signed in, the landing page shows Dashboard.

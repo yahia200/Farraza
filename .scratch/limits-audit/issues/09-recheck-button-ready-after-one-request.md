@@ -24,3 +24,7 @@ Decisions the spec did not settle:
 - `GET .../recheck` (`{ count }`) is kept, though the web app no longer calls it. The `getRecheckCount` Server Action is deleted. Removing the route is a separate call.
 
 References: Zod discriminated unions, https://zod.dev/api#discriminated-unions (installed types: `packages/shared/node_modules/zod/v4/classic/schemas.d.ts`); BullMQ job state and progress usage is unchanged.
+
+Browser and API check, 2026-12-25, merged branch against a local Postgres and RustFS with every web-to-API request logged:
+
+- Opening Settings made one Re-check request (`status`), and the button showed its count.
