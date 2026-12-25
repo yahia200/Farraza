@@ -1,0 +1,62 @@
+{
+  "field": "accounting",
+  "cvs": [
+    {
+      "id": "accounting-cv1",
+      "level": "senior",
+      "chunks": [
+        { "id": "accounting-cv1-01", "kind": "generic", "text": "LAYLA OKONKWO-REYES | Senior Finance Manager | Dubai, UAE | +00 000 000 0000 PROFILE Dynamic, detail-oriented leader and natural communicator who enjoys mentoring people. Fluent in English and Arabic, willing to tr" },
+        { "id": "accounting-cv1-02", "kind": "evidence", "text": "avel. EXPERIENCE Finance Manager | Gulf Meridian Logistics 03/2017 - Present • 9 years leading the monthly close and IFRS consolidation of 9 subsidiaries • Led a team of 6 accountants • Cut close from 10 to 5 working da" },
+        { "id": "accounting-cv1-03", "kind": "evidence", "text": "ys • Migrated the group ledger to SAP S/4HANA FI/CO and trained 40 users • Reconcile intercompany and balance sheet accounts before every period-end sign-off • Delivered board packs to strict lender deadlines, zero late" },
+        { "id": "accounting-cv1-04", "kind": "evidence", "text": " filings. Senior Accountant | Al Noor Trading LLC 2012 - 2017 | Accounts payable and receivable, VAT returns, fixed asset register, bank reconciliations, quarterly management accounts and cash flow forecasts" },
+        { "id": "accounting-cv1-05", "kind": "adjacent", "text": "Audit Associate to Senior | Harwick & Pell Chartered Accountants 2008 - 2012 PERFORMED statutory audits of SME clients under ISA, testing revenue and payroll, drafting management letters and supervising two interns" },
+        { "id": "accounting-cv1-06", "kind": "evidence", "text": "EDUCATION BSc Accounting and Finance, University of Westmoor, 2008 CERTIFICATIONS ACCA - Fellow member (FCCA) since 2014 • CPA (Australia) - Certified Practising Accountant • Oracle Fusion Financials Cloud certified" },
+        { "id": "accounting-cv1-07", "kind": "adjacent", "text": "SKILLS Financial planning & analysis, budgeting and forecasting, Power BI dashboards, advanced Excel (pivot tables, macros), treasury and cash management, transfer pricing basics, tax planning, stakeholder reporting" },
+        { "id": "accounting-cv1-08", "kind": "trap", "text": "VOLUNTEER Treasurer, Parents' Association school fundraiser 2021, managed a budget of AED 6,000 for the fair. Want to learn SAP Analytics Cloud and Oracle NetSuite; have not used either in a job so far." },
+        { "id": "accounting-cv1-09", "kind": "generic", "text": "LANGUAGES English (fluent) | Arabic (native) | French (basic) INTERESTS Long-distance cycling, chess, mentoring first-generation graduates. REFERENCES Available on request. Notice period: 2 months." }
+      ]
+    },
+    {
+      "id": "accounting-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "accounting-cv2-01", "kind": "generic", "text": "DANIEL MWANGI KAMAU | Accountant | Nairobi, Kenya | +00 000 000 0000 | Open to hybrid work. Hard-working, reliable team player who enjoys learning, meets deadlines and gets along with everyone. References available" },
+        { "id": "accounting-cv2-02", "kind": "evidence", "text": "EXPERIENCE 06/2020 - Present Accountant (6 years), Savanna Foods Ltd • Prepare monthly P&L, balance sheet and cash flow • Run period-end closing, accruals and prepayments • Post journals in Oracle E-Business Suite GL and AP" },
+        { "id": "accounting-cv2-03", "kind": "evidence", "text": " modules. Reconcile 14 bank and supplier accounts every month, clearing differences before the 5th working day. Process about 600 supplier invoices monthly in AP and chase customer receipts in AR, cutting overdue deb" },
+        { "id": "accounting-cv2-04", "kind": "evidence", "text": "tors by 22%. Support the annual statutory audit, supplying schedules to the external auditors and closing all queries within agreed deadlines. Prepare corporate tax computations and VAT filings, never filed late." },
+        { "id": "accounting-cv2-05", "kind": "adjacent", "text": "Accounts Assistant | Rift Valley Hardware 2017 - 2020 Captured sales and purchase invoices in QuickBooks, petty cash, payroll inputs, filing and supporting the senior accountant during stock counts and year-end." },
+        { "id": "accounting-cv2-06", "kind": "evidence", "text": "QUALIFICATIONS CPA (K) - all sections passed, certificate awarded 2019 • BCom Accounting, Kenyatta Ridge University, 2016 • Member, national institute of certified public accountants, good standing" },
+        { "id": "accounting-cv2-07", "kind": "trap", "text": "VOLUNTEERING Treasurer of Kibera Youth Football Club 2018 - 2021, managed a team of 25 players and a small kit budget. Would like to learn SAP one day but I have never used it. Enjoys coaching under-12s on weekends." },
+        { "id": "accounting-cv2-08", "kind": "generic", "text": "SKILLS Teamwork | Communication | Punctual | Adaptable LANGUAGES English (fluent), Swahili (native) INTERESTS Football, chess, community mentoring AVAILABILITY One month notice, can relocate" }
+      ]
+    },
+    {
+      "id": "accounting-cv3",
+      "level": "junior",
+      "chunks": [
+        { "id": "accounting-cv3-01", "kind": "generic", "text": "SOFIA ANDRADE LOPES  |  Graduate Accountant  |  Porto, Portugal  |  +00 000 000 0000  Motivated recent graduate looking for a first full-time role. Fast learner, organised, positive attitude and a great team player" },
+        { "id": "accounting-cv3-02", "kind": "adjacent", "text": "EDUCATION BSc Management & Accounting, University of Douro Valley, 2021-2024 (first class) • Modules: Financial Accounting, Auditing, Taxation, Corporate Finance, Management Accounting • Dissertation: IFRS 9 impa" },
+        { "id": "accounting-cv3-03", "kind": "adjacent", "text": "ct on small banks. ACCA STUDENT 7 of 13 papers passed (Applied Knowledge and Skills levels complete); sitting Financial Reporting and Audit in March. Student member, not yet qualified." },
+        { "id": "accounting-cv3-04", "kind": "evidence", "text": "INTERNSHIP 07/2023 - 09/2023 Accounting Intern, Costa Verde Wines SA • Entered purchase invoices into SAP Business One and matched them to goods receipts • Helped with the month-end accrual" },
+        { "id": "accounting-cv3-05", "kind": "adjacent", "text": "s and bank reconciliation file. Shadowed the finance team during the half-year close, no sign-off role. PART-TIME Cashier, Mercado Fresh 2020-2023, daily till balancing and cash counts" },
+        { "id": "accounting-cv3-06", "kind": "trap", "text": "ACTIVITIES Treasurer, Student Society Charity Ball 2022: managed a budget of EUR 3,000 for the fundraiser. I do not yet have experience with Oracle or with a real month-end close and am keen to learn both." },
+        { "id": "accounting-cv3-07", "kind": "evidence", "text": "SKILLS Excel (pivot tables, XLOOKUP), Xero, QuickBooks Online. Volunteer tax clinic 2023: prepared bank reconciliations and VAT workings for 3 small clients under supervision of a qualified adviser." },
+        { "id": "accounting-cv3-08", "kind": "generic", "text": "LANGUAGES Portuguese (native) | English (C1) | Spanish (B1) INTERESTS Trail running, photography, volunteering at the animal shelter REFERENCES Academic referee on request. Available from June." }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "accounting-r1", "tier": "must_have", "text": "At least 5 years of experience in accounting or financial reporting" },
+    { "id": "accounting-r2", "tier": "must_have", "text": "Qualified accountant holding a recognised professional certification" },
+    { "id": "accounting-r3", "tier": "must_have", "text": "Hands-on experience with ERP systems such as SAP or Oracle" },
+    { "id": "accounting-r4", "tier": "nice_to_have", "text": "Experience running the monthly closing process and reconciling general ledger accounts" },
+    { "id": "accounting-r5", "tier": "nice_to_have", "text": "Strong attention to detail and ability to work under tight reporting deadlines" }
+  ],
+  "groundTruth": [
+    { "requirementId": "accounting-r1", "strong": ["accounting-cv1-02", "accounting-cv2-02"], "related": ["accounting-cv1-04", "accounting-cv1-05", "accounting-cv2-05", "accounting-cv3-04"] },
+    { "requirementId": "accounting-r2", "strong": ["accounting-cv1-06", "accounting-cv2-06"], "related": ["accounting-cv3-02", "accounting-cv3-03"] },
+    { "requirementId": "accounting-r3", "strong": ["accounting-cv1-03", "accounting-cv2-02", "accounting-cv3-04"], "related": ["accounting-cv1-06", "accounting-cv2-05", "accounting-cv3-07"] },
+    { "requirementId": "accounting-r4", "strong": ["accounting-cv1-02", "accounting-cv1-03", "accounting-cv2-02", "accounting-cv2-03"], "related": ["accounting-cv1-04", "accounting-cv2-05", "accounting-cv3-04", "accounting-cv3-05", "accounting-cv3-07"] },
+    { "requirementId": "accounting-r5", "strong": ["accounting-cv1-03"], "related": ["accounting-cv1-01", "accounting-cv1-02", "accounting-cv2-01", "accounting-cv2-04", "accounting-cv3-01"] }
+  ]
+}

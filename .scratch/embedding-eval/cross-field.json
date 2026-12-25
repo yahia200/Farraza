@@ -1,0 +1,23 @@
+{
+  "accounting-r3": {"strong": ["logistics-cv2-03", "logistics-cv3-04"], "related": ["manufacturing-cv1-03"]},
+  "accounting-r5": {"strong": [], "related": ["legal-cv1-01", "legal-cv1-09"]},
+  "construction-r5": {"strong": ["manufacturing-cv3-03", "logistics-cv3-06"], "related": ["manufacturing-cv3-06", "manufacturing-cv1-07", "manufacturing-cv1-06", "logistics-cv1-07"]},
+  "manufacturing-r1": {"strong": [], "related": ["logistics-cv3-05"]},
+  "manufacturing-r2": {"strong": ["logistics-cv3-07"], "related": []},
+  "manufacturing-r5": {"strong": [], "related": ["construction-cv1-04", "construction-cv3-04", "logistics-cv3-06", "logistics-cv3-07", "construction-cv1-07"]},
+  "hospitality-r4": {"strong": [], "related": ["hr-cv2-05"]},
+  "hospitality-r5": {"strong": [], "related": ["nursing-cv2-10", "legal-cv1-09", "logistics-cv2-01", "teaching-cv2-04"]},
+  "hr-r4": {"strong": [], "related": ["legal-cv1-04"]},
+  "hr-r5": {"strong": ["marketing-cv3-04", "legal-cv3-02"], "related": ["construction-cv1-08", "software-cv1-07", "legal-cv2-03", "accounting-cv1-07", "sales-cv3-03"]},
+  "legal-r1": {"strong": [], "related": ["sales-cv3-03", "sales-cv2-03", "logistics-cv3-04"]},
+  "legal-r5": {"strong": [], "related": ["hr-cv3-03"]},
+  "logistics-r2": {"strong": ["manufacturing-cv1-07"], "related": []},
+  "logistics-r3": {"strong": [], "related": ["accounting-cv3-04", "accounting-cv1-03", "manufacturing-cv1-03"]},
+  "marketing-r2": {"strong": ["sales-cv2-05"], "related": ["sales-cv1-06", "hr-cv1-06"]},
+  "marketing-r4": {"strong": [], "related": ["hr-cv1-04"]},
+  "marketing-r5": {"strong": ["software-cv1-07", "hr-cv2-02"], "related": ["construction-cv1-08", "legal-cv2-03", "nursing-cv2-12", "teaching-cv3-03"]},
+  "nursing-r5": {"strong": [], "related": ["hospitality-cv2-02", "teaching-cv2-04", "logistics-cv2-01"]},
+  "sales-r2": {"strong": ["marketing-cv2-06", "logistics-cv2-07", "hr-cv1-06"], "related": ["marketing-cv1-05", "marketing-cv3-07", "accounting-cv3-02", "accounting-cv1-06", "logistics-cv3-07"]},
+  "sales-r5": {"strong": ["legal-cv3-03", "hr-cv3-05"], "related": ["logistics-cv3-04", "legal-cv2-02", "construction-cv1-05", "construction-cv1-04", "hospitality-cv3-04", "hospitality-cv3-07", "hr-cv2-02"]},
+  "software-r5": {"strong": [], "related": ["marketing-cv3-04", "hr-cv2-02"]}
+}

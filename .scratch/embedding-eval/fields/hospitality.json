@@ -1,0 +1,62 @@
+{
+  "field": "hospitality",
+  "cvs": [
+    {
+      "id": "hospitality-cv1",
+      "level": "junior",
+      "chunks": [
+        { "id": "hospitality-cv1-01", "text": "LENA MARWICK | Commis Chef | Manchester, UK | +00 000 000 0000 PROFILE Recent catering graduate looking for a commis chef position in a hotel kitchen. Hard-working team player, a fast learner, happy to work early", "kind": "generic" },
+        { "id": "hospitality-cv1-02", "text": "ing shifts and weekends. EXPERIENCE 06/2024 - Present Commis Chef | The Alder Hotel, Manchester • Prepare mise en place for breakfast and à la carte service on the larder and garnish sections • Complete daily HACCP", "kind": "evidence" },
+        { "id": "hospitality-cv1-03", "text": " temperature logs and label and date all prep • Support the sous chef during busy Sunday carvery, up to 180 covers, keeping the pass tidy 09/2023 - 05/2024 Kitchen Porter | Brook & Barrel Pub Washing up, deep", "kind": "evidence" },
+        { "id": "hospitality-cv1-04", "text": "cleaning of fryers and extraction filters, receiving deliveries and rotating stock FIFO. Moved to the prep station after three months and helped with soups, sauces and simple desserts. PLACEMENT 03/2023 - 06/2023", "kind": "adjacent" },
+        { "id": "hospitality-cv1-05", "text": " Student placement, Harbour Grill (restaurant) Shadowed the commis and chef de partie on grill and fish, 4 weeks. Learned knife skills, portioning and plating to the chef's spec sheets. EDUCATION BTEC Level 3", "kind": "adjacent" },
+        { "id": "hospitality-cv1-06", "text": " Diploma in Professional Cookery, Salford City College, 2021-2023 (Distinction) CERTIFICATES Level 2 Award in Food Safety in Catering (RSPH), valid to 2027 • Allergen Awareness Certificate • Manual Handling", "kind": "evidence" },
+        { "id": "hospitality-cv1-07", "text": ". Currently saving for a Level 3 Food Safety course and hoping to learn Opera PMS and banquet service one day. I do not yet have supervisory experience or any front office training.", "kind": "trap" },
+        { "id": "hospitality-cv1-08", "text": "SKILLS Knife skills • Basic sauces • Teamwork • Punctual • Good under pressure when the kitchen is busy • Polite and friendly with colleagues LANGUAGES English (native), Polish (conversational) • Clean driving licence", "kind": "generic" },
+        { "id": "hospitality-cv1-09", "text": "INTERESTS Five-a-side football, baking sourdough at home, cycling and following food blogs. REFERENCES Available on request. Availability: immediate, can work split shifts and bank holidays. Non-smoker.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "hospitality-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "hospitality-cv2-01", "text": "TOMASZ REYES Front Office Supervisor Lisbon, Portugal | +00 000 000 0000 SUMMARY Guest-focused hotel professional with 5 years in front office and reservations at 4* and 5* proper", "kind": "generic" },
+        { "id": "hospitality-cv2-02", "text": "ties. Calm, solution-oriented and used to handling complaints, overbookings and late arrivals without losing the guest's trust. WORK HISTORY 03/2021 - Present Front Office Supervisor | Hotel Solmar Atlantic (28", "kind": "evidence" },
+        { "id": "hospitality-cv2-03", "text": "6 rooms) • Lead a team of 9 receptionists and night auditors • Daily check-in/out, folio billing and cashiering in Opera PMS; run the night audit and end-of-day reports • Upsell room upgrades, adding 11% to", "kind": "evidence" },
+        { "id": "hospitality-cv2-04", "text": " ADR in 2023 2018 - 2021 Receptionist | Casa Verde Boutique Hotel Greeted guests, took reservations by phone and email in a spreadsheet, posted restaurant room charges on Micros POS, arranged airport transfers", "kind": "adjacent" },
+        { "id": "hospitality-cv2-05", "text": ", daily cash handling. Volunteer treasurer of the Solmar staff football club: managed a team of 22 players, a €3,000 budget and weekly pitch bookings. EDUCATION B.A. Hospitality Manag", "kind": "trap" },
+        { "id": "hospitality-cv2-06", "text": "ement, Estoril Tourism School, 2014-2017 CERTIFICATIONS Opera Cloud PMS Certified User (2022) • HACCP Basic Food Hygiene, 2020 • First Aid at Work • Front Office Excellence workshop, Hotel Association of Portugal", "kind": "evidence" },
+        { "id": "hospitality-cv2-07", "text": "BREAKFAST COVER 2017 Internship, Hotel Miramar: six months rotating through F&B service, setting up the breakfast buffet and assisting banquet staff at two weddings. Learned POS basics on Micros.", "kind": "adjacent" },
+        { "id": "hospitality-cv2-08", "text": "LANGUAGES Portuguese (native) • English (C1) • Spanish (B2) • French (A2) SOFT SKILLS Reliable, positive, hard-working team player. HOBBIES Surfing, travel photography, board games. Notice period: one month.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "hospitality-cv3",
+      "level": "senior",
+      "chunks": [
+        { "id": "hospitality-cv3-01", "text": "DANIEL ACHTERBERG | Executive Chef & F&B Manager | Dubai, UAE | +00 000 000 0000 PROFILE Senior culinary leader with 14 years in hotel and restaurant kitchens, from chef de partie to executive chef, special", "kind": "evidence" },
+        { "id": "hospitality-cv3-02", "text": "ising in banquets and large-scale events. Known for steady leadership on the pass during 300-cover Friday services. EXPERIENCE 2019 - Present Executive Chef | Grand Meridian Resort & Convention Centre Run a bri", "kind": "evidence" },
+        { "id": "hospitality-cv3-03", "text": "gade of 42 across four outlets and a banquet kitchen • Plan and execute weddings, galas and corporate conferences of up to 1,200 guests, from BEO sheets to menu tasting and on-site production • Cut food cost", "kind": "evidence" },
+        { "id": "hospitality-cv3-04", "text": " from 34% to 29% through menu engineering and supplier renegotiation • Own the HACCP plan and ISO 22000 audits; zero critical findings in four consecutive municipal inspections 2013 - 2019 Sous Chef, then", "kind": "evidence" },
+        { "id": "hospitality-cv3-05", "text": "Executive Sous Chef | Palmyra Hotel Group, Beirut • Opened two restaurants, trained 20 commis and CDPs, wrote the training manual • Worked with the front office on VIP arrivals and in-room dining via Micros POS", "kind": "adjacent" },
+        { "id": "hospitality-cv3-06", "text": "EDUCATION Diploma in Culinary Arts, Institut Culinaire de Valmont, 2007-2009. CERTIFICATIONS HACCP Level 4 Advanced (Highfield) • ServSafe Manager, valid • Train-the-Trainer in food safety • Allergen control", "kind": "evidence" },
+        { "id": "hospitality-cv3-07", "text": "SKILLS Menu engineering, costing, rostering, banquet production, supplier negotiation. Currently exploring Oracle Opera to understand reservations; no hands-on experience with property management systems yet.", "kind": "trap" },
+        { "id": "hospitality-cv3-08", "text": "LANGUAGES English (fluent), Arabic (intermediate), French (basic). INTERESTS Mentoring apprentices, long-distance running, farmers' markets. REFERENCES Available on request. Willing to relocate, 60-day notice.", "kind": "generic" }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "hospitality-r1", "text": "At least 3 years of hands-on experience working in a professional kitchen or restaurant", "tier": "must_have" },
+    { "id": "hospitality-r2", "text": "Current food safety qualification, such as a Level 2 hygiene award or HACCP training", "tier": "must_have" },
+    { "id": "hospitality-r3", "text": "Proficiency with hotel property management software for check-in, billing and reservations", "tier": "must_have" },
+    { "id": "hospitality-r4", "text": "Experience organising and delivering large banquets, weddings or corporate events", "tier": "nice_to_have" },
+    { "id": "hospitality-r5", "text": "Stays composed and delivers excellent guest service during busy, high-pressure periods", "tier": "nice_to_have" }
+  ],
+  "groundTruth": [
+    { "requirementId": "hospitality-r1", "strong": ["hospitality-cv3-01", "hospitality-cv3-02", "hospitality-cv3-04"], "related": ["hospitality-cv1-02", "hospitality-cv1-03", "hospitality-cv1-04", "hospitality-cv1-05", "hospitality-cv3-03", "hospitality-cv3-05"] },
+    { "requirementId": "hospitality-r2", "strong": ["hospitality-cv1-06", "hospitality-cv2-06", "hospitality-cv3-06"], "related": ["hospitality-cv1-02", "hospitality-cv1-03", "hospitality-cv1-04", "hospitality-cv3-04"] },
+    { "requirementId": "hospitality-r3", "strong": ["hospitality-cv2-03", "hospitality-cv2-06"], "related": ["hospitality-cv2-04", "hospitality-cv2-07", "hospitality-cv3-05"] },
+    { "requirementId": "hospitality-r4", "strong": ["hospitality-cv3-02", "hospitality-cv3-03"], "related": ["hospitality-cv1-03", "hospitality-cv2-07", "hospitality-cv3-01"] },
+    { "requirementId": "hospitality-r5", "strong": ["hospitality-cv2-02"], "related": ["hospitality-cv1-03", "hospitality-cv1-08", "hospitality-cv2-01", "hospitality-cv3-02"] }
+  ]
+}
