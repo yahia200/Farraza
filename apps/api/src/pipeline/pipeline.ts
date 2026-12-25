@@ -152,6 +152,8 @@ export interface ApplicationDetail {
   ratings: RatingView[];
   /** The count, the average and the per-Criterion averages of `ratings` (`summariseRatings`). */
   ratingSummary: RatingSummary;
+  /** The User asking: which of `ratings` is their own, without a request for the current user. */
+  viewerId: string;
 }
 
 /** `none`: no CV text row (no CV, or one never read). The others are `cv_texts.status`. */
@@ -238,7 +240,7 @@ export interface RatingRow extends RatingValues {
 /** The detail as `PipelineRepository.findDetail` reads it, before the service resolves names and the summary. */
 export type ApplicationDetailRow = Omit<
   ApplicationDetail,
-  'ratings' | 'ratingSummary' | 'requirementCheck' | 'embeddingMatch'
+  'ratings' | 'ratingSummary' | 'requirementCheck' | 'embeddingMatch' | 'viewerId'
 > & {
   ratings: RatingRow[];
   requirementCheck: RequirementCheckRow | null;

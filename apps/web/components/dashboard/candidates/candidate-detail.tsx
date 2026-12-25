@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getApplication, getCurrentUser } from '@/lib/dal';
+import { getApplication } from '@/lib/dal';
 import { toActivityItems } from './activity-items';
 import { CandidateAnswer } from './candidate-answer';
 import { CandidateActivity } from './candidate-activity';
@@ -40,11 +40,7 @@ export async function CandidateDetail({
   /** The Job's rating Criteria now (catalog keys): the detail doesn't carry them, and the control scores only these. */
   ratingCriteria: string[];
 }) {
-  // Together, as they don't depend on each other.
-  const [application, currentUser] = await Promise.all([
-    getApplication(companySlug, jobSlug, applicationId),
-    getCurrentUser(), // to find the viewer's own Rating; this renders inside the page's <Suspense>
-  ]);
+  const application = await getApplication(companySlug, jobSlug, applicationId);
 
   if (!application) {
     return (
@@ -210,7 +206,7 @@ export async function CandidateDetail({
           companySlug={companySlug}
           jobSlug={jobSlug}
           applicationId={application.id}
-          currentUserId={currentUser.id}
+          currentUserId={application.viewerId}
           jobCriteria={ratingCriteria}
           ratings={application.ratings}
           summary={application.ratingSummary}

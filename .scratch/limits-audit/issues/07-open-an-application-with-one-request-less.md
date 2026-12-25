@@ -4,8 +4,16 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Opening an Application makes one API request fewer
-- [ ] The viewer's own Rating is still recognised
-- [ ] The detail tests cover the viewer id
+- [x] Opening an Application makes one API request fewer
+- [x] The viewer's own Rating is still recognised
+- [x] The detail tests cover the viewer id
+
+## Comments
+
+- The detail response's new field is `viewerId` (`ApplicationDetail` in `apps/api/src/pipeline/pipeline.ts`), set from `membership.userId`, which `CompanyMemberGuard` already puts on the request: no extra query and no `@CurrentUser()` added to the route. Docs: `.claude/rules/api.md`, "Auth, tenancy, and authorization" (the `Membership` shape).
+- It sits in the detail payload beside `ratings`, as the spec says; `getApplication` (`apps/web/lib/dal.ts`) maps it field by field like the rest, inside the same `'use cache: private'` entry (`apps/web/node_modules/next/dist/docs/app/api-reference/directives/use-cache-private.md`), so it is cached per viewer.
+- "One request fewer" is read from the code: `CandidateDetail` no longer calls `getCurrentUser()` (`GET /api/users/me`). When the dashboard layout had already read the current user in the same render, the private cache would have served it, so the saving is for renders where the layout is not rendered again, such as opening a candidate from the list. Not measured in a browser.
+- A signed-out request still redirects to `/sign-in`: `getApplication` does that on 401.
+- Test: `apps/api/src/pipeline/pipeline.detail.spec.ts` checks `viewerId` for all four roles. The web app has no tests.
