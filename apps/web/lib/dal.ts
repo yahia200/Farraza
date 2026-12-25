@@ -10,12 +10,11 @@ import type {
   FormFields,
   Highlight,
   HighlightKind,
-  LeafFormField,
   LogoSource,
   RatingSummary,
   RatingValues,
 } from '@repo/shared';
-import { highlightKindOf, type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
+import { type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
 import { apiFetch, hasSessionCookie } from './api';
 
 /**
@@ -351,17 +350,6 @@ export interface HighlightedQuestion {
   kind: HighlightKind;
 }
 
-/**
- * Only a Question's key, label and kind, from a form Question: for the published
- * form's Questions that the page hands to the client-side picker (so a Question's
- * config never reaches the browser). The board's own
- * Highlighted questions already arrive as `{ key, label, kind }`; `getPipelineBoard`
- * copies those three fields.
- */
-export function toHighlightedQuestion(question: LeafFormField): HighlightedQuestion {
-  return { key: question.key, label: question.label, kind: highlightKindOf(question) };
-}
-
 /** One card on the pipeline board: an application without its stage (the column is the stage). */
 export type PipelineCard = Omit<ApplicationSummary, 'stage'>;
 
@@ -374,6 +362,8 @@ export interface PipelineColumn extends JobStage {
 export interface PipelineBoardView {
   columns: PipelineColumn[];
   highlightedQuestions: HighlightedQuestion[];
+  /** The picker's choices; null for those who can't manage Jobs, and with no published form. */
+  highlightQuestionChoices: HighlightedQuestion[] | null;
 }
 
 /**
@@ -416,8 +406,10 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
       })),
     }))
     .sort((a, b) => a.position - b.position);
-  const highlightedQuestions = board.highlightedQuestions.map(({ key, label, kind }) => ({ key, label, kind }));
-  return { columns, highlightedQuestions };
+  const toQuestion = ({ key, label, kind }: HighlightedQuestion) => ({ key, label, kind });
+  const highlightedQuestions = board.highlightedQuestions.map(toQuestion);
+  const highlightQuestionChoices = board.highlightQuestionChoices?.map(toQuestion) ?? null;
+  return { columns, highlightedQuestions, highlightQuestionChoices };
 }
 
 /**
