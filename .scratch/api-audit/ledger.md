@@ -16,6 +16,8 @@ The entries up to A-19 come from the two passes before the skill existed: [row r
 | A-31 | Publishing a form traps applicants who are filling it in | `api/applications/applications.service.ts`, `api/applications/applications.repository.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) |
 | A-33 | The password reset email is sent after the reply | `api/auth/password-reset.controller.ts`, `api/auth/password-recovery.service.ts` | Unproven | [audit 2026-12-25](2026-12-25/report.md) |
 | A-60 | Half an emoji in a name or an answer may still make a submit fail: the fix for A-44 cleans the CV text only. It would take a hand-made request | `shared/answers.ts`, `shared/applications.ts` | Unproven: not tried | [audit fixes, ticket 11](../audit-fixes/issues/11-broken-characters-in-a-cv-do-not-block-a-submit.md) |
+| A-61 | Sign-out ignores the API's answer: on a 5xx or a 429 the browser is signed out, but the session may stay valid on the server until it expires | `web/app/actions/auth.ts` (`signOut`) | Traced | review of the audit fixes, 2026-12-25 |
+| A-62 | Eight more places catch a failed call without passing on Next.js's redirect first, so an ended session may briefly show "Check your connection" | `web/components/dashboard/`: `candidate-activity`, `highlighted-questions-picker`, `rating-control`, `rating-criteria-section`, `requirements-editor`, `screening-rules-editor`, `recheck-control`, `download-file-button` | Traced | review of the audit fixes, 2026-12-25 |
 
 ## Accepted
 
