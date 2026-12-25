@@ -46,7 +46,11 @@ export function CandidateMove({
       setOptimisticStageId(toStageId);
       let result: MoveApplicationResult;
       try {
-        result = await moveApplication(companySlug, jobSlug, applicationId, toStageId);
+        // The server's stage, not the optimistic one: that is where the person saw the candidate.
+        result = await moveApplication(companySlug, jobSlug, applicationId, {
+          stageId: toStageId,
+          fromStageId: stageId,
+        });
       } catch {
         // The request itself failed (offline, server down). The control snaps back when the transition ends; no error boundary.
         result = { formError: 'Check your connection and try again.' };

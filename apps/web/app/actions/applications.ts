@@ -11,6 +11,7 @@ import {
   submitApplicationSchema,
   type CreateUploadInput,
   type FieldError,
+  type MoveApplicationInput,
   type SaveRatingInput,
   type SubmitApplicationInput,
 } from '@repo/shared';
@@ -263,13 +264,17 @@ export async function addApplicationNote(
 
 export type MoveApplicationResult = ActionFailure<never> & { ok?: boolean };
 
+/**
+ * `input.fromStageId` is the stage the person saw the candidate in: the API refuses the move (409)
+ * when a colleague has moved them since.
+ */
 export async function moveApplication(
   companySlug: string,
   jobSlug: string,
   applicationId: string,
-  stageId: string,
+  input: Required<MoveApplicationInput>,
 ): Promise<MoveApplicationResult> {
-  const parsed = moveApplicationSchema.safeParse({ stageId });
+  const parsed = moveApplicationSchema.safeParse(input);
   if (!parsed.success) {
     return { formError: 'Choose a stage from this job.' };
   }

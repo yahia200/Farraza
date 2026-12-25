@@ -1,10 +1,11 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { updateJobSchema, type UpdateJobInput } from '@repo/shared';
-import { updateJob } from '@/app/actions/jobs';
+import { updateJob, type UpdateJobResult } from '@/app/actions/jobs';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -35,7 +36,16 @@ export function JobDetailsForm({
 
   async function onSubmit(values: UpdateJobInput) {
     setFormError(undefined);
-    const result = await updateJob(companySlug, job.slug, values);
+    let result: UpdateJobResult;
+    try {
+      result = await updateJob(companySlug, job.slug, values);
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      // A toast, not the alert above the fields: a long description puts that alert off the screen.
+      toast.add({ type: 'error', title: "Couldn't save the job", description: 'Check your connection and try again.' });
+      return;
+    }
     if (result.saved) {
       // The saved values become the new baseline, so "Save" disables again.
       form.reset(values);

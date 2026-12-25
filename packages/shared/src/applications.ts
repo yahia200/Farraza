@@ -57,6 +57,11 @@ export type SubmitApplicationInput = z.infer<typeof submitApplicationSchema>;
 
 export const moveApplicationSchema = z.strictObject({
   stageId: z.uuid({ error: 'Choose a stage from this job.' }),
+  /**
+   * The Stage the person was looking at. The API refuses the Move (409) when the Application is no
+   * longer there. Optional: without it, the Move goes ahead from wherever the Application is now.
+   */
+  fromStageId: z.uuid().optional(),
 });
 export type MoveApplicationInput = z.infer<typeof moveApplicationSchema>;
 
