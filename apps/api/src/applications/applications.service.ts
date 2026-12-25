@@ -8,7 +8,9 @@ import {
 } from '@nestjs/common';
 import {
   CV_CONTENT_TYPES,
+  CV_DOCX_TYPE,
   CV_EXTRACTOR_VERSION,
+  CV_MAX_SIZE_BYTES,
   allowedContentTypes,
   extractContactSuggestions,
   normalizeCvText,
@@ -21,6 +23,7 @@ import {
   missedMustHave,
   isMediaContentType,
   matchAllowedType,
+  maxFileSizeMb,
   parseAnswers,
   publicBrandingSchema,
   publicCompanyJobsSchema,
@@ -378,9 +381,21 @@ export class ApplicationsService {
     // All files at once. `Promise.all` answers in the order asked, whichever read finishes first,
     // so the errors keep the order of `wanted`. Nothing is deleted until every check has answered:
     // if the bucket fails for one file, all of them stay pending.
-    const checked = await Promise.all(
-      matched.map(async (entry) => ({ ...entry, outcome: await this.checkObject(entry.row, entry.file) })),
+    const looked = await Promise.all(
+      matched.map(async (entry) => ({ ...entry, look: await this.checkObject(entry.row, entry.file, SNIFF_BYTES) })),
     );
+
+    // The few zips that may still be a DOCX are read whole, one after the other: side by side they
+    // would all be in memory together. They share one time limit, so a slow bucket can't hold the
+    // submit for longer the more files there are. Running out throws, like any failed read.
+    const wholeReadsLimit = AbortSignal.timeout(WHOLE_READS_LIMIT_MS);
+    const checked: Array<{ file: WantedFile; row: FileToVerify; outcome: FileOutcome }> = [];
+    for (const { file, row, look } of looked) {
+      const outcome = mayBeDocxFurtherOn(look, file, row)
+        ? await this.checkObject(row, file, row.sizeBytes, wholeReadsLimit)
+        : look;
+      checked.push({ file, row, outcome });
+    }
 
     const verified: FileToAttach[] = [];
     const errors: FieldError[] = [];
@@ -409,14 +424,16 @@ export class ApplicationsService {
   /**
    * Looks at the object the browser PUT: it must exist, have exactly the declared size (which the
    * presigned URL already pinned, so a difference means a truncated or swapped object), and its
-   * leading bytes must be one of the allowed formats. Returns the sniffed type or a message.
+   * first `length` bytes must be one of the allowed formats. Returns the sniffed type or a message.
    */
   private async checkObject(
     row: FileToVerify,
     wanted: WantedFile,
-  ): Promise<{ mimeType: string } | { message: string }> {
+    length: number,
+    limit?: AbortSignal,
+  ): Promise<FileOutcome> {
     // One ranged read gives both the object's size and the bytes to sniff.
-    const read = await this.storage.readLeadingBytes(row.storageKey, SNIFF_BYTES);
+    const read = await this.storage.readLeadingBytes(row.storageKey, length, limit);
     if (!read || read.sizeBytes !== row.sizeBytes) {
       return {
         message:
@@ -435,6 +452,7 @@ export class ApplicationsService {
           wanted.purpose === 'cv'
             ? NOT_THE_CLAIMED_TYPE_CV
             : `That file isn't really the kind it claims to be. Upload ${wanted.formats}.`,
+        found: sniffed,
       };
     }
     return { mimeType };
@@ -464,6 +482,30 @@ const UPLOAD_INCOMPLETE_ATTACHMENT = "Your file didn't finish uploading. Upload 
 const NOT_THE_CLAIMED_TYPE_CV =
   "That file isn't really a PDF or DOCX. Upload your CV as a PDF or DOCX file.";
 
+/** How long all the whole-file reads of one submit may take together, in milliseconds. */
+const WHOLE_READS_LIMIT_MS = 20_000;
+
+/** The allowed type a file turned out to be, or why it is refused and what its bytes looked like. */
+type FileOutcome = { mimeType: string } | { message: string; found?: string | null };
+
+/**
+ * Whether a refused file could still be a DOCX: its first bytes are a plain zip, this slot takes a
+ * DOCX, and there is more of it to read. `file-type` needs a DOCX's list of contents to know it,
+ * and not every program writes that first (see `SNIFF_BYTES`).
+ *
+ * The whole file goes into memory, so it must be within the slot's own limit, and within what any
+ * document may be: an old form's question can take documents and video together, up to 100 MB.
+ */
+function mayBeDocxFurtherOn(look: FileOutcome, wanted: WantedFile, row: FileToVerify): boolean {
+  return (
+    'found' in look &&
+    look.found === 'application/zip' &&
+    wanted.allowedTypes.includes(CV_DOCX_TYPE) &&
+    row.sizeBytes > SNIFF_BYTES &&
+    row.sizeBytes <= Math.min(wanted.maxSizeBytes, maxFileSizeMb('document') * 1024 * 1024)
+  );
+}
+
 /**
  * A file a submit refers to, and what it must turn out to be. Built from the form version, so the
  * rules are the ones the applicant was shown: the CV's fixed ones, or the question's own.
@@ -473,6 +515,8 @@ interface WantedFile extends Omit<FileToAttach, 'mimeType'> {
   allowedTypes: readonly string[];
   /** The same, for messages: "a PDF or DOCX file". */
   formats: string;
+  /** The most a file for this slot may weigh. */
+  maxSizeBytes: number;
 }
 
 /**
@@ -489,6 +533,7 @@ function wantedFiles(found: OpenJob, dto: SubmitApplicationDto, answers: Answers
       fieldKey: null,
       allowedTypes: CV_CONTENT_TYPES,
       formats: 'a PDF or DOCX file',
+      maxSizeBytes: CV_MAX_SIZE_BYTES,
     });
   }
   for (const field of found.form.fields) {
@@ -500,6 +545,7 @@ function wantedFiles(found: OpenJob, dto: SubmitApplicationDto, answers: Answers
         fieldKey: field.key,
         allowedTypes: allowedContentTypes(field.config.kinds),
         formats: fileFormatPhrase(field.config.kinds),
+        maxSizeBytes: field.config.maxSizeMb * 1024 * 1024,
       });
     }
   }

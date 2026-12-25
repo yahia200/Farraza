@@ -118,10 +118,16 @@ export class StorageService {
    * A missing key is a `NoSuchKey` error. A range on an empty object cannot be satisfied
    * (`InvalidRange`, 416: https://developers.cloudflare.com/r2/api/error-codes/), so that one means
    * a size of zero. Anything else is thrown, so an unreachable bucket still surfaces as a failure.
+   *
+   * `STORAGE_TIME_LIMITS` ends a body that goes silent, but not one that keeps trickling in, so a
+   * caller that asks for a lot passes a `limit`: when it fires, the read is cut off and throws.
+   * Docs: `HttpHandlerOptions.abortSignal` in
+   * node_modules/.pnpm/@smithy+types@4.21.0/node_modules/@smithy/types/dist-types/http.d.ts
    */
   async readLeadingBytes(
     key: string,
     length: number,
+    limit?: AbortSignal,
   ): Promise<{ bytes: Uint8Array; sizeBytes: number } | null> {
     try {
       const response = await this.client.send(
@@ -130,6 +136,7 @@ export class StorageService {
           Key: key,
           Range: `bytes=0-${length - 1}`,
         }),
+        { abortSignal: limit },
       );
       const bytes = (await response.Body?.transformToByteArray()) ?? new Uint8Array(0);
       return { bytes, sizeBytes: totalSize(response) };

@@ -24,6 +24,7 @@ import type {
 import type { StorageService } from '../storage/storage.service.js';
 import {
   sampleDocx,
+  sampleDocxCutInContentTypes,
   sampleJpeg,
   sampleLinuxExecutable,
   sampleM4a,
@@ -336,6 +337,11 @@ class FakeStorage
   failDeletes = false;
   /** Test setup: reading this key fails, as it does when the bucket does not answer in time. */
   failReadsOf: string | null = null;
+  /** Test setup: the first bytes arrive, but a read of a whole file fails. */
+  failWholeReads = false;
+  /** How many whole files were being read at the same moment, at most. */
+  mostWholeReadsAtOnce = 0;
+  private wholeReadsNow = 0;
 
   /** Test setup: the browser has PUT these bytes. */
   put(key: string, bytes: Uint8Array): void {
@@ -363,6 +369,14 @@ class FakeStorage
       this.waiting = [];
     });
     if (key === this.failReadsOf) throw new Error('bucket did not answer in time');
+    if (length > SNIFF_BYTES) {
+      this.wholeReadsNow += 1;
+      this.mostWholeReadsAtOnce = Math.max(this.mostWholeReadsAtOnce, this.wholeReadsNow);
+      // Long enough for a second read to start, if anything would start one.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      this.wholeReadsNow -= 1;
+      if (this.failWholeReads) throw new Error('bucket stopped halfway');
+    }
     const object = this.objects.get(key);
     return object ? { bytes: object.subarray(0, length), sizeBytes: object.length } : null;
   }
@@ -840,10 +854,76 @@ describe('ApplicationsService', () => {
       ]);
     });
 
+    it('accepts a PDF with a blank line before its header', async () => {
+      const fileId = await uploadCv(Buffer.concat([Buffer.from('\r\n'), samplePdf()]));
+
+      await service.submit('acme', 'backend', applicant({ cvFileId: fileId }));
+
+      expect(repository.file(fileId)).toMatchObject({ status: 'uploaded', mimeType: CV_PDF_TYPE });
+    });
+
+    it('accepts a DOCX that only the whole file shows to be one', async () => {
+      const docx = sampleDocxCutInContentTypes(SNIFF_BYTES);
+      const fileId = await uploadCv(docx, { contentType: DOCX });
+
+      await service.submit('acme', 'backend', applicant({ cvFileId: fileId }));
+
+      expect(repository.file(fileId)).toMatchObject({ status: 'uploaded', mimeType: DOCX });
+      const key = repository.file(fileId)!.storageKey;
+      expect(storage.reads).toEqual([
+        { key, length: SNIFF_BYTES },
+        { key, length: docx.length },
+      ]);
+    });
+
+    it('refuses a big plain zip after reading it whole once', async () => {
+      const zip = sampleZip({ extraBytes: 2 * SNIFF_BYTES });
+      const fileId = await uploadCv(zip);
+      const storageKey = repository.file(fileId)!.storageKey;
+
+      const { errors } = await submitRefused(fileId);
+
+      expect(errors).toEqual([
+        {
+          path: 'cvFileId',
+          message: "That file isn't really a PDF or DOCX. Upload your CV as a PDF or DOCX file.",
+        },
+      ]);
+      expectRemoved(fileId, storageKey);
+      expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES, zip.length]);
+    });
+
+    it('does not read a small zip twice: the first read already held all of it', async () => {
+      const fileId = await uploadCv(sampleZip());
+
+      await submitRefused(fileId);
+
+      expect(storage.reads).toHaveLength(1);
+    });
+
+    it('removes nothing when reading the whole file fails, and the same submit works later', async () => {
+      const fileId = await uploadCv(sampleDocxCutInContentTypes(SNIFF_BYTES), { contentType: DOCX });
+      const submit = () => service.submit('acme', 'backend', applicant({ cvFileId: fileId }));
+      storage.failWholeReads = true;
+
+      const failure = await submit().catch((e: unknown) => e);
+
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure).not.toBeInstanceOf(BadRequestException);
+      expect(storage.deleted).toEqual([]);
+      expect(repository.file(fileId)).toMatchObject({ status: 'pending' });
+      expect(repository.applications).toHaveLength(0);
+
+      storage.failWholeReads = false;
+      await submit();
+
+      expect(repository.file(fileId)).toMatchObject({ status: 'uploaded', mimeType: DOCX });
+    });
+
     it.each([
       ['a Windows program', sampleWindowsExecutable],
       ['a Linux program', sampleLinuxExecutable],
-      ['a zip that is not a Word document', sampleZip],
+      ['a zip that is not a Word document', () => sampleZip()],
       ['plain text', () => Buffer.from('I am definitely a PDF, trust me.')],
     ])(
       'refuses %s renamed to cv.pdf, with a field error on the CV',
@@ -1360,7 +1440,7 @@ describe('ApplicationsService', () => {
         it.each([
           ['a Windows program', sampleWindowsExecutable],
           ['a Linux program', sampleLinuxExecutable],
-          ['a zip that is not a Word document', sampleZip],
+          ['a zip that is not a Word document', () => sampleZip()],
           ['an SVG with script in it', sampleSvg],
           ['plain text', () => Buffer.from('I am definitely a picture, trust me.')],
         ])('refuses %s renamed to work.png, with a field error on the question', async (_name, make) => {
@@ -1477,6 +1557,40 @@ describe('ApplicationsService', () => {
 
           expect(repository.file(sample)).toMatchObject({ status: 'uploaded' });
           expect(repository.applications).toHaveLength(1);
+        });
+
+        it('reads whole files one after the other when two in one submit need it', async () => {
+          repository.seedJob({ slug: 'both', cvMode: 'required', fields });
+          const cvBytes = sampleDocxCutInContentTypes(SNIFF_BYTES);
+          const { fileId: cv } = await service.createUpload('acme', 'both', {
+            ...pdf,
+            contentType: CV_DOCX_TYPE,
+            sizeBytes: cvBytes.length,
+          });
+          storage.put(repository.file(cv)!.storageKey, cvBytes);
+          const sample = await uploadAttachment(SAMPLE, sampleDocxCutInContentTypes(SNIFF_BYTES), {
+            slug: 'both',
+            contentType: CV_DOCX_TYPE,
+          });
+
+          await service.submit('acme', 'both', applicant({ cvFileId: cv, answers: { [SAMPLE]: sample } }));
+
+          expect(repository.file(cv)).toMatchObject({ status: 'uploaded', mimeType: CV_DOCX_TYPE });
+          expect(repository.file(sample)).toMatchObject({ status: 'uploaded', mimeType: CV_DOCX_TYPE });
+          expect(storage.reads.filter((read) => read.length > SNIFF_BYTES)).toHaveLength(2);
+          expect(storage.mostWholeReadsAtOnce).toBe(1);
+        });
+
+        it('never reads a zip whole for a question that takes only images', async () => {
+          const photo = await uploadAttachment(PHOTO, sampleZip({ extraBytes: 2 * SNIFF_BYTES }));
+          const sample = await uploadAttachment(SAMPLE, samplePng());
+
+          await expect(
+            service.submit('acme', 'backend', applicant({ answers: { [SAMPLE]: sample, [PHOTO]: photo } })),
+          ).rejects.toBeInstanceOf(BadRequestException);
+
+          expect(repository.file(photo)).toBeUndefined();
+          expect(storage.reads.every((read) => read.length === SNIFF_BYTES)).toBe(true);
         });
 
         it('attaches several good files at once, each with its own type', async () => {
@@ -1780,7 +1894,7 @@ describe('ApplicationsService', () => {
         }
 
         it.each([
-          ['a zip', CLIP, sampleZip, 'video/mp4'],
+          ['a zip', CLIP, () => sampleZip(), 'video/mp4'],
           ['a Windows program', CLIP, sampleWindowsExecutable, 'video/mp4'],
           ['a PDF', VOICE, samplePdf, 'audio/mpeg'],
           ['an M4A sent as a video', CLIP, sampleM4a, 'video/mp4'],
@@ -1793,6 +1907,26 @@ describe('ApplicationsService', () => {
 
           expect(errors).toEqual([{ path: fieldKey, message: expect.stringContaining('really') }]);
           expect(storage.deleted).toEqual([storageKey]);
+        });
+
+        it.each([
+          ['video', CLIP, 'video/mp4'],
+          ['audio', VOICE, 'audio/mpeg'],
+        ])('never reads a zip whole for a question that takes only %s', async (_kind, fieldKey, declared) => {
+          const fileId = await upload(fieldKey, sampleZip({ extraBytes: 2 * SNIFF_BYTES }), { contentType: declared });
+
+          await refused(fieldKey, fileId);
+
+          expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES]);
+        });
+
+        it('does not read a zip whole when it is bigger than any document may be, though the old question takes video too', async () => {
+          // SAMPLE takes documents and video up to 100 MB, as forms published before one kind per question can.
+          const fileId = await upload(SAMPLE, sampleZip({ extraBytes: 20 * MB }), { contentType: 'video/mp4', durationSeconds: 20 });
+
+          await refused(SAMPLE, fileId);
+
+          expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES]);
         });
 
         it('names the formats the question accepts', async () => {

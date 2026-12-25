@@ -3,6 +3,7 @@ import { AuthorizationError, AuthorizationModule, AuthorizationService } from '@
 import { Test } from '@nestjs/testing';
 import { companyLogo, LOGO_MAX_UPLOAD_BYTES } from '@repo/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { samplePdf } from '../testing/sample-files.js';
 import type { StorageService } from '../storage/storage.service.js';
 import type { User } from '../users/user.js';
 import type { CompaniesRepository } from './companies.repository.js';
@@ -172,6 +173,9 @@ describe('uploadLogo', () => {
     ['an SVG', fileOf(SVG)],
     ['an animated PNG', fileOf(APNG)],
     ['text', fileOf(Buffer.from('not an image'))],
+    ['a PDF', fileOf(samplePdf())],
+    ['a PDF with a blank line before its header', fileOf(Buffer.concat([Buffer.from('\n'), samplePdf()]))],
+    ['a PNG with a blank line before its header', fileOf(Buffer.concat([Buffer.from('\n'), PNG]))],
     ['an empty file', fileOf(Buffer.alloc(0))],
     ['a file one byte over the cap', fileOf(Buffer.concat([PNG, Buffer.alloc(LOGO_MAX_UPLOAD_BYTES - PNG.length + 1)]))],
     ['no file', undefined],
