@@ -22,6 +22,26 @@ import {
   type UploadTarget,
 } from './storage.js';
 
+/**
+ * How long one attempt may wait for the bucket, in milliseconds. The client has no limit of its own,
+ * and it makes three attempts, so a call the bucket never answers fails within about 30 seconds.
+ * Presigning sends nothing, so these do not apply to it. A call that runs out throws `TimeoutError`: it says nothing about the
+ * file, so callers must never treat it as a missing or bad one.
+ *
+ * - `requestTimeout` stops counting once the response headers arrive; `socketTimeout` (silence on
+ *   the connection) also covers a body that stops halfway. That read is not tried again.
+ * - Without `throwOnRequestTimeout` a slow request only logs a warning.
+ *
+ * Docs: `NodeHttpHandlerOptions` in
+ * node_modules/.pnpm/@smithy+types@4.21.0/node_modules/@smithy/types/dist-types/http/httpHandlerInitialization.d.ts
+ */
+const STORAGE_TIME_LIMITS = {
+  connectionTimeout: 3000,
+  requestTimeout: 10_000,
+  socketTimeout: 5000,
+  throwOnRequestTimeout: true,
+};
+
 @Injectable()
 export class StorageService {
   private readonly client: S3Client;
@@ -43,6 +63,7 @@ export class StorageService {
       // string, which a bucket that checks it would then reject for the real bytes. Only the
       // browser has the bytes, so don't ask for a checksum at all.
       requestChecksumCalculation: 'WHEN_REQUIRED',
+      requestHandler: STORAGE_TIME_LIMITS,
       credentials: {
         accessKeyId: config.getOrThrow<string>('S3_ACCESS_KEY'),
         secretAccessKey: config.getOrThrow<string>('S3_SECRET_KEY'),

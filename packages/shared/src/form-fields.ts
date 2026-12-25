@@ -370,3 +370,16 @@ export function parseFormFields(input: unknown): ParseResult {
     })),
   };
 }
+
+/**
+ * Whether two question lists would be saved as the same form. Parsing first puts every object's
+ * keys in the schema's order and trims text, because Postgres jsonb gives keys back in its own
+ * order. A list that can't be saved yet is compared as it stands.
+ */
+export function sameFormFields(a: unknown, b: unknown): boolean {
+  const comparable = (input: unknown) => {
+    const parsed = parseFormFields(input);
+    return JSON.stringify(parsed.ok ? parsed.fields : input);
+  };
+  return comparable(a) === comparable(b);
+}

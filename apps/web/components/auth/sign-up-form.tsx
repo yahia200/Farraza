@@ -1,5 +1,6 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,9 +29,15 @@ export function SignUpForm() {
 
   async function onSubmit(values: SignUpInput) {
     setFormError(undefined);
-    const failure = await signUp(values);
-    if (failure) {
-      setFormError(applyActionFailure(form, failure));
+    try {
+      const failure = await signUp(values);
+      if (failure) {
+        setFormError(applyActionFailure(form, failure));
+      }
+    } catch (error) {
+      unstable_rethrow(error); // success is a redirect, which arrives as a thrown error
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      setFormError("We couldn't create your account. Check your connection and try again.");
     }
   }
 

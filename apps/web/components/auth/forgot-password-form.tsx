@@ -1,11 +1,12 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useLayoutEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MailCheckIcon } from 'lucide-react';
 import { forgotPasswordSchema, type ForgotPasswordInput } from '@repo/shared';
-import { forgotPassword } from '@/app/actions/password-reset';
+import { forgotPassword, type ForgotPasswordFailure } from '@/app/actions/password-reset';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,14 @@ export function ForgotPasswordForm() {
 
   async function onSubmit(values: ForgotPasswordInput) {
     setFormError(undefined);
-    const failure = await forgotPassword(values);
+    let failure: ForgotPasswordFailure | undefined;
+    try {
+      failure = await forgotPassword(values);
+    } catch (error) {
+      unstable_rethrow(error); // a framework signal must not be swallowed
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      failure = { formError: "We couldn't send the link. Check your connection and try again." };
+    }
     if (failure) {
       setFormError(applyActionFailure(form, failure));
       return;
