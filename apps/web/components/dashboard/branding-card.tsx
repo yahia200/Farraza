@@ -161,11 +161,11 @@ function BrandingBody({
   async function onSubmit(values: BrandingValues) {
     setFormError(undefined);
     try {
-      const loadedLink = form.formState.defaultValues?.logoUrl ?? "";
-      const result = await saveCompanyBranding(company.slug, loadedLink, {
-        name: company.name,
-        ...values,
-      });
+      const result = await saveCompanyBranding(
+        company.slug,
+        form.formState.defaultValues ?? {},
+        values,
+      );
       // On success the action revalidates the layout, the page re-renders with the saved color and the card above leaves.
       if (!result.saved) {
         setFormError(applyActionFailure(form, result));

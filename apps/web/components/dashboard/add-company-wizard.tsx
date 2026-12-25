@@ -137,9 +137,7 @@ function BrandingStep({ company }: { company: CreatedCompany }) {
   async function onSubmit(values: BrandingValues) {
     setFormError(undefined);
     try {
-      // The settings action takes the name too; it is what step 1 saved.
-      // A new company has no logo, so its link field loaded empty.
-      const result = await saveCompanyBranding(company.slug, '', { name: company.name, ...values });
+      const result = await saveCompanyBranding(company.slug, form.formState.defaultValues ?? {}, values);
       if (result.saved) {
         router.push(dashboard);
         return;
