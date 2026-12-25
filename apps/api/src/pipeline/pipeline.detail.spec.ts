@@ -456,7 +456,7 @@ describe('PipelineService.detail: the embedding match', () => {
     version: 4,
     status: 'scored',
     reason: null,
-    // 0.47 and above is strong, below 0.415 is weak, between is related (bandOf in @repo/shared).
+    // 0.5 and above is strong, below 0.42 is weak, between is related (bandOf in @repo/shared).
     scores: { [pgId]: 0.7, [reactId]: 0.44, [goId]: 0.3 },
     requirements,
   };
@@ -501,7 +501,7 @@ describe('PipelineService.detail: the embedding match', () => {
   it('computes the band on read, at the boundaries', async () => {
     repository.seedApplication({
       id: 'app-1',
-      embeddingMatch: { ...scored, scores: { [pgId]: 0.47, [reactId]: 0.415, [goId]: 0.4149 } },
+      embeddingMatch: { ...scored, scores: { [pgId]: 0.5, [reactId]: 0.42, [goId]: 0.4199 } },
     });
 
     const result = await detail();
