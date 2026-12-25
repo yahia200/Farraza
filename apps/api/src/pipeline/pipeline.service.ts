@@ -3,6 +3,7 @@ import { AuthorizationService } from '@nestjs/authorization';
 import {
   FORMER_MEMBER_NAME,
   bandOf,
+  canManageJobs,
   checkRatingCriteria,
   highlightableQuestions,
   highlightKindOf,
@@ -10,6 +11,7 @@ import {
   summariseRatings,
   toHighlight,
   type Highlight,
+  type LeafFormField,
   type RatingCriteriaScores,
 } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
@@ -82,6 +84,11 @@ function requirementCheckOf(cvState: CvState, row: RequirementCheckRow | null): 
   };
 }
 
+/** A Question of the published form as the list and its picker see it: in form order, latest text. */
+function highlightedQuestionOf(question: LeafFormField): HighlightedQuestion {
+  return { key: question.key, label: question.label, kind: highlightKindOf(question) };
+}
+
 /** A stored status as the web sees it: a `pending` row is "scoring". */
 function matchStateOf(row: Pick<MatchScoreSummary, 'status' | 'reason'>): MatchState {
   if (row.status === 'pending') return { status: 'scoring' };
@@ -126,11 +133,22 @@ export class PipelineService {
 
   /**
    * A job's stages, each with its cards, plus the Job's Highlighted questions. Any member may read
-   * it, interviewers included (the membership guard and the job lookup are the access check).
+   * it, interviewers included (the membership guard and the job lookup are the access check). Those
+   * who can manage Jobs also get the picker's choices; everyone else, and a Job with no published
+   * form, gets `null`.
    */
   async board(membership: Membership, jobSlug: string) {
     const job = await this.jobs.get(membership, jobSlug);
-    const highlightedQuestions = await this.highlightedQuestionsOf(job.id, job.highlightedQuestionKeys);
+    const canChoose = canManageJobs(membership.role);
+    // The latest published form, never the draft. One read serves the choices and the chosen; it is
+    // skipped when neither is wanted.
+    const published =
+      canChoose || job.highlightedQuestionKeys.length > 0 ? await this.forms.findLatestPublished(job.id) : null;
+    const highlightable = published ? highlightableQuestions(published.fields) : [];
+    // Stored keys the form no longer has are dropped here on every read, not at publish.
+    const highlightedQuestions = highlightable
+      .filter((question) => job.highlightedQuestionKeys.includes(question.key))
+      .map(highlightedQuestionOf);
     const rows = await this.cardsOf(membership.company.id, job.id, highlightedQuestions);
     const cards = await this.withMarkers(membership.company.id, job.id, rows);
 
@@ -146,23 +164,8 @@ export class PipelineService {
       job: { title: job.title, slug: job.slug, status: job.status },
       columns,
       highlightedQuestions,
+      highlightQuestionChoices: canChoose && published ? highlightable.map(highlightedQuestionOf) : null,
     };
-  }
-
-  /**
-   * The stored keys that the latest published form still has as highlightable Questions, in that
-   * form's order, with its current text. Stale keys are dropped here on every read, not at publish.
-   */
-  private async highlightedQuestionsOf(
-    jobId: string,
-    keys: readonly string[],
-  ): Promise<HighlightedQuestion[]> {
-    if (keys.length === 0) return [];
-    const latest = await this.forms.findLatestPublished(jobId);
-    if (!latest) return [];
-    return highlightableQuestions(latest.fields)
-      .filter((question) => keys.includes(question.key))
-      .map((question) => ({ key: question.key, label: question.label, kind: highlightKindOf(question) }));
   }
 
   /**

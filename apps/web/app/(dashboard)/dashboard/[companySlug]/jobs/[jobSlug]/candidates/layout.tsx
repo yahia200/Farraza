@@ -1,4 +1,4 @@
-import { canManageJobs, canMoveApplications, highlightableQuestions } from '@repo/shared';
+import { canMoveApplications } from '@repo/shared';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { CandidateSheet } from '@/components/dashboard/candidates/candidate-sheet';
@@ -9,7 +9,7 @@ import { HighlightedQuestionsPicker } from '@/components/dashboard/candidates/hi
 import { JobPageTransition } from '@/components/dashboard/jobs/job-page-transition';
 import { JobPage, type LoadedJob } from '@/components/dashboard/jobs/job-page';
 import { CandidatesSkeleton } from '@/components/dashboard/skeletons';
-import { getJobForm, getPipelineBoard, type MyCompany, toHighlightedQuestion } from '@/lib/dal';
+import { getPipelineBoard, type MyCompany } from '@/lib/dal';
 
 export const metadata: Metadata = { title: 'Candidates · Farraza' };
 
@@ -18,9 +18,9 @@ export const metadata: Metadata = { title: 'Candidates · Farraza' };
  * too; those who can move candidates (canMoveApplications) can also do so
  * from the board (drag, or the card's Select) and from the detail sheet.
  * ?view=table|board picks the view (table by default). Those who can manage
- * jobs (canManageJobs) also get the Highlighted questions picker beside the
- * view toggle, once the job has a published form. The rating Criteria are
- * chosen on the Settings tab.
+ * jobs also get the Highlighted questions picker beside the view toggle, once
+ * the job has a published form: the board carries its choices only then. The
+ * rating Criteria are chosen on the Settings tab.
  *
  * The list is in this layout and each candidate is a route below it
  * (candidates/[applicationId], shown in the sheet), so opening or closing a
@@ -48,27 +48,18 @@ export default function CandidatesLayout({
 }
 
 async function Candidates({ company, job }: { company: MyCompany; job: LoadedJob }) {
-  const canManage = canManageJobs(company.role);
-  // One fetch of the board feeds both views. The form is read only for the
-  // Highlighted questions picker, which interviewers don't get.
-  const [{ columns, highlightedQuestions }, form] = await Promise.all([
-    getPipelineBoard(company.slug, job.slug),
-    canManage ? getJobForm(company.slug, job.slug) : null,
-  ]);
-  // The latest published form's Questions, never the draft's: the list shows what applicants are asked now.
-  const pickerQuestions = form?.published
-    ? highlightableQuestions(form.published.fields).map(toHighlightedQuestion)
-    : null;
+  // One fetch of the board feeds both views and the picker.
+  const { columns, highlightedQuestions, highlightQuestionChoices } = await getPipelineBoard(company.slug, job.slug);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <CandidatesViewToggle basePath={candidatesPath(company.slug, job.slug)} />
-        {pickerQuestions && (
+        {highlightQuestionChoices && (
           <HighlightedQuestionsPicker
             companySlug={company.slug}
             jobSlug={job.slug}
-            questions={pickerQuestions}
+            questions={highlightQuestionChoices}
             savedKeys={job.highlightedQuestionKeys}
           />
         )}

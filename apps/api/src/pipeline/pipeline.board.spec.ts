@@ -972,4 +972,38 @@ describe('the pipeline board', () => {
       ).toEqual([{ [Q.city]: { type: 'text', value: 'Cairo' } }]);
     });
   });
+
+  describe('the Highlighted question picker’s choices', () => {
+    it('gives a Member who can manage Jobs every highlightable Question of the latest published form', async () => {
+      publish('version-1', formOf([city, sample, onSite]));
+
+      for (const role of ['owner', 'admin', 'recruiter'] as const) {
+        const board = await service.board(member('company-1', role), 'engineer');
+
+        expect(board.highlightQuestionChoices).toEqual([
+          { key: Q.city, label: 'City', kind: 'text' },
+          { key: Q.onSite, label: 'On site?', kind: 'yes_no' },
+        ]);
+      }
+    });
+
+    it('gives an interviewer no choices, while the chosen Questions still show', async () => {
+      publish('version-1', formOf([city, onSite]));
+      highlight(Q.city);
+
+      const board = await service.board(member('company-1', 'interviewer'), 'engineer');
+
+      expect(board.highlightQuestionChoices).toBeNull();
+      expect(board.highlightedQuestions).toEqual([{ key: Q.city, label: 'City', kind: 'text' }]);
+    });
+
+    it('is null with no published form, and empty when the published form has nothing highlightable', async () => {
+      const unpublished = await service.board(member('company-1', 'recruiter'), 'engineer');
+      expect(unpublished.highlightQuestionChoices).toBeNull();
+
+      publish('version-1', formOf([sample]));
+      const published = await service.board(member('company-1', 'recruiter'), 'engineer');
+      expect(published.highlightQuestionChoices).toEqual([]);
+    });
+  });
 });
