@@ -517,6 +517,12 @@ export interface ApplicationDetailView {
   ratingSummary: RatingSummary;
   /** The signed-in User's id: which of `ratings` is their own. */
   viewerId: string;
+  /** Their role in this company: whether they can move the candidate (`canMoveApplications`). */
+  viewerRole: MyCompany['role'];
+  /** The Job's Stages, in order. */
+  stages: JobStage[];
+  /** Keys of the Job's rating Criteria now; `ratings` can hold scores for Criteria it no longer uses. */
+  ratingCriteria: string[];
 }
 
 /** One application in full, or null if it isn't in this job (the sheet says so). */
@@ -619,6 +625,9 @@ export async function getApplication(
       criteria: detail.ratingSummary.criteria,
     },
     viewerId: detail.viewerId,
+    viewerRole: detail.viewerRole,
+    stages: detail.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
+    ratingCriteria: detail.ratingCriteria,
   };
 }
 
