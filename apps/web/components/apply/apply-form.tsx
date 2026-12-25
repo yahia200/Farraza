@@ -302,8 +302,9 @@ export function ApplyForm({
       startTransition(async () => {
         setFormError(undefined);
         try {
-          // A read still running when Send is pressed gets up to 5 s; after that the CV goes as
-          // `failed` (use-cv-autofill.ts), so the applicant is never stuck behind a slow reader.
+          // A read still running when Send is pressed, or one more read of a CV whose reader failed,
+          // gets up to 5 s in all; after that the CV goes as `failed` (use-cv-autofill.ts), so the
+          // applicant is never stuck behind a slow reader.
           const cvText =
             cvMode !== "off" && values.cvFileId
               ? ((await autofill.cvTextForSubmit()) ?? undefined)
@@ -438,6 +439,7 @@ export function ApplyForm({
                   onChange={(fileId) => answer("cvFileId", fileId)}
                   onBusyChange={(busy) => setStepUploading(CV_STEP, busy)}
                   onPick={autofill.pick}
+                  onTryAgain={autofill.tryAgain}
                   filledCount={autofill.filled}
                 />
               )}
