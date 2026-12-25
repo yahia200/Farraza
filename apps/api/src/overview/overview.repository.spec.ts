@@ -60,6 +60,32 @@ describe('OverviewRepository lists', () => {
     expect(db.columnsRead('jobs')).toEqual(['id']);
   });
 
+  it('looks up the interview Stages among the given Jobs, without reading the Jobs', async () => {
+    const db = recordingDb((sql) =>
+      sql.includes('FROM "public"."stages"') ? [{ id: 'stage-1' }] : [],
+    );
+
+    await expect(
+      new OverviewRepository(db.prisma).findInterviewStageIds('company-1', [
+        'job-1',
+      ]),
+    ).resolves.toEqual(['stage-1']);
+
+    expect(db.statements).toHaveLength(1);
+    expect(db.statementsReading('jobs')).toBe(0);
+    expect(db.columnsRead('stages')).toEqual(['id']);
+  });
+
+  it('reads no Stage with no open Job', async () => {
+    const db = recordingDb();
+
+    await expect(
+      new OverviewRepository(db.prisma).findInterviewStageIds('company-1', []),
+    ).resolves.toEqual([]);
+
+    expect(db.statements).toEqual([]);
+  });
+
   it('reads only the Job title of the row a page sorted by Job starts after', async () => {
     const db = recordingDb();
 

@@ -101,6 +101,11 @@ export interface OpenJobActivity {
   lastApplicationAt: Date | null;
 }
 
+/** An open Job as the repository reads it. The id is for filtering and is never in the response. */
+export interface OpenJob extends OpenJobActivity {
+  id: string;
+}
+
 export interface Overview {
   /** False for a company with no Job of any status: New applications is replaced then. */
   hasJobs: boolean;
