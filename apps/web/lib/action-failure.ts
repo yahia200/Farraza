@@ -1,3 +1,4 @@
+import { unstable_rethrow } from 'next/navigation';
 import type { FieldError } from '@repo/shared';
 
 /** The fallback when a failed request has nothing more specific to tell the user. */
@@ -10,6 +11,18 @@ export const GENERIC_FAILURE_MESSAGE = 'Something went wrong. Please try again.'
  */
 export const MAY_HAVE_WORKED_MESSAGE =
   'This may have worked. Reload the page and check before you try again.';
+
+/**
+ * For the `catch` around a Server Action called from a component: what to tell the user when the call
+ * itself failed (offline, or a server error; what the API refuses is returned, not thrown). Next.js's
+ * own signals, such as a redirect to sign-in, are thrown on instead, so call it before anything else.
+ * A message with other words needs its own `unstable_rethrow(error)` first.
+ * Docs: node_modules/next/dist/docs/app/api-reference/functions/unstable_rethrow.md
+ */
+export function callFailedMessage(error: unknown): string {
+  unstable_rethrow(error);
+  return 'Check your connection and try again.';
+}
 
 /**
  * What a failed Server Action hands back to its form; success redirects

@@ -1,6 +1,5 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -56,7 +55,7 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import { GENERIC_FAILURE_MESSAGE } from "@/lib/action-failure";
+import { callFailedMessage, GENERIC_FAILURE_MESSAGE } from "@/lib/action-failure";
 import { CvCard } from "./cv-card";
 import {
   BUILDER_TYPES,
@@ -185,12 +184,11 @@ export function FormBuilder({
           cvMode: data.cvMode,
         });
       } catch (error) {
-        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
         // The action returns API failures, but a dropped connection or a server error still throws.
         toast.add({
           type: "error",
           title: "Couldn’t save the draft",
-          description: "Check your connection and try again.",
+          description: callFailedMessage(error),
         });
         return;
       }
@@ -226,9 +224,8 @@ export function FormBuilder({
           isDirty || !hasDraft ? content : null,
         );
       } catch (error) {
-        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
         // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: "Check your connection and try again." };
+        result = { formError: callFailedMessage(error) };
       }
       setConfirmPublish(false);
       if (result.ok) {

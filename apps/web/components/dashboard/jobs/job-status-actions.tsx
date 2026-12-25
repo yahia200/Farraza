@@ -1,6 +1,5 @@
 'use client';
 
-import { unstable_rethrow } from 'next/navigation';
 import { useTransition } from 'react';
 import { openJob, type JobStatusResult } from '@/app/actions/jobs';
 import { CloseJobButton } from '@/components/dashboard/jobs/close-job-button';
@@ -8,6 +7,7 @@ import { DisabledReason } from '@/components/disabled-reason';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 import type { JobStatus } from '@/lib/dal';
 
 /**
@@ -34,9 +34,8 @@ export function JobStatusActions({
       try {
         result = await openJob(companySlug, jobSlug);
       } catch (error) {
-        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
         // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: 'Check your connection and try again.' };
+        result = { formError: callFailedMessage(error) };
       }
       if (result.ok) {
         toast.add({ type: 'success', title: success });

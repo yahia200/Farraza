@@ -67,3 +67,7 @@ throw new GatewayTimeoutException(); // from '@nestjs/common'
 | New job, type a title, Create | In the dialog: "This may have worked. Reload the page and check before you try again."; the title stays. After a reload the Job is in the list, once | the `status >= 500` branch in `createJob` |
 | Add company, type a name, Continue | The same message in the card; after a reload the company is in the switcher | the `status >= 500` branch in `postCompany` |
 | `/onboarding` as a User with no company, Create company | The same message in the form; after a reload the dashboard opens | the same branch, through `createCompany` |
+
+### Review fix: one helper for "Check your connection and try again."
+
+`callFailedMessage(error)` in `apps/web/lib/action-failure.ts` throws Next.js's own signals on and returns that sentence. The Job, Member and overview actions and the form builder use it in place of `unstable_rethrow(error)` plus the text. No text changed, so there are no new steps: rounds 1 to 4 above (and ticket 04) prove it. Where they name `unstable_rethrow(error)` in one of those files, read `callFailedMessage(error)`.

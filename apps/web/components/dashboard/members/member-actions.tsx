@@ -1,6 +1,5 @@
 'use client';
 
-import { unstable_rethrow } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { LogOutIcon, MoreHorizontalIcon, UserMinusIcon, UserCogIcon } from 'lucide-react';
 import { assignableRoles, canChangeRole, canRemoveMember, type AssignableRole } from '@repo/shared';
@@ -32,6 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 import type { MemberRow, MembersTableMeta } from './data-table-features';
 import { ROLE_LABELS } from './role-labels';
 
@@ -68,9 +68,8 @@ export function MemberActions({ member, meta }: { member: MemberRow; meta: Membe
       try {
         result = await changeMemberRole(meta.companySlug, member.userId, role);
       } catch (error) {
-        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
         // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: 'Check your connection and try again.' };
+        result = { formError: callFailedMessage(error) };
       }
       if (result.ok) {
         toast.add({ type: 'success', title: 'Role changed', description: `${member.name} is now ${ROLE_LABELS[role].toLowerCase()}.` });
@@ -87,9 +86,9 @@ export function MemberActions({ member, meta }: { member: MemberRow; meta: Membe
         // Leaving redirects to /dashboard from the action, so only removals return here.
         result = await removeMember(meta.companySlug, member.userId, { leaving: isYou });
       } catch (error) {
-        unstable_rethrow(error); // leaving succeeds through a redirect, which arrives as a thrown error
+        // Leaving succeeds through a redirect, which arrives as a thrown error and is thrown on here.
         // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: 'Check your connection and try again.' };
+        result = { formError: callFailedMessage(error) };
       }
       setConfirmOpen(false);
       if (result.ok) {

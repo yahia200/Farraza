@@ -1,6 +1,5 @@
 'use client';
 
-import { unstable_rethrow } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 
 /**
  * Title and description. Same form pattern as the company settings form;
@@ -41,10 +41,9 @@ export function JobDetailsForm({
       // Only what was changed since the form loaded or last saved, so a colleague's edit to the other field survives.
       result = await updateJob(companySlug, job.slug, changedFields(form.formState.defaultValues ?? {}, values));
     } catch (error) {
-      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
       // The action returns API failures, but a dropped connection or a server error still throws.
       // A toast, not the alert above the fields: a long description puts that alert off the screen.
-      toast.add({ type: 'error', title: "Couldn't save the job", description: 'Check your connection and try again.' });
+      toast.add({ type: 'error', title: "Couldn't save the job", description: callFailedMessage(error) });
       return;
     }
     if (result.saved) {

@@ -1,12 +1,12 @@
 'use client';
 
 import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
-import { unstable_rethrow } from 'next/navigation';
 import { useTransition } from 'react';
 import { markAllApplicationsSeen, type MarkAllSeenResult } from '@/app/actions/overview';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 
 /** Empties the signed-in Member's New applications; the page it is on re-renders with the result. */
 export function MarkAllSeenButton({ companySlug }: { companySlug: string }) {
@@ -18,9 +18,8 @@ export function MarkAllSeenButton({ companySlug }: { companySlug: string }) {
       try {
         result = await markAllApplicationsSeen(companySlug);
       } catch (error) {
-        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
         // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: 'Check your connection and try again.' };
+        result = { formError: callFailedMessage(error) };
       }
       if (result.formError) {
         toast.add({ type: 'error', title: "Couldn't mark them as seen", description: result.formError });
