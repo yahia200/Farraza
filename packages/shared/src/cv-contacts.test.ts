@@ -200,6 +200,16 @@ describe('extractContactSuggestions: links and location by Preset key', () => {
     expect(answerFor(extractContactSuggestions(spaced, [location]), location)).toBeUndefined();
   });
 
+  it('does not take a place with a broken-off word as a location, but keeps lower-case particles', () => {
+    // "Vie tnam" is "Vietnam" cut in two by letter-spaced PDF text: a lower-case word that is not a particle.
+    const broken = 'Lena Park\nDistrict, Ho Chi Minh, Vie tnam\nwork';
+    expect(answerFor(extractContactSuggestions(broken, [location]), location)).toBeUndefined();
+    const whole = 'Lena Park\nHo Chi Minh City, Viet Nam\nwork';
+    expect(answerFor(extractContactSuggestions(whole, [location]), location)).toBe('Ho Chi Minh City, Viet Nam');
+    const particle = 'Lena Park\nSan Juan de Dios, Chile\nwork';
+    expect(answerFor(extractContactSuggestions(particle, [location]), location)).toBe('San Juan de Dios, Chile');
+  });
+
   it('does not offer a resume builder watermark as a portfolio', () => {
     const text = 'Charlotte May\nLondon, UK\nCreated with www.enhancv.com/resume\nhttps://charlotte.dev';
     expect(answerFor(extractContactSuggestions(text, [portfolio]), portfolio)).toBe('https://charlotte.dev');

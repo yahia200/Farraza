@@ -46,3 +46,10 @@ yarn-error.log*
 
 # Real CVs used for manual parser testing (personal data)
 test/cvs/
+
+# Per-session counters written by the cto-toolkit plugin (kept local)
+.cto-toolkit/
+
+# Embedding evaluation: vectors and raw scores that run.mjs rebuilds
+.scratch/embedding-eval/cache/
+.scratch/embedding-eval/results/scores-*.json

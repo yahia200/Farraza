@@ -1,4 +1,4 @@
-import type { Requirement } from '@repo/shared';
+import { CHUNKER_VERSION, type Requirement } from '@repo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EmbedderError, type EmbedKind, type Embedder, type EmbedResult } from '../embedding/embedder.js';
 import type {
@@ -101,25 +101,32 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
 
   // ReembedRepository ------------------------------------------------------------------------
 
-  private isStale(row: MatchScoreInput, model: string) {
+  private isStale(row: MatchScoreInput, model: string, chunkerVersion: number) {
     return (
       (row.model !== null && row.model !== model) ||
-      (row.status === 'not_scored' && row.reason === 'model_changed')
+      (row.status === 'not_scored' && row.reason === 'model_changed') ||
+      (row.status === 'scored' &&
+        this.chunkVectors.some((c) => c.applicationId === row.applicationId && c.chunkerVersion !== chunkerVersion))
     );
   }
 
-  private staleRows(model: string, after: string | null) {
+  private staleRows(model: string, chunkerVersion: number, after: string | null) {
     return [...this.scores.values()]
-      .filter((row) => this.isStale(row, model) && (after === null || row.applicationId > after))
+      .filter((row) => this.isStale(row, model, chunkerVersion) && (after === null || row.applicationId > after))
       .sort((a, b) => a.applicationId.localeCompare(b.applicationId));
   }
 
-  async countStale(model: string) {
-    return this.staleRows(model, null).length;
+  async countStale(model: string, chunkerVersion: number) {
+    return this.staleRows(model, chunkerVersion, null).length;
   }
 
-  async findStale(model: string, limit: number, after: string | null = null): Promise<StaleTarget[]> {
-    return this.staleRows(model, after)
+  async findStale(
+    model: string,
+    chunkerVersion: number,
+    limit: number,
+    after: string | null = null,
+  ): Promise<StaleTarget[]> {
+    return this.staleRows(model, chunkerVersion, after)
       .slice(0, limit)
       .map(({ companyId, jobId, applicationId }) => ({ companyId, jobId, applicationId }));
   }
@@ -271,6 +278,59 @@ describe('ReembedService.run', () => {
     expect(report).toMatchObject({ outcome: 'done', found: 0, touched: 0, scored: 0 });
     expect(store.snapshot()).toBe(before);
     expect(embedder.work()).toHaveLength(callsBefore);
+  });
+
+  describe('after the chunking changed (same model)', () => {
+    /** Make `id`'s stored chunk vectors look like the previous chunker version's. */
+    const makeOld = (id: string) => {
+      for (const chunk of store.chunkVectors) if (chunk.applicationId === id) chunk.chunkerVersion = CHUNKER_VERSION - 1;
+    };
+    const versionsOf = (id: string) =>
+      store.chunkVectors.filter((c) => c.applicationId === id).map((c) => c.chunkerVersion);
+
+    beforeEach(async () => {
+      store.seedVersion(JOB, [postgres, python]);
+      store.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
+      store.seedApplication('a2', JOB, { status: 'readable', text: POSTGRES_CV });
+      await scoreAll(['a1', 'a2']);
+      makeOld('a1');
+    });
+
+    it('scores again an Application whose chunk vectors were cut by an older version, and only that one', async () => {
+      const a2Before = JSON.stringify(store.chunkVectors.filter((c) => c.applicationId === 'a2'));
+
+      const report = await service.run();
+
+      expect(report).toMatchObject({ outcome: 'done', found: 1, touched: 1, scored: 1, failed: 0 });
+      // Same model, so no Requirement or chunk vector was "cleared" as another model's: scoring replaced the set.
+      expect(report).toMatchObject({ requirementVectorsCleared: 0, chunkVectorsCleared: 0 });
+      expect(new Set(versionsOf('a1'))).toEqual(new Set([CHUNKER_VERSION]));
+      expect(JSON.stringify(store.chunkVectors.filter((c) => c.applicationId === 'a2'))).toBe(a2Before);
+    });
+
+    it('counts it in a dry run and writes nothing', async () => {
+      const before = store.snapshot();
+
+      const report = await service.run({ dryRun: true });
+
+      expect(report).toMatchObject({ found: 1, touched: 0, dryRun: true });
+      expect(store.snapshot()).toBe(before);
+    });
+
+    it('is finished after one run: a second run finds nothing', async () => {
+      await service.run();
+      expect(await service.run()).toMatchObject({ found: 0, touched: 0 });
+    });
+
+    it('does not call a not-scored row stale just because it has no chunk vectors of the current version', async () => {
+      store.seedApplication('short', JOB, { status: 'unreadable', text: '' });
+      await scoreAll(['short']);
+
+      const report = await service.run();
+
+      expect(report).toMatchObject({ found: 1, touched: 1 });
+      expect(store.scores.get('short')).toMatchObject({ status: 'not_scored', reason: 'cv_unreadable' });
+    });
   });
 
   it('picks up an Application that scoring left as "not scored (model changed)"', async () => {

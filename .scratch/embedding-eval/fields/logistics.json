@@ -1,0 +1,62 @@
+{
+  "field": "logistics",
+  "cvs": [
+    {
+      "id": "logistics-cv1",
+      "level": "junior",
+      "chunks": [
+        { "id": "logistics-cv1-01", "text": "TOMAS BEKELE | Warehouse Operative | Rotterdam, NL | +00 000 000 0000 PROFILE Reliable, hard-working team player looking for a first permanent role in logistics. Punctual, quick learner, happy to work shifts and weekends. Avail", "kind": "generic" },
+        { "id": "logistics-cv1-02", "text": "able immediately. EXPERIENCE 03/2024 - Present Order Picker, Nordhaven Distribution • Pick and pack 120+ lines per hour using RF scanners • Check goods in against delivery notes • Keep aisles clear and bins replenished", "kind": "evidence" },
+        { "id": "logistics-cv1-03", "text": "• Operate a counterbalance forklift daily to load and unload trailers • Hold valid counterbalance and reach truck certificate • Cycle count 40 locations a week in the WMS and report variances to the team lead", "kind": "evidence" },
+        { "id": "logistics-cv1-04", "text": "06/2023 - 02/2024 Seasonal Packer, Delfland Online Retail • Packed parcels in peak season, 800 orders per shift • Applied carrier labels and sorted by courier route • Learned basic returns processing and quality che", "kind": "adjacent" },
+        { "id": "logistics-cv1-05", "text": "ck. Work placement: 3 weeks at Maasmond Freight Forwarders, import desk. Shadowed colleagues preparing bills of lading and watched customs entries being filed. Filed paperwork and answered the phone.", "kind": "adjacent" },
+        { "id": "logistics-cv1-06", "text": "EDUCATION 2021 - 2023 MBO Level 3 Logistics Operator, ROC Rijnmond. Modules: warehousing basics, transport planning, safety at work. Final project: new layout for a school shop's stock room, 12 pallets of donated goods.", "kind": "adjacent" },
+        { "id": "logistics-cv1-07", "text": "CERTIFICATIONS Safety induction (VCA basic), First aid / BHV 2023. Currently working through an Incoterms online course, not yet completed. Would like to learn SAP in future; I have no experience with ERP systems yet.", "kind": "trap" },
+        { "id": "logistics-cv1-08", "text": "INTERESTS Five-a-side football, cycling, cooking. Captain of the local youth football club: managed a team of 14 players, organised the kit and the weekly fixtures, and kept the club's small budget for tournament fees.", "kind": "trap" },
+        { "id": "logistics-cv1-09", "text": "LANGUAGES Dutch (native), English (fluent), Amharic (fluent), German (basic). REFERENCES Available on request. Driving licence category B. Willing to relocate within the Randstad area. Notice period: none.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "logistics-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "logistics-cv2-01", "text": "PRIYA RAMANATHAN | Logistics Coordinator | Birmingham | +00 000 000 0000 SUMMARY Logistics professional with five years in international freight forwarding and inventory planning, now seeking a supervisory role. Orga", "kind": "evidence" },
+        { "id": "logistics-cv2-02", "text": "nised and calm under pressure. WORK HISTORY 09/2020 - Present Import/Export Coordinator, Saltmarsh Freight Ltd • Prepare commercial invoices, packing lists and customs declarations (CDS) for sea and air consignments • Advise cus", "kind": "evidence" },
+        { "id": "logistics-cv2-03", "text": "tomers on Incoterms 2020 (FOB, CIF, DAP) and who carries cost and risk at each point • Book containers with carriers and track ETAs; chase delays and rebook when vessels are rolled • Raise POs and goods receipts in SAP MM", "kind": "evidence" },
+        { "id": "logistics-cv2-04", "text": "• Cut demurrage charges by 22% in 2022 by agreeing free-time extensions with shipping lines • Weekly KPI report to management: OTIF 94%, average dock-to-stock 6 hours, claims rate under 0.5% | Tools: SAP, Excel, Power BI", "kind": "evidence" },
+        { "id": "logistics-cv2-05", "text": "03/2018 - 08/2020 Stock Controller, Brightwell Home Supplies • Managed inventory of 4,000 SKUs across two warehouses, monthly stocktakes with 99.2% accuracy • Reorder planning using min/max levels and supplier lead times", "kind": "adjacent" },
+        { "id": "logistics-cv2-06", "text": "• Co-ordinated the volunteer rota and cash float for the Brightwell charity car boot sale • Keen to widen my skills: no warehouse management system experience so far, WMS training is planned for next year", "kind": "trap" },
+        { "id": "logistics-cv2-07", "text": "EDUCATION BA (Hons) Business Management, University of Wolverhampton, 2017. CILT Level 3 Certificate in Logistics and Transport, 2019. Dissertation: last-mile delivery costs for small retailers in the West Midlands", "kind": "adjacent" },
+        { "id": "logistics-cv2-08", "text": "LANGUAGES English (native), Tamil (fluent), French (intermediate) INTERESTS Netball, volunteering at a food bank, baking. REFERENCES available on request. Full UK driving licence. Eligible to work in the UK.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "logistics-cv3",
+      "level": "senior",
+      "chunks": [
+        { "id": "logistics-cv3-01", "text": "ANDRE VAN DER MERWE | HEAD OF SUPPLY CHAIN & DISTRIBUTION Johannesburg, South Africa | +00 000 000 0000 PROFILE Pragmatic leader who communicates clearly, mentors others and thrives in a fast-changing environ", "kind": "generic" },
+        { "id": "logistics-cv3-02", "text": "ment. CAREER SUMMARY 16 years in warehousing, procurement and transport for FMCG and automotive. Led DC networks of up to 4 sites and 210 staff. 2019 - Present Supply Chain Director, Kalahari Foods Group • Own S&OP, 3PL contract", "kind": "evidence" },
+        { "id": "logistics-cv3-03", "text": "s and a fleet of 38 delivery vehicles • Raised OTIF from 87% to 96% in 18 months through route re-planning, slot booking at docks and weekly supplier scorecards • Cut inventory days from 41 to 29 without stock-outs", "kind": "evidence" },
+        { "id": "logistics-cv3-04", "text": "• Led SAP S/4HANA EWM rollout across 3 DCs; trained 60 users and cut pick errors by 35% • Negotiated annual freight tenders (road, sea, air) saving R14m; supervised customs brokers for import clearance and duty drawback", "kind": "evidence" },
+        { "id": "logistics-cv3-05", "text": "2012 - 2019 Warehouse Manager, Highveld Auto Parts • Ran a 14,000 pallet-position warehouse, 55 staff on two shifts • Introduced Manhattan WMS slotting and ABC analysis; reduced travel distance 18% • Ensured all truck drivers", "kind": "evidence" },
+        { "id": "logistics-cv3-06", "text": "held valid forklift licences and safety training. SHEQ lead: 0 lost-time injuries in 2021. EARLIER 2008 - 2010 Forklift Operator, Rand Courier Services (counterbalance and reach truck, licensed) then Dispatch Supervisor.", "kind": "evidence" },
+        { "id": "logistics-cv3-07", "text": "EDUCATION MBA, Gordon Institute of Business Science, 2015. BCom Logistics Management, University of Pretoria, 2007. CERTIFICATIONS APICS CPIM and CSCP (2017). Lean Six Sigma Green Belt. IATA dangerous goods course.", "kind": "adjacent" },
+        { "id": "logistics-cv3-08", "text": "INTERESTS Mentoring graduates, trail running, chairing the school parent association (managed a budget of R60k for the fundraiser). LANGUAGES Afrikaans, English, Zulu (conversational). Available on 3 months' notice.", "kind": "trap" }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "logistics-r1", "text": "At least three years of experience in warehouse or supply chain operations", "tier": "must_have" },
+    { "id": "logistics-r2", "text": "Certified to operate powered industrial trucks such as counterbalance or reach trucks", "tier": "must_have" },
+    { "id": "logistics-r3", "text": "Working knowledge of warehouse management or ERP software used for stock and order processing", "tier": "must_have" },
+    { "id": "logistics-r4", "text": "Knowledge of import/export clearance procedures and international trade terms for cross-border freight", "tier": "nice_to_have" },
+    { "id": "logistics-r5", "text": "Analytical mindset with a record of improving delivery performance and service levels", "tier": "nice_to_have" }
+  ],
+  "groundTruth": [
+    { "requirementId": "logistics-r1", "strong": ["logistics-cv2-01", "logistics-cv3-02", "logistics-cv3-05"], "related": ["logistics-cv1-02", "logistics-cv1-03", "logistics-cv2-02", "logistics-cv2-05", "logistics-cv3-06"] },
+    { "requirementId": "logistics-r2", "strong": ["logistics-cv1-03", "logistics-cv3-06"], "related": ["logistics-cv3-05", "logistics-cv1-07"] },
+    { "requirementId": "logistics-r3", "strong": ["logistics-cv1-03", "logistics-cv2-03", "logistics-cv2-04", "logistics-cv3-04", "logistics-cv3-05"], "related": ["logistics-cv1-02", "logistics-cv2-05"] },
+    { "requirementId": "logistics-r4", "strong": ["logistics-cv2-02", "logistics-cv2-03"], "related": ["logistics-cv1-05", "logistics-cv2-01", "logistics-cv3-04"] },
+    { "requirementId": "logistics-r5", "strong": ["logistics-cv3-03"], "related": ["logistics-cv2-04", "logistics-cv2-07", "logistics-cv3-02", "logistics-cv3-04", "logistics-cv3-05"] }
+  ]
+}

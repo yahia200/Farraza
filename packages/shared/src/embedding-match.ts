@@ -2,27 +2,35 @@
  * Layer 3 (embedding match) scoring maths (.scratch/candidate-matching/layer3-spec.md "Shared",
  * ADR-0008). Pure and server-or-browser safe: no model, no database, no network.
  *
- * EVERY CONSTANT BELOW IS A PLACEHOLDER. The chunk size, overlap, weights and cutoffs were picked
- * from two small runs on invented text (.scratch/candidate-matching/layer3-embeddings-notes.md) and
- * are to be tested on real CVs before any label ships (ticket 12). Cutoffs do not carry over between
- * embedding models or instruction wordings: re-test after changing either.
+ * The chunk size, the number of chunks averaged, the cutoffs and the query wording were tested on
+ * real CVs (2026-11-09 and 2026-11-18: 38 CVs, two Jobs, qwen3-embedding:0.6b, one rater; the evidence
+ * is in .scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md). The weights are still
+ * placeholders. Cutoffs do not carry over between embedding models, instruction wordings or chunking:
+ * re-test after changing any of them, and change the cutoffs and the chunking together.
  */
 
-/** Characters per token. No tokenizer runs here, so windows are measured in characters. Placeholder. */
+/** Characters per token. No tokenizer runs here, so windows are measured in characters. */
 export const CHARS_PER_TOKEN = 4;
-/** Window size in tokens. Placeholder. */
-export const CHUNK_SIZE_TOKENS = 400;
-/** Overlap between neighbouring windows in tokens. Placeholder. */
-export const CHUNK_OVERLAP_TOKENS = 50;
-/** Window size in characters (about 400 tokens). Placeholder. */
+/**
+ * Window size in tokens. Short windows (about 50 tokens, 200 characters) beat 400-token ones: a long
+ * window mixes many topics, so its one score blurs them (AUC for weak on a back-end Job: 0.72 with
+ * 400-token windows, 0.81 with these).
+ */
+export const CHUNK_SIZE_TOKENS = 50;
+/** Overlap between neighbouring windows in tokens (24 characters). */
+export const CHUNK_OVERLAP_TOKENS = 6;
+/** Window size in characters (200). */
 export const CHUNK_SIZE_CHARS = CHUNK_SIZE_TOKENS * CHARS_PER_TOKEN;
-/** Overlap in characters (about 50 tokens). Placeholder. */
+/** Overlap in characters (24). */
 export const CHUNK_OVERLAP_CHARS = CHUNK_OVERLAP_TOKENS * CHARS_PER_TOKEN;
 /**
  * Stored beside every chunk vector. Bump it whenever `chunkCvText` would cut the same text
- * differently (size, overlap, blank rule), so stale vectors can be told apart. Placeholder.
+ * differently (size, overlap, blank rule) OR the way `scoreApplication` combines chunk scores changes,
+ * so stored scores made the old way can be told apart (the re-embed command re-scores them). Version 1
+ * was 1600-character windows scored by the best chunk; 2 is 200-character windows scored by the mean
+ * of the best two.
  */
-export const CHUNKER_VERSION = 1;
+export const CHUNKER_VERSION = 2;
 
 /**
  * Cuts CV text into fixed-size overlapping windows and drops blank ones. The index of a chunk in the
@@ -50,16 +58,27 @@ export const MUST_HAVE_WEIGHT = 1;
 export const NICE_TO_HAVE_WEIGHT = 0.1;
 
 /**
- * A score at or above this is `strong`. Tested on 38 software-developer CVs x 8 Requirements with
- * qwen3-embedding:0.6b (2026-11-09): 0.47 is the strong minimum in all 38 leave-one-CV-out folds.
- * The old placeholder 0.65 called 1 of 101 strong cells strong. Retest if the model changes.
+ * How many of a Requirement's best chunk scores are averaged into its score. One lucky chunk (a skill
+ * named in passing) no longer decides a Requirement alone; with fewer chunks than this, all are used.
  */
-export const SCORE_STRONG_MIN = 0.47;
+export const SCORE_TOP_CHUNKS = 2;
+
 /**
- * A score below this is `weak`. Same test: the best weak maximum was 0.40 to 0.42 per fold; 0.415
- * is the pair's value (balanced accuracy 0.62 leave-one-CV-out, against 0.37 for 0.65/0.50).
+ * A score at or above this is `strong`. With the chunking above (`CHUNKER_VERSION` 2), tested on 38
+ * CVs x two Jobs (532 cells) with qwen3-embedding:0.6b (2026-11-18): every cutoff pair within 0.01 of
+ * the best had its strong minimum between 0.495 and 0.50. Retest if the model, the chunking or the
+ * instruction changes.
  */
-export const SCORE_WEAK_MAX = 0.415;
+export const SCORE_STRONG_MIN = 0.5;
+/**
+ * A score below this is `weak`. Same test: the best weak maximum was 0.41 to 0.44. With the window
+ * placement shipped (24 characters of overlap) 0.42 and 0.5 give balanced accuracy 0.638 on both Jobs
+ * together (0.680 front-end, 0.583 back-end); other overlaps from 0 to 50 gave 0.62 to 0.66, so
+ * where the windows start moves it by about 0.02. The old chunking with its own best cutoffs scored
+ * 0.595. These two only fit this chunking: on 1600-character windows scored by the best chunk they do
+ * worse than the old pair.
+ */
+export const SCORE_WEAK_MAX = 0.42;
 
 /**
  * Put before a Requirement's text when it is embedded as a query (documents get none). Provisional
@@ -88,7 +107,7 @@ export type ApplicationScore =
       ok: true;
       /** Weighted mean over all Requirements; `null` when there are none (nothing to rank by). */
       overall: number | null;
-      /** Requirement id to its best dot product over the CV's chunks. */
+      /** Requirement id to its score: the mean of its best `SCORE_TOP_CHUNKS` dot products over the CV's chunks. */
       requirements: Record<string, number>;
     }
   | { ok: false; reason: ScoreRefusal };
@@ -102,10 +121,16 @@ function dot(a: readonly number[], b: readonly number[]): number {
   return sum;
 }
 
+/** The mean of the `count` largest values (all of them when there are fewer). `values` is not empty. */
+function meanOfBest(values: readonly number[], count: number): number {
+  const best = [...values].sort((a, b) => b - a).slice(0, count);
+  return best.reduce((sum, value) => sum + value, 0) / best.length;
+}
+
 /**
- * Scores one Application. A Requirement's score is the best dot product over the CV's chunks (the
- * vectors are L2-normalised by the embedder, so the dot product is the cosine: ADR-0008); the
- * overall number is the mean over all Requirements weighted by tier.
+ * Scores one Application. A Requirement's score is the mean of its best `SCORE_TOP_CHUNKS` dot
+ * products over the CV's chunks (the vectors are L2-normalised by the embedder, so the dot product is
+ * the cosine: ADR-0008); the overall number is the mean over all Requirements weighted by tier.
  *
  * Refuses, with a reason and never a number, when the vectors it would compare differ in model or
  * length, when a listed Requirement has no vector, or when the CV has no chunks (a best-of-nothing
@@ -140,12 +165,13 @@ export function scoreApplication(
   let totalWeight = 0;
   requirements.forEach((requirement, index) => {
     const query = wanted[index]!.vector;
-    let best = -Infinity;
-    for (const chunk of chunkVectors)
-      best = Math.max(best, dot(query, chunk.vector));
-    scores[requirement.id] = best;
+    const score = meanOfBest(
+      chunkVectors.map((chunk) => dot(query, chunk.vector)),
+      SCORE_TOP_CHUNKS,
+    );
+    scores[requirement.id] = score;
     const weight = weightOf(requirement.tier);
-    weighted += weight * best;
+    weighted += weight * score;
     totalWeight += weight;
   });
   return { ok: true, overall: weighted / totalWeight, requirements: scores };

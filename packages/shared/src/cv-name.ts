@@ -27,7 +27,7 @@ const NAME_WORD = /^[\p{L}\p{M}][\p{L}\p{M}'’.-]*$/u;
  * Profile", "Personal Information"). Whole words only.
  */
 const NOT_NAME_WORD =
-  /^(contact|linkedin|github|gitlab|profile|email|e-mail|phone|mobile|tel|address|website|portfolio|references|languages|projects|certifications|skills|education|experience|summary|objective|personal|information|birth)$/i;
+  /^(contact|linkedin|github|gitlab|profile|email|e-mail|phone|mobile|tel|address|website|portfolio|references|languages|projects|certifications|skills|education|experience|summary|objective|personal|information|birth|city|street|avenue|district|province|country|skill|technical|soft|achievement|achievements|interests|hobbies|awards|tools|technologies|strengths|activities|certificate|certificates|courses|training)$/i;
 
 /** Where one piece of a CV line ends and the next begins ("Sara Hassan  +20 100 ..."). */
 const SEGMENT_SEPARATOR = /[|•·●▪\t]| {2,}/;
@@ -195,6 +195,8 @@ export function nameCandidates(
     const second = seen[i + 1]!;
     if (second.position >= NAME_TOP_LINES) break;
     if (first.whole.includes(' ') || second.whole.includes(' ')) continue;
+    // The same word twice is not a name ("HCM" above "HCM": a city written in two columns).
+    if (first.whole.toLowerCase() === second.whole.toLowerCase()) continue;
     // Each half must be a possible name word on its own: "Resume" above "one" is no name.
     if ([first.whole, second.whole].some((word) => NOT_A_NAME.test(word) || NOT_NAME_WORD.test(word))) continue;
     const joined = gate(`${first.whole} ${second.whole}`);
@@ -260,13 +262,16 @@ export function scoreNameFeatures(features: NameFeatures): number {
 
 /**
  * A candidate far from the top is only believable with a reason: a "Name :" label, an email whose
- * words match it, or being the biggest text on the page when at least one other candidate was drawn.
+ * words match it, or being the biggest text on the page. Biggest only counts when the candidates are
+ * not all drawn at one size (`distinctSizes` >= 2): when they are, every one of them is "the biggest",
+ * which says nothing (a degree line and a school name in the same body text, the real name lost).
  */
-function hasEvidence(features: NameFeatures, sizedCandidates: number): boolean {
+function hasEvidence(features: NameFeatures, distinctSizes: number): boolean {
   return (
     features.labelled ||
     (features.emailMatch ?? 0) > 0 ||
-    (features.relativeSize !== null && features.relativeSize >= 0.999 && sizedCandidates >= 2)
+    // A degree or job title is often the biggest line in a template, so size never vouches for one.
+    (!features.roleWord && features.relativeSize !== null && features.relativeSize >= 0.999 && distinctSizes >= 2)
   );
 }
 
@@ -280,10 +285,12 @@ export function findName(
   layout?: CvLayout,
 ): string | undefined {
   const candidates = nameCandidates(lines, email, layout);
-  const sized = candidates.filter((candidate) => candidate.features.relativeSize !== null).length;
+  const distinctSizes = new Set(
+    candidates.flatMap((candidate) => (candidate.features.relativeSize === null ? [] : [candidate.features.relativeSize.toFixed(3)])),
+  ).size;
   let best: { text: string; score: number } | undefined;
   for (const candidate of candidates) {
-    if (candidate.features.position >= NAME_TOP_LINES && !hasEvidence(candidate.features, sized)) continue;
+    if (candidate.features.position >= NAME_TOP_LINES && !hasEvidence(candidate.features, distinctSizes)) continue;
     const score = scoreNameFeatures(candidate.features);
     if (best === undefined || score > best.score) best = { text: candidate.text, score };
   }

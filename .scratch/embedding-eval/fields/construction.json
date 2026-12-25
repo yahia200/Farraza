@@ -1,0 +1,62 @@
+{
+  "field": "construction",
+  "cvs": [
+    {
+      "id": "construction-cv1",
+      "level": "senior",
+      "chunks": [
+        {"id": "construction-cv1-01", "kind": "generic", "text": "HASSAN OKONKWO-REYES | Senior Construction Project Manager | Dubai, UAE | +00 000 000 0000 | Available for relocation on 60 days notice. PROFESSIONAL SUMMARY Chartered engin"},
+        {"id": "construction-cv1-02", "kind": "evidence", "text": "eer with 17 years delivering high-rise and infrastructure projects across the Gulf, from 40-storey towers to a 12 km road interchange package. Led teams of up to 300 site staff and 14 subcontractors, handling"},
+        {"id": "construction-cv1-03", "kind": "evidence", "text": "EXPERIENCE 03/2018 - Present Gulfline Contracting LLC | Project Manager • Delivered USD 210m mixed-use tower on programme • Maintained the master programme in Primavera P6 and reported float erosion weekly •"},
+        {"id": "construction-cv1-04", "kind": "evidence", "text": "Cut 11 weeks from the structural frame by re-sequencing slab cycles • Chaired weekly HSE meetings and toolbox talks, reaching 2.4 million man-hours without a lost time injury • Negotiated variation orders w"},
+        {"id": "construction-cv1-05", "kind": "evidence", "text": "ith the employer's representative and settled final accounts under FIDIC Red Book 1999 • 06/2011 - 02/2018 Al Marsa Engineering | Senior Site Engineer • Supervised reinforced concrete works, formwork and post-tension"},
+        {"id": "construction-cv1-06", "kind": "adjacent", "text": "ing for three residential podiums • Checked contractor shop drawings against Revit models and raised RFIs • Mentored six graduate engineers through site induction and logbook sign-off  EDUCATION"},
+        {"id": "construction-cv1-07", "kind": "evidence", "text": "BEng Civil Engineering, University of Khartoum, 2008 | MSc Construction Management, Heriot-Watt Dubai, 2015 CERTIFICATIONS PMP (PMI) 2016 | NEBOSH International General Certificate 2013 | First Aid at Work"},
+        {"id": "construction-cv1-08", "kind": "trap", "text": "SKILLS Contract administration • Risk registers • Stakeholder management • Cost control • Lean construction. Currently learning BIM 360 and would like training on Navisworks clash detection; no hands-on use yet."},
+        {"id": "construction-cv1-09", "kind": "generic", "text": "LANGUAGES Arabic (native), English (fluent), French (basic) INTERESTS Mentoring young people, long-distance cycling, volunteering as treasurer of a neighbourhood chess club. REFERENCES available on request."}
+      ]
+    },
+    {
+      "id": "construction-cv2",
+      "level": "mid",
+      "chunks": [
+        {"id": "construction-cv2-01", "kind": "generic", "text": "PRIYA NAIR-SOLOMON Quantity Surveyor Pune, India | +00 000 000 0000 PROFILE Dependable, hard-working team player who communicates clearly and enjoys solving problems. Open to hybrid roles. Notice period: 30 days."},
+        {"id": "construction-cv2-02", "kind": "evidence", "text": "WORK HISTORY 07/2020 - Present Kestrel Infra Pvt Ltd | Quantity Surveyor • Prepared BOQs and tender estimates for roads and drainage packages worth up to INR 90 crore • Valued monthly IPCs for 9 subcontractors and"},
+        {"id": "construction-cv2-03", "kind": "evidence", "text": " reconciled them against measured site quantities • Tracked cost to complete with earned value reports • Drafted rate analysis for 120+ non-tendered items and agreed rates with the client's QS • Used CostX for take-off"},
+        {"id": "construction-cv2-04", "kind": "adjacent", "text": "from drawings and Excel macros for rate libraries 08/2018 - 06/2020 Bhumi Constructions | Junior QS • Assisted with measurement of RCC works • Maintained the material reconciliation register for cement and steel"},
+        {"id": "construction-cv2-05", "kind": "trap", "text": "• Organised the budget for the college annual fest and managed a team of 12 volunteers • Treasurer of the civil engineering students' society ACADEMIC B.E. Civil Engineering, Savitribai Phule Pune Universit"},
+        {"id": "construction-cv2-06", "kind": "evidence", "text": "y, 2018 (First Class) | Diploma in Quantity Surveying, 2019 | Completed MS Project scheduling course, 2021 | RICS APC candidate, assessment due 2025 SOFTWARE CostX • Planswift • MS Project • AutoCAD basics • Excel"},
+        {"id": "construction-cv2-07", "kind": "trap", "text": "SITE VISITS Attends weekly progress meetings and measures completed work on site; wears PPE and follows the contractor's permit-to-work rules, but has no formal safety training or NEBOSH qualification so far."},
+        {"id": "construction-cv2-08", "kind": "generic", "text": "LANGUAGES Hindi, Marathi, English INTERESTS Classical dance, trekking in the Sahyadris, reading crime novels. Salary expectations to be discussed at interview. REFERENCES on request."}
+      ]
+    },
+    {
+      "id": "construction-cv3",
+      "level": "junior",
+      "chunks": [
+        {"id": "construction-cv3-01", "kind": "generic", "text": "TOMASZ BIALEK | Graduate Site Engineer | Manchester, UK | +00 000 000 0000 | Full UK driving licence | Looking for a graduate role starting September. PERSONAL STATEMENT Recent civil engineering graduate eager to"},
+        {"id": "construction-cv3-02", "kind": "adjacent", "text": " learn on live sites. Completed a 12-month industrial placement with a Tier 1 contractor and enjoys setting out, levels and quality checks. EXPERIENCE 07/2022 - 06/2023 Placement Engineer, Brightwell Buil"},
+        {"id": "construction-cv3-03", "kind": "adjacent", "text": "ding | • Set out column grids with a total station • Recorded concrete cube tests and pour cards • Attended daily briefings and helped update the 3-week lookahead in Asta Powerproject • Logged snags on a 6-storey"},
+        {"id": "construction-cv3-04", "kind": "evidence", "text": " residential block • Carried out weekly site safety inspections with the H&S manager, wrote RAMS and gave toolbox talks on working at height • Holds CSCS card and SMSTS (Site Management Safety Training Scheme)"},
+        {"id": "construction-cv3-05", "kind": "evidence", "text": "EDUCATION BEng (Hons) Civil Engineering, 2:1, University of Salford, 2024 Dissertation: settlement of pile groups in soft clay. Modules: Structures, Geotechnics, Highways, Construction Management, Surveying"},
+        {"id": "construction-cv3-06", "kind": "adjacent", "text": "COURSEWORK PROJECT Group design of a two-span footbridge in a team of five; produced the cost plan and a Gantt chart in MS Project and presented to a panel of industry assessors. Learned basic estimating."},
+        {"id": "construction-cv3-07", "kind": "adjacent", "text": "SOFTWARE AutoCAD (2D drawings, 2 years' use) • Civil 3D (basic) • Revit (coursework) • MS Excel • Bluebeam Revu for mark-ups. Would love to get Primavera P6 experience one day but has only seen demos. VOLUNTEERING"},
+        {"id": "construction-cv3-08", "kind": "generic", "text": "ACTIVITIES Captain of the university five-a-side team, volunteer at a community garden. Hard-working, punctual and quick to learn. Languages: English, Polish (native). References available on request."}
+      ]
+    }
+  ],
+  "requirements": [
+    {"id": "construction-r1", "tier": "must_have", "text": "At least 5 years of experience working on building or infrastructure construction sites"},
+    {"id": "construction-r2", "tier": "must_have", "text": "Bachelor's degree in civil engineering or an equivalent qualification"},
+    {"id": "construction-r3", "tier": "must_have", "text": "Proficient with project scheduling software for programme planning and tracking progress"},
+    {"id": "construction-r4", "tier": "nice_to_have", "text": "Experience preparing bills of quantities and valuing monthly contractor payments"},
+    {"id": "construction-r5", "tier": "nice_to_have", "text": "Strong commitment to health and safety and a safe working culture on site"}
+  ],
+  "groundTruth": [
+    {"requirementId": "construction-r1", "strong": ["construction-cv1-02", "construction-cv1-05"], "related": ["construction-cv1-03", "construction-cv2-02", "construction-cv2-04", "construction-cv3-02", "construction-cv3-04"]},
+    {"requirementId": "construction-r2", "strong": ["construction-cv1-07", "construction-cv2-06", "construction-cv3-05"], "related": ["construction-cv1-06", "construction-cv3-01", "construction-cv3-06"]},
+    {"requirementId": "construction-r3", "strong": ["construction-cv1-03", "construction-cv3-03"], "related": ["construction-cv1-04", "construction-cv2-06", "construction-cv3-06", "construction-cv3-07"]},
+    {"requirementId": "construction-r4", "strong": ["construction-cv2-02"], "related": ["construction-cv1-05", "construction-cv2-03", "construction-cv2-04", "construction-cv3-06"]},
+    {"requirementId": "construction-r5", "strong": ["construction-cv1-04", "construction-cv1-07", "construction-cv3-04"], "related": ["construction-cv2-07", "construction-cv3-03"]}
+  ]
+}

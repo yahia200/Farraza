@@ -52,13 +52,13 @@ v1 shipped deliberately narrow (`.scratch/repeating-groups/spec.md`, "Out of Sco
 
 Rank candidates by topical similarity between the CV and each Requirement ("Best match" sort, strong or weak per Requirement). Advisory only, never auto-rejects.
 
-Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md). Not yet a spec.
+Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md), spec in [`layer3-spec.md`](../.scratch/candidate-matching/layer3-spec.md).
 
 - Needs a background embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
 - An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, production undecided (possibly OpenAI).
 - It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application so "Best match" is a plain `ORDER BY`.
 - Build only if Layer 2 does not rank well enough.
-- **URGENT before shipping: test the strong/weak cutoffs on real CVs.** The values (strong at 0.65 and above, weak below 0.50) come from a few invented paragraphs, so they are placeholders. Wrong cutoffs would label candidates misleadingly. Do this with 10 to 20 real CVs (kept out of git) and a few real Requirements, and re-test the instruction prefix wording at the same time.
+- **Cutoffs and chunking tested (2026-11-09 and 2026-11-18).** Now strong from 0.50 and weak below 0.42, on 200-character windows scored by the mean of the best two (`packages/shared/src/embedding-match.ts`, `CHUNKER_VERSION` 2). On 38 software-developer CVs and two Jobs (qwen3-embedding:0.6b) that gives balanced accuracy 0.638, against 0.595 for the old chunking with its own best cutoffs (strong 0.47, weak 0.415). The cutoffs only fit this chunking, so change them together, and run the re-embed command after deploying. Evidence: [ticket 12](../.scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md). Limits: one rater (Claude, text layer only), two technical Jobs, the same 38 CVs, and the labels rank topic, not level (students with a topic match come out strong). Per-Requirement cutoffs did not beat one global pair, and the instruction prefix is worth keeping (wording variants are within noise). Retest if the model or the chunking changes, and on more Jobs before trusting the labels widely.
 
 ### Candidate list pagination
 
@@ -91,6 +91,19 @@ Not yet confirmed: found by reading the code on 2026-12-25, never reproduced. Th
 - **First, test it:** on the deployed app, start a Re-check with enough Applications that it does not finish at once, leave the tab for a few minutes, then come back.
 - **If it stalls:** options are running small Re-checks inside the request, or CPU always allocated (costs more). Details: [`.scratch/limits-audit/04-overview-background.md`](../.scratch/limits-audit/04-overview-background.md), optimisation 1.
 - Do not slow the status polling before this is settled (ADR-0007).
+
+### Request-based Cloud Run: move background work to Cloud Tasks
+
+Cost idea from the scale and cost session of 2026-11-08. Not decided; to be looked at together before anything is built. It would supersede part of ADR-0007 (`docs/adr/0007-background-work-on-bullmq-over-postgres.md`), so it needs its own ADR first.
+
+- **Why:** the API on Cloud Run with CPU always allocated (instance-based billing) costs about $47 a month for one 1 vCPU / 1 GiB instance, and about $98 for two. That is the largest fixed line at 10 to 50 companies. With request-based billing and minimum instances 0, the API's usage (roughly 70k to 345k requests a month, an estimate) would fit inside Cloud Run's free allowance (180k vCPU-seconds, 360k GiB-seconds, 2M requests a month, shared with the web app if it runs on Firebase App Hosting). That would take a 10, 30 or 50 company total from about $69, $78 and $159 a month to about $22, $32 and $61. Estimates, not measured.
+- **The catch:** under request-based billing an instance gets CPU only while it handles a request. Cloud Run's docs say to use instance-based billing with minimum instances for background work (https://docs.cloud.google.com/run/docs/configuring/billing-settings). So the BullMQ worker of ADR-0007 would stall after the request that queued a job returns: Layer 2's Re-check progress and Layer 3's submit-time scoring would sit at "Scoring…". This is the open question ADR-0007 already lists (is CPU always allocated?), now answered for this option.
+- **Option A (the one to look at):** turn each background job into an HTTP call to an internal route that Cloud Tasks delivers, so the work runs inside a request. Re-check becomes a chain of such calls. Items to settle together: how an internal route is authenticated (Cloud Tasks can attach an OIDC token, from memory, not checked), whether a task name can replace the stable `jobId` (`score-<applicationId>`) for dedupe, how Re-check progress is stored and shown, retry and backoff, and how a stalled run is noticed.
+- **Option B:** Cloud Scheduler calls a "drain the queue" route every minute. Simpler, but jobs wait up to a minute.
+- **Option C:** stay on instance-based billing and keep ADR-0007. No rework; costs about $50 to $100 a month more at these sizes.
+- **Side effects to check:** with no worker polling Postgres all day, Neon compute may scale to zero between requests, which could save about $10 to $20 a month (estimate, Neon's autosuspend settings not verified). The first request after idle pays a cold start (Nest boot, not measured). The in-memory throttler restarts with the instance, so keep max instances at 1 (`.claude/rules/api.md`).
+- **Not verified:** Cloud Tasks and Cloud Scheduler free allowances and prices (from memory), the idle minimum-instance rate, cold-start time, and whether one instance holds the load (never load-tested).
+- **Decide before building:** whether the saving is worth the rework. Start on instance-based and move later is a fair answer.
 
 ## Low priority
 

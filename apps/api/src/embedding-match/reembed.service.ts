@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { CHUNKER_VERSION } from '@repo/shared';
 import { EMBEDDER, type Embedder } from '../embedding/embedder.js';
 import type { NotScoredReason } from './embedding-match.js';
 import { EmbeddingMatchService } from './embedding-match.service.js';
@@ -24,7 +25,7 @@ export type ReembedReport =
       /** The configured model every touched Application now uses. */
       model: string;
       dryRun: boolean;
-      /** Applications on another model (or "model changed") when the run began. */
+      /** Applications on another model, "model changed", or scored with an older chunker, when the run began. */
       found: number;
       /** Applications scored again (0 in a dry run). `scored + sum(notScored) + failed + unchanged`. */
       touched: number;
@@ -44,11 +45,13 @@ export type ReembedReport =
 
 /**
  * Brings Applications up to date after the embedding model changed (ADR-0008: "a model change
- * means 'not scored (model changed)' until a deliberate re-embed"). It is run by hand from the
- * command in `reembed.main.ts`; nothing in the API calls it.
+ * means 'not scored (model changed)' until a deliberate re-embed") or after the chunking or the
+ * chunk scoring rule changed (`CHUNKER_VERSION`). It is run by hand from the command in
+ * `reembed.main.ts`; nothing in the API calls it.
  *
  * Idempotent and safe to rerun: an Application is stale while its score row names another model
- * (or says `model_changed`), and scoring it again replaces that row, so a finished run leaves
+ * (or says `model_changed`) or its chunk vectors were cut by another chunker version, and scoring
+ * it again replaces that row and the chunk set, so a finished run leaves
  * nothing stale and a second run finds nothing. A run that dies half way leaves the rest stale
  * for the next one. The Applications are walked by id with a cursor, so one that scoring cannot
  * update (its CV file is gone) cannot hold the run in a loop.
@@ -73,7 +76,7 @@ export class ReembedService {
     // an unreachable embedder throws here and nothing has been touched.
     const { model } = await this.embedder.embed([REEMBED_PROBE_TEXT], 'document');
 
-    const found = await this.repository.countStale(model);
+    const found = await this.repository.countStale(model, CHUNKER_VERSION);
     const report = {
       outcome: 'done' as const,
       model,
@@ -92,7 +95,7 @@ export class ReembedService {
     const clearedJobs = new Set<string>();
     let after: string | null = null;
     for (;;) {
-      const chunk = await this.repository.findStale(model, chunkSize, after);
+      const chunk = await this.repository.findStale(model, CHUNKER_VERSION, chunkSize, after);
       if (chunk.length === 0) break;
 
       for (const target of chunk) {

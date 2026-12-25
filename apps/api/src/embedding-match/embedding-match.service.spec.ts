@@ -1,4 +1,4 @@
-import type { Requirement } from '@repo/shared';
+import { CHUNKER_VERSION, chunkCvText, type Requirement } from '@repo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EmbedderError, type EmbedKind, type Embedder, type EmbedResult } from '../embedding/embedder.js';
 import type {
@@ -229,14 +229,17 @@ describe('EmbeddingMatchService.score', () => {
 
   it('stores the chunker version and an index per chunk, and no chunk text', async () => {
     repository.seedVersion(JOB, [postgres]);
-    // 3,000 characters: windows start at 0 and 1,400 (1,600 characters, 200 overlap), so two chunks.
-    repository.seedApplication('a1', JOB, { status: 'readable', text: 'postgres '.repeat(334).slice(0, 3000) });
+    // 3,000 characters is many windows of CHUNK_SIZE_CHARS; the stored indexes are those of chunkCvText.
+    const text = 'postgres '.repeat(334).slice(0, 3000);
+    const expectedChunks = chunkCvText(text);
+    expect(expectedChunks.length).toBeGreaterThan(1);
+    repository.seedApplication('a1', JOB, { status: 'readable', text });
 
     await service.score(target('a1'));
 
     const chunks = await repository.findChunkVectors(COMPANY, JOB, 'a1');
-    expect(chunks.map((c) => c.chunkIndex)).toEqual([0, 1]);
-    expect(chunks.every((c) => c.chunkerVersion === 1 && c.model === 'fake-model' && c.dimensions === 3)).toBe(true);
+    expect(chunks.map((c) => c.chunkIndex)).toEqual(expectedChunks.map((_, index) => index));
+    expect(chunks.every((c) => c.chunkerVersion === CHUNKER_VERSION && c.model === 'fake-model' && c.dimensions === 3)).toBe(true);
     expect(chunks.every((c) => !('text' in c))).toBe(true);
   });
 
@@ -467,7 +470,7 @@ describe('EmbeddingMatchService.score', () => {
       await service.score(target('a1'));
 
       expect(embedder.callsOfKind('document')).toHaveLength(2);
-      expect(await repository.findChunkVectors(COMPANY, JOB, 'a1')).toMatchObject([{ chunkerVersion: 1 }]);
+      expect(await repository.findChunkVectors(COMPANY, JOB, 'a1')).toMatchObject([{ chunkerVersion: CHUNKER_VERSION }]);
     });
 
     it('are replaced when the CV changed, even to one of the same number of chunks', async () => {
@@ -542,13 +545,14 @@ describe('EmbeddingMatchService.score', () => {
   describe('scoring the same Application twice', () => {
     it('replaces its row and does not duplicate chunk vectors', async () => {
       repository.seedVersion(JOB, [postgres]);
-      repository.seedApplication('a1', JOB, { status: 'readable', text: 'postgres '.repeat(334).slice(0, 3000) });
+      const text = 'postgres '.repeat(334).slice(0, 3000);
+      repository.seedApplication('a1', JOB, { status: 'readable', text });
 
       await service.score(target('a1'));
       await service.score(target('a1'));
 
       expect(repository.scores.size).toBe(1);
-      expect(repository.chunkCount('a1')).toBe(2);
+      expect(repository.chunkCount('a1')).toBe(chunkCvText(text).length);
     });
 
     it('turns an earlier not-scored row into a scored one once the embedder works again', async () => {

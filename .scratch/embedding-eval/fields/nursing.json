@@ -1,0 +1,247 @@
+{
+  "field": "nursing",
+  "cvs": [
+    {
+      "id": "nursing-cv1",
+      "level": "junior",
+      "chunks": [
+        {
+          "id": "nursing-cv1-01",
+          "text": "AMIRA OKONKWO-REYES | Registered Nurse | Manchester, UK | +00 000 000 0000 PROFILE Compassionate, hard-working and reliable newly registered adult nurse and committed team player, looking for a ward-based post in an acute hospital where",
+          "kind": "generic"
+        },
+        {
+          "id": "nursing-cv1-02",
+          "text": "I can keep learning. EXPERIENCE 09/2023 - Present Staff Nurse | Brookfield General Hospital, Orthopaedic Ward • Care for a 28-bed surgical ward on rotating shifts • Assess post-operative patients, record obs on Cerner",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv1-03",
+          "text": "and escalate deterioration using NEWS2 • Give oral and IV medications with a second checker, scanning wristbands • Insert peripheral cannulas and take bloods • Update relatives and liaise with physios and doctors on the ward round",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv1-04",
+          "text": "03/2022 - 06/2022 STUDENT PLACEMENT | St Aldric Community Trust • Supported district nurses with wound dressings and diabetic foot checks under supervision • Shadowed a discharge coordinator and a tissue viability nurse",
+          "kind": "adjacent"
+        },
+        {
+          "id": "nursing-cv1-05",
+          "text": "SOCIETY ROLES Treasurer, Student Nurses Society: managed a £4,000 budget for the charity ball and led a team of 15 volunteers. Not yet confident with ventilator care; hoping to learn Epic and ACLS next year.",
+          "kind": "trap"
+        },
+        {
+          "id": "nursing-cv1-06",
+          "text": "EDUCATION BSc (Hons) Adult Nursing | University of Calderbank | 2020 - 2023 | First class NMC REGISTRATION Registered Nurse (Adult), registered 2023, revalidation due 2026 Basic Life Support (BLS) renewed 2024",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv1-07",
+          "text": "• Immediate Life Support (ILS) • Manual handling • Infection prevention and control • Safeguarding adults level 2 SKILLS Wound care, catheterisation, NG tube care, drug rounds, observations, SystmOne, Cerner Millen",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv1-08",
+          "text": "Preceptorship programme completed 03/2024 • Mentor to first-year students on placement • Currently studying a short module in pain management at Calderbank, Thursday evenings • Attended a tissue viability study day",
+          "kind": "adjacent"
+        },
+        {
+          "id": "nursing-cv1-09",
+          "text": "LANGUAGES English (native), Arabic (conversational) INTERESTS Netball, volunteering at a food bank, baking, hiking in the Peak District REFERENCES Available on request NOTICE PERIOD Immediate",
+          "kind": "generic"
+        }
+      ]
+    },
+    {
+      "id": "nursing-cv2",
+      "level": "mid",
+      "chunks": [
+        {
+          "id": "nursing-cv2-10",
+          "text": "DANIEL M. WHITCOMBE, RN, BSN, CCRN | Critical Care Nurse | Austin, TX | +00 000 000 0000 SUMMARY ICU nurse with six years of bedside experience in a 24-bed medical intensive care unit, comfortable with high acuity and",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv2-11",
+          "text": "calm in codes. Strong at family meetings and end-of-life conversations. WORK HISTORY 04/2019 - Present Critical Care RN | Lakeshore Medical Center, Austin TX • Mentored 3 nursing students per semester from Westbrook University",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv2-12",
+          "text": "• Titrate norepinephrine and vasopressin drips; manage ventilators, arterial lines and CRRT • Chart in Epic with BCMA scanning on every med pass • Precept new graduates and lead rapid-response debriefs with pharmacy and RT",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv2-13",
+          "text": "06/2016 - 03/2019 TELEMETRY RN | Pinecrest Community Hospital • Monitored cardiac rhythms on a 30-bed step-down floor • Taught heart failure diets and discharge medications • Floated to oncology when short-staffed",
+          "kind": "adjacent"
+        },
+        {
+          "id": "nursing-cv2-14",
+          "text": "Team manager of a community soccer club for three seasons: ran a team of 18 players and a $3,000 budget. Would like to learn Cerner one day; no experience with it. Wants to move toward a nurse practitioner role.",
+          "kind": "trap"
+        },
+        {
+          "id": "nursing-cv2-15",
+          "text": "EDUCATION BSN Nursing | University of Westbrook | 2012 - 2016 LICENSURE & CERTIFICATIONS Registered Nurse, Texas Board of Nursing (active) • CCRN (AACN) • ACLS • BLS • PALS • NIHSS stroke scale certified",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv2-16",
+          "text": "QUALITY Sepsis bundle project cut time-to-antibiotics by 22% • Member, unit practice council • Poster at regional critical care symposium • Currently pursuing an MSN (nursing leadership), part time, graduating 2026",
+          "kind": "adjacent"
+        },
+        {
+          "id": "nursing-cv2-17",
+          "text": "Flexible, resilient and great with people. LANGUAGES English, Spanish (fluent) INTERESTS Trail running, board games, home cooking REFERENCES Available from nurse manager on request AVAILABILITY Two weeks notice",
+          "kind": "generic"
+        }
+      ]
+    },
+    {
+      "id": "nursing-cv3",
+      "level": "senior",
+      "chunks": [
+        {
+          "id": "nursing-cv3-18",
+          "text": "HOSSAM A. EL-SAYED | Nurse Manager | Riyadh, Kingdom of Saudi Arabia | Nationality: Egyptian | Marital status: Married | DOB: 04/1984 | Mobile: +00 000 000 0000 OBJECTIVE To use my 16 years of",
+          "kind": "generic"
+        },
+        {
+          "id": "nursing-cv3-19",
+          "text": "experience in tertiary hospitals to improve quality of care. EXPERIENCE 2016 - Present Nurse Manager (Medical-Surgical Wards) | Al Noor Specialist Hospital, Riyadh Responsible for 60 beds, nursing roster,",
+          "kind": "adjacent"
+        },
+        {
+          "id": "nursing-cv3-20",
+          "text": "and 45 nursing staff. Ensure JCI standards, medication safety, infection control audits and patient satisfaction. Daily rounds, handover, incident reporting; Cerner HIS with bar-code medication administration.",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv3-21",
+          "text": "2008 - 2016 Staff Nurse, Emergency Department | Cairo Teaching Hospital, Egypt. Triage (ESI), IV cannulation, blood sampling, ECG, urinary catheter insertion, IV fluids and drugs, assisting in resuscitation (CPR).",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv3-22",
+          "text": "ACTIVITIES Treasurer of the staff social club handling SAR 15,000 for the annual Iftar and managing a team of 20 volunteers. Has not worked in ICU or with ventilators. Participates in the hospital football league.",
+          "kind": "trap"
+        },
+        {
+          "id": "nursing-cv3-23",
+          "text": "EDUCATION Bachelor of Science in Nursing, Delta University Faculty of Nursing, Egypt, 2007 (Very Good). SCFHS licence: Registered Nurse - Specialist, valid until 2027. Member, Egyptian Nursing Syndicate.",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv3-24",
+          "text": "COURSES BLS and ACLS (AHA) renewed 2025 • Infection Control • JCI Standards Workshop • Leadership for Nurse Managers • Time Management COMPUTER MS Office, Cerner, hospital information system (HIS), E-prescribing",
+          "kind": "evidence"
+        },
+        {
+          "id": "nursing-cv3-25",
+          "text": "LANGUAGES Arabic (native), English (very good) HOBBIES Reading, swimming, travelling DECLARATION I hereby declare that the above information is true and correct to the best of my knowledge. Hossam El-Sayed",
+          "kind": "generic"
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "nursing-r1",
+      "text": "Minimum 3 years of bedside nursing experience in an acute care hospital",
+      "tier": "must_have"
+    },
+    {
+      "id": "nursing-r2",
+      "text": "Active registered nurse licence and current BLS or ACLS life support certification",
+      "tier": "must_have"
+    },
+    {
+      "id": "nursing-r3",
+      "text": "Proficient with electronic patient record software and bedside barcode scanning of medications",
+      "tier": "must_have"
+    },
+    {
+      "id": "nursing-r4",
+      "text": "Competent in IV cannulation, blood sampling and administering intravenous medications",
+      "tier": "nice_to_have"
+    },
+    {
+      "id": "nursing-r5",
+      "text": "Stays calm under pressure and communicates clearly with patients, families and the wider care team",
+      "tier": "nice_to_have"
+    }
+  ],
+  "groundTruth": [
+    {
+      "requirementId": "nursing-r1",
+      "strong": [
+        "nursing-cv2-10",
+        "nursing-cv3-21"
+      ],
+      "related": [
+        "nursing-cv1-02",
+        "nursing-cv1-03",
+        "nursing-cv1-04",
+        "nursing-cv2-11",
+        "nursing-cv2-12",
+        "nursing-cv2-13",
+        "nursing-cv3-19",
+        "nursing-cv3-20"
+      ]
+    },
+    {
+      "requirementId": "nursing-r2",
+      "strong": [
+        "nursing-cv1-06",
+        "nursing-cv2-15"
+      ],
+      "related": [
+        "nursing-cv1-07",
+        "nursing-cv3-23",
+        "nursing-cv3-24"
+      ]
+    },
+    {
+      "requirementId": "nursing-r3",
+      "strong": [
+        "nursing-cv2-12",
+        "nursing-cv3-20"
+      ],
+      "related": [
+        "nursing-cv1-02",
+        "nursing-cv1-03",
+        "nursing-cv1-07",
+        "nursing-cv3-24"
+      ]
+    },
+    {
+      "requirementId": "nursing-r4",
+      "strong": [
+        "nursing-cv1-03",
+        "nursing-cv2-12",
+        "nursing-cv3-21"
+      ],
+      "related": [
+        "nursing-cv1-07",
+        "nursing-cv1-08",
+        "nursing-cv2-13",
+        "nursing-cv3-20"
+      ]
+    },
+    {
+      "requirementId": "nursing-r5",
+      "strong": [
+        "nursing-cv2-11"
+      ],
+      "related": [
+        "nursing-cv1-01",
+        "nursing-cv1-03",
+        "nursing-cv2-10",
+        "nursing-cv2-12",
+        "nursing-cv2-17",
+        "nursing-cv3-20"
+      ]
+    }
+  ]
+}
