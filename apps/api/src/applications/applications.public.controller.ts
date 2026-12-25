@@ -10,6 +10,8 @@ import { submitApplicationSchema, type SubmitApplicationDto } from './dto/submit
 export class PublicController {
   constructor(private readonly applications: ApplicationsService) {}
 
+  /** Its limit is above the global one for the reason given on PublicCompanyController. */
+  @Throttle({ default: { limit: 1000, ttl: minutes(1) } })
   @Get()
   get(@Param('companySlug') companySlug: string, @Param('jobSlug') jobSlug: string) {
     return this.applications.getPublicJob(companySlug, jobSlug);
