@@ -57,3 +57,16 @@ Also open a used or invalid reset link with the API running and submit: the mess
 ### Results
 
 _To be filled in by the verifier._
+
+### Review fix: "Sign out" on the onboarding page
+
+It was a `<form action={signOut}>`, so a failed call replaced the page with the error page. It now uses the same code as the dashboard's account menu (`useSignOut` in `apps/web/components/auth/use-sign-out.ts`). The onboarding page has no toasts, so the message shows under the button (`apps/web/components/onboarding/not-you.tsx`). Not seen in a browser yet.
+
+Steps, on `/onboarding` as a User with no company:
+
+| Do | Expect | Proves |
+|---|---|---|
+| Look at "Not {name}? Sign out" before pressing anything, at 1280 and 375 wide | The same look as before the change: one line, centered, "Sign out" as a link | the markup in `not-you.tsx` |
+| Stop the API, Sign out. Repeat with the API running and the browser offline | The page stays. Under the button: "Couldn't sign you out", "You may still be signed in. Check your connection and try again." | the `catch` in `useSignOut`, `setFailure` in `not-you.tsx` |
+| Bring the connection back, Sign out again without reloading | The message goes, then the sign-in page, with no message on the way | `unstable_rethrow(error)` in `useSignOut` |
+| In the dashboard: repeat the "Sign out" row of ticket 03 | The same toast as before | the `useSignOut` call in `nav-user.tsx` |
