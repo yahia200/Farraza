@@ -244,11 +244,8 @@ export function UploadControl({
                 aria-describedby={`${inputId}-status`}
                 title={shown ? 'Drop a different file here, or browse' : undefined}
                 onFiles={([file]) => void send(file)}
-                onReject={(message) => {
-                  setUpload(null);
-                  onPick?.(null);
-                  setRejection(message);
-                }}
+                // Nothing was picked, so only the message shows: a file already there stays, here and in the form.
+                onReject={setRejection}
               />
             </div>
           </motion.div>
