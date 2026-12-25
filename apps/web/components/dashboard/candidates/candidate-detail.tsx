@@ -1,4 +1,4 @@
-import { flagMarkerLabel, ruleReasonText, screeningDisplay, type ShownRule, type StageKind } from '@repo/shared';
+import { canMoveApplications, flagMarkerLabel, ruleReasonText, screeningDisplay, type ShownRule } from '@repo/shared';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { LocalDate } from '@/components/local-time';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -21,24 +21,16 @@ import { MarkSeen } from './mark-seen';
  * One candidate's application: contact details, stage, the answers to the
  * form version they saw, the Ratings, and the activity timeline with a note composer. A
  * Server Component, rendered inside the sheet on the candidate's route (candidates/[applicationId]).
+ * Everything comes from the one read, the job's stages and the viewer's role included.
  */
 export async function CandidateDetail({
   companySlug,
   jobSlug,
   applicationId,
-  stages,
-  canMove,
-  ratingCriteria,
 }: {
   companySlug: string;
   jobSlug: string;
   applicationId: string;
-  /** The job's stages, for the "Move to stage" control (and the status a move gives). */
-  stages: { id: string; name: string; kind: StageKind }[];
-  /** canMoveApplications(role): interviewers get no move control. */
-  canMove: boolean;
-  /** The Job's rating Criteria now (catalog keys): the detail doesn't carry them, and the control scores only these. */
-  ratingCriteria: string[];
 }) {
   const application = await getApplication(companySlug, jobSlug, applicationId);
 
@@ -67,7 +59,8 @@ export async function CandidateDetail({
             {application.source && <> via {application.source}</>}
           </SheetDescription>
         </div>
-        {canMove ? (
+        {/* Interviewers get no move control. */}
+        {canMoveApplications(application.viewerRole) ? (
           // Shows the stage as well as moving it.
           <CandidateMove
             companySlug={companySlug}
@@ -75,7 +68,7 @@ export async function CandidateDetail({
             applicationId={application.id}
             stageId={stage.id}
             status={application.status}
-            stages={stages}
+            stages={application.stages}
           />
         ) : (
           <CandidateStageBadges stageName={stage.name} status={application.status} />
@@ -207,7 +200,7 @@ export async function CandidateDetail({
           jobSlug={jobSlug}
           applicationId={application.id}
           currentUserId={application.viewerId}
-          jobCriteria={ratingCriteria}
+          jobCriteria={application.ratingCriteria}
           ratings={application.ratings}
           summary={application.ratingSummary}
         />
