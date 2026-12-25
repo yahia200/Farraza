@@ -24,9 +24,10 @@ import {
   type UpdateJobInput,
 } from '@repo/shared';
 import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-href';
-import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
-import { apiFetch, failureFromResponse, readApiError } from '@/lib/api';
-import { expireCompanyJobs, expirePublicJob } from '@/lib/public-jobs';
+import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
+import { apiFetch, apiFetchOrNoReply, failureFromResponse, readApiError } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
+import { expireCompanyJobs, expirePublicJob, refreshAfterStatusChange } from '@/lib/public-jobs';
 
 /**
  * Jobs Server Actions, calling apps/api/src/jobs. Each re-validates with the
@@ -68,7 +69,7 @@ export async function createJob(companySlug: string, input: CreateJobInput): Pro
   }
 
   const { slug } = (await response.json()) as { slug: string };
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { slug };
 }
 
@@ -96,7 +97,7 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
     return failureFromResponse(response, JOB_FIELDS, NO_PERMISSION);
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   // The public apply page and the company listing both show title/description.
   expirePublicJob(companySlug, jobSlug);
   expireCompanyJobs(companySlug);
@@ -115,7 +116,12 @@ export async function closeJob(companySlug: string, jobSlug: string): Promise<Jo
 }
 
 async function changeStatus(companySlug: string, jobSlug: string, action: 'open' | 'close'): Promise<JobStatusResult> {
-  const response = await apiFetch(jobsPath(companySlug, jobSlug, action), { method: 'POST' });
+  const response = await apiFetchOrNoReply(jobsPath(companySlug, jobSlug, action), { method: 'POST' });
+  // Before looking at the outcome: the change can have happened behind a lost reply, a 5xx or a 409.
+  refreshAfterStatusChange(companySlug, jobSlug, response?.status ?? null);
+  if (!response) {
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -123,11 +129,7 @@ async function changeStatus(companySlug: string, jobSlug: string, action: 'open'
     // 409 carries the reason: no published form, already open, or not open.
     return failureFromResponse(response, [], { ...NO_PERMISSION, 409: (message) => ({ formError: message }) });
   }
-  revalidatePath('/', 'layout');
-  // Opening or closing decides whether the apply page exists and whether the
-  // job shows in the company listing.
-  expirePublicJob(companySlug, jobSlug);
-  expireCompanyJobs(companySlug);
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { ok: true };
 }
 

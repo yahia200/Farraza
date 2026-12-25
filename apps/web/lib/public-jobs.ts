@@ -1,8 +1,9 @@
 import 'server-only';
-import { cacheLife, cacheTag, updateTag } from 'next/cache';
+import { cacheLife, cacheTag, revalidateTag, updateTag } from 'next/cache';
 import {
   publicBrandingSchema,
   publicCompanyJobsSchema,
+  refreshesPublicPages,
   type CvMode,
   type PublicBranding,
   type PublicCompanyJobs,
@@ -75,6 +76,41 @@ export function expirePublicJob(companySlug: string, jobSlug?: string) {
   updateTag(jobSlug ? jobTag(companySlug, jobSlug) : companyTag(companySlug));
 }
 
+/**
+ * After a call to open or close a Job: whether its apply page exists, and whether the listing shows
+ * it. `status` is the API's HTTP status, `null` when no reply came back.
+ */
+export function refreshAfterStatusChange(companySlug: string, jobSlug: string, status: number | null) {
+  refreshAfterCall(status, [jobTag(companySlug, jobSlug), companyJobsTag(companySlug)]);
+}
+
+/** After a call to publish a Job's form, which only the apply page shows. `status` as above. */
+export function refreshAfterPublish(companySlug: string, jobSlug: string, status: number | null) {
+  refreshAfterCall(status, [jobTag(companySlug, jobSlug)]);
+}
+
+/**
+ * `refreshesPublicPages` (@repo/shared) decides whether to refresh; this decides how.
+ *
+ * `updateTag` also renders the page the person is on again, in the action's own response. With no
+ * reply or a 5xx the API may be down, and that render would fail and replace the failure message (and
+ * an open form builder) with an error page. A `revalidateTag` whose `expire` isn't 0 leaves the
+ * person's screen alone, and nobody is served the old public page for longer than that one second.
+ * Docs: node_modules/next/dist/docs/app/api-reference/functions/revalidateTag.md, "Client cache behavior"
+ */
+function refreshAfterCall(status: number | null, tags: string[]) {
+  if (!refreshesPublicPages(status)) {
+    return;
+  }
+  const apiAnswered = status !== null && status < 500;
+  for (const tag of tags) {
+    if (apiAnswered) {
+      updateTag(tag);
+    } else {
+      revalidateTag(tag, { expire: 1 });
+    }
+  }
+}
 
 /**
  * A company's branding and its open jobs, for the listing page at /{companySlug}.
