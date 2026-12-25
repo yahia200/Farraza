@@ -307,7 +307,7 @@ export type SaveRatingResult = ActionFailure<never> & { ok?: boolean };
  * requires it); `criteria` holds only the scores that changed, a number to set one and `null` to
  * clear it. The Member comes from the session, never from here. Every role may, any status.
  *
- * The control calls it on every click, so it returns failures rather than throwing. Success
+ * The control calls it from its Save button and returns failures rather than throwing. Success
  * revalidates the candidates page, which re-reads the sheet (everyone's Ratings and the averages)
  * and the board and table (the Average rating) in the same response. A 400 (the Job's Criteria
  * changed under an open sheet) or a 404 revalidates too, so a stale sheet corrects itself.
