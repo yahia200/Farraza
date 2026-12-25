@@ -316,6 +316,7 @@ class FakeMatchScoring implements PublicApi<MatchScoringQueue> {
     if (this.failEnqueue) throw new Error('queue unavailable');
     this.enqueued.push(target);
   }
+  async waitUntilReady(): Promise<void> {}
 }
 
 class FakeStorage

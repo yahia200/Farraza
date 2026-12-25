@@ -23,6 +23,10 @@ Gates before this is relied on: a real run of the Postgres backend (this ADR res
 
 Findings that differ from the text above: `@nestjs/bullmq` has no `backendFactory` option, so the backend is selected process-wide with `setDefaultBackendFactory(createPostgresBackend)`; BullMQ's default only checks the schema, so the connection needs `migrate: true` to create it; installed versions are `bullmq` 6.7.0 and `@nestjs/bullmq` 12.0.0 (not 6.7.1 and 12.0.1).
 
+## Startup waits for the queue (2026-12-25, audit finding A-32)
+
+BullMQ keeps the result of its first connection for good, so an instance that started while the queue's database was unreachable never queued or ran a job again, and nothing said so. The API now waits at startup until both queues (Re-check and match scoring) and both of their workers are connected, 30 seconds at most, and a failure stops the boot so the host starts a new instance (`apps/api/src/recheck/queue-startup.ts`). The accepted cost: the API does not start while the queue's database is down.
+
 ## Open question for the owner
 
 Is the Cloud Run API service set to CPU always allocated (no CPU throttling outside requests)? Not answered; the owner has not been asked yet. Without it a Re-check run only advances while a request is being served, so a run could stall after the request that started it returns. Resolve before relying on a run finishing in the background (spec open item 1).
