@@ -4,7 +4,7 @@ import { nextPoll, recheckButton, type RecheckPoll, type RecheckStatus } from '@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { RefreshCwIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
-import { getRecheckCount, getRecheckStatus, refreshCandidates, startRecheck } from '@/app/actions/jobs';
+import { getRecheckStatus, refreshCandidates, startRecheck } from '@/app/actions/jobs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -14,14 +14,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 /** How long to wait after a status answer before asking again. Requests never overlap (see `tick`). */
 const POLL_INTERVAL_MS = 1500;
-const IDLE: RecheckStatus = { state: 'idle', lastRun: null };
 const CONNECTION_MESSAGE = 'Check your connection and try again.';
 
 /**
  * The Re-check control at the right end of the Requirements heading (spec: .scratch/keyword-match/spec.md,
  * "Web"; ticket 08). `children` is that heading; the progress bar and errors go under the whole row. The
  * button is an icon only; its tooltip holds the name, what it does, and why it is disabled. Idle it is
- * named "Re-check N" (N from the count route; disabled at 0). While a run is active it is named
+ * named "Re-check N" (N from the idle status; disabled at 0). While a run is active it is named
  * "Re-checking… processed / total", is disabled, shows a spinner and a progress bar, polled from the status
  * route through Server Actions (the browser never calls the API). The button name and state come from
  * `recheckButton`, the polling decision from `nextPoll` (`@repo/shared`, `recheck-progress.ts`, tested).
@@ -41,8 +40,8 @@ export function RecheckControl({
   jobSlug: string;
   children: React.ReactNode;
 }) {
-  const [count, setCount] = useState<number | null>(null);
-  const [status, setStatus] = useState<RecheckStatus>(IDLE);
+  // Null until the first status answer.
+  const [status, setStatus] = useState<RecheckStatus | null>(null);
   const [polling, setPolling] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [starting, startTransition] = useTransition();
@@ -56,20 +55,6 @@ export function RecheckControl({
       return await getRecheckStatus(companySlug, jobSlug);
     } catch {
       return { ok: false, message: CONNECTION_MESSAGE };
-    }
-  }, [companySlug, jobSlug]);
-
-  const refreshCount = useCallback(async () => {
-    try {
-      const result = await getRecheckCount(companySlug, jobSlug);
-      if (!mounted.current) return;
-      if (result.count !== undefined) {
-        setCount(result.count);
-      } else {
-        setError(result.formError ?? CONNECTION_MESSAGE);
-      }
-    } catch {
-      if (mounted.current) setError(CONNECTION_MESSAGE);
     }
   }, [companySlug, jobSlug]);
 
@@ -89,18 +74,8 @@ export function RecheckControl({
 
   useEffect(() => {
     mounted.current = true;
-    // The first reads: the count, and a run that is already going. State is set in the answers' callbacks,
+    // The first read: the count, or a run that is already going. State is set in the answer's callback,
     // never synchronously here (react-hooks/set-state-in-effect).
-    getRecheckCount(companySlug, jobSlug).then(
-      (result) => {
-        if (!mounted.current) return;
-        if (result.count !== undefined) setCount(result.count);
-        else setError(result.formError ?? CONNECTION_MESSAGE);
-      },
-      () => {
-        if (mounted.current) setError(CONNECTION_MESSAGE);
-      },
-    );
     readStatus().then((poll) => {
       if (!mounted.current) return;
       const next = nextPoll(poll);
@@ -114,7 +89,7 @@ export function RecheckControl({
     return () => {
       mounted.current = false;
     };
-  }, [companySlug, jobSlug, readStatus]);
+  }, [readStatus]);
 
   useEffect(() => {
     if (!polling) return;
@@ -144,10 +119,6 @@ export function RecheckControl({
         } else {
           toast.add({ type: 'success', title: 'Re-check finished' });
         }
-        // The old count is stale now; `null` keeps the button disabled until the fresh one arrives (seen in the
-        // ticket 09 browser pass: it was enabled for ~50 ms, showing the pre-run number, a double-click window).
-        setCount(null);
-        void refreshCount();
         // Drops the cached board, table and sheet so the new markers show (they never revalidate otherwise).
         void refreshCandidates().catch(() => {});
         return;
@@ -160,9 +131,9 @@ export function RecheckControl({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [polling, readStatus, refreshCount, companySlug, jobSlug]);
+  }, [polling, readStatus, companySlug, jobSlug]);
 
-  const button = recheckButton({ count, status, starting });
+  const button = recheckButton({ status, starting });
 
   function start() {
     // A click does nothing while a run is active or the request is already in flight.
@@ -190,7 +161,8 @@ export function RecheckControl({
   const help = button.running
     ? 'Checking candidates against the saved requirements. You can keep working.'
     : 'Brings candidates not yet checked against the saved requirements up to date.';
-  const reason = !button.running && count === 0 ? 'No candidates are waiting to be checked.' : undefined;
+  const reason =
+    status?.state === 'idle' && status.count === 0 ? 'No candidates are waiting to be checked.' : undefined;
 
   const iconMotion = reduceMotion
     ? {}
@@ -248,7 +220,7 @@ export function RecheckControl({
           </Tooltip>
         </div>
       </div>
-      {button.running && status.state === 'running' && (
+      {status?.state === 'running' && (
         <Progress
           value={status.processed}
           max={Math.max(status.total, 1)}
