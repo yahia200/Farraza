@@ -70,7 +70,8 @@ export function UploadControl({
   onBusyChange: (busy: boolean) => void;
   /**
    * The file that will be uploaded (a File) or no file any more (null: removed, or the new pick was
-   * refused). Not called for "Try again". The CV step uses it to start reading the CV's text.
+   * refused). Not called for "Try again", nor when a drop of several files is refused: that picks
+   * nothing, and a file already there stays. The CV step uses it to start reading the CV's text.
    */
   onPick?: (file: File | null) => void;
   /** "Try again" was pressed: the file of the last `onPick` is being sent once more. */

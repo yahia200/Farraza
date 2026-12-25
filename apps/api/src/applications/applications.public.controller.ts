@@ -4,14 +4,14 @@ import { Throttle, minutes } from '@nestjs/throttler';
 import { ApplicationsService } from './applications.service.js';
 import { createUploadSchema, type CreateUploadDto } from './dto/create-upload.dto.js';
 import { submitApplicationSchema, type SubmitApplicationDto } from './dto/submit-application.dto.js';
+import { PUBLIC_READ_LIMIT } from './public-read-limit.js';
 
 @Public()
 @Controller('public/:companySlug/:jobSlug')
 export class PublicController {
   constructor(private readonly applications: ApplicationsService) {}
 
-  /** Its limit is above the global one for the reason given on PublicCompanyController. */
-  @Throttle({ default: { limit: 1000, ttl: minutes(1) } })
+  @Throttle(PUBLIC_READ_LIMIT)
   @Get()
   get(@Param('companySlug') companySlug: string, @Param('jobSlug') jobSlug: string) {
     return this.applications.getPublicJob(companySlug, jobSlug);
