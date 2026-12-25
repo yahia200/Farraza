@@ -84,6 +84,14 @@ Per-Requirement verdict with an evidence quote and a reason. The only layer that
 - Guardrails: manual by default, cost estimate before a bulk run, monthly caps, results marked stale on Requirement edits, never auto-reject.
 - Build only if reviewers need explanations.
 
+### Re-check may stall when nobody is watching
+
+Not yet confirmed: found by reading the code on 2026-12-25, never reproduced. The API on Cloud Run scales to zero and has no CPU between requests, while a Re-check is queued and worked on after its request returns. So a run may only advance while the Settings tab is polling, even though the tooltip says you can keep working. Scoring at submit has the same shape if Layer 3 is on.
+
+- **First, test it:** on the deployed app, start a Re-check with enough Applications that it does not finish at once, leave the tab for a few minutes, then come back.
+- **If it stalls:** options are running small Re-checks inside the request, or CPU always allocated (costs more). Details: [`.scratch/limits-audit/04-overview-background.md`](../.scratch/limits-audit/04-overview-background.md), optimisation 1.
+- Do not slow the status polling before this is settled (ADR-0007).
+
 ## Low priority
 
 ### Screening rules: regex matching on text answers
