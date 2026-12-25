@@ -11,6 +11,7 @@ import {
   createUploadSchema,
   fileAccept,
   fileTypeLabel,
+  maxFileSizeMb,
   suggestedMaxSizeMb,
   type FileKind,
 } from './files.js';
@@ -201,12 +202,15 @@ describe('Attachment rules', () => {
     });
   });
 
-  describe('suggestedMaxSizeMb', () => {
-    it('suggests 10 MB for documents and images, the largest suggestion when kinds are mixed', () => {
-      expect(suggestedMaxSizeMb(['document'])).toBe(10);
-      expect(suggestedMaxSizeMb(['image', 'document'])).toBe(10);
-      expect(suggestedMaxSizeMb(['audio'])).toBe(25);
-      expect(suggestedMaxSizeMb(['video', 'document'])).toBe(100);
+  describe('size limits per kind', () => {
+    it.each([
+      ['document', 5, 20],
+      ['image', 10, 20],
+      ['video', 100, 100],
+      ['audio', 10, 25],
+    ] as const)('suggests %s questions %i MB and allows up to %i MB', (kind, suggested, max) => {
+      expect(suggestedMaxSizeMb(kind)).toBe(suggested);
+      expect(maxFileSizeMb(kind)).toBe(max);
     });
   });
 });

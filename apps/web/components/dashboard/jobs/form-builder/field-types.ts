@@ -1,14 +1,18 @@
 import {
   CalendarIcon,
   CheckSquareIcon,
+  FileTextIcon,
   HashIcon,
+  ImageIcon,
   LinkIcon,
   CircleDotIcon,
   ListIcon,
+  MicIcon,
   PaperclipIcon,
   PilcrowIcon,
   ToggleLeftIcon,
   TypeIcon,
+  VideoIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type { Path } from 'react-hook-form';
@@ -39,23 +43,28 @@ export const FIELD_TYPES: Record<FormFieldType, { label: string; icon: LucideIco
   repeating_group: { label: 'Repeating group', icon: ListIcon },
 };
 
-/** The question types the "Add question" menu lists: every type in `FIELD_TYPES` except `repeating_group`, which only a Preset adds. */
+/**
+ * The question types the "Add question" menu lists under "Question type": every type in `FIELD_TYPES`
+ * except `repeating_group`, which only a Preset adds, and `file`, which the menu lists once per kind
+ * of file (`FILE_KIND_OPTIONS`).
+ */
 export const BUILDER_TYPES = (Object.keys(FIELD_TYPES) as FormFieldType[]).filter(
-  (type): type is BuilderFieldType => type !== 'repeating_group',
+  (type): type is Exclude<BuilderFieldType, 'file'> => type !== 'repeating_group' && type !== 'file',
 );
 
 /** How the builder names each kind of file a file question can accept, and which formats that means. */
-export const FILE_KIND_OPTIONS: Record<FileKind, { label: string; formats: string }> = {
-  document: { label: 'Documents', formats: 'PDF, DOCX' },
-  image: { label: 'Images', formats: 'JPEG, PNG, WebP' },
-  video: { label: 'Video', formats: 'MP4, MOV, WebM' },
-  audio: { label: 'Audio', formats: 'MP3, M4A, WAV, OGG, WebM' },
+export const FILE_KIND_OPTIONS: Record<FileKind, { label: string; formats: string; icon: LucideIcon }> = {
+  document: { label: 'Document', formats: 'PDF, DOCX', icon: FileTextIcon },
+  image: { label: 'Image', formats: 'JPEG, PNG, WebP', icon: ImageIcon },
+  video: { label: 'Video', formats: 'MP4, MOV, WebM', icon: VideoIcon },
+  audio: { label: 'Audio', formats: 'MP3, M4A, WAV, OGG, WebM', icon: MicIcon },
 };
 
 /** Every id is a UUID made in the browser; question keys stay the same across versions. */
 const newOption = (label: string) => ({ id: crypto.randomUUID(), label });
 
-export function newField(type: BuilderFieldType): FormField {
+/** `fileKind` is what a new file question accepts; the other types ignore it. */
+export function newField(type: BuilderFieldType, fileKind: FileKind = 'document'): FormField {
   // A hand-built question has no Preset key (ADR-0004: null when built by hand).
   const base = { key: crypto.randomUUID(), presetKey: null, label: '', helpText: null, required: true };
   switch (type) {
@@ -76,8 +85,8 @@ export function newField(type: BuilderFieldType): FormField {
     case 'url':
       return { ...base, type, config: {} };
     case 'file':
-      // Documents, with the size the builder suggests for them (spec: 10 MB); the length limit is only for video and audio, so it starts empty.
-      return { ...base, type, config: { kinds: ['document'], maxSizeMb: suggestedMaxSizeMb(['document']), maxDurationSeconds: null } };
+      // The size the builder suggests for the kind; the length limit is only for video and audio, and starts empty.
+      return { ...base, type, config: { kinds: [fileKind], maxSizeMb: suggestedMaxSizeMb(fileKind), maxDurationSeconds: null } };
   }
 }
 

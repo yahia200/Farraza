@@ -3,27 +3,27 @@
 import { Controller, type Path, type UseFormReturn } from 'react-hook-form';
 import {
   FILE_KINDS,
-  MAX_FILE_SIZE_MB,
   MIN_FILE_SIZE_MB,
   formatDurationInWords,
   kindsNeedDuration,
+  maxFileSizeMb,
   suggestedMaxSizeMb,
   type FileKind,
 } from '@repo/shared';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { FILE_KIND_OPTIONS } from './field-types';
 import type { BuilderValues } from './question-card';
 
 /**
- * The settings of a file question (an Attachment): which kinds of file it accepts and the largest
- * size, with the size following the builder's suggestion for the chosen kinds until it is edited.
+ * The settings of a file question (an Attachment): the one kind of file it accepts and the largest
+ * size, with the size following the builder's suggestion for that kind until it is edited.
  *
- * The length limit is shown only while video or audio is allowed (`kindsNeedDuration`): it is
- * required then, and is cleared to null when the last of them is unticked, which is what the shared
- * schema expects. The size suggestion for a mix of kinds is the largest of them (`suggestedMaxSizeMb`).
+ * The length limit is shown only for video and audio (`kindsNeedDuration`): it is required then, and
+ * is cleared to null on switching to another kind, which is what the shared schema expects. A draft
+ * saved with several kinds has none selected, and no size range, until one is chosen.
  * `readOnly` / `disabled` are set on each control, as in the other editors (see QuestionCard).
  */
 export function FileConfigEditor({
@@ -40,7 +40,7 @@ export function FileConfigEditor({
   form: UseFormReturn<BuilderValues>;
   index: number;
   idPrefix: string;
-  /** The question's live settings, so toggling a kind can compare the size with its suggestion. */
+  /** The question's live settings, so switching kind can compare the size with its suggestion. */
   kinds: readonly FileKind[];
   maxSizeMb: number;
   maxDurationSeconds: number | null;
@@ -51,20 +51,24 @@ export function FileConfigEditor({
   const kindsPath = `fields.${index}.config.kinds` as Path<BuilderValues>;
   const sizePath = `fields.${index}.config.maxSizeMb` as Path<BuilderValues>;
   const durationPath = `fields.${index}.config.maxDurationSeconds` as Path<BuilderValues>;
-  const suggested = kinds.length > 0 ? suggestedMaxSizeMb(kinds) : undefined;
+  const kind = kinds.length === 1 ? kinds[0] : undefined;
+  const max = kind && maxFileSizeMb(kind);
+  const suggested = kind && suggestedMaxSizeMb(kind);
 
-  function toggle(kind: FileKind, checked: boolean, onChange: (next: FileKind[]) => void) {
-    const next = FILE_KINDS.filter((other) => (other === kind ? checked : kinds.includes(other)));
-    onChange(next);
+  function choose(next: FileKind, onChange: (next: FileKind[]) => void) {
+    onChange([next]);
     // Keep the size at the suggestion while the recruiter hasn't chosen a size of their own.
-    if (kinds.length > 0 && next.length > 0 && maxSizeMb === suggestedMaxSizeMb(kinds)) {
+    if (maxSizeMb === suggested) {
       form.setValue(sizePath, suggestedMaxSizeMb(next), {
         shouldDirty: true,
         shouldValidate: form.formState.isSubmitted,
       });
+    } else if (form.formState.isSubmitted) {
+      // A size they chose stays, but its allowed range is the new kind's.
+      void form.trigger(sizePath);
     }
-    // The length limit belongs to video and audio only: drop it when neither is allowed any more.
-    if (!kindsNeedDuration(next) && maxDurationSeconds !== null) {
+    // The length limit belongs to video and audio only.
+    if (!kindsNeedDuration([next]) && maxDurationSeconds !== null) {
       form.setValue(durationPath, null, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
     } else if (form.formState.isSubmitted) {
       void form.trigger(durationPath);
@@ -78,19 +82,22 @@ export function FileConfigEditor({
         control={form.control}
         render={({ field: input }) => (
           <fieldset className="grid gap-2" aria-describedby={kindsError ? `${idPrefix}-kinds-error` : undefined}>
-            <legend className="mb-1 text-sm font-medium">Accepted files</legend>
-            {FILE_KINDS.map((kind) => (
-              <Label key={kind} className="font-normal">
-                <Checkbox
-                  checked={kinds.includes(kind)}
-                  onCheckedChange={(checked) => toggle(kind, checked, input.onChange)}
-                  readOnly={readOnly}
-                  disabled={disabled}
-                />
-                {FILE_KIND_OPTIONS[kind].label}
-                <span className="text-muted-foreground">({FILE_KIND_OPTIONS[kind].formats})</span>
-              </Label>
-            ))}
+            <legend className="mb-1 text-sm font-medium">Accepted file</legend>
+            <RadioGroup
+              value={kind ?? ''}
+              onValueChange={(next) => choose(next as FileKind, input.onChange)}
+              readOnly={readOnly}
+              disabled={disabled}
+              className="gap-2"
+            >
+              {FILE_KINDS.map((option) => (
+                <Label key={option} className="font-normal">
+                  <RadioGroupItem value={option} aria-invalid={Boolean(kindsError)} />
+                  {FILE_KIND_OPTIONS[option].label}
+                  <span className="text-muted-foreground">({FILE_KIND_OPTIONS[option].formats})</span>
+                </Label>
+              ))}
+            </RadioGroup>
             {kindsError && <FieldError id={`${idPrefix}-kinds-error`}>{kindsError}</FieldError>}
           </fieldset>
         )}
@@ -109,7 +116,7 @@ export function FileConfigEditor({
               type="number"
               inputMode="numeric"
               min={MIN_FILE_SIZE_MB}
-              max={MAX_FILE_SIZE_MB}
+              max={max}
               className="w-32"
               value={String(input.value ?? '')}
               // A number in the schema, so convert; an empty box stays NaN and fails validation.
@@ -119,8 +126,7 @@ export function FileConfigEditor({
               aria-invalid={fieldState.invalid}
             />
             <FieldDescription id={`${idPrefix}-size-help`}>
-              From {MIN_FILE_SIZE_MB} to {MAX_FILE_SIZE_MB} MB.
-              {suggested !== undefined && <> Suggested for these files: {suggested} MB.</>}
+              {kind ? `From ${MIN_FILE_SIZE_MB} to ${max} MB. Suggested: ${suggested} MB.` : 'Choose a kind of file first.'}
             </FieldDescription>
             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
           </Field>
@@ -133,7 +139,7 @@ export function FileConfigEditor({
           control={form.control}
           render={({ field: input, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${idPrefix}-duration`}>Maximum length of video and audio (seconds)</FieldLabel>
+              <FieldLabel htmlFor={`${idPrefix}-duration`}>Maximum length (seconds)</FieldLabel>
               <Input
                 id={`${idPrefix}-duration`}
                 readOnly={readOnly}
