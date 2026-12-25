@@ -231,17 +231,18 @@ describe('files on an Application (recruiter side)', () => {
     const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
     it.each([
-      PDF,
-      DOCX,
-      'video/mp4',
-      'video/quicktime',
-      'video/webm',
-      'audio/mpeg',
-      'audio/mp4',
-      'audio/wav',
-      'audio/ogg',
-      'audio/webm',
-    ])('returns a short-lived inline link for a %s file', async (mimeType) => {
+      [PDF, 300],
+      [DOCX, 300],
+      ['image/jpeg', 300],
+      ['video/mp4', 3600],
+      ['video/quicktime', 3600],
+      ['video/webm', 3600],
+      ['audio/mpeg', 3600],
+      ['audio/mp4', 3600],
+      ['audio/wav', 3600],
+      ['audio/ogg', 3600],
+      ['audio/webm', 3600],
+    ])('returns an inline link for a %s file that lasts %d seconds', async (mimeType, lifetime) => {
       repository.seedFile({ id: 'file-cv', originalName: 'Mona Ali – CV', mimeType });
 
       const link = await service.viewLink(
@@ -253,7 +254,7 @@ describe('files on an Application (recruiter side)', () => {
 
       expect(link).toEqual({
         url: 'https://bucket.test/companies/company-1/jobs/job-1/files/file-cv?signed=inline',
-        expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
+        expiresInSeconds: lifetime,
       });
       // The bucket is told the stored type, not whatever the object's own metadata says.
       expect(storage.viewRequests).toEqual([

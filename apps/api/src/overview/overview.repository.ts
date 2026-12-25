@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   NewApplicationRecord,
   NewApplicationsQuery,
-  OpenJobActivity,
+  OpenJob,
   OverviewApplication,
   OverviewDraft,
   WaitingForRatingQuery,
@@ -241,18 +241,17 @@ export class OverviewRepository {
     return this.prisma.db.orm.public.Job.where({ companyId, status: 'draft' });
   }
 
-  /** The ids of the Stages of the company's open Jobs whose public label is `interview`. */
-  async findInterviewStageIds(companyId: string): Promise<string[]> {
-    const jobs = await this.prisma.db.orm.public.Job.where({
-      companyId,
-      status: 'open',
-    })
-      .select('id')
-      .include('stages', (stages) =>
-        stages.where({ publicLabel: 'interview' }).select('id'),
-      )
+  /** The ids of those Jobs' Stages whose public label is `interview`. */
+  async findInterviewStageIds(
+    companyId: string,
+    openJobIds: string[],
+  ): Promise<string[]> {
+    if (openJobIds.length === 0) return [];
+    const stages = await this.prisma.db.orm.public.Stage.select('id')
+      .where({ companyId, publicLabel: 'interview' })
+      .where((stage) => stage.jobId.in(openJobIds))
       .all();
-    return jobs.flatMap((job) => job.stages.map((stage) => stage.id));
+    return stages.map((stage) => stage.id);
   }
 
   /** Up to `limit` of them, oldest submitted first (the id breaks ties). */
@@ -305,8 +304,9 @@ export class OverviewRepository {
    * The company's open Jobs, each with its stored `last_application_at`, which can lag the newest
    * Application by up to 12 hours (`lastApplicationStaleBefore`). In no particular order.
    */
-  async findOpenJobs(companyId: string): Promise<OpenJobActivity[]> {
+  async findOpenJobs(companyId: string): Promise<OpenJob[]> {
     const jobs = await this.prisma.db.orm.public.Job.select(
+      'id',
       'title',
       'slug',
       'openedAt',
@@ -316,6 +316,7 @@ export class OverviewRepository {
       .where({ companyId, status: 'open' })
       .all();
     return jobs.map((job) => ({
+      id: job.id,
       title: job.title,
       slug: job.slug,
       // Opening a Job always sets `opened_at`; the column is only nullable for drafts.

@@ -110,7 +110,7 @@ describe('StorageService.createViewUrl', () => {
     S3_SECRET_KEY: 'test-secret-key',
   });
 
-  it('signs an inline disposition and the content type to serve, with the download TTL', async () => {
+  it('signs an inline disposition and the content type to serve, for 5 minutes', async () => {
     const storage = new StorageService(config);
 
     const url = new URL(
@@ -121,8 +121,20 @@ describe('StorageService.createViewUrl', () => {
     expect(url.searchParams.get('response-content-disposition')).toBe(inlineDisposition('Mona CV.pdf'));
     // The type is forced by the signed URL, whatever metadata the object was uploaded with.
     expect(url.searchParams.get('response-content-type')).toBe('application/pdf');
-    expect(url.searchParams.get('X-Amz-Expires')).toBe(String(DOWNLOAD_URL_TTL_SECONDS));
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     expect(url.searchParams.get('X-Amz-SignedHeaders')).toBe('host');
     expect(url.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/);
   });
+
+  // Playing and seeking keep requesting ranges on the same link, so media links outlive a viewing.
+  it.each(['video/mp4', 'video/quicktime', 'video/webm', 'audio/mpeg', 'audio/mp4', 'audio/webm'])(
+    'signs a %s view link for 1 hour',
+    async (contentType) => {
+      const storage = new StorageService(config);
+
+      const url = new URL(await storage.createViewUrl('companies/c/jobs/j/files/f', 'clip', contentType));
+
+      expect(url.searchParams.get('X-Amz-Expires')).toBe('3600');
+    },
+  );
 });

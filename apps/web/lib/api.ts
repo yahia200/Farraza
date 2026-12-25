@@ -13,6 +13,17 @@ import { fromValidationErrors, GENERIC_FAILURE_MESSAGE, type ActionFailure } fro
 export const SESSION_COOKIE = '__Host-sid';
 
 /**
+ * Whether the request carries a session cookie at all. Without one the API can
+ * only answer 401, so the DAL doesn't ask. A stale cookie still counts: only
+ * the API knows. The value is checked, not `has()`, because a cookie cleared in
+ * this same request reads as an empty string.
+ * node_modules/next/dist/docs/app/api-reference/functions/cookies.md
+ */
+export async function hasSessionCookie(): Promise<boolean> {
+  return Boolean((await cookies()).get(SESSION_COOKIE)?.value);
+}
+
+/**
  * The API's error body. Validation failures (400) add `errors`, one per
  * invalid field: see apps/api/src/common/validation-errors.ts.
  */

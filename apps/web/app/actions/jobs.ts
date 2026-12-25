@@ -322,28 +322,9 @@ export async function saveRequirements(
   return { requirements: saved.requirements, version: saved.version };
 }
 
-export type RecheckCountResult = ActionFailure<never> & { count?: number };
 export type StartRecheckResult = ActionFailure<never> & { status?: RecheckStatus };
 
 const recheckPath = (companySlug: string, jobSlug: string) => `${jobsPath(companySlug, jobSlug)}/recheck`;
-
-/**
- * How many Applications a Re-check would touch (GET .../jobs/:jobSlug/recheck, `{ count }`; 0 when the
- * Job has no Requirements version). Open to any member. Returns failures instead of throwing.
- */
-export async function getRecheckCount(companySlug: string, jobSlug: string): Promise<RecheckCountResult> {
-  const response = await apiFetch(recheckPath(companySlug, jobSlug));
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    return failureFromResponse(response, [], {
-      404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
-    });
-  }
-  const body = (await response.json()) as { count?: unknown };
-  return typeof body.count === 'number' ? { count: body.count } : { formError: GENERIC_FAILURE_MESSAGE };
-}
 
 /**
  * Starts a Re-check (POST .../jobs/:jobSlug/recheck, 202 with the status). The API makes this a no-op

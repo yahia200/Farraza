@@ -6,12 +6,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArchiveRestoreIcon, PlusIcon } from "lucide-react";
 import {
+  FILE_KINDS,
   cvModeSchema,
   formFieldsSchema,
   MAX_FIELDS,
   type CvMode,
   type FieldError,
   type FormFields,
+  type FileKind,
 } from "@repo/shared";
 import { publishForm, saveFormDraft } from "@/app/actions/forms";
 import {
@@ -49,7 +51,13 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { CvCard } from "./cv-card";
-import { BUILDER_TYPES, FIELD_TYPES, newField, type BuilderFieldType } from "./field-types";
+import {
+  BUILDER_TYPES,
+  FIELD_TYPES,
+  FILE_KIND_OPTIONS,
+  newField,
+  type BuilderFieldType,
+} from "./field-types";
 import { PRESETS, type Preset } from "./presets";
 import { QuestionCard, type BuilderValues } from "./question-card";
 import { useFormBackup } from "./use-form-backup";
@@ -211,8 +219,8 @@ export function FormBuilder({
     isDirty || status.hasDraft || status.publishedVersion === null;
   const editable = canEdit && !offerRestore;
 
-  function add(type: BuilderFieldType) {
-    const field = newField(type);
+  function add(type: BuilderFieldType, fileKind?: FileKind) {
+    const field = newField(type, fileKind);
     append(field);
     setJustAdded(field.key);
   }
@@ -360,6 +368,21 @@ export function FormBuilder({
                 const { label, icon: Icon } = FIELD_TYPES[type];
                 return (
                   <DropdownMenuItem key={type} onClick={() => add(type)}>
+                    <Icon />
+                    {label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                {FIELD_TYPES.file.label}
+              </DropdownMenuLabel>
+              {FILE_KINDS.map((kind) => {
+                const { label, icon: Icon } = FILE_KIND_OPTIONS[kind];
+                return (
+                  <DropdownMenuItem key={kind} onClick={() => add("file", kind)}>
                     <Icon />
                     {label}
                   </DropdownMenuItem>

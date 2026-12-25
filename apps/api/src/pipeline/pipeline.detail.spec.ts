@@ -246,6 +246,15 @@ describe('PipelineService.detail: Ratings and their summary', () => {
     expect(result.ratingSummary).toEqual({ count: 0, average: null, criteria: {} });
   });
 
+  it.each(['owner', 'admin', 'recruiter', 'interviewer'] as const)(
+    "carries the viewing %s's User id, so their own Rating can be found",
+    async (role) => {
+      const result = await detail(member('company-1', role));
+
+      expect(result.viewerId).toBe(`user-${role}`);
+    },
+  );
+
   it('gives an interviewer the same Ratings and summary as a recruiter', async () => {
     repository.seedRating({ applicationId: 'app-1', overall: 4, criteria: { communication: 5 } });
 

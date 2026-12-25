@@ -12,7 +12,6 @@ import {
   formatDurationInWords,
   isMediaContentType,
   matchAllowedType,
-  suggestedMaxSizeMb,
   type FileKind,
 } from './files.js';
 
@@ -197,14 +196,6 @@ describe('video and audio Attachments', () => {
       expect(
         checkAttachmentFile(audio, { contentType: 'video/webm', sizeBytes: MB, durationSeconds: 30 }),
       ).toBeNull();
-    });
-  });
-
-  describe('suggestedMaxSizeMb', () => {
-    it('suggests 25 MB for audio and 100 MB for video, the larger when both are allowed', () => {
-      expect(suggestedMaxSizeMb(['audio'])).toBe(25);
-      expect(suggestedMaxSizeMb(['video'])).toBe(100);
-      expect(suggestedMaxSizeMb(['audio', 'video'])).toBe(100);
     });
   });
 

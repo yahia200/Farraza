@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { FILE_KINDS, MAX_FILE_SIZE_MB, MIN_FILE_SIZE_MB, kindsNeedDuration } from './files.js';
+import {
+  FILE_KINDS,
+  MIN_FILE_SIZE_MB,
+  fileSizeLimitMessage,
+  kindsNeedDuration,
+  maxFileSizeMb,
+} from './files.js';
 import { isoDateOrder, isoDateSchema } from './dates.js';
 import { PRESET_KEYS, PRESET_KEY_TYPES, type PresetKey } from './preset-keys.js';
 
@@ -65,7 +71,7 @@ const longText = z.object({
   ...base,
   type: z.literal('long_text'),
   config: z.object({
-    maxLength: wholeNumber(1, 10000, 'Set an answer limit from 1 to 10,000 characters.'),
+    maxLength: wholeNumber(1, 5000, 'Set an answer limit from 1 to 5,000 characters.'),
   }),
 });
 
@@ -99,23 +105,28 @@ const yesNo = z.object({
 const file = z.object({
   ...base,
   type: z.literal('file'),
-  config: z.object({
-    /** What the question accepts; at least one, none twice (see below). */
-    kinds: z
-      .array(z.enum(FILE_KINDS, { error: RELOAD }), { error: RELOAD })
-      .min(1, { error: 'Choose at least one kind of file.' }),
-    maxSizeMb: wholeNumber(
-      MIN_FILE_SIZE_MB,
-      MAX_FILE_SIZE_MB,
-      `Set a file size limit from ${MIN_FILE_SIZE_MB} to ${MAX_FILE_SIZE_MB} MB.`,
-    ),
-    /** Longest video or audio in whole seconds: set when either is allowed, null otherwise (see below). */
-    maxDurationSeconds: z
-      .number({ error: 'Set a length limit in whole seconds.' })
-      .int({ error: 'Set a length limit in whole seconds.' })
-      .min(1, { error: 'Set a length limit of at least 1 second.' })
-      .nullable(),
-  }),
+  config: z
+    .object({
+      /** What the question accepts: a list of exactly one kind, so that the size limit means something. */
+      kinds: z
+        .array(z.enum(FILE_KINDS, { error: RELOAD }), { error: RELOAD })
+        .length(1, { error: 'Choose one kind of file.' }),
+      /** The range depends on the kind, so it is checked below. `custom` so that NaN (an empty box) gets there too. */
+      maxSizeMb: z.custom<number>((value) => typeof value === 'number', { error: RELOAD }),
+      /** Longest video or audio in whole seconds: set when either is allowed, null otherwise (see below). */
+      maxDurationSeconds: z
+        .number({ error: 'Set a length limit in whole seconds.' })
+        .int({ error: 'Set a length limit in whole seconds.' })
+        .min(1, { error: 'Set a length limit of at least 1 second.' })
+        .nullable(),
+    })
+    .superRefine(({ kinds: [kind], maxSizeMb }, ctx) => {
+      // Without a kind there is no range; the kinds are refused above.
+      if (kind === undefined) return;
+      if (!Number.isInteger(maxSizeMb) || maxSizeMb < MIN_FILE_SIZE_MB || maxSizeMb > maxFileSizeMb(kind)) {
+        ctx.addIssue({ code: 'custom', message: fileSizeLimitMessage(kind), path: ['maxSizeMb'] });
+      }
+    }),
 });
 
 const numberQuestion = z.object({
@@ -310,9 +321,6 @@ export const formFieldsSchema = z
 
       if (field.type === 'file') {
         const { kinds, maxDurationSeconds } = field.config;
-        if (new Set(kinds).size !== kinds.length) {
-          ctx.addIssue({ code: 'custom', message: RELOAD, path: [index, 'config', 'kinds'] });
-        }
         // The length limit is required when video or audio is allowed and null otherwise (spec).
         if (kindsNeedDuration(kinds)) {
           if (maxDurationSeconds === null) {

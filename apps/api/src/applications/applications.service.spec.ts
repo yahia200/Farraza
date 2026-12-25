@@ -321,7 +321,7 @@ class FakeStorage
   implements
     Pick<
       PublicApi<StorageService>,
-      'createUpload' | 'headObject' | 'readLeadingBytes' | 'deleteObject'
+      'createUpload' | 'readLeadingBytes' | 'deleteObject'
     >
 {
   readonly requests: Array<{
@@ -344,15 +344,24 @@ class FakeStorage
     return this.objects.has(key);
   }
 
-  async headObject(key: string) {
-    const object = this.objects.get(key);
-    return object ? { sizeBytes: object.length } : null;
-  }
+  /**
+   * Test setup: hold every read back until this many are waiting, so a test only finishes when
+   * that many files are checked at once. Released last first, so the answers arrive out of order.
+   */
+  holdReadsUntil = 1;
+  private waiting: Array<() => void> = [];
 
-  /** Like a ranged GET: the first `length` bytes, or the whole object if it is shorter. */
+  /** Like a ranged GET: the first `length` bytes and the whole object's size, or null if absent. */
   async readLeadingBytes(key: string, length: number) {
     this.reads.push({ key, length });
-    return (this.objects.get(key) ?? new Uint8Array(0)).subarray(0, length);
+    await new Promise<void>((resolve) => {
+      this.waiting.push(resolve);
+      if (this.waiting.length < this.holdReadsUntil) return;
+      this.waiting.reverse().forEach((release) => release());
+      this.waiting = [];
+    });
+    const object = this.objects.get(key);
+    return object ? { bytes: object.subarray(0, length), sizeBytes: object.length } : null;
   }
 
   async deleteObject(key: string) {
@@ -884,9 +893,10 @@ describe('ApplicationsService', () => {
 
       const { errors } = await submitRefused(fileId);
 
-      expect(errors[0]).toMatchObject({ path: 'cvFileId' });
+      expect(errors).toEqual([
+        { path: 'cvFileId', message: "Your CV didn't finish uploading. Upload it again." },
+      ]);
       expect(repository.file(fileId)).toBeUndefined();
-      expect(storage.reads).toEqual([]);
       expect(repository.applications).toHaveLength(0);
       expect(storage.has(storageKey)).toBe(false);
     });
@@ -1400,6 +1410,57 @@ describe('ApplicationsService', () => {
 
           expect(errors[0]).toMatchObject({ path: SAMPLE });
           expect(repository.file(fileId)).toBeUndefined();
+        });
+
+        it('checks several files at once and reports them in the order of the form, the CV first', async () => {
+          repository.seedJob({ slug: 'both', cvMode: 'required', fields });
+          const cvBytes = samplePdf();
+          const { fileId: cv } = await service.createUpload('acme', 'both', {
+            ...pdf,
+            sizeBytes: cvBytes.length,
+          });
+          storage.put(repository.file(cv)!.storageKey, cvBytes.subarray(0, cvBytes.length - 1));
+          const sample = await uploadAttachment(SAMPLE, sampleWindowsExecutable(), { slug: 'both' });
+          const { fileId: photo } = await service.createUpload('acme', 'both', image(PHOTO));
+          // No read answers until all three are waiting, and the last asked answers first.
+          storage.holdReadsUntil = 3;
+
+          const refused = await service
+            .submit(
+              'acme',
+              'both',
+              applicant({ cvFileId: cv, answers: { [SAMPLE]: sample, [PHOTO]: photo } }),
+            )
+            .catch((e: unknown) => e);
+
+          expect((refused as BadRequestException).getResponse()).toMatchObject({
+            errors: [
+              { path: 'cvFileId', message: "Your CV didn't finish uploading. Upload it again." },
+              { path: SAMPLE, message: expect.stringContaining("isn't really the kind") },
+              { path: PHOTO, message: "Your file didn't finish uploading. Upload it again." },
+            ],
+          });
+          expect([cv, sample, photo].map((id) => repository.file(id))).toEqual([
+            undefined,
+            undefined,
+            undefined,
+          ]);
+          expect(repository.applications).toHaveLength(0);
+        });
+
+        it('attaches several good files at once, each with its own type', async () => {
+          const sample = await uploadAttachment(SAMPLE, samplePdf(), { contentType: CV_PDF_TYPE });
+          const photo = await uploadAttachment(PHOTO, samplePng());
+          storage.holdReadsUntil = 2;
+
+          await service.submit(
+            'acme',
+            'backend',
+            applicant({ answers: { [SAMPLE]: sample, [PHOTO]: photo } }),
+          );
+
+          expect(repository.file(sample)).toMatchObject({ status: 'uploaded', mimeType: CV_PDF_TYPE });
+          expect(repository.file(photo)).toMatchObject({ status: 'uploaded', mimeType: 'image/png' });
         });
 
         it('lets the applicant upload again and apply after a refusal', async () => {

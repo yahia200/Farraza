@@ -26,7 +26,7 @@ const fileQuestion = (config: Record<string, unknown>) => ({
   config,
 });
 
-const validFileConfig = { kinds: ['document', 'image'], maxSizeMb: 10, maxDurationSeconds: null };
+const validFileConfig = { kinds: ['document'], maxSizeMb: 5, maxDurationSeconds: null };
 
 const GROUP = '7a9e4c10-5d2b-4f83-9c6a-0b1d2e3f4a50';
 const SCHOOL = 'b1c2d3e4-f5a6-4b78-8c9d-0e1f2a3b4c5d';
@@ -75,6 +75,21 @@ describe('parseFormFields', () => {
     expect(parseFormFields([shortText])).toMatchObject({ ok: true });
   });
 
+  describe('the long-answer limit', () => {
+    const longText = (maxLength: number) => ({ ...shortText, type: 'long_text', config: { maxLength } });
+
+    it('accepts 5,000 characters', () => {
+      expect(parseFormFields([longText(5000)])).toMatchObject({ ok: true });
+    });
+
+    it('refuses 5,001 characters, naming the allowed range', () => {
+      expect(parseFormFields([longText(5001)])).toEqual({
+        ok: false,
+        errors: [{ path: '0.config.maxLength', message: 'Set an answer limit from 1 to 5,000 characters.' }],
+      });
+    });
+  });
+
   describe('retired reject rules (ADR-0005)', () => {
     const legacyYesNo = {
       key: ABOUT,
@@ -118,27 +133,22 @@ describe('parseFormFields', () => {
   });
 
   describe('file questions (Attachments)', () => {
-    it('accepts documents and images with a size limit', () => {
-      expect(parseFormFields([shortText, fileQuestion(validFileConfig)])).toMatchObject({ ok: true });
-      expect(
-        parseFormFields([fileQuestion({ kinds: ['image'], maxSizeMb: 1, maxDurationSeconds: null })]),
-      ).toMatchObject({ ok: true });
-      expect(
-        parseFormFields([fileQuestion({ kinds: ['document'], maxSizeMb: 200, maxDurationSeconds: null })]),
-      ).toMatchObject({ ok: true });
-    });
-
-    it('needs at least one kind, pointing at the kinds', () => {
-      expect(parseFormFields([fileQuestion({ ...validFileConfig, kinds: [] })])).toEqual({
-        ok: false,
-        errors: [{ path: '0.config.kinds', message: 'Choose at least one kind of file.' }],
+    it.each(['document', 'image'])('accepts a question for one kind: %s', (kind) => {
+      expect(parseFormFields([shortText, fileQuestion({ ...validFileConfig, kinds: [kind] })])).toMatchObject({
+        ok: true,
       });
     });
 
-    it('refuses a kind listed twice', () => {
-      const result = parseFormFields([fileQuestion({ ...validFileConfig, kinds: ['image', 'image'] })]);
-      expect(result).toMatchObject({ ok: false, errors: [{ path: '0.config.kinds' }] });
-    });
+    it.each([[[]], [['document', 'image']], [['image', 'image']], [['document', 'image', 'video', 'audio']]])(
+      'needs exactly one kind, so refuses %j, pointing at the kinds',
+      (kinds) => {
+        const maxDurationSeconds = kinds.includes('video') ? 90 : null;
+        expect(parseFormFields([fileQuestion({ ...validFileConfig, kinds, maxDurationSeconds })])).toEqual({
+          ok: false,
+          errors: [{ path: '0.config.kinds', message: 'Choose one kind of file.' }],
+        });
+      },
+    );
 
     it.each(['pdf', 'svg', 'spreadsheet'])(
       'refuses the unknown kind %j (the old pdf/image/document names are gone)',
@@ -148,10 +158,27 @@ describe('parseFormFields', () => {
       },
     );
 
-    it.each([0, -1, 201, 10.5, Number.NaN])('refuses the size limit %s, pointing at the size', (maxSizeMb) => {
-      expect(parseFormFields([fileQuestion({ ...validFileConfig, maxSizeMb })])).toEqual({
-        ok: false,
-        errors: [{ path: '0.config.maxSizeMb', message: 'Set a file size limit from 1 to 200 MB.' }],
+    describe.each([
+      ['document', 20, 'documents'],
+      ['image', 20, 'images'],
+      ['video', 100, 'video'],
+      ['audio', 25, 'audio'],
+    ])('the size limit of a %s question', (kind, max, noun) => {
+      const config = (maxSizeMb: number) => ({
+        kinds: [kind],
+        maxSizeMb,
+        maxDurationSeconds: kind === 'video' || kind === 'audio' ? 90 : null,
+      });
+
+      it.each([1, max])('can be %s MB', (maxSizeMb) => {
+        expect(parseFormFields([fileQuestion(config(maxSizeMb))])).toMatchObject({ ok: true });
+      });
+
+      it.each([0, -1, max + 1, 1.5, Number.NaN])('cannot be %s MB, and says the range', (maxSizeMb) => {
+        expect(parseFormFields([fileQuestion(config(maxSizeMb))])).toEqual({
+          ok: false,
+          errors: [{ path: '0.config.maxSizeMb', message: `Set a file size limit from 1 to ${max} MB for ${noun}.` }],
+        });
       });
     });
 
@@ -170,31 +197,23 @@ describe('parseFormFields', () => {
     });
 
     describe('video and audio', () => {
-      it.each([
-        [['video']],
-        [['audio']],
-        [['video', 'audio']],
-        [['document', 'image', 'video', 'audio']],
-      ])('accepts %j with a length limit', (kinds) => {
-        const config = { kinds, maxSizeMb: 100, maxDurationSeconds: 90 };
+      it.each(['video', 'audio'])('accepts %s with a length limit', (kind) => {
+        const config = { kinds: [kind], maxSizeMb: 25, maxDurationSeconds: 90 };
         expect(parseFormFields([fileQuestion(config)])).toMatchObject({ ok: true });
       });
 
-      it.each([['video'], ['audio'], ['document', 'audio']])(
-        'needs a length limit when %j is allowed, pointing at the limit',
-        (...kinds) => {
-          const config = { kinds, maxSizeMb: 100, maxDurationSeconds: null };
-          expect(parseFormFields([fileQuestion(config)])).toEqual({
-            ok: false,
-            errors: [
-              {
-                path: '0.config.maxDurationSeconds',
-                message: 'Set a length limit for video and audio files.',
-              },
-            ],
-          });
-        },
-      );
+      it.each(['video', 'audio'])('needs a length limit for %s, pointing at the limit', (kind) => {
+        const config = { kinds: [kind], maxSizeMb: 25, maxDurationSeconds: null };
+        expect(parseFormFields([fileQuestion(config)])).toEqual({
+          ok: false,
+          errors: [
+            {
+              path: '0.config.maxDurationSeconds',
+              message: 'Set a length limit for video and audio files.',
+            },
+          ],
+        });
+      });
 
       it.each([0, -5, 1.5, Number.NaN])('refuses the length limit %s', (maxDurationSeconds) => {
         const config = { kinds: ['video'], maxSizeMb: 100, maxDurationSeconds };

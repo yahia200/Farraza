@@ -361,9 +361,8 @@ export class ApplicationsService {
       wanted.map((file) => file.id),
     );
 
-    const verified: FileToAttach[] = [];
-    const errors: FieldError[] = [];
-    for (const file of wanted) {
+    // Every row is matched before the bucket is asked anything, so a conflict costs no reads.
+    const matched = wanted.map((file) => {
       // The row must have been uploaded for exactly this slot: the CV, or this very question. This is
       // what stops a file uploaded for one question (or as the CV) being used as another's answer.
       const row = rows.find(
@@ -373,8 +372,20 @@ export class ApplicationsService {
           candidate.fieldKey === file.fieldKey,
       );
       if (!row) throw fileConflict(file);
+      return { file, row };
+    });
 
-      const outcome = await this.checkObject(row, file);
+    // All files at once. `Promise.all` answers in the order asked, whichever read finishes first,
+    // so the errors keep the order of `wanted`. Nothing is deleted until every check has answered:
+    // if the bucket fails for one file, all of them stay pending.
+    const checked = await Promise.all(
+      matched.map(async (entry) => ({ ...entry, outcome: await this.checkObject(entry.row, entry.file) })),
+    );
+
+    const verified: FileToAttach[] = [];
+    const errors: FieldError[] = [];
+    const refused: FileToVerify[] = [];
+    for (const { file, row, outcome } of checked) {
       if ('mimeType' in outcome) {
         verified.push({
           id: file.id,
@@ -384,9 +395,10 @@ export class ApplicationsService {
         });
         continue;
       }
-      await this.discard(found, row);
+      refused.push(row);
       errors.push({ path: pathOf(file), message: outcome.message });
     }
+    await Promise.all(refused.map((row) => this.discard(found, row)));
 
     if (errors.length > 0) {
       throw new BadRequestException({ message: 'Some answers need attention.', errors });
@@ -403,8 +415,9 @@ export class ApplicationsService {
     row: FileToVerify,
     wanted: WantedFile,
   ): Promise<{ mimeType: string } | { message: string }> {
-    const head = await this.storage.headObject(row.storageKey);
-    if (!head || head.sizeBytes !== row.sizeBytes) {
+    // One ranged read gives both the object's size and the bytes to sniff.
+    const read = await this.storage.readLeadingBytes(row.storageKey, SNIFF_BYTES);
+    if (!read || read.sizeBytes !== row.sizeBytes) {
       return {
         message:
           wanted.purpose === 'cv'
@@ -412,10 +425,9 @@ export class ApplicationsService {
             : UPLOAD_INCOMPLETE_ATTACHMENT,
       };
     }
-    const bytes = await this.storage.readLeadingBytes(row.storageKey, SNIFF_BYTES);
     // `file-type` answers `video/webm` for any WebM and `audio/x-m4a` for an M4A, so the allowed
     // type it stands for is what gets stored (`matchAllowedType`).
-    const sniffed = await sniffFileType(bytes);
+    const sniffed = await sniffFileType(read.bytes);
     const mimeType = sniffed === null ? null : matchAllowedType(wanted.allowedTypes, sniffed);
     if (mimeType === null) {
       return {

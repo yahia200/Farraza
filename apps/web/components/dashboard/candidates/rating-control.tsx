@@ -1,44 +1,47 @@
 'use client';
 
-import { RATING_MAX, RATING_MIN, type RatingValues } from '@repo/shared';
-import { startTransition, useId, useMemo, useOptimistic, useState } from 'react';
+import {
+  RATING_MAX,
+  RATING_MIN,
+  ratingToSave,
+  type RatingCriteriaScores,
+  type RatingDraft,
+  type RatingValues,
+} from '@repo/shared';
+import { CheckIcon } from 'lucide-react';
+import { useId, useLayoutEffect, useState, useTransition } from 'react';
 import { saveRating, type SaveRatingResult } from '@/app/actions/applications';
+import { DisabledReason } from '@/components/disabled-reason';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 const SCORES = Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, index) => RATING_MIN + index);
 
-/** The viewer's own Rating as the sheet shows it. A Criterion with no entry is not scored. */
-type OwnRating = { overall: number | null } & Pick<RatingValues, 'criteria'>;
+const NO_CHOICES: RatingDraft = { criteria: {} };
 
-/** What one click changes: the overall, or one Criterion (`null` clears it). */
-type Change = { overall: number } | { criterion: string; score: number | null };
-
-function apply(state: OwnRating, change: Change): OwnRating {
-  if ('overall' in change) {
-    return { ...state, overall: change.overall };
-  }
-  const criteria = { ...state.criteria };
-  if (change.score === null) {
-    delete criteria[change.criterion];
-  } else {
-    criteria[change.criterion] = change.score;
-  }
-  return { ...state, criteria };
-}
+const BLOCKED_REASONS = {
+  'no-overall': 'Choose an overall rating first.',
+  unchanged: 'There are no changes to save.',
+};
 
 /**
  * The viewer's own Rating on an Application: the overall as five buttons (1 to 5), then a row of
- * five buttons for each Criterion the Job currently uses. Every click saves at once through the
- * `saveRating` action, and `useOptimistic` shows it while the action runs. When the transition
- * ends the buttons show the server's Rating again (refreshed by the action's revalidation after a
- * success, unchanged after a failure, so a failed save snaps back and a toast says why). Next.js
- * sends Server Actions one at a time per client, so quick clicks reach the API in order.
+ * five buttons for each Criterion the Job currently uses, and a Save button. Choosing sends nothing:
+ * the choices are a draft held here, and Save sends the overall and every changed Criterion in one
+ * `saveRating` call (`ratingToSave` in @repo/shared works out what that is). The draft is dropped
+ * when the call ends, so the buttons show the server's Rating again (refreshed by the action's
+ * revalidation after a success, unchanged after a failure, when a toast says why).
+ *
+ * The draft is also dropped when the candidate is closed without saving. `cacheComponents` hides a
+ * left route with `<Activity>` instead of unmounting it, so a layout effect's cleanup resets it
+ * (node_modules/next/dist/docs/app/guides/preserving-ui-state.md).
  *
  * The overall can be changed but not cleared (the API takes no way to remove a Rating), so
- * pressing the chosen number again does nothing. A Criterion can be cleared the same way
- * (pressing the chosen score again). A Criterion can't be scored before the overall is given,
- * because the API requires `overall` on every save and never works it out from the Criteria.
+ * pressing the chosen number again does nothing. A Criterion can be cleared that way (pressing the
+ * chosen score again). Criteria may be chosen before the overall, but Save waits for it, because
+ * the API requires `overall` on every save and never works it out from the Criteria.
  * Criteria the Job no longer uses are not offered; their old scores stay in the Member's Rating
  * untouched (the API carries them over).
  */
@@ -57,35 +60,39 @@ export function RatingControl({
   /** The viewer's saved Rating, or null if they have not rated yet. */
   saved: RatingValues | null;
 }) {
-  const base = useMemo<OwnRating>(
-    () => ({ overall: saved?.overall ?? null, criteria: saved?.criteria ?? {} }),
-    [saved],
-  );
-  const [own, setOwn] = useOptimistic(base, apply);
+  const [draft, setDraft] = useState<RatingDraft>(NO_CHOICES);
+  const [saving, startTransition] = useTransition();
   const [announcement, setAnnouncement] = useState('');
   const hintId = useId();
 
-  function save(change: Change, saidAs: string) {
-    const overall = 'overall' in change ? change.overall : own.overall;
-    if (overall === null) {
-      return; // the Criteria are disabled until the overall is given; nothing to send
-    }
+  useLayoutEffect(() => () => setDraft(NO_CHOICES), []);
+
+  const overall = draft.overall ?? saved?.overall;
+  const scores: RatingCriteriaScores = { ...saved?.criteria, ...draft.criteria };
+  const pending = ratingToSave(saved, draft);
+  const blocked = 'blocked' in pending ? pending.blocked : undefined;
+
+  function choose(change: Partial<RatingDraft>) {
+    setAnnouncement('');
+    setDraft((current) => ({ ...current, ...change, criteria: { ...current.criteria, ...change.criteria } }));
+  }
+
+  function save() {
+    if ('blocked' in pending) return;
     startTransition(async () => {
-      setOwn(change);
       let result: SaveRatingResult;
       try {
-        result = await saveRating(companySlug, jobSlug, applicationId, {
-          overall,
-          ...('criterion' in change && { criteria: { [change.criterion]: change.score } }),
-        });
+        result = await saveRating(companySlug, jobSlug, applicationId, pending.input);
       } catch {
-        // The request itself failed (offline, server down). The buttons go back when the transition ends.
+        // The request itself failed (offline, server down).
         result = { formError: 'Check your connection and try again.' };
       }
+      // After an `await`, an update needs its own transition to commit with the action's new data
+      // (https://react.dev/reference/react/useTransition#react-doesnt-treat-my-state-update-after-await-as-a-transition).
+      startTransition(() => setDraft(NO_CHOICES));
       if (result.ok) {
-        setAnnouncement(saidAs);
+        setAnnouncement('Rating saved.');
       } else {
-        setAnnouncement('');
         toast.add({ type: 'error', title: "Couldn't save your rating", description: result.formError });
       }
     });
@@ -97,37 +104,41 @@ export function RatingControl({
       <ScoreRow
         label="Overall"
         hiddenLabel=" rating, 1 to 5"
-        score={own.overall ?? undefined}
+        score={overall}
+        disabled={saving}
         onChange={(score) => {
           // Pressing the chosen number again gives `null`: the overall can't be cleared.
-          if (score !== null) save({ overall: score }, `Overall rating saved: ${score}.`);
+          if (score !== null) choose({ overall: score });
         }}
       />
       {criteria.length > 0 && (
         <>
           <p id={hintId} className="border-t pt-3 text-muted-foreground">
-            {own.overall === null
-              ? 'Give an overall rating first, then score the criteria you can judge.'
-              : 'Score the criteria you can judge. Press a chosen score again to clear it.'}
+            Score the criteria you can judge. Press a chosen score again to clear it.
           </p>
           {criteria.map((criterion) => (
             <ScoreRow
               key={criterion.key}
               label={criterion.label}
               hiddenLabel=" score, 1 to 5"
-              score={own.criteria[criterion.key]}
-              disabled={own.overall === null}
+              score={scores[criterion.key as keyof RatingCriteriaScores] ?? undefined}
+              disabled={saving}
               describedBy={hintId}
-              onChange={(score) =>
-                save(
-                  { criterion: criterion.key, score },
-                  score === null ? `${criterion.label} cleared.` : `${criterion.label} saved: ${score}.`,
-                )
-              }
+              onChange={(score) => choose({ criteria: { [criterion.key]: score } })}
             />
           ))}
         </>
       )}
+      <div className="self-start">
+        <DisabledReason reason={blocked && !saving ? BLOCKED_REASONS[blocked] : undefined}>
+          {(describedBy) => (
+            <Button size="sm" onClick={save} disabled={!!blocked || saving} aria-describedby={describedBy}>
+              {saving ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
+              Save rating
+            </Button>
+          )}
+        </DisabledReason>
+      </div>
       <p role="status" className="sr-only">
         {announcement}
       </p>
