@@ -22,7 +22,7 @@ import type { CreateNoteDto } from './dto/create-note.dto.js';
 import type { MoveApplicationDto } from './dto/move-application.dto.js';
 import type { SaveRatingDto } from './dto/save-rating.dto.js';
 import { StorageService } from '../storage/storage.service.js';
-import { DOWNLOAD_URL_TTL_SECONDS } from '../storage/storage.js';
+import { DOWNLOAD_URL_TTL_SECONDS, viewUrlTtlSeconds } from '../storage/storage.js';
 import { FormsRepository } from '../forms/forms.repository.js';
 import type {
   ApplicationCard,
@@ -279,7 +279,8 @@ export class PipelineService {
 
   /**
    * A short-lived link that shows one file in place (inline disposition, the stored content type
-   * pinned). Same access and isolation as `downloadLink`, and likewise never cached. Only types the
+   * pinned; video and audio last longer, `viewUrlTtlSeconds`). Same access and isolation as
+   * `downloadLink`, and likewise never cached. Only types the
    * candidate sheet renders get one (`previewKindOf`): an inline link for anything else could make
    * the bucket's origin render a hostile file as a page, so those answer 400 and the sheet offers
    * the download instead.
@@ -298,7 +299,7 @@ export class PipelineService {
     }
 
     const url = await this.storage.createViewUrl(file.storageKey, file.originalName, file.mimeType);
-    return { url, expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS };
+    return { url, expiresInSeconds: viewUrlTtlSeconds(file.mimeType) };
   }
 
   /**
