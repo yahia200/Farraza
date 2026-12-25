@@ -16,7 +16,7 @@ import type {
   RatingValues,
 } from '@repo/shared';
 import { highlightKindOf, type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
-import { apiFetch } from './api';
+import { apiFetch, hasSessionCookie } from './api';
 
 /**
  * Data Access Layer: the one place that resolves "who is signed in".
@@ -60,6 +60,9 @@ export async function getCurrentUserOrNull(): Promise<CurrentUser | null> {
 }
 
 async function fetchCurrentUser(): Promise<CurrentUser | null> {
+  if (!(await hasSessionCookie())) {
+    return null;
+  }
   const response = await apiFetch('/api/users/me');
   if (response.status === 401) {
     return null;
@@ -94,6 +97,9 @@ export interface MyCompany {
 export async function getMyCompanies(): Promise<MyCompany[]> {
   'use cache: private';
 
+  if (!(await hasSessionCookie())) {
+    redirect('/sign-in');
+  }
   const response = await apiFetch('/api/companies');
   if (response.status === 401) {
     redirect('/sign-in');
