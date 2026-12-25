@@ -29,7 +29,7 @@ A small app with the same two routes, layout, `'use cache: remote'` reads and ca
 
 | Case | Result |
 |---|---|
-| Without the catch, branding fails (production) | The layout is missing from the HTML; an error is sent instead |
+| Without the catch, branding fails (production) | Neither the layout nor the Job is in the HTML, still with status 200 |
 | With it, branding fails | Company page and Job page open, no color; branding is asked for again on every load |
 | Branding works again, very next load | The color is back, and then stays cached |
 | Color already cached, then branding fails | The color stays; the API is not asked |
