@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -170,7 +171,8 @@ function BrandingBody({
       if (!result.saved) {
         setFormError(applyActionFailure(form, result));
       }
-    } catch {
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
       // The action returns API failures, but a dropped connection or a server error still throws.
       setFormError(
         "We couldn't save your branding. Check your connection and try again.",

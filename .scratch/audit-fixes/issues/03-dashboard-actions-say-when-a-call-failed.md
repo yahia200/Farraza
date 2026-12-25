@@ -71,3 +71,21 @@ throw new GatewayTimeoutException(); // from '@nestjs/common'
 ### Review fix: one helper for "Check your connection and try again."
 
 `callFailedMessage(error)` in `apps/web/lib/action-failure.ts` throws Next.js's own signals on and returns that sentence. The Job, Member and overview actions and the form builder use it in place of `unstable_rethrow(error)` plus the text. No text changed, so there are no new steps: rounds 1 to 4 above (and ticket 04) prove it. Where they name `unstable_rethrow(error)` in one of those files, read `callFailedMessage(error)`.
+
+### Review fix: an ended session no longer shows "Check your connection" first
+
+Moving a candidate (on the board and in the sheet), the Branding card and Company settings caught the redirect to sign-in as a failed call. They now throw Next.js's own signals on first. The texts are the same. Not seen in a browser yet.
+
+On the board the card goes back to its column when the signal is thrown on: React ends the transition for a rejected action as for a finished one (`entangleAsyncAction` in `apps/web/node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js`), and `useOptimistic` then shows the server's columns.
+
+Steps, API and web app running. For each row: load the page, delete the API's session cookie in DevTools (Application, Cookies), do the action. Expect the sign-in page, with no connection message on the way.
+
+| Do | Also expect | Proves |
+|---|---|---|
+| Candidates, board view: drag a card to another column | After signing in again, the card is in its old column | the `catch` in `move`, `candidates/pipeline-board.tsx` |
+| The same with "Move to stage" on a card | The same | the same |
+| Candidate sheet: choose another stage | The same, in the sheet | the `catch` in `move`, `candidates/candidate-move.tsx` |
+| Company overview of a company with no color: "Brand it", pick a color, save | No color saved | the `catch` in `onSubmit`, `branding-card.tsx` |
+| Company settings: change the name, save | The old name | the `catch` in `onSubmit`, `company-settings-form.tsx` |
+
+Then repeat the five with the session in place and the API stopped. Expect the messages of before: a toast "Couldn't move the candidate" with "Check your connection and try again." and the card or the stage back where it was; "We couldn't save your branding. Check your connection and try again."; "We couldn't save your settings. Check your connection and try again."

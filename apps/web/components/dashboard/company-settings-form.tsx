@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
@@ -48,7 +49,8 @@ export function CompanySettingsForm({ company }: { company: MyCompany }) {
         return;
       }
       setFormError(applyActionFailure(form, result));
-    } catch {
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
       // The action returns API failures, but a dropped connection or a server error still throws.
       setFormError("We couldn't save your settings. Check your connection and try again.");
     }
