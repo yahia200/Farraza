@@ -3,9 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { cvModeSchema, parseFormFields, type CvMode, type FieldError, type FormFields } from '@repo/shared';
-import { GENERIC_FAILURE_MESSAGE } from '@/lib/action-failure';
-import { apiFetch, readApiError } from '@/lib/api';
-import { expirePublicJob } from '@/lib/public-jobs';
+import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE } from '@/lib/action-failure';
+import { apiFetch, apiFetchOrNoReply, readApiError } from '@/lib/api';
+import { refreshAfterPublish } from '@/lib/public-jobs';
 
 /**
  * Application form Server Actions, calling apps/api/src/forms.
@@ -72,7 +72,13 @@ export async function publishForm(
     }
   }
 
-  const response = await apiFetch(formPath(companySlug, jobSlug, true), { method: 'POST' });
+  const response = await apiFetchOrNoReply(formPath(companySlug, jobSlug, true), { method: 'POST' });
+  // Applicants see the new version on the public page. Before looking at the outcome: the publish can
+  // have happened behind a lost reply, a 5xx or a 409.
+  refreshAfterPublish(companySlug, jobSlug, response?.status ?? null);
+  if (!response) {
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -82,8 +88,6 @@ export async function publishForm(
 
   // The job header's "Open job" depends on having a published form (lib/dal.ts getJobForm).
   revalidatePath('/', 'layout');
-  // Applicants see the new version on the public page.
-  expirePublicJob(companySlug, jobSlug);
   return { ok: true };
 }
 

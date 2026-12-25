@@ -1,5 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
+import { unstable_rethrow } from 'next/navigation';
 import type { FieldError } from '@repo/shared';
 import { fromValidationErrors, GENERIC_FAILURE_MESSAGE, type ActionFailure } from './action-failure';
 
@@ -84,6 +85,20 @@ export async function apiFetch(
     requestHeaders.set('content-type', 'application/json');
   }
   return fetch(apiUrl(path), { ...init, headers: requestHeaders, cache: 'no-store' });
+}
+
+/**
+ * `apiFetch` for a change that may have happened even though no reply came back: `null` instead of a
+ * thrown error, so the action can still refresh what the change shows on and return a failure.
+ */
+export async function apiFetchOrNoReply(path: string, init?: RequestInit): Promise<Response | null> {
+  try {
+    return await apiFetch(path, init);
+  } catch (error) {
+    unstable_rethrow(error); // Next.js's own signals are not a lost reply
+    console.error(`No reply from the API for ${init?.method ?? 'GET'} ${path}`, error);
+    return null;
+  }
 }
 
 export async function readApiError(response: Response): Promise<ApiErrorBody> {
