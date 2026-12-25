@@ -180,7 +180,7 @@ describe('FormsService', () => {
     });
   });
 
-  it('refuses a file size limit over the kind's maximum', async () => {
+  it("refuses a file size limit over the kind's maximum", async () => {
     await expect(
       service.saveDraft(user, membership, 'backend', {
         fields: [
