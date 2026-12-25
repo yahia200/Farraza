@@ -16,6 +16,7 @@ import {
   inlineDisposition,
   UPLOAD_URL_TTL_SECONDS,
   DOWNLOAD_URL_TTL_SECONDS,
+  viewUrlTtlSeconds,
   type PresignedUpload,
   type UploadDeclaration,
   type UploadTarget,
@@ -158,7 +159,11 @@ export class StorageService {
    * in apps/api/node_modules/@aws-sdk/client-s3/dist-types/models/models_0.d.ts.
    */
   async createDownloadUrl(key: string, originalName: string): Promise<string> {
-    return this.presignGet(key, { ResponseContentDisposition: attachmentDisposition(originalName) });
+    return this.presignGet(
+      key,
+      { ResponseContentDisposition: attachmentDisposition(originalName) },
+      DOWNLOAD_URL_TTL_SECONDS,
+    );
   }
 
   // --- Inline viewing (ticket 06) ---
@@ -172,21 +177,26 @@ export class StorageService {
    * so the bucket answers with the type the caller passes, whatever metadata the object was
    * uploaded with, and it can't be changed in transit. The caller must pass only a type from the
    * preview allowlist (`previewKindOf` in `@repo/shared`): an inline response of `text/html` would
-   * render as a page on the bucket's origin.
+   * render as a page on the bucket's origin. The link lasts `viewUrlTtlSeconds(contentType)`.
    */
   async createViewUrl(key: string, originalName: string, contentType: string): Promise<string> {
-    return this.presignGet(key, {
-      ResponseContentDisposition: inlineDisposition(originalName),
-      ResponseContentType: contentType,
-    });
+    return this.presignGet(
+      key,
+      {
+        ResponseContentDisposition: inlineDisposition(originalName),
+        ResponseContentType: contentType,
+      },
+      viewUrlTtlSeconds(contentType),
+    );
   }
 
-  /** A presigned GET for `key` that lasts `DOWNLOAD_URL_TTL_SECONDS`, with the given signed response overrides. */
+  /** A presigned GET for `key` that lasts `expiresIn` seconds, with the given signed response overrides. */
   private presignGet(
     key: string,
     overrides: Pick<GetObjectCommandInput, 'ResponseContentDisposition' | 'ResponseContentType'>,
+    expiresIn: number,
   ): Promise<string> {
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key, ...overrides });
-    return getSignedUrl(this.client, command, { expiresIn: DOWNLOAD_URL_TTL_SECONDS });
+    return getSignedUrl(this.client, command, { expiresIn });
   }
 }
