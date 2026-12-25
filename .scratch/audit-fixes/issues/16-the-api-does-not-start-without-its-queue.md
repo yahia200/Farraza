@@ -8,11 +8,11 @@ The health check may hold its own handle on the Re-check queue. Check whether it
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] API tests: startup fails when any one of the two queues and two workers fails, and passes when all are ready
-- [ ] Local check: the API exits with a clear error when the queue's database is stopped, and the next start works once it is back; results recorded below
-- [ ] It works with Layer 3 off, as in production
+- [x] Local check: the API exits with a clear error when the queue's database is stopped, and the next start works once it is back; results recorded below
+- [x] It works with Layer 3 off, as in production
 - [x] The re-embed command, which registers no queue, still runs
 - [x] ADR-0007 has a short note that startup waits for the queue, in the same commit
 
@@ -44,3 +44,15 @@ The named part is whichever fails first, so it can differ between runs.
 3. On that instance start a Re-check on a Job with Applications behind its Requirements. Expected: the status goes to `running`, then `idle` with the count at 0. Proves that the queue and worker waited for are the ones in use.
 4. Start it once on an empty queue schema (drop the `bullmq` schema of the throwaway database first). Expected: it starts, and the schema is there again. Proves that the first migration fits in the 30 seconds.
 5. With `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` set and an embedder running, `node dist/embedding-match/reembed.main.js --dry-run`. Expected: it prints the counts and exits 0.
+
+### Results
+
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+| Step | Result |
+|---|---|
+| Queue database unreachable | exit 1 after 1.5 seconds: `The API cannot start: the match scoring queue did not connect (ECONNREFUSED)` |
+| Queue database back, Layer 3 off | starts, health answers 200 |
+| No `bullmq` schema | starts in 2 seconds, its 15 tables are created |
+| Re-check on 2 Applications | `running`, then `idle` with 0 left |
+| `reembed.main.js --dry-run` | exit 0 with Layer 3 off, and with a small stand-in for the embedder (Ollama was not running here) |

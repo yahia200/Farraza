@@ -6,13 +6,13 @@ The catch goes **around** the cached read, not inside it, or "no color" would be
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] With only the branding request failing, the company page and the apply page open without the color
-- [ ] The failure is logged
-- [ ] Once branding works again, the color is back on the next load, not an hour later
-- [ ] An unknown company still ends in "not found"
-- [ ] Browser check with only the branding request failing; results recorded below
+- [x] With only the branding request failing, the company page and the apply page open without the color
+- [x] The failure is logged
+- [x] Once branding works again, the color is back on the next load, not an hour later
+- [x] An unknown company still ends in "not found"
+- [x] Browser check with only the branding request failing; results recorded below
 
 ## Comments
 
@@ -85,4 +85,6 @@ On Vercel (ticket 17): after any failed branding read in the log, check that the
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All steps pass for a 500, a 429 and a dropped connection: both pages open on the plain background, the failure is in the server log, the color is back on the very next load and then cached, and a cached color stays when branding fails. An application sent from the page without color was received. An unknown company or Job still ends in "not found". New companies were used in place of restarting the web server. Not repeated with `next dev`.

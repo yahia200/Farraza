@@ -6,15 +6,15 @@ The save inside Publish rebuilds the builder, so an error held by the builder is
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Every refused or failed publish shows a toast with its reason
-- [ ] Removing a question that a Screening rule uses, then publishing without saving first, shows a toast that names the rule
-- [ ] Errors still appear on the questions when the builder was not rebuilt
-- [ ] A save or publish whose call fails keeps the questions, and saving again works
-- [ ] Framework signals are rethrown first; a session that has ended leads to sign-in
-- [ ] A Job whose form was never published can still publish its default form
-- [ ] Browser check of the cases above, with the API stopped and with the browser offline; results recorded below
+- [x] Every refused or failed publish shows a toast with its reason
+- [x] Removing a question that a Screening rule uses, then publishing without saving first, shows a toast that names the rule
+- [x] Errors still appear on the questions when the builder was not rebuilt
+- [x] A save or publish whose call fails keeps the questions, and saving again works
+- [x] Framework signals are rethrown first; a session that has ended leads to sign-in
+- [x] A Job whose form was never published can still publish its default form
+- [x] Browser check of the cases above, with the API stopped and with the browser offline; results recorded below
 
 ## Comments
 
@@ -53,7 +53,9 @@ Edit a question and Save draft: the first question's card opens with "Test error
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All steps pass, including both API answers with errors on a question and the review fix (API stopped in the middle of a publish, and a publish that worked but whose reply was lost: pressing Publish again made no second version). When a publish works, the error toast fades out within about a tenth of a second of the success toast appearing. Two rules in one toast are readable at 375 wide.
 
 ### Review fix: Publish with unsaved edits, when the publish gets no reply
 

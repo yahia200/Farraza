@@ -10,14 +10,14 @@
 
 **Blocked by:** 03 (same files: the Job details form and the add-company wizard)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Shared tests: one field changed, several, none, a cleared description, a value typed and then restored
-- [ ] Fixing a Job's title leaves the description alone; clearing the description removes it
-- [ ] Renaming the company leaves its color and logo alone; setting the color from the overview leaves the name alone
-- [ ] The wizard's branding step saves only what was filled in
-- [ ] A save with only a new logo file sends the upload and nothing else
-- [ ] Browser check: two tabs, a different field changed in each; and set a color on the overview, go back to Settings, rename. Results recorded below
+- [x] Fixing a Job's title leaves the description alone; clearing the description removes it
+- [x] Renaming the company leaves its color and logo alone; setting the color from the overview leaves the name alone
+- [x] The wizard's branding step saves only what was filled in
+- [x] A save with only a new logo file sends the upload and nothing else
+- [x] Browser check: two tabs, a different field changed in each; and set a color on the overview, go back to Settings, rename. Results recorded below
 
 ## Comments
 
@@ -43,4 +43,6 @@ Sign in as an owner of a company with a name, a color, an uploaded logo and a Jo
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All 11 steps pass. The API received only what changed, for example `{"title":"Second title"}`, `{"name":"Renamed Co"}`, `{"brandColor":"#554433"}`, `{"description":null}`, and only the upload for a new logo.

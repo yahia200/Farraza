@@ -6,14 +6,14 @@ Use each screen's existing toast or form message, following the Job status butto
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Every action above shows a message when the call fails, and the page is not replaced
-- [ ] What the person typed is still there, and the form can be sent again
-- [ ] A failed Job or company creation shows the A-38 message word for word
-- [ ] A session that has ended leads to sign-in, not to a connection error
-- [ ] Sign-out and creating a company still redirect without flashing an error
-- [ ] Browser check of every action with the API stopped, then with the browser offline. Each message is actually seen, not hidden behind an open dialog or sheet; results recorded below
+- [x] Every action above shows a message when the call fails, and the page is not replaced
+- [x] What the person typed is still there, and the form can be sent again
+- [x] A failed Job or company creation shows the A-38 message word for word
+- [x] A session that has ended leads to sign-in, not to a connection error
+- [x] Sign-out and creating a company still redirect without flashing an error
+- [x] Browser check of every action with the API stopped, then with the browser offline. Each message is actually seen, not hidden behind an open dialog or sheet; results recorded below
 
 ## Comments
 
@@ -49,7 +49,11 @@ In both rounds, look at the screen, not only the DOM. The page must stay, the sp
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All rounds pass for the eight actions, with each message seen on the screen and not only in the page. At 375 wide the sign-out toast is above the sidebar sheet. The review fixes pass too: a 504 on "New job" shows the A-38 message with the title kept, and the Job is in the list once after a reload; an ended session leads to sign-in with no message from the board, the sheet, the Branding card and Company settings, and nothing is saved.
+
+Seen, not changed: on the overview, the Branding card's error is at the top of the card, so it can be off the screen when "Save branding" is pressed at the bottom (ledger A-64).
 
 ### Review fix: a create answered with a 5xx
 

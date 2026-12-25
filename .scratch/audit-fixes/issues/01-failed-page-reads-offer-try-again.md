@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A failed read inside the dashboard shows the message and keeps the sidebar usable
-- [ ] With the whole API down, a dashboard page and an uncached public page both show the root message
-- [ ] "Try again" uses the installed Next.js version's `retry` prop, and the page loads once the API is back
+- [x] A failed read inside the dashboard shows the message and keeps the sidebar usable
+- [x] With the whole API down, a dashboard page and an uncached public page both show the root message
+- [x] "Try again" uses the installed Next.js version's `retry` prop, and the page loads once the API is back
 - [x] Neither page shows technical details
-- [ ] Browser check with the API stopped, then with the browser offline; results recorded below
+- [x] Browser check with the API stopped, then with the browser offline; results recorded below
 - [x] The web rules describe the two error pages, in the same commit
 
 ## Comments
@@ -42,4 +42,8 @@ Also check nothing changed for expected answers: an unknown company under `/dash
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All steps pass. With the API stopped, a click in the sidebar shows "We couldn't load this page" and the sidebar stays (also at 375 wide); "Try again" loads the page without a full reload; another link clears the message. When the layout itself fails, and on an uncached company or Job page, the message fills the page and "Try again" recovers. No technical details on any of them. An unknown company still ends in "not found", and a signed-out visitor still goes to sign-in.
+
+Offline (browser), a click ends in Chrome's own offline page, because Next.js falls back to a full page load. Back online, a reload works.

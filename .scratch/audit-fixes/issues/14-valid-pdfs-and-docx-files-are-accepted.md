@@ -9,7 +9,7 @@ Two second looks, only when the first one fails:
 
 **Blocked by:** 13 (same code: the submit-time file check; the whole read must have the time limit too)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] File recognition tests: whitespace before a PDF header, whitespace before something else, a zip that is not a DOCX
 - [x] Submit tests: a DOCX recognised only on the whole read; a plain zip refused after one whole read; no whole read for an image, video or audio slot; two whole reads in one submit never overlap
@@ -59,3 +59,9 @@ writeFileSync(out + '/zip.docx', sampleZip({ extraBytes: 200000 }));"
 The 20 seconds for the whole reads started after the first looks, so a submit could take about 50 seconds with slow storage, and the spec says about half a minute. `WHOLE_READS_LIMIT_MS` is now `FILE_READS_LIMIT_MS`: 30 seconds for the first looks and the whole reads together, started before the first look. This replaces the 20 seconds and the "30 + 20 seconds" above. Running out still fails the submit and deletes nothing. Proved by the "when the bucket is slow" tests in `applications.service.spec.ts`, with a bucket that never answers, one that uses the time up over both reads, and one that is slow but in time.
 
 Measured with the built `StorageService` alone against a local server that accepts connections and never answers (three first looks at once): with a limit of 12 seconds all three ended after 12.0 s, in the middle of the client's retries, so the limit reaches those too; with 30 seconds they ended after 15.1 s, on the client's own limits. Not measured: a slow bucket through the whole API.
+
+### Results
+
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+Browser steps, all pass: `blank.pdf` and `late.docx` were accepted, and the preview of the second shows "Ada Lovelace". `zip.docx` was refused with the expected text. A PDF named `.png` was refused as a logo and the old logo stayed. The refusal says "900 KB or less" while the field says "up to 2 MB" (ledger A-63).

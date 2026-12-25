@@ -9,14 +9,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Shared tests: the Move request with and without `fromStageId`
 - [x] API service tests: current Stage, out-of-date Stage, no `fromStageId`, already in the target Stage, and an interviewer still refused (the first service tests for Moves)
-- [ ] Browser check with two browsers: reject in one, Move in the other; the Move is refused and the board shows the Candidate as rejected
-- [ ] Browser check in one browser: move one card twice quickly; both Moves succeed
+- [x] Browser check with two browsers: reject in one, Move in the other; the Move is refused and the board shows the Candidate as rejected
+- [x] Browser check in one browser: move one card twice quickly; both Moves succeed
 - [x] The API rules describe `fromStageId`, and the database doc says a Move is also refused when the sender's Stage is out of date, in the same commit
-- [ ] Results recorded below
+- [x] Results recorded below
 
 **Release:** the API must be live before the web app. An older API answers 400 to `fromStageId` (ticket 17).
 
@@ -35,3 +35,9 @@
 3. **Two quick Moves, one browser.** In browser devtools set the network to "Slow 4G" so the first Move is still running. On the board move one card Applied to Screening, then straight away Screening to Interview.
    Expected: no toast, the card ends in Interview, still there after a reload, and the activity lists both Moves (Applied to Screening, Screening to Interview).
    Proves: the board sends the column the card is shown in (`optimisticColumns`), not the server's. With the server's column the second Move would be refused.
+
+### Results
+
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All three steps pass. The old board and the old sheet both show "Someone else just moved this candidate. Reload and try again." and then Rejected, without a reload; the activity has no Move to Interview. Two quick Moves with every request delayed by 1.5 seconds: no toast, the card ends in Interview, and both Moves are in the activity.

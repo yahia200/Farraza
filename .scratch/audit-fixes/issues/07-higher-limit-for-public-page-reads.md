@@ -6,11 +6,11 @@ The API counts all public page reads as one visitor, so one script can use up th
 
 **Blocked by:** 06 (the spec's order: with the wide refresh still there, a blocked minute also takes down pages that were cached)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The three reads allow 1,000 requests per minute per route
 - [x] Uploads and submits keep their limits
-- [ ] Local check: after more than 100 made-up addresses in a minute, a real uncached page still loads; result recorded below
+- [x] Local check: after more than 100 made-up addresses in a minute, a real uncached page still loads; result recorded below
 - [x] The API rules state the new limit, in the same commit
 
 No automated test: it is a single route setting (spec, Testing Decisions).
@@ -55,4 +55,9 @@ If the loops take longer than a minute, the second row will not fail: run them i
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+| Run | API reads in 2 seconds | Answered 429 | Another company's public pages |
+|---|---|---|---|
+| With the limit of 1,000 | 603 | 0 | both open |
+| The same build with 100, as before | 604 | 304 | neither opens |

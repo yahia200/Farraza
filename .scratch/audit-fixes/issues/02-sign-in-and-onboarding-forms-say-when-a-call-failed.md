@@ -6,15 +6,15 @@ These pages have no toasts, so the message goes in the form. Several of these ac
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Each of the six actions shows a message in the form when the call fails, and the form can be sent again
-- [ ] What the person typed is still there
-- [ ] "Check again" keeps the page when it fails
-- [ ] A failed company creation shows the A-38 message word for word
-- [ ] A session that has ended leads to sign-in, not to a connection error
-- [ ] Sign-in, sign-up and creating a company still redirect without flashing an error
-- [ ] Browser check of every action with the API stopped, then with the browser offline; results recorded below
+- [x] Each of the six actions shows a message in the form when the call fails, and the form can be sent again
+- [x] What the person typed is still there
+- [x] "Check again" keeps the page when it fails
+- [x] A failed company creation shows the A-38 message word for word
+- [x] A session that has ended leads to sign-in, not to a connection error
+- [x] Sign-in, sign-up and creating a company still redirect without flashing an error
+- [x] Browser check of every action with the API stopped, then with the browser offline; results recorded below
 
 ## Comments
 
@@ -56,7 +56,9 @@ Also open a used or invalid reset link with the API running and submit: the mess
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All four rounds pass for the six actions, with the API stopped and with the browser offline, and also the review fix for "Sign out" on onboarding. A used reset link still ends with "Ask for a new link". A create whose reply is a 504 after the API did the work shows the A-38 message, and the company is there after a reload. Not tried: Google sign-in.
 
 ### Review fix: "Sign out" on the onboarding page
 

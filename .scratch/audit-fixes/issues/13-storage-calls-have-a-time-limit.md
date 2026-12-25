@@ -6,7 +6,7 @@ The storage client gets 3 seconds to connect, 10 seconds per request and 5 secon
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] API service test: a storage read that throws deletes nothing, neither object nor row
 - [x] Local check: with storage pointed at a server that accepts connections and never answers, a submit fails in about 30 seconds; the measured time is recorded below
@@ -40,3 +40,9 @@ So a fully silent bucket fails in about **15 seconds, not 30**: the 5 seconds of
 1. On an apply page upload a CV and fill in the form. Switch the proxy to silent, then Send. Expected after about 15 seconds: the general failure message in the form, with the CV still listed and the answers kept. Proves `requestHandler: STORAGE_TIME_LIMITS` and the `default` case in `submitApplication` (`apps/web/app/actions/applications.ts`).
 2. Switch the proxy back and Send again without touching the file. Expected: the application is sent. Proves that nothing was deleted (`verifyFiles` in `applications.service.ts`).
 3. In company settings, choose a logo with the proxy silent and save. Expected after about 15 seconds: a failure message, and the old logo stays. Switch back and save: the new logo shows. Proves the same limits on `putPublicObject`.
+
+### Results
+
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+Browser steps, all pass: a submit with silent storage showed "Something went wrong. Please try again." after 15.5 seconds with everything still in the form, and was sent once storage answered. A logo save failed after 15.4 seconds, the old logo stayed, and the same save then worked.

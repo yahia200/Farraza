@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Shared tests: a lone first half, a lone second half, a whole emoji, and a cut at the length limit
 - [x] A local submit whose CV text has a lone half, in a value the form asks about, is accepted by Postgres; result recorded below

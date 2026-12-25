@@ -17,16 +17,16 @@ A-47: all 18 wide refreshes become a refresh of the dashboard's route group only
 
 **Blocked by:** 05 (same files: the Job and company actions)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Shared tests cover every row of the outcome table
-- [ ] Open, close and publish follow the table; with no reply the person sees a failure message, not an error page
-- [ ] Browser check: drop the API's reply after it has closed a Job; the apply page is down on the next visit
+- [x] Open, close and publish follow the table; with no reply the person sees a failure message, not an error page
+- [x] Browser check: drop the API's reply after it has closed a Job; the apply page is down on the next visit
 - [x] No wide refresh is left in the web app
-- [ ] Local production build: load two companies' public pages, sign in elsewhere, load them again, and the API log shows no new public requests
-- [ ] `/`, `/onboarding` and the dashboard show the right person and companies after signing in, signing out and switching
+- [x] Local production build: load two companies' public pages, sign in elsewhere, load them again, and the API log shows no new public requests
+- [x] `/`, `/onboarding` and the dashboard show the right person and companies after signing in, signing out and switching
 - [x] The web rules tell people to write the narrow refresh, in the same commit
-- [ ] Results recorded below. The same check on Vercel is in ticket 17
+- [x] Results recorded below. The same check on Vercel is in ticket 17
 
 ## Comments
 
@@ -104,4 +104,6 @@ http.createServer((req, res) => {
 
 ### Results
 
-_To be filled in by the verifier._
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All steps pass except Google sign-in, which was not tried. After the first load of four public pages (6 API requests), none of these caused another: sign up, sign out, sign in, a password reset, a new Job, a saved draft, and adding, changing and removing a Member. A color change and a new Job title caused requests for that company's pages only. With a dropped reply or a 502, Close, Reopen and Publish still updated the public page within about 2 seconds.

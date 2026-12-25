@@ -6,11 +6,11 @@ Mail gets about 3 seconds each to connect, be greeted and per command, 10 second
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] API service tests: the verification and the reset email are both sent with a time limit, and sign-up succeeds when the send fails
-- [ ] Local check: with mail pointed at a server that accepts connections and never answers, a sign-up finishes in about 10 seconds; the measured time is recorded below
-- [ ] The failed send is logged, and the dashboard reminder can send a new link once mail works
+- [x] Local check: with mail pointed at a server that accepts connections and never answers, a sign-up finishes in about 10 seconds; the measured time is recorded below
+- [x] The failed send is logged, and the dashboard reminder can send a new link once mail works
 - [x] A normal send still works
 
 ## Comments
@@ -49,3 +49,15 @@ net.createServer((s) => s.on('error', () => {})).listen(3198, () => console.log(
 3. Finish onboarding and, on the dashboard reminder, press "Send a new link". Expected after about 10 seconds: a failure message, and the button can be pressed again. Proves the `default` case in `resendVerification` (`apps/web/app/actions/email-verification.ts`).
 4. Restart the API without the silent server: `SMTP_URL` pointing at a mail catcher, or unset where `.env` does not set it, so that emails are printed to the log. Press "Send a new link" again. Expected: "Sent. Check your inbox, and your spam folder.", and the link in the email verifies the address. Proves the reminder half of box 3.
 5. With the silent server again, ask for a password reset for that address. Expected: the page answers at once, and about 10 seconds later the log says `A password reset request failed`. Proves the `signal` in `PasswordResetMailer.send`. When the email is sent relative to the reply is A-33 and has not changed.
+
+### Results
+
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+| Step | Result |
+|---|---|
+| Sign-up, silent mail server | onboarding opens after 10.1 seconds |
+| API log | "Could not send the verification email to user ...", `MailTimeoutError` |
+| "Send a new link", silent server | message after 10.3 seconds, and the button works again |
+| "Send a new link", server back | sent, and its link verifies the address |
+| Password reset, silent server | the page answers in 0.3 seconds; the failure is in the log 10 seconds later |

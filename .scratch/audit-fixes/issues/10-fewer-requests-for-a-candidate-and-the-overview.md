@@ -7,15 +7,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] API service tests: Stages, Criteria and role in the detail, for a recruiter and an interviewer
-- [ ] Opening a Candidate from the board or table sends 2 requests, down from 4 (API log, before and after)
-- [ ] An interviewer still sees no Move control
-- [ ] A company, Job or Application the person can't see still ends in "not found"
-- [ ] Back to the overview sends 2 requests, down from 3, and shows a colleague's change; the query and scroll position stay
+- [x] Opening a Candidate from the board or table sends 2 requests, down from 4 (API log, before and after)
+- [x] An interviewer still sees no Move control
+- [x] A company, Job or Application the person can't see still ends in "not found"
+- [x] Back to the overview sends 2 requests, down from 3, and shows a colleague's change; the query and scroll position stay
 - [x] The API rules describe the longer detail, and the web rules describe the overview's return, in the same commits
-- [ ] Request counts recorded below; if they differ from the expected ones, say so. The expected ones came from small test apps
+- [x] Request counts recorded below; if they differ from the expected ones, say so. The expected ones came from small test apps
 
 **Release:** the API must be live before the web app. An older API does not send the Stages the new candidate page needs (ticket 17).
 
@@ -73,7 +73,13 @@ You need one company with a Job, three or more Applications, a recruiter (or own
 
 | Step | Expected before | Expected after | Measured before | Measured after |
 |---|---|---|---|---|
-| Open a Candidate, table | 4 | 2 | | |
-| Open a Candidate, board | 4 | 2 | | |
-| Back to the overview | 3 | 2 | | |
-| Members after Back | 2 | 0 | | |
+| Open a Candidate, table | 4 | 2 | 4 | 2 |
+| Open a Candidate, board | 4 | 2 | 4 | 2 |
+| Back to the overview | 3 | 2 | 3 | 2 |
+| Members after Back | 2 | 0 | 3 | 0 |
+
+### Results
+
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All steps pass. In step 6 the old build sent 3 requests, not the 2 expected: `GET /api/companies`, `GET /api/users/me` and `GET .../members`.

@@ -13,16 +13,16 @@ A-40 is about a drop refused for having several files. A single wrong file that 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Upload a file for a question, then drop two at once: the message shows, the file stays visible, and it is the one the company receives
-- [ ] Block the reader's download, pick a CV, unblock, Send: the Application has the CV's text
-- [ ] The same with a failed upload and "Try again": the text is read and empty answers are filled
+- [x] Upload a file for a question, then drop two at once: the message shows, the file stays visible, and it is the one the company receives
+- [x] Block the reader's download, pick a CV, unblock, Send: the Application has the CV's text
+- [x] The same with a failed upload and "Try again": the text is read and empty answers are filled
 - [x] A retry at Send changes no answer, and Send never waits more than 5 seconds for it
 - [x] A broken file is read once only
 - [x] A CV that was removed or replaced is never read again
 - [x] ADR-0006 has a short note on the one retry, in the same commit
-- [ ] Browser check of the above, with results and the browsers used recorded below. The audit measured the recovery in Chrome only; check Safari and Firefox if available
+- [x] Browser check of the above, with results and the browsers used recorded below. The audit measured the recovery in Chrome only; check Safari and Firefox if available
 
 ## Comments
 
@@ -52,4 +52,16 @@ To find what to block: load the page, pick the PDF CV once and note the scripts 
 
 Repeat 3 and 5 in Safari and Firefox if available. Safari before 18.4 can never load PDF.js (it needs the global `Iterator`), so there the status stays `failed`.
 
-Results and browsers used: (to be filled in)
+### Results
+
+Checked on 26 December 2026 on `feat/audit-fixes` (`6a57482`): production build, headless Chrome, a throwaway database, local storage, and a proxy between the web app and the API to stop, delay or drop calls.
+
+All steps pass in Chrome. The scripts to block are 1.4 MB (PDF.js) and two small ones for a PDF, and 203 KB and 194 KB for a DOCX.
+
+- Blocked at first, unblocked before Send: the script is asked for again, and the CV is stored as `readable` with its text. The same for the PDF's small script and the DOCX's.
+- A script that hangs at Send: the submit started 4.9 seconds after the click, with status `failed` and no text.
+- "Try again" after a failed upload: the upload finished, and name, email and phone were filled in.
+- Two files at once: the message shows, and the company received the first file.
+- A removed CV and a broken file cause no second read.
+
+Safari and Firefox were not available, so they are not checked.
