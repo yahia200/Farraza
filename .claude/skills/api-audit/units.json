@@ -1,0 +1,97 @@
+{
+  "scope": {
+    "include": [
+      "apps/api/src/**/*.ts", "apps/api/src/prisma/contract.prisma", "packages/shared/src/**/*.ts",
+      "apps/web/app/**/*.{ts,tsx}", "apps/web/lib/**/*.ts", "apps/web/next.config.ts", "Dockerfile"
+    ],
+    "exclude": [
+      "**/*.{spec,test}.ts", "**/*.d.ts", "apps/api/src/testing/**", "apps/web/app/(marketing)/page.tsx",
+      "apps/web/lib/{utils,brand,format}.ts", "packages/shared/src/index.ts"
+    ],
+    "callers": "apps/web/components/**/*.{ts,tsx}"
+  },
+  "units": [
+    {
+      "id": "apply",
+      "flow": "An applicant opens the public pages, uploads files and submits",
+      "files": [
+        "apps/api/src/{applications,storage}/**", "apps/web/app/(public)/**", "apps/web/components/apply/**",
+        "apps/web/lib/{public-jobs,put-file,compress-image,media-duration}.ts",
+        "packages/shared/src/{answers,answer-text,applications,files,file-preview,image-upload,phone,dates}.ts"
+      ]
+    },
+    {
+      "id": "candidates",
+      "flow": "A Member works the board and table, opens a candidate, moves, rates, notes, views files",
+      "files": [
+        "apps/api/src/pipeline/**", "apps/web/app/actions/applications.ts", "apps/web/components/dashboard/candidates/**",
+        "apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/**", "apps/web/app/(viewer)/**",
+        "packages/shared/src/{pipeline,ratings,rating-criteria,highlights,highlight-display,match-sort}.ts"
+      ]
+    },
+    {
+      "id": "jobs",
+      "flow": "A manager creates, edits, opens and closes a Job, and builds and publishes its form",
+      "files": [
+        "apps/api/src/{jobs,forms}/**", "apps/web/app/actions/{jobs,forms}.ts",
+        "apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/page.tsx",
+        "apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/{layout,page}.tsx",
+        "apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/{form,settings}/**",
+        "apps/web/components/dashboard/jobs/*.{ts,tsx}", "apps/web/components/dashboard/jobs/form-builder/**",
+        "apps/web/components/dashboard/jobs/settings/{rating-criteria-section,screening-rules-editor}.tsx",
+        "packages/shared/src/{jobs,form-fields,preset-keys,screening-rules,screening-display,screening-rule-editor}.ts"
+      ]
+    },
+    {
+      "id": "matching",
+      "flow": "Requirements change, the Re-check and scoring queues run, scores come back",
+      "files": [
+        "apps/api/src/{recheck,embedding,embedding-match}/**",
+        "apps/web/components/dashboard/jobs/settings/{recheck-control,requirements-editor}.tsx",
+        "packages/shared/src/{requirements,requirement-editor,requirement-edit-limit,recheck-progress,embedding-match,embedding-match-display}.ts"
+      ]
+    },
+    {
+      "id": "overview",
+      "flow": "A Member lands on the company overview and works through New applications",
+      "files": [
+        "apps/api/src/overview/**", "apps/web/app/actions/overview.ts", "apps/web/components/dashboard/overview/**",
+        "apps/web/app/(dashboard)/dashboard/[companySlug]/page.tsx", "apps/web/app/(dashboard)/dashboard/[companySlug]/new-applications/**"
+      ]
+    },
+    {
+      "id": "auth",
+      "flow": "Someone signs up, signs in, verifies, resets a password, uses Google; every request is authenticated",
+      "files": [
+        "apps/api/src/{auth,users}/**", "apps/web/app/(auth)/**", "apps/web/app/auth/**", "apps/web/components/auth/**",
+        "apps/web/app/actions/{auth,email-verification,password-reset}.ts", "apps/web/lib/oidc.ts",
+        "packages/shared/src/{auth,oidc}.ts"
+      ]
+    },
+    {
+      "id": "companies",
+      "flow": "An owner creates a company, brands it, manages Members; the app shell loads on every page",
+      "files": [
+        "apps/api/src/companies/**", "apps/web/app/actions/{companies,members}.ts", "apps/web/app/(onboarding)/**",
+        "apps/web/app/(dashboard)/{layout,dashboard/page,dashboard/settings/page,companies/new/page}.tsx",
+        "apps/web/app/(dashboard)/dashboard/[companySlug]/{members,settings}/**", "apps/web/components/dashboard/members/**",
+        "apps/web/components/dashboard/*.{ts,tsx}", "apps/web/components/onboarding/**", "apps/web/lib/prepare-logo.ts",
+        "packages/shared/src/{companies,members,company-logo,color}.ts"
+      ]
+    },
+    {
+      "id": "platform",
+      "flow": "What every request and every instance pays: boot, connections, limits, schema, the web app's API client",
+      "files": [
+        "apps/api/src/*.ts", "apps/api/src/{common,config,health,prisma}/**", "Dockerfile", "apps/web/next.config.ts",
+        "apps/web/lib/{api,dal,action-failure}.ts", "apps/web/app/layout.tsx", "apps/web/app/(marketing)/layout.tsx",
+        "apps/web/components/NavBar.tsx", "packages/shared/src/messages.ts"
+      ]
+    },
+    {
+      "id": "cv-reading",
+      "flow": "A CV's text is read in the browser, then cut and parsed again on the server",
+      "files": ["apps/web/lib/cv-reader.ts", "packages/shared/src/{cv-*,docx-text}.ts"]
+    }
+  ]
+}
