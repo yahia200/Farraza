@@ -378,21 +378,26 @@ export class ApplicationsService {
       return { file, row };
     });
 
+    // One limit for every read of this submit, the first looks and the whole reads below, so a slow
+    // bucket can't hold it for longer the more there is to read. Running out throws, like any failed read.
+    const readsLimit = AbortSignal.timeout(FILE_READS_LIMIT_MS);
+
     // All files at once. `Promise.all` answers in the order asked, whichever read finishes first,
     // so the errors keep the order of `wanted`. Nothing is deleted until every check has answered:
     // if the bucket fails for one file, all of them stay pending.
     const looked = await Promise.all(
-      matched.map(async (entry) => ({ ...entry, look: await this.checkObject(entry.row, entry.file, SNIFF_BYTES) })),
+      matched.map(async (entry) => ({
+        ...entry,
+        look: await this.checkObject(entry.row, entry.file, SNIFF_BYTES, readsLimit),
+      })),
     );
 
     // The few zips that may still be a DOCX are read whole, one after the other: side by side they
-    // would all be in memory together. They share one time limit, so a slow bucket can't hold the
-    // submit for longer the more files there are. Running out throws, like any failed read.
-    const wholeReadsLimit = AbortSignal.timeout(WHOLE_READS_LIMIT_MS);
+    // would all be in memory together.
     const checked: Array<{ file: WantedFile; row: FileToVerify; outcome: FileOutcome }> = [];
     for (const { file, row, look } of looked) {
       const outcome = mayBeDocxFurtherOn(look, file, row)
-        ? await this.checkObject(row, file, row.sizeBytes, wholeReadsLimit)
+        ? await this.checkObject(row, file, row.sizeBytes, readsLimit)
         : look;
       checked.push({ file, row, outcome });
     }
@@ -430,7 +435,7 @@ export class ApplicationsService {
     row: FileToVerify,
     wanted: WantedFile,
     length: number,
-    limit?: AbortSignal,
+    limit: AbortSignal,
   ): Promise<FileOutcome> {
     // One ranged read gives both the object's size and the bytes to sniff.
     const read = await this.storage.readLeadingBytes(row.storageKey, length, limit);
@@ -482,8 +487,8 @@ const UPLOAD_INCOMPLETE_ATTACHMENT = "Your file didn't finish uploading. Upload 
 const NOT_THE_CLAIMED_TYPE_CV =
   "That file isn't really a PDF or DOCX. Upload your CV as a PDF or DOCX file.";
 
-/** How long all the whole-file reads of one submit may take together, in milliseconds. */
-const WHOLE_READS_LIMIT_MS = 20_000;
+/** How long all the bucket reads of one submit's file check may take together, in milliseconds. */
+const FILE_READS_LIMIT_MS = 30_000;
 
 /** The allowed type a file turned out to be, or why it is refused and what its bytes looked like. */
 type FileOutcome = { mimeType: string } | { message: string; found?: string | null };

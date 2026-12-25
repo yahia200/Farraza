@@ -14,7 +14,7 @@ import {
   type Requirement,
   type ScreeningRule,
 } from '@repo/shared';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SNIFF_BYTES } from '../storage/file-sniff.js';
 import type {
   PresignedUpload,
@@ -319,6 +319,19 @@ class FakeMatchScoring implements PublicApi<MatchScoringQueue> {
   async waitUntilReady(): Promise<void> {}
 }
 
+/** Resolves after `ms`, or rejects as soon as `limit` fires. */
+function answerAfter(ms: number, limit?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    const cutOff = () => {
+      clearTimeout(timer);
+      reject(new Error('the read was cut off'));
+    };
+    if (limit?.aborted) cutOff();
+    limit?.addEventListener('abort', cutOff);
+  });
+}
+
 class FakeStorage
   implements
     Pick<
@@ -360,9 +373,18 @@ class FakeStorage
   holdReadsUntil = 1;
   private waiting: Array<() => void> = [];
 
-  /** Like a ranged GET: the first `length` bytes and the whole object's size, or null if absent. */
-  async readLeadingBytes(key: string, length: number) {
+  /** Test setup: how long the bucket takes to answer a read of the first bytes, and of a whole file. */
+  firstLookTakesMs = 0;
+  wholeReadTakesMs = 0;
+
+  /**
+   * Like a ranged GET: the first `length` bytes and the whole object's size, or null if absent.
+   * Cut off when `limit` fires, as the real client is.
+   */
+  async readLeadingBytes(key: string, length: number, limit?: AbortSignal) {
     this.reads.push({ key, length });
+    const takesMs = length > SNIFF_BYTES ? this.wholeReadTakesMs : this.firstLookTakesMs;
+    if (takesMs > 0) await answerAfter(takesMs, limit);
     await new Promise<void>((resolve) => {
       this.waiting.push(resolve);
       if (this.waiting.length < this.holdReadsUntil) return;
@@ -919,6 +941,73 @@ describe('ApplicationsService', () => {
       await submit();
 
       expect(repository.file(fileId)).toMatchObject({ status: 'uploaded', mimeType: DOCX });
+    });
+
+    describe('when the bucket is slow', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        // Vitest's fake timers leave this one alone.
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), ms);
+          return controller.signal;
+        });
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      });
+
+      /** Submits a CV whose type only the whole file shows, and lets `ms` pass. Null while still waiting. */
+      async function submitFor(ms: number): Promise<{ fileId: string; failure: unknown } | null> {
+        const fileId = await uploadCv(sampleDocxCutInContentTypes(SNIFF_BYTES), { contentType: DOCX });
+        let outcome: { fileId: string; failure: unknown } | null = null;
+        void service.submit('acme', 'backend', applicant({ cvFileId: fileId })).then(
+          () => (outcome = { fileId, failure: null }),
+          (failure: unknown) => (outcome = { fileId, failure }),
+        );
+        await vi.advanceTimersByTimeAsync(ms);
+        return outcome;
+      }
+
+      function expectNothingRemoved({ fileId, failure }: { fileId: string; failure: unknown }) {
+        expect(failure).toBeInstanceOf(Error);
+        expect(failure).not.toBeInstanceOf(BadRequestException);
+        expect(storage.deleted).toEqual([]);
+        expect(repository.file(fileId)).toMatchObject({ status: 'pending' });
+        expect(repository.applications).toHaveLength(0);
+      }
+
+      it('gives up on the first look after 30 seconds and removes nothing', async () => {
+        storage.firstLookTakesMs = 120_000;
+
+        const outcome = await submitFor(30_000);
+
+        expect(outcome).not.toBeNull();
+        expectNothingRemoved(outcome!);
+      });
+
+      it('gives the first look and the whole read 30 seconds together, and removes nothing', async () => {
+        storage.firstLookTakesMs = 20_000;
+        storage.wholeReadTakesMs = 15_000;
+
+        const outcome = await submitFor(30_000);
+
+        expect(outcome).not.toBeNull();
+        expectNothingRemoved(outcome!);
+        expect(storage.reads).toHaveLength(2);
+      });
+
+      it('accepts a file that both reads get through within the 30 seconds', async () => {
+        storage.firstLookTakesMs = 3_000;
+        storage.wholeReadTakesMs = 25_000;
+
+        const outcome = await submitFor(29_000);
+
+        expect(outcome?.failure).toBeNull();
+        expect(repository.file(outcome!.fileId)).toMatchObject({ status: 'uploaded', mimeType: DOCX });
+      });
     });
 
     it.each([

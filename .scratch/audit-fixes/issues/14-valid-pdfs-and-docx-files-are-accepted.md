@@ -53,3 +53,9 @@ writeFileSync(out + '/zip.docx', sampleZip({ extraBytes: 200000 }));"
 2. Apply with `late.docx`. Expected: sent, and the candidate's CV shows "Ada Lovelace". Proves the second `checkObject` call in `verifyFiles`.
 3. Apply with `zip.docx`. Expected: "That file isn't really a PDF or DOCX. Upload your CV as a PDF or DOCX file." on the CV. Proves that the whole read still refuses a plain zip.
 4. In company settings, choose `blank.pdf` renamed to `logo.png`. Expected: refused, and the old logo stays. The browser may refuse it before the API does; the API side is tested in `companies.service.spec.ts`.
+
+### Review fix: one limit of 30 seconds for the whole file check
+
+The 20 seconds for the whole reads started after the first looks, so a submit could take about 50 seconds with slow storage, and the spec says about half a minute. `WHOLE_READS_LIMIT_MS` is now `FILE_READS_LIMIT_MS`: 30 seconds for the first looks and the whole reads together, started before the first look. This replaces the 20 seconds and the "30 + 20 seconds" above. Running out still fails the submit and deletes nothing. Proved by the "when the bucket is slow" tests in `applications.service.spec.ts`, with a bucket that never answers, one that uses the time up over both reads, and one that is slow but in time.
+
+Measured with the built `StorageService` alone against a local server that accepts connections and never answers (three first looks at once): with a limit of 12 seconds all three ended after 12.0 s, in the middle of the client's retries, so the limit reaches those too; with 30 seconds they ended after 15.1 s, on the client's own limits. Not measured: a slow bucket through the whole API.
