@@ -19,6 +19,7 @@ export * from './screening-rule-editor.js';
 export { formatIsoDate } from './dates.js';
 export * from './auth.js';
 export * from './oidc.js';
+export * from './changed-fields.js';
 export * from './companies.js';
 export * from './company-logo.js';
 export * from './color.js';

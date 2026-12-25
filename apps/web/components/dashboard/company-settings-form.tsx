@@ -39,8 +39,7 @@ export function CompanySettingsForm({ company }: { company: MyCompany }) {
   async function onSubmit(values: SettingsValues) {
     setFormError(undefined);
     try {
-      const loadedLink = form.formState.defaultValues?.logoUrl ?? '';
-      const result = await saveCompanyBranding(company.slug, loadedLink, values);
+      const result = await saveCompanyBranding(company.slug, form.formState.defaultValues ?? {}, values);
       if (result.saved) {
         toast.add({ type: 'success', title: 'Settings saved' });
         // The saved values become the new baseline, so the form is no longer "dirty". The file is
