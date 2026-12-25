@@ -4,7 +4,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { updateJobSchema, type UpdateJobInput } from '@repo/shared';
+import { changedFields, updateJobSchema, type UpdateJobInput } from '@repo/shared';
 import { updateJob, type UpdateJobResult } from '@/app/actions/jobs';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -38,7 +38,8 @@ export function JobDetailsForm({
     setFormError(undefined);
     let result: UpdateJobResult;
     try {
-      result = await updateJob(companySlug, job.slug, values);
+      // Only what was changed since the form loaded or last saved, so a colleague's edit to the other field survives.
+      result = await updateJob(companySlug, job.slug, changedFields(form.formState.defaultValues ?? {}, values));
     } catch (error) {
       unstable_rethrow(error); // a redirect to sign-in must not be swallowed
       // The action returns API failures, but a dropped connection or a server error still throws.
