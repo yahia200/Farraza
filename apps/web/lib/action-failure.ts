@@ -4,9 +4,9 @@ import type { FieldError } from '@repo/shared';
 export const GENERIC_FAILURE_MESSAGE = 'Something went wrong. Please try again.';
 
 /**
- * For a call that failed before an answer came back, when the person should look before trying again:
- * a create (sending it again would make a second company or Job), and opening, closing or publishing
- * a Job. "Reload", because what is on screen can be old.
+ * For a call that failed before an answer came back (or, for a create, with a 5xx), when the person
+ * should look before trying again: a create (sending it again would make a second company or Job), and
+ * opening, closing or publishing a Job. "Reload", because what is on screen can be old.
  */
 export const MAY_HAVE_WORKED_MESSAGE =
   'This may have worked. Reload the page and check before you try again.';

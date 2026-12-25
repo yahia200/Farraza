@@ -63,6 +63,10 @@ export async function createJob(companySlug: string, input: CreateJobInput): Pro
   if (response.status === 401) {
     redirect('/sign-in');
   }
+  if (response.status >= 500) {
+    // A gateway's timeout, say, can hide a job that was created: trying again could make a second one.
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (!response.ok) {
     // 409: two jobs got the same address at the same moment.
     return failureFromResponse(response, JOB_FIELDS, { ...NO_PERMISSION, 409: (message) => ({ formError: message }) });

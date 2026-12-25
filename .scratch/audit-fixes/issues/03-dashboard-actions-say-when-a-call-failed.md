@@ -50,3 +50,20 @@ In both rounds, look at the screen, not only the DOM. The page must stay, the sp
 ### Results
 
 _To be filled in by the verifier._
+
+### Review fix: a create answered with a 5xx
+
+`createJob` (`apps/web/app/actions/jobs.ts`) and `postCompany` (`apps/web/app/actions/companies.ts`) said "Something went wrong. Please try again." for a 5xx, although a gateway's timeout can hide a create that worked. They now return the A-38 message. Not seen in a browser yet.
+
+Steps, API and web app running. In `create` of `apps/api/src/jobs/jobs.controller.ts`, and of `apps/api/src/companies/companies.controller.ts`, temporarily make the method `async` and replace its `return` with these two lines (keep the call that was there). Take them out afterwards:
+
+```ts
+await this.jobs.create(user, membership, dto); // companies: this.companiesService.create(userId, createCompanyDto)
+throw new GatewayTimeoutException(); // from '@nestjs/common'
+```
+
+| Do | Expect | Proves |
+|---|---|---|
+| New job, type a title, Create | In the dialog: "This may have worked. Reload the page and check before you try again."; the title stays. After a reload the Job is in the list, once | the `status >= 500` branch in `createJob` |
+| Add company, type a name, Continue | The same message in the card; after a reload the company is in the switcher | the `status >= 500` branch in `postCompany` |
+| `/onboarding` as a User with no company, Create company | The same message in the form; after a reload the dashboard opens | the same branch, through `createCompany` |

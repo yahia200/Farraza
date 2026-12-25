@@ -12,7 +12,7 @@ import {
   type CreateCompanyInput,
   type UpdateCompanyInput,
 } from '@repo/shared';
-import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
+import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse } from '@/lib/api';
 import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 import { expirePublicJob } from '@/lib/public-jobs';
@@ -51,6 +51,10 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   });
   if (response.status === 401) {
     redirect('/sign-in');
+  }
+  if (response.status >= 500) {
+    // A gateway's timeout, say, can hide a company that was created: trying again could make a second one.
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
   }
   if (!response.ok) {
     return failureFromResponse(response, ['name']);
