@@ -75,6 +75,21 @@ describe('parseFormFields', () => {
     expect(parseFormFields([shortText])).toMatchObject({ ok: true });
   });
 
+  describe('the long-answer limit', () => {
+    const longText = (maxLength: number) => ({ ...shortText, type: 'long_text', config: { maxLength } });
+
+    it('accepts 5,000 characters', () => {
+      expect(parseFormFields([longText(5000)])).toMatchObject({ ok: true });
+    });
+
+    it('refuses 5,001 characters, naming the allowed range', () => {
+      expect(parseFormFields([longText(5001)])).toEqual({
+        ok: false,
+        errors: [{ path: '0.config.maxLength', message: 'Set an answer limit from 1 to 5,000 characters.' }],
+      });
+    });
+  });
+
   describe('retired reject rules (ADR-0005)', () => {
     const legacyYesNo = {
       key: ABOUT,

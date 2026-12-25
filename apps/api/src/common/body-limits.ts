@@ -12,7 +12,7 @@ export const SUBMIT_ROUTE = '/api/public/:companySlug/:jobSlug/applications';
  * JSON body limit for the submit route only. It equals the web app's Server
  * Action limit (1 MB, `serverActions.bodySizeLimit`), so the web hop is always
  * the first to refuse and this one never is. The apply form can carry the
- * applicant's CV text on top of up to 10,000 characters per long answer, which
+ * applicant's CV text on top of up to 5,000 characters per long answer, which
  * the default does not allow (ticket: .scratch/cv-autofill/issues/01-*.md).
  */
 export const SUBMIT_BODY_LIMIT = '1mb';

@@ -596,7 +596,7 @@ An array of at most 50 field objects (`formFieldsSchema` in `form-fields.ts`, ch
 | Type | `config` | Answer value in `applications.answers` |
 |---|---|---|
 | `short_text` | `{ "maxLength": 200 }` (1–500) | string, trimmed, at most `maxLength` |
-| `long_text` | `{ "maxLength": 5000 }` (1–10000) | string, trimmed, at most `maxLength` |
+| `long_text` | `{ "maxLength": 1500 }` (1–5000; the builder starts at 1500. Versions published while the maximum was 10000 can hold more) | string, trimmed, at most `maxLength` |
 | `single_select` | `{ "options": [{ "id": "uuid", "label": "..." }] }` | option id (string) |
 | `multi_select` | `{ "options": [...], "maxSelections": 3 }` (`maxSelections` ≥ 1, or `null` for no limit) | array of distinct option ids |
 | `yes_no` | `{}` (no settings) | boolean |
@@ -666,7 +666,7 @@ An object keyed by field key, checked with `parseAnswers()` in `answers.ts` agai
   - More Entries than `maxEntries`, an answer that is not an array, an Entry that is not an object, and a key in an Entry that isn't a sub-question are rejected. `maxEntries` is checked against the Entries left after the blank ones are dropped, so a request with blank extras beyond the limit is not an error (the apply page's "Add another" stops at the limit, but the API does not count blank cards).
   - Errors from a group use the path `<groupKey>.<index>.<childKey>`, where `index` is the Entry's position in the submitted array (blank Entries still take up an index). Two kinds of group-answer error are not at that three-part path: an Entry that is not an object is reported at `<groupKey>.<index>`, and "too many Entries" (like "not an array" and a missing required group) at `<groupKey>` itself.
   - Screening rules ignore groups, and `toPublicFields()` passes them through whole.
-- **Known gap (size):** nothing caps the total size of `answers` beyond the request limits: the API's JSON body is limited to body-parser's default `100kb` (no override in `main.ts`) and a Server Action to 1MB. A form with several `long_text` questions answered at their limit (up to 10,000 characters each) can already be refused with a 413. Not handled yet.
+- **Known gap (size):** nothing caps the total size of `answers` beyond the request limits: the API's JSON body is limited to body-parser's default `100kb` (no override in `main.ts`) and a Server Action to 1MB. A form with several `long_text` questions answered at their limit (up to 5,000 characters each, or more on versions published under the old maximum) can already be refused with a 413. Not handled yet.
 
 ### 4.2a `applications.flags`
 
