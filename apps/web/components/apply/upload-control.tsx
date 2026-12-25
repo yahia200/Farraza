@@ -53,6 +53,7 @@ export function UploadControl({
   onChange,
   onBusyChange,
   onPick,
+  onTryAgain,
   hideDropzoneWithFile = false,
 }: {
   companySlug: string;
@@ -72,6 +73,8 @@ export function UploadControl({
    * refused). Not called for "Try again". The CV step uses it to start reading the CV's text.
    */
   onPick?: (file: File | null) => void;
+  /** "Try again" was pressed: the file of the last `onPick` is being sent once more. */
+  onTryAgain?: () => void;
   /**
    * The drop zone leaves while a file is shown and comes back when it is removed, so another file
    * can only be picked after Remove. The CV step uses it.
@@ -169,8 +172,10 @@ export function UploadControl({
 
     setUpload({ file, status: 'sending', percent: 0, reducedFrom });
     onBusyChange(true);
-    // Reading starts here, beside the upload, and nothing waits for it. Not on "Try again".
+    // Reading starts here, beside the upload, and nothing waits for it. "Try again" sends the same
+    // file, so it isn't a new pick.
     if (reduce) onPick?.(file);
+    else onTryAgain?.();
 
     try {
       const created = await createUpload(companySlug, jobSlug, {
