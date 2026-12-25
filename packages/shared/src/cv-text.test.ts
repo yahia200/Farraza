@@ -58,6 +58,24 @@ describe('normalizeCvText', () => {
     expect(cut).toBe('x'.repeat(CV_TEXT_CAP - 1));
   });
 
+  it('replaces a lone first half of an emoji, which Postgres refuses in JSON', () => {
+    expect(normalizeCvText('Engineer \ud83d at Acme')).toBe('Engineer \ufffd at Acme');
+  });
+
+  it('replaces a lone second half of an emoji', () => {
+    expect(normalizeCvText('Engineer \ude00 at Acme')).toBe('Engineer \ufffd at Acme');
+  });
+
+  it('keeps a whole emoji, also next to a lone half', () => {
+    expect(normalizeCvText('Engineer 😀 at Acme')).toBe('Engineer 😀 at Acme');
+    expect(normalizeCvText('\ud83d😀\ude00')).toBe('\ufffd😀\ufffd');
+  });
+
+  it('replaces a lone half that sits right at the cut', () => {
+    const cut = normalizeCvText('x'.repeat(CV_TEXT_CAP - 1) + '\ud83d' + 'TAIL');
+    expect(cut).toBe('x'.repeat(CV_TEXT_CAP - 1) + '\ufffd');
+  });
+
   it('strips control characters before cutting, so they do not use up the cap', () => {
     const cut = normalizeCvText('\u0000'.repeat(1000) + 'x'.repeat(CV_TEXT_CAP));
     expect(cut).toBe('x'.repeat(CV_TEXT_CAP));

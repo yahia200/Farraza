@@ -265,6 +265,9 @@ export class PipelineService {
       ratings,
       ratingSummary: summariseRatings(ratings),
       viewerId: membership.userId,
+      viewerRole: membership.role,
+      stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
+      ratingCriteria: job.ratingCriteria,
     };
   }
 
