@@ -43,6 +43,16 @@ function findQuietJobs(openJobs: OpenJobActivity[]) {
     .sort((a, b) => lastActivityMs(a) - lastActivityMs(b));
 }
 
+/** A list shorter than its limit is all there is, so only a full one is counted. */
+async function withTotal<T>(
+  rows: Promise<T[]>,
+  limit: number,
+  count: () => Promise<number>,
+) {
+  const items = await rows;
+  return { items, total: items.length < limit ? items.length : await count() };
+}
+
 /** Rejected outranks Flagged: one that is both is marked Rejected only. */
 function toRow({
   status,
@@ -74,12 +84,22 @@ export class OverviewService {
   async get(membership: CallerMembership): Promise<Overview> {
     const companyId = membership.company.id;
     const canManage = canManageJobs(membership.role);
-    const [{ items, total }, hasJobs, openJobs, unfinishedDrafts] =
+    // The open Jobs, read once: the two Application lists filter on their ids, and the Job
+    // sections are made of them.
+    const openJobsRead = this.overview.findOpenJobs(companyId);
+    const openJobIdsRead = openJobsRead.then((jobs) =>
+      jobs.map(({ id }) => id),
+    );
+    const [{ items, total }, openJobs, openJobIds, hasJobs, unfinishedDrafts] =
       await Promise.all([
         // New applications: every role gets it.
-        this.unseenRowsAndTotal(membership),
-        this.overview.hasJobs(companyId),
-        this.overview.findOpenJobs(companyId),
+        openJobIdsRead.then((ids) => this.unseenRowsAndTotal(membership, ids)),
+        openJobsRead,
+        openJobIdsRead,
+        // An open Job answers it already.
+        openJobsRead.then(
+          (jobs) => jobs.length > 0 || this.overview.hasJobs(companyId),
+        ),
         // Unfinished drafts: only for those who manage Jobs.
         canManage ? this.unfinishedDrafts(companyId) : undefined,
       ]);
@@ -87,7 +107,12 @@ export class OverviewService {
     // Waiting for your rating: only for interviewers, without what New applications shows.
     const waitingForRating =
       membership.role === 'interviewer'
-        ? await this.waitingForRating(companyId, membership.userId, items)
+        ? await this.waitingForRating(
+            companyId,
+            membership.userId,
+            openJobIds,
+            items,
+          )
         : undefined;
 
     // Quiet jobs: for Members who manage Jobs.
@@ -103,7 +128,8 @@ export class OverviewService {
     const recentJobs = openJobs
       .filter((job) => !shownAsQuiet.has(job.slug))
       .sort((a, b) => lastActivityMs(b) - lastActivityMs(a))
-      .slice(0, RECENT_JOBS_SHOWN);
+      .slice(0, RECENT_JOBS_SHOWN)
+      .map(({ id: _id, ...job }) => job);
 
     return {
       hasJobs,
@@ -124,8 +150,11 @@ export class OverviewService {
     after?: string,
     sort?: NewApplicationsSort,
   ): Promise<NewApplicationsPage> {
+    const openJobIds = await this.overview.findOpenJobIds(
+      membership.company.id,
+    );
     const rows = await this.overview.findNewApplications(
-      await this.unseenBy(membership),
+      this.unseenBy(membership, openJobIds),
       // One more than a page, to know whether another page follows.
       NEW_APPLICATIONS_PAGE_SIZE + 1,
       after,
@@ -142,45 +171,49 @@ export class OverviewService {
   /**
    * Which Applications are New to this Member: the same rule for the overview and "Show all".
    * The membership is the one CompanyMemberGuard read for this request, so it is not read again.
-   * The open Jobs are read here, so that the rows and the total share one read.
    */
-  private async unseenBy({
-    id,
-    company,
-    role,
-    applicationsSeenBefore,
-  }: CallerMembership): Promise<NewApplicationsQuery> {
+  private unseenBy(
+    { id, company, role, applicationsSeenBefore }: CallerMembership,
+    openJobIds: string[],
+  ): NewApplicationsQuery {
     return {
       companyId: company.id,
       membershipId: id,
       submittedAfter: applicationsSeenBefore,
       // Everyone but interviewers, so that a wrong Screening rule gets noticed.
       includeAutoRejected: role !== 'interviewer',
-      openJobIds: await this.overview.findOpenJobIds(company.id),
+      openJobIds,
     };
   }
 
-  private async unseenRowsAndTotal(membership: CallerMembership) {
-    const query = await this.unseenBy(membership);
-    const [items, total] = await Promise.all([
+  private unseenRowsAndTotal(
+    membership: CallerMembership,
+    openJobIds: string[],
+  ) {
+    const query = this.unseenBy(membership, openJobIds);
+    return withTotal(
       this.overview.findNewApplications(query, NEW_APPLICATIONS_SHOWN),
-      this.overview.countNewApplicationsUpTo(
-        query,
-        NEW_APPLICATIONS_COUNT_LIMIT,
-      ),
-    ]);
-    return { items, total };
+      NEW_APPLICATIONS_SHOWN,
+      () =>
+        this.overview.countNewApplicationsUpTo(
+          query,
+          NEW_APPLICATIONS_COUNT_LIMIT,
+        ),
+    );
   }
 
   /** Skips what `shown` already lists, so each Application appears once on the page. */
   private async waitingForRating(
     companyId: string,
     userId: string,
+    openJobIds: string[],
     shown: OverviewApplication[],
   ) {
     // Looked up first, so that only the Applications in those Stages are read.
-    const interviewStageIds =
-      await this.overview.findInterviewStageIds(companyId);
+    const interviewStageIds = await this.overview.findInterviewStageIds(
+      companyId,
+      openJobIds,
+    );
     if (interviewStageIds.length === 0) return { items: [], total: 0 };
     const query = {
       companyId,
@@ -188,19 +221,19 @@ export class OverviewService {
       interviewStageIds,
       excludedIds: shown.map(({ id }) => id),
     };
-    const [items, total] = await Promise.all([
+    return withTotal(
       this.overview.findWaitingForRating(query, WAITING_FOR_RATING_SHOWN),
-      this.overview.countWaitingForRating(query),
-    ]);
-    return { items, total };
+      WAITING_FOR_RATING_SHOWN,
+      () => this.overview.countWaitingForRating(query),
+    );
   }
 
-  private async unfinishedDrafts(companyId: string) {
-    const [items, total] = await Promise.all([
+  private unfinishedDrafts(companyId: string) {
+    return withTotal(
       this.overview.findDrafts(companyId, UNFINISHED_DRAFTS_SHOWN),
-      this.overview.countDrafts(companyId),
-    ]);
-    return { items, total };
+      UNFINISHED_DRAFTS_SHOWN,
+      () => this.overview.countDrafts(companyId),
+    );
   }
 
   /** "Mark all as seen": everything submitted up to now counts as seen by this Member. */

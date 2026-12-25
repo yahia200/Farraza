@@ -12,7 +12,7 @@ import {
 import type {
   NewApplicationRecord,
   NewApplicationsQuery,
-  OpenJobActivity,
+  OpenJob,
   OverviewApplication,
   OverviewDraft,
   WaitingForRatingQuery,
@@ -349,10 +349,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime());
   }
 
-  async findOpenJobs(companyId: string): Promise<OpenJobActivity[]> {
+  async findOpenJobs(companyId: string): Promise<OpenJob[]> {
     return this.jobs
       .filter((job) => job.companyId === companyId && job.status === 'open')
       .map((job) => ({
+        id: `job-${job.slug}`,
         title: job.title,
         slug: job.slug,
         openedAt: job.openedAt ?? job.createdAt,
@@ -612,14 +613,6 @@ describe('OverviewService', () => {
   describe('New applications', () => {
     beforeEach(() => {
       repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
-    });
-
-    it('reads the open Job ids once, for both the rows and the total', async () => {
-      const reads = vi.spyOn(repository, 'findOpenJobIds');
-
-      await service.get(member('olivia'));
-
-      expect(reads).toHaveBeenCalledOnce();
     });
 
     it('lists the Unseen Applications newest first, with the Candidate, the Job and when it was submitted', async () => {
@@ -964,6 +957,130 @@ describe('OverviewService', () => {
       const overview = await service.get(member('olivia', 'interviewer'));
 
       expect(overview).not.toHaveProperty('unfinishedDrafts');
+    });
+  });
+
+  describe('Totals', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'ivan', '2026-03-01T00:00:00Z');
+    });
+
+    // Each list's limit is 5: empty, part-full and full, and more than full.
+    const sizes = [
+      { rows: 0, counted: 0 },
+      { rows: 4, counted: 0 },
+      { rows: 5, counted: 1 },
+      { rows: 7, counted: 1 },
+    ];
+
+    it.each(sizes)(
+      'with $rows New applications, counts them $counted times',
+      async ({ rows, counted }) => {
+        for (let i = 0; i < rows; i++) {
+          repository.seedApplication(
+            'acme',
+            `New ${i}`,
+            '2026-04-01T09:00:00Z',
+          );
+        }
+        const count = vi.spyOn(repository, 'countNewApplicationsUpTo');
+
+        const { newApplications } = await service.get(member('ivan'));
+
+        expect(newApplications.total).toBe(rows);
+        expect(newApplications.items).toHaveLength(Math.min(rows, 5));
+        expect(count).toHaveBeenCalledTimes(counted);
+      },
+    );
+
+    it.each(sizes)(
+      'with $rows Applications Waiting for your rating, counts them $counted times',
+      async ({ rows, counted }) => {
+        // Submitted before the Member joined, so none of them is a New application.
+        for (let i = 0; i < rows; i++) {
+          const id = repository.seedApplication(
+            'acme',
+            `Waiting ${i}`,
+            '2026-02-01T09:00:00Z',
+          );
+          repository.seedInterviewStage(id);
+        }
+        const count = vi.spyOn(repository, 'countWaitingForRating');
+
+        const { waitingForRating } = await service.get(
+          member('ivan', 'interviewer'),
+        );
+
+        expect(waitingForRating?.total).toBe(rows);
+        expect(waitingForRating?.items).toHaveLength(Math.min(rows, 5));
+        expect(count).toHaveBeenCalledTimes(counted);
+      },
+    );
+
+    it.each(sizes)(
+      'with $rows drafts, counts them $counted times',
+      async ({ rows, counted }) => {
+        for (let i = 0; i < rows; i++) {
+          repository.seedJob('acme', `Draft ${i}`, 'draft');
+        }
+        const count = vi.spyOn(repository, 'countDrafts');
+
+        const { unfinishedDrafts } = await service.get(member('ivan'));
+
+        expect(unfinishedDrafts?.total).toBe(rows);
+        expect(unfinishedDrafts?.items).toHaveLength(Math.min(rows, 5));
+        expect(count).toHaveBeenCalledTimes(counted);
+      },
+    );
+  });
+
+  describe('Open Jobs', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'ivan', '2026-01-01T00:00:00Z');
+    });
+
+    it.each(['owner', 'interviewer'] as const)(
+      'are read once for the whole overview of a %s',
+      async (role) => {
+        repository.seedOpenJob('acme', 'Engineer', '2026-02-01T00:00:00Z');
+        const jobs = vi.spyOn(repository, 'findOpenJobs');
+        const ids = vi.spyOn(repository, 'findOpenJobIds');
+        const stages = vi.spyOn(repository, 'findInterviewStageIds');
+
+        await service.get(member('ivan', role));
+
+        expect(jobs).toHaveBeenCalledOnce();
+        expect(ids).not.toHaveBeenCalled();
+        // The interview Stages are looked up among the Jobs already read.
+        expect(stages.mock.calls).toEqual(
+          role === 'interviewer' ? [['acme', ['job-engineer']]] : [],
+        );
+      },
+    );
+
+    it('answer by themselves that the company has a Job', async () => {
+      repository.seedOpenJob('acme', 'Engineer', '2026-02-01T00:00:00Z');
+      const anyJob = vi.spyOn(repository, 'hasJobs');
+
+      const { hasJobs } = await service.get(member('ivan'));
+
+      expect(hasJobs).toBe(true);
+      expect(anyJob).not.toHaveBeenCalled();
+    });
+
+    it('are listed under Recent jobs without their ids', async () => {
+      repository.seedOpenJob('acme', 'Engineer', '2026-02-01T00:00:00Z');
+
+      const { recentJobs } = await service.get(member('ivan', 'interviewer'));
+
+      expect(recentJobs).toStrictEqual([
+        {
+          title: 'Engineer',
+          slug: 'engineer',
+          openedAt: new Date('2026-02-01T00:00:00Z'),
+          lastApplicationAt: null,
+        },
+      ]);
     });
   });
 
