@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { cvModeSchema, parseFormFields, type CvMode, type FieldError, type FormFields } from '@repo/shared';
 import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE } from '@/lib/action-failure';
 import { apiFetch, apiFetchOrNoReply, readApiError } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 import { refreshAfterPublish } from '@/lib/public-jobs';
 
 /**
@@ -52,7 +53,7 @@ export async function saveFormDraft(companySlug: string, jobSlug: string, conten
     return toFailure(response);
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { ok: true };
 }
 
@@ -87,7 +88,7 @@ export async function publishForm(
   }
 
   // The job header's "Open job" depends on having a published form (lib/dal.ts getJobForm).
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { ok: true };
 }
 

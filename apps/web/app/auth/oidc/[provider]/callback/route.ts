@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import type { NextRequest } from 'next/server';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 import { callOidcApi, redirectToSignIn, redirectWithCookies } from '@/lib/oidc';
 
 /**
@@ -28,6 +29,6 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/auth/oidc/[p
     return redirectToSignIn(request, 'google-failed');
   }
   // A new session: drop data cached for the previous visitor ('use cache: private' DAL).
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return redirectWithCookies(destination, result.redirect.cookies);
 }

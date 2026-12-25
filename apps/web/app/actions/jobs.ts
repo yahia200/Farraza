@@ -26,6 +26,7 @@ import {
 import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-href';
 import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, apiFetchOrNoReply, failureFromResponse, readApiError } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 import { expireCompanyJobs, expirePublicJob, refreshAfterStatusChange } from '@/lib/public-jobs';
 
 /**
@@ -68,7 +69,7 @@ export async function createJob(companySlug: string, input: CreateJobInput): Pro
   }
 
   const { slug } = (await response.json()) as { slug: string };
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { slug };
 }
 
@@ -96,7 +97,7 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
     return failureFromResponse(response, JOB_FIELDS, NO_PERMISSION);
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   // The public apply page and the company listing both show title/description.
   expirePublicJob(companySlug, jobSlug);
   expireCompanyJobs(companySlug);
@@ -128,7 +129,7 @@ async function changeStatus(companySlug: string, jobSlug: string, action: 'open'
     // 409 carries the reason: no published form, already open, or not open.
     return failureFromResponse(response, [], { ...NO_PERMISSION, 409: (message) => ({ formError: message }) });
   }
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { ok: true };
 }
 
