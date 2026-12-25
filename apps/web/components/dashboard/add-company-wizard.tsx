@@ -1,11 +1,11 @@
 'use client';
 
 import { useLayoutEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createCompanySchema, type CreateCompanyInput } from '@repo/shared';
-import { addCompany } from '@/app/actions/companies';
+import { addCompany, type AddCompanyResult } from '@/app/actions/companies';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { MAY_HAVE_WORKED_MESSAGE } from '@/lib/action-failure';
 import { BrandingFields } from './branding-fields';
 import {
   brandingValuesSchema,
@@ -71,7 +72,14 @@ function NameStep({ onCreated }: { onCreated: (company: CreatedCompany) => void 
 
   async function onSubmit(values: CreateCompanyInput) {
     setFormError(undefined);
-    const result = await addCompany(values);
+    let result: AddCompanyResult;
+    try {
+      result = await addCompany(values);
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
+      // The reply was lost, so the company may exist: trying again could make a second one.
+      result = { formError: MAY_HAVE_WORKED_MESSAGE };
+    }
     if (result.slug) {
       onCreated({ slug: result.slug, name: values.name });
       return;
@@ -137,7 +145,8 @@ function BrandingStep({ company }: { company: CreatedCompany }) {
         return;
       }
       setFormError(applyActionFailure(form, result));
-    } catch {
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
       // The action returns API failures, but a dropped connection or a server error still throws.
       setFormError("We couldn't save your branding. Check your connection and try again.");
     }

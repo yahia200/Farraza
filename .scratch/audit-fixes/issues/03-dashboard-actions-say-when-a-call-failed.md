@@ -14,3 +14,39 @@ Use each screen's existing toast or form message, following the Job status butto
 - [ ] A session that has ended leads to sign-in, not to a connection error
 - [ ] Sign-out and creating a company still redirect without flashing an error
 - [ ] Browser check of every action with the API stopped, then with the browser offline. Each message is actually seen, not hidden behind an open dialog or sheet; results recorded below
+
+## Comments
+
+Built. Type check, lint, shared tests and API tests pass. There is no automated test: the spec allows none in the web app, and nothing here is logic that belongs in the shared package. **Nothing below has been seen in a browser yet**, so every box is still open.
+
+### Steps for the browser check
+
+Sign in as an owner with one company, at least one Job and a second Member. Load each page **before** breaking the connection. Do rounds 1 and 2 for every row, then rounds 3 and 4.
+
+- **Round 1:** stop the API (not Docker), keep the web app running.
+- **Round 2:** API running, browser set to offline in DevTools (Network, Offline).
+
+In both rounds, look at the screen, not only the DOM. The page must stay, the spinner must stop, and after the connection is back the same button must work without reloading (for the two creates, reload first, as the message says).
+
+| Action | Do | Expect | Proves |
+|---|---|---|---|
+| Change a role | Members, "..." on the other Member, Change role | Toast "Couldn't change the role", "Check your connection and try again."; the table shows the old role | `member-actions.tsx`, `catch` in `onRoleChange` |
+| Remove a Member | Same menu, Remove, confirm | The dialog closes; toast "Couldn't remove the member"; the row is still there | `member-actions.tsx`, `catch` in `onRemove` |
+| Sign out | Account menu in the sidebar, Sign out. Repeat at phone width, where the sidebar is a sheet | Toast "Couldn't sign you out", above the sheet; still on the page | `nav-user.tsx`, `catch` in `onSignOut` |
+| Save Job details | Paste a description longer than the screen, change the title, scroll down, Save changes | Toast "Couldn't save the job", visible at the bottom of the page; both fields keep the text; Save is still enabled | `job-details-form.tsx`, `catch` in `onSubmit` |
+| Create a Job | New job, with a title and a description longer than the screen. Repeat at 375 x 667 | In the dialog: "This may have worked. Reload the page and check before you try again."; the message is on screen, both fields keep the text | `new-job-dialog.tsx`, `catch` in `onSubmit` and the `max-h-[25svh]` on the description |
+| Add a Member | Add member, type an email, pick a role | In the dialog: "We couldn't add the member. Check your connection and try again."; email and role stay | `add-member-dialog.tsx`, `catch` in `onSubmit` |
+| Add a company, step 1 | Add company, type a name, Continue | In the card: "This may have worked. Reload the page and check before you try again."; the name stays | `add-company-wizard.tsx`, `catch` in `NameStep` |
+| Add a company, step 2 | With the connection on, finish step 1. Then break it, pick a color, Finish | In the card: "We couldn't save your branding. Check your connection and try again."; the color stays | `add-company-wizard.tsx`, `catch` in `BrandingStep` |
+
+**Round 3, ended session** (API running, online). Load the page, delete the API's session cookie in DevTools (Application, Cookies), then do each action above. Expect the sign-in page, with no connection message on the way. Proves `unstable_rethrow(error)` as the first line of each `catch`.
+
+**Round 4, redirects that mean success** (API running, online). Expect no error toast or message, not even for a moment:
+
+- Sign out: lands on sign-in (`nav-user.tsx`).
+- As a second Member, leave the company: lands on another company or onboarding (`member-actions.tsx`, `onRemove`).
+- Create a company in the wizard: goes to step 2, then to its dashboard. It does not redirect. The create that does redirect is on onboarding, ticket 02.
+
+### Results
+
+_To be filled in by the verifier._
