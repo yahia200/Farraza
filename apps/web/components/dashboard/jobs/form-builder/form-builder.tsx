@@ -125,6 +125,9 @@ export function FormBuilder({
   const [saving, startSaving] = useTransition();
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [formError, setFormError] = useState<string>();
+  // The save inside Publish worked, but the page was not rendered again, so `status` is old.
+  const [savedInPublish, setSavedInPublish] = useState(false);
+  const hasDraft = status.hasDraft || savedInPublish;
 
   // --- Local backup of unsaved changes -------------------------------------
   const { backup, clear } = useFormBackup({
@@ -220,7 +223,7 @@ export function FormBuilder({
           jobSlug,
           // With no draft on the server there is nothing to publish yet, so send the
           // form as it stands (a new job's defaults) for the action to save first.
-          isDirty || !status.hasDraft ? content : null,
+          isDirty || !hasDraft ? content : null,
         );
       } catch (error) {
         unstable_rethrow(error); // a redirect to sign-in must not be swallowed
@@ -239,6 +242,12 @@ export function FormBuilder({
           timeout: 5000, // said out loud, or it would keep the failure's 0
         });
         return;
+      }
+      if (result.saved) {
+        // The changes are on the server, so "Unsaved changes" would be wrong next to "Reload the page".
+        form.reset(content);
+        clear();
+        setSavedInPublish(true);
       }
       // Lost when the save inside Publish rebuilt this builder (the page keys it on the draft).
       applyErrors(result.fieldErrors);
@@ -260,7 +269,7 @@ export function FormBuilder({
 
   // A job that was never published can publish its default form as is (no edit needed).
   const canPublish =
-    isDirty || status.hasDraft || status.publishedVersion === null;
+    isDirty || hasDraft || status.publishedVersion === null;
   const editable = canEdit && !offerRestore;
 
   function add(type: BuilderFieldType, fileKind?: FileKind) {
@@ -313,7 +322,7 @@ export function FormBuilder({
             {status.publishedVersion
               ? `Published version ${status.publishedVersion}`
               : "Not published yet"}
-            {(isDirty || status.hasDraft) && (
+            {(isDirty || hasDraft) && (
               <span className="text-muted-foreground">
                 {" · "}
                 {isDirty ? "Unsaved changes" : "Draft has unpublished changes"}

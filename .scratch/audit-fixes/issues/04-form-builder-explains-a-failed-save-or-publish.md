@@ -54,3 +54,24 @@ Edit a question and Save draft: the first question's card opens with "Test error
 ### Results
 
 _To be filled in by the verifier._
+
+### Review fix: Publish with unsaved edits, when the publish gets no reply
+
+The save inside Publish called `revalidatePath`, so Next.js rendered the page again even when the publish after it got no reply; with the API down that ended on the error page. `publishForm` (`apps/web/app/actions/forms.ts`) now refreshes the dashboard only when the publish got a reply, and something was saved or published.
+
+What the builder shows after a lost reply: the questions stay. Without a refresh it would still say "Unsaved changes", which is wrong (they were saved) and makes "Reload the page" look risky. So the action returns `saved: true` and the builder says "Draft has unpublished changes", as it already did for a lost reply without edits. Pressing Publish again without a reload sends only the publish: if the first one had worked, the API answers "There is no draft to publish." instead of making a second version.
+
+Not seen in a browser yet. Steps, on a Job with a published form. To lose the reply, temporarily add this as the first line of `publish` in `apps/api/src/forms/forms.service.ts` (the API stops itself), and start the API again after each row; `pnpm dev` starts it by itself after a file change only:
+
+```ts
+process.exit(1);
+```
+
+| Do | Expect | Proves |
+|---|---|---|
+| Edit a question, Publish without saving, confirm | The builder stays, with the edit; toast "Couldn’t publish the form", "This may have worked. Reload the page and check before you try again."; the label says "Draft has unpublished changes"; no error page | no `revalidatePath` before `if (!response)` in `publishForm`; `result.saved` in `publish()` |
+| Start the API again, reload | The edit is there, "Draft has unpublished changes", no "You have unsaved changes" banner | the save in `putDraft`, `clear()` |
+| The same edit and publish, then start the API with the line removed and press Publish without reloading | "Form published"; the version goes up by one | `hasDraft` in `publish()` |
+| Put the line after `const published = await this.forms.publish(...)` instead. Edit, Publish, start the API, Publish again without reloading | Toast "There is no draft to publish."; after a reload, one new version | the same |
+| Line removed: edit, Save draft | "Draft saved"; the label says "Draft has unpublished changes" | `saveFormDraft` still refreshes |
+| Rows 1 and 5 of the table above (a refused publish, then one that works) | As written there | `content \|\| response.ok` in `publishForm` |

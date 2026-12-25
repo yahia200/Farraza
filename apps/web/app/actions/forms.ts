@@ -25,13 +25,27 @@ export interface FormActionResult {
   /** Per-question problems, paths relative to the fields array. */
   fieldErrors?: FieldError[];
   formError?: string;
+  /** Publish only: the unsaved changes were saved, but the publish after it got no reply. */
+  saved?: boolean;
 }
 
 const formPath = (companySlug: string, jobSlug: string, publish = false) =>
   `/api/companies/${encodeURIComponent(companySlug)}/jobs/${encodeURIComponent(jobSlug)}/form${publish ? '/publish' : ''}`;
 
-/** Saves the draft (creating it if needed). The API replaces the whole field list and the CV setting. */
+/** Saves the draft and renders the page again, which rebuilds the builder on what was saved. */
 export async function saveFormDraft(companySlug: string, jobSlug: string, content: FormContent): Promise<FormActionResult> {
+  const result = await putDraft(companySlug, jobSlug, content);
+  if (result.ok) {
+    revalidatePath(DASHBOARD_ROUTE, 'layout');
+  }
+  return result;
+}
+
+/**
+ * Saves the draft (creating it if needed). The API replaces the whole field list and the CV setting.
+ * Refreshes nothing: that is up to the caller. Not exported, so it is not callable as a Server Action.
+ */
+async function putDraft(companySlug: string, jobSlug: string, content: FormContent): Promise<FormActionResult> {
   // Re-validate with the same shared schemas the API uses.
   const parsed = parseFormFields(content.fields);
   if (!parsed.ok) {
@@ -49,12 +63,7 @@ export async function saveFormDraft(companySlug: string, jobSlug: string, conten
   if (response.status === 401) {
     redirect('/sign-in');
   }
-  if (!response.ok) {
-    return toFailure(response);
-  }
-
-  revalidatePath(DASHBOARD_ROUTE, 'layout');
-  return { ok: true };
+  return response.ok ? { ok: true } : toFailure(response);
 }
 
 /**
@@ -67,7 +76,7 @@ export async function publishForm(
   content: FormContent | null,
 ): Promise<FormActionResult> {
   if (content) {
-    const saved = await saveFormDraft(companySlug, jobSlug, content);
+    const saved = await putDraft(companySlug, jobSlug, content);
     if (!saved.ok) {
       return saved;
     }
@@ -78,18 +87,19 @@ export async function publishForm(
   // have happened behind a lost reply, a 5xx or a 409.
   refreshAfterPublish(companySlug, jobSlug, response?.status ?? null);
   if (!response) {
-    return { formError: MAY_HAVE_WORKED_MESSAGE };
+    // No revalidatePath, although a draft may have been saved: it renders the page again, and with the
+    // API down that puts an error page where this message belongs.
+    return { formError: MAY_HAVE_WORKED_MESSAGE, saved: content !== null };
+  }
+  if (content || response.ok) {
+    // The builder shows the draft just saved, and the job header's "Open job" depends on having a
+    // published form (lib/dal.ts getJobForm).
+    revalidatePath(DASHBOARD_ROUTE, 'layout');
   }
   if (response.status === 401) {
     redirect('/sign-in');
   }
-  if (!response.ok) {
-    return toFailure(response);
-  }
-
-  // The job header's "Open job" depends on having a published form (lib/dal.ts getJobForm).
-  revalidatePath(DASHBOARD_ROUTE, 'layout');
-  return { ok: true };
+  return response.ok ? { ok: true } : toFailure(response);
 }
 
 async function toFailure(response: Response): Promise<FormActionResult> {
