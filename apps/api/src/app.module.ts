@@ -18,6 +18,7 @@ import { StorageModule } from './storage/storage.module.js';
 import { validateEnv } from './config/env.schema.js';
 import { join } from 'node:path';
 import { FileTemplateEngine, LogMailTransport, MailModule, SmtpTransport } from '@nestjs/mail';
+import { SMTP_TIMEOUTS } from './mail/mail-time-limits.js';
 import { RecheckModule } from './recheck/recheck.module.js';
 import { EmbeddingModule } from './embedding/embedding.module.js';
 import { EmbeddingMatchModule } from './embedding-match/embedding-match.module.js';
@@ -52,7 +53,7 @@ import { oidcOptions } from './auth/oidc.options.js';
     useFactory: (config: ConfigService) => {
       const smtpUrl = config.get<string>('SMTP_URL');
       return {
-        transport: smtpUrl ? new SmtpTransport({ url: smtpUrl }) : new LogMailTransport(),
+        transport: smtpUrl ? new SmtpTransport({ url: smtpUrl, timeouts: SMTP_TIMEOUTS }) : new LogMailTransport(),
         templates: new FileTemplateEngine({ dir: join(import.meta.dirname, 'mail/templates') }),
         from: config.getOrThrow<string>('MAIL_FROM'),
       };

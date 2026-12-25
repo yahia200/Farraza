@@ -6,6 +6,7 @@ import {
   type PasswordResetLink,
 } from '@nestjs/authentication';
 import { Mailer, type Mailable } from '@nestjs/mail';
+import { mailSendLimit } from '../mail/mail-time-limits.js';
 import { UsersRepository } from '../users/users.repository.js';
 
 /** The reset email: `src/mail/templates/password-reset.html` with the link. */
@@ -50,7 +51,7 @@ export class PasswordResetMailer extends PasswordResetHandler {
   }
 
   async send(link: PasswordResetLink): Promise<void> {
-    await this.mailer.send(PasswordResetMail, { to: link.email, data: link });
+    await this.mailer.send(PasswordResetMail, { to: link.email, data: link, signal: mailSendLimit() });
   }
 
   updatePassword(userId: string, passwordHash: string): Promise<void> {
