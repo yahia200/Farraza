@@ -36,12 +36,23 @@ export const CV_EXTRACTOR_VERSION = 6;
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
 
 /**
- * Cleans CV text for sending and storing: strips control characters, turns CRLF and lone CR into
- * LF, then cuts at `CV_TEXT_CAP`. The strip comes first so control characters never use up the
- * cap. A cut never leaves half of a surrogate pair (an emoji).
+ * Half of a surrogate pair (an emoji) on its own, which some PDF fonts give. Postgres refuses it in
+ * a JSON column, so it would fail the whole submit (A-44). With the `u` flag a whole pair is one
+ * character and does not match.
+ */
+const LONE_SURROGATES = /\p{Surrogate}/gu;
+
+/**
+ * Cleans CV text for sending and storing: strips control characters, replaces each lone half
+ * of a surrogate pair with U+FFFD, turns CRLF and lone CR into LF, then cuts at `CV_TEXT_CAP`. The
+ * strip comes first so control characters never use up the cap. A cut never leaves half of a
+ * surrogate pair (an emoji).
  */
 export function normalizeCvText(text: string): string {
-  const clean = text.replace(CONTROL_CHARACTERS, '').replace(/\r\n?/g, '\n');
+  const clean = text
+    .replace(CONTROL_CHARACTERS, '')
+    .replace(LONE_SURROGATES, '\ufffd')
+    .replace(/\r\n?/g, '\n');
   if (clean.length <= CV_TEXT_CAP) return clean;
   const lastUnit = clean.charCodeAt(CV_TEXT_CAP - 1);
   const splitsPair = lastUnit >= 0xd800 && lastUnit <= 0xdbff;

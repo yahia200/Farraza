@@ -44,6 +44,11 @@ import type {
 } from './pipeline.js';
 import { PipelineRepository } from './pipeline.repository.js';
 
+/** A Move whose starting Stage is no longer true, whether the sender's screen or our own read is behind. */
+function justMovedByAColleague(): ConflictException {
+  return new ConflictException('Someone else just moved this candidate. Reload and try again.');
+}
+
 /**
  * The Criteria scores to store after a save: start from the Member's existing scores, drop each
  * Criterion the request sends as `null` (clear), set each number, and leave every other key alone.
@@ -260,6 +265,9 @@ export class PipelineService {
       ratings,
       ratingSummary: summariseRatings(ratings),
       viewerId: membership.userId,
+      viewerRole: membership.role,
+      stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
+      ratingCriteria: job.ratingCriteria,
     };
   }
 
@@ -347,6 +355,8 @@ export class PipelineService {
 
     const from = await this.currentStageOf(membership, job, applicationId);
     if (from.id === to.id) throw new ConflictException('The candidate is already in that stage.');
+    // The sender's screen is out of date: going ahead would undo a colleague's move.
+    if (dto.fromStageId && dto.fromStageId !== from.id) throw justMovedByAColleague();
 
     const moved = await this.pipeline.move({
       companyId: membership.company.id,
@@ -356,7 +366,7 @@ export class PipelineService {
       to: { id: to.id, name: to.name, kind: to.kind },
     });
     if (!moved) {
-      throw new ConflictException('Someone else just moved this candidate. Reload and try again.');
+      throw justMovedByAColleague();
     }
 
     return { id: applicationId, stageId: to.id, status: moved.status };

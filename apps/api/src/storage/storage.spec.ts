@@ -165,6 +165,15 @@ describe('StorageService: checking and removing uploaded objects', () => {
       });
     });
 
+    it('hands the limit it was given to the client, which cuts the read off', async () => {
+      const limit = new AbortController();
+      const send = stubSend(() => ({ Body: body([1]), ContentLength: 1, ContentRange: 'bytes 0-0/1' }));
+
+      await storage.readLeadingBytes(key, 1, limit.signal);
+
+      expect(send.mock.calls[0]![1]).toMatchObject({ abortSignal: limit.signal });
+    });
+
     it('lets any other failure through', async () => {
       stubSend(() => {
         throw new Error('bucket unreachable');

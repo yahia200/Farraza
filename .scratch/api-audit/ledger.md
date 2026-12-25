@@ -15,6 +15,11 @@ The entries up to A-19 come from the two passes before the skill existed: [row r
 | A-01 | A Re-check, or scoring after a submit, may stall while nobody is on the page: Cloud Run gives no CPU between requests | `recheck/recheck.service.ts`, `embedding-match/match-scoring.processor.ts` | Unproven: needs a test on the deployed app (`docs/feature-backlog.md`, "Re-check may stall") | limits, A |
 | A-31 | Publishing a form traps applicants who are filling it in | `api/applications/applications.service.ts`, `api/applications/applications.repository.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) |
 | A-33 | The password reset email is sent after the reply | `api/auth/password-reset.controller.ts`, `api/auth/password-recovery.service.ts` | Unproven | [audit 2026-12-25](2026-12-25/report.md) |
+| A-60 | Half an emoji in a name or an answer may still make a submit fail: the fix for A-44 cleans the CV text only. It would take a hand-made request | `shared/answers.ts`, `shared/applications.ts` | Unproven: not tried | [audit fixes, ticket 11](../audit-fixes/issues/11-broken-characters-in-a-cv-do-not-block-a-submit.md) |
+| A-61 | Sign-out ignores the API's answer: on a 5xx or a 429 the browser is signed out, but the session may stay valid on the server until it expires | `web/app/actions/auth.ts` (`signOut`) | Traced | review of the audit fixes, 2026-12-25 |
+| A-62 | Eight more places catch a failed call without passing on Next.js's redirect first, so an ended session may briefly show "Check your connection" | `web/components/dashboard/`: `candidate-activity`, `highlighted-questions-picker`, `rating-control`, `rating-criteria-section`, `requirements-editor`, `screening-rules-editor`, `recheck-control`, `download-file-button` | Traced | review of the audit fixes, 2026-12-25 |
+| A-63 | A refused logo file says "900 KB or less", but the field says "up to 2 MB" (900 KB is the limit after the browser resizes it) | `shared/company-logo.ts` (`LOGO_REFUSED_MESSAGE`), `web/components/dashboard/logo-field.tsx` | Seen in the browser | browser checks of the audit fixes, 2026-12-26 |
+| A-64 | On the overview, the Branding card shows a failed save at the top of the card, which can be off the screen when "Save branding" is pressed at the bottom | `web/components/dashboard/branding-card.tsx` | Seen in the browser | browser checks of the audit fixes, 2026-12-26 |
 
 ## Accepted
 
@@ -22,25 +27,6 @@ Accepted by the owner on 25 December 2026, as recommended in the [audit report](
 
 | Id | Finding | Where | Evidence | Source | When |
 |---|---|---|---|---|---|
-| A-21 | One failed read replaces the whole dashboard, sidebar included, with Next.js's own error page: `apps/web/app` has no `error.tsx` | `apps/web/lib/dal.ts` (every read that throws), `apps/web/app/(dashboard)/layout.tsx` | Reproduced in a small copy of the page structure, not in the real app. `(dashboard)/error.tsx` alone is not enough when the whole API is down, because the layout reads the API too | trial of this skill, `overview` unit | Now (with A-27) |
-| A-23 | An old board undoes a colleague's reject or hire | `api/pipeline/pipeline.service.ts`, `api/pipeline/pipeline.repository.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-24 | Saving one field puts back old values of the others | `web/components/dashboard/jobs/job-details-form.tsx`, `web/app/actions/jobs.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-26 | The reason a publish was refused disappears | `web/app/actions/forms.ts`, `web/components/dashboard/jobs/form-builder/form-builder.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-27 | A failed call replaces the page, or says nothing | `web/components/dashboard/jobs/form-builder/form-builder.tsx`, `web/components/dashboard/members/member-actions.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-28 | Some valid CVs are refused and deleted | `api/storage/file-sniff.ts`, `api/applications/applications.service.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-29 | A CV that could not be read once is never read again | `web/lib/cv-reader.ts`, `web/components/apply/upload-control.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-32 | A queue that fails to connect at startup never recovers | `api/recheck/recheck.module.ts`, `api/embedding-match/match-scoring.queue.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-34 | A silent mail server holds sign-up for 90 seconds | `api/app.module.ts`, `api/auth/credentials.service.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-35 | A silent bucket holds a submit with no limit | `api/storage/storage.service.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-36 | One script can take uncached public pages down for everyone | `web/lib/public-jobs.ts`, `api/common/trusted-client-throttler.guard.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now (after A-47) |
-| A-38 | "Create" again after a lost reply makes a second company or Job | `api/companies/companies.service.ts`, `api/jobs/jobs.service.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now (with A-27) |
-| A-40 | A refused file drop still sends the hidden file | `web/components/apply/upload-control.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-42 | A failed color request takes down the whole apply page | `web/app/(public)/[companySlug]/layout.tsx`, `web/lib/public-jobs.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-43 | A lost reply to open, close or publish leaves the public page old | `web/app/actions/jobs.ts`, `web/app/actions/forms.ts` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Now (with A-47) |
-| A-44 | Half an emoji in a CV makes every submit fail | `shared/cv-text.ts`, `api/applications/applications.repository.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-47 | One sign-in clears every company's cached public pages | `web/app/actions/auth.ts`, `web/app/actions/companies.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-48 | Opening a candidate sends two requests it does not need | `co/jobs/[jobSlug]/candidates/[applicationId]/page.tsx`, `web/components/dashboard/candidates/candidate-detail.tsx` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
-| A-49 | Back to the overview sends one request too many | `web/components/dashboard/overview/refresh-when-shown-again.tsx` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Now |
 | A-22 | An old form page overwrites or publishes a colleague's draft | `api/forms/forms.service.ts`, `api/forms/forms.repository.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Next |
 | A-25 | An old Requirements page drops a colleague's addition | `api/jobs/jobs.service.ts`, `shared/jobs.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Next |
 | A-30 | Sending an application again says the CV failed | `api/applications/applications.service.ts`, `api/applications/applications.repository.ts` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Next |
@@ -55,6 +41,7 @@ Accepted by the owner on 25 December 2026, as recommended in the [audit report](
 | A-53 | Opening a file loads the whole candidate first | `web/app/(viewer)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/[applicationId]/files/[fileId]/page.tsx`, `web/components/dashboard/candidates/file-viewers.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Later |
 | A-54 | Settings asks for a Re-check status it already knows | `web/components/dashboard/jobs/settings/recheck-control.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Later |
 | A-55 | Confirming an email address takes 3 requests, not 1 | `web/app/(auth)/verify-email/page.tsx`, `web/app/actions/email-verification.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Later |
+| A-59 | A Job edit or company settings save whose reply is lost leaves the old text on the public pages until their cache expires (the `hours` profile). Before A-47 was fixed, the next sign-in happened to clear it. Fix: the rule Open, Close and Publish use, `refreshesPublicPages` in `shared/public-refresh.ts` | `web/app/actions/jobs.ts`, `web/app/actions/companies.ts`, `web/lib/public-jobs.ts` | Traced | [audit fixes, ticket 06](../audit-fixes/issues/06-public-pages-refresh-only-when-they-should.md) | Later |
 | A-05 | Uploads that are never submitted stay in the bucket and in `files` | `storage/`, `docs/db-schema.md` §9 | Traced | both passes | Not set |
 | A-06 | The web app no longer calls `GET .../recheck` (the count); remove it or keep it | `recheck/recheck.controller.ts` | Traced (limits ticket 09) | limits, handoff | Not set (remove the route) |
 | A-20 | "Mark all as seen" also marks Applications that arrived after the page was loaded, and nothing tells the Member | `overview/overview.service.ts` (`markAllSeen`), the overview and "Show all" pages | Measured by replaying the steps in SQL. Built as specified (`.scratch/dashboard-overview/spec.md`), so it is the owner's call. Fix: send back the time the list was read, taken before the queries, and store `GREATEST(stored, LEAST(now, sent))`. Take that time a few seconds early: `submitted_at` is the start of the submit's transaction, so one that commits just after the read would still be hidden (audit 2026-12-25) | trial of this skill, `overview` unit | Not set |
@@ -64,6 +51,25 @@ Accepted by the owner on 25 December 2026, as recommended in the [audit report](
 | Id | Finding | Fixed by |
 |---|---|---|
 | A-04 | An interviewer's "Waiting for your rating" read about 7,500 index entries in each of two queries | Limits ticket 08: 237 in each on the audit database (25 December 2026) |
+| A-21 | One failed read replaces the whole dashboard, sidebar included, with Next.js's own error page | Audit fixes ticket 01: `274f952` (26 December 2026) |
+| A-23 | An old board undoes a colleague's reject or hire | Audit fixes ticket 09: `2ba56fb`, `bd97514` (26 December 2026) |
+| A-24 | Saving one field puts back old values of the others | Audit fixes ticket 05: `c043c01` (26 December 2026) |
+| A-26 | The reason a publish was refused disappears | Audit fixes ticket 04: `c290991` (26 December 2026) |
+| A-27 | A failed call replaces the page, or says nothing | Audit fixes ticket 02, 03 and 04: `f95d28c`, `2dce18a`, `c290991`, `fb82fbe`, `25c3e10`, `8049b1e` (26 December 2026) |
+| A-28 | Some valid CVs are refused and deleted | Audit fixes ticket 14: `284b35a`, `e25a1d7` (26 December 2026) |
+| A-29 | A CV that could not be read once is never read again | Audit fixes ticket 12: `996c046` (26 December 2026) |
+| A-32 | A queue that fails to connect at startup never recovers | Audit fixes ticket 16: `167f559` (26 December 2026) |
+| A-34 | A silent mail server holds sign-up for 90 seconds | Audit fixes ticket 15: `3d8d38d` (26 December 2026) |
+| A-35 | A silent bucket holds a submit with no limit | Audit fixes ticket 13: `39523de`, `e25a1d7` (26 December 2026) |
+| A-36 | One script can take uncached public pages down for everyone | Audit fixes ticket 07: `8fa1b03` (26 December 2026) |
+| A-38 | "Create" again after a lost reply makes a second company or Job | Audit fixes ticket 02 and 03: `f95d28c`, `2dce18a`, `9a6c908` (26 December 2026) |
+| A-40 | A refused file drop still sends the hidden file | Audit fixes ticket 12: `e7a2ce7` (26 December 2026) |
+| A-42 | A failed color request takes down the whole apply page | Audit fixes ticket 08: `0875fee` (26 December 2026) |
+| A-43 | A lost reply to open, close or publish leaves the public page old | Audit fixes ticket 06: `16ce2ed`, `94d70aa`, `25c3e10` (26 December 2026) |
+| A-44 | Half an emoji in a CV makes every submit fail | Audit fixes ticket 11: `16a472f` (26 December 2026) |
+| A-47 | One sign-in clears every company's cached public pages | Audit fixes ticket 06: `6fbbe70` (26 December 2026) |
+| A-48 | Opening a candidate sends two requests it does not need | Audit fixes ticket 10: `11891f3` (26 December 2026) |
+| A-49 | Back to the overview sends one request too many | Audit fixes ticket 10: `a68f39f` (26 December 2026) |
 
 ## Declined
 

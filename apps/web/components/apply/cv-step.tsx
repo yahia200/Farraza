@@ -30,6 +30,7 @@ export function CvStep({
   onChange,
   onBusyChange,
   onPick,
+  onTryAgain,
   filledCount,
 }: {
   companySlug: string;
@@ -44,6 +45,8 @@ export function CvStep({
   onBusyChange: (busy: boolean) => void;
   /** The picked file, or null when it was removed or refused: starts or cancels reading its text. */
   onPick: (file: File | null) => void;
+  /** The upload of the picked file is tried again: its text may be read once more too. */
+  onTryAgain: () => void;
   /** How many form values are still untouched suggestions from the CV (0 hides the notice). */
   filledCount: number;
 }) {
@@ -68,6 +71,7 @@ export function CvStep({
           onBusyChange(busy);
         }}
         onPick={onPick}
+        onTryAgain={onTryAgain}
         hideDropzoneWithFile
       />
 

@@ -1,10 +1,11 @@
 import { join } from 'node:path';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { AuthenticationModule, PasswordHasher } from '@nestjs/authentication';
-import { FileTemplateEngine, InMemoryMailTransport, MailModule } from '@nestjs/mail';
+import { FileTemplateEngine, MailModule } from '@nestjs/mail';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryUsersRepository } from '../testing/in-memory-users.repository.js';
+import { shortenTimeLimits, SilentMailbox } from '../testing/silent-mailbox.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { CredentialsService } from './credentials.service.js';
 import { EmailVerificationMailer, VerifyEmailMail } from './email-verification.mailer.js';
@@ -14,7 +15,7 @@ import { VerificationService } from './verification.service.js';
 // Same pattern as jobs.service.spec.ts: the services under test are the real
 // classes, wired to the REAL @nestjs/authentication module (its in-memory token
 // and session stores, which it uses outside production) and the REAL
-// @nestjs/mail module with an InMemoryMailTransport, so the email and the link
+// @nestjs/mail module with an in-memory mailbox, so the email and the link
 // in it are the ones a user would get. Only the users repository is a
 // hand-written in-memory fake (src/testing/in-memory-users.repository.ts).
 
@@ -24,13 +25,13 @@ const ada = { name: 'Ada Lovelace', email: 'Ada@Example.com', password: 'correct
 describe('email verification', () => {
   let moduleRef: TestingModule;
   let users: InMemoryUsersRepository;
-  let mailbox: InMemoryMailTransport;
+  let mailbox: SilentMailbox;
   let credentials: CredentialsService;
   let verification: VerificationService;
 
   beforeEach(async () => {
     users = new InMemoryUsersRepository();
-    mailbox = new InMemoryMailTransport();
+    mailbox = new SilentMailbox();
     moduleRef = await Test.createTestingModule({
       imports: [
         AuthenticationModule.forRoot({ emailVerification: { url: VERIFY_PAGE } }),
@@ -61,6 +62,7 @@ describe('email verification', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await moduleRef.close();
   });
 
@@ -95,6 +97,26 @@ describe('email verification', () => {
 
       expect(user.email).toBe('ada@example.com');
       mailbox.assertNotSent();
+    });
+
+    it('stops waiting for a silent mail server after 10 seconds, and a new link can be sent later', async () => {
+      const limits = shortenTimeLimits();
+      const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      mailbox.silent = true;
+
+      const user = await credentials.signUp(ada);
+
+      expect(user.email).toBe('ada@example.com');
+      expect(limits).toHaveBeenCalledWith(10_000);
+      expect(logged).toHaveBeenCalledWith(
+        `Could not send the verification email to user ${user.id}`,
+        expect.objectContaining({ name: 'TimeoutError' }),
+      );
+
+      mailbox.silent = false;
+      await verification.resend(user);
+      await verification.verify(tokenSentTo('ada@example.com'));
+      expect((await users.findById(user.id))?.emailVerified).toBe(true);
     });
   });
 

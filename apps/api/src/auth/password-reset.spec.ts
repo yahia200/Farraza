@@ -1,10 +1,11 @@
 import { join } from 'node:path';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { AuthenticationModule, PasswordHasher, SessionService } from '@nestjs/authentication';
-import { FileTemplateEngine, InMemoryMailTransport, MailModule } from '@nestjs/mail';
+import { FileTemplateEngine, MailModule } from '@nestjs/mail';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryUsersRepository } from '../testing/in-memory-users.repository.js';
+import { shortenTimeLimits, SilentMailbox } from '../testing/silent-mailbox.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { CredentialsService } from './credentials.service.js';
 import { EmailVerificationMailer } from './email-verification.mailer.js';
@@ -15,7 +16,7 @@ import { VerificationService } from './verification.service.js';
 
 // Same pattern as email-verification.spec.ts: the real @nestjs/authentication
 // module (its in-memory token and session stores, used outside production),
-// the real @nestjs/mail module with an InMemoryMailTransport and the app's
+// the real @nestjs/mail module with an in-memory mailbox and the app's
 // templates, and the hand-written in-memory users repository.
 
 const RESET_PAGE = 'http://localhost:3000/reset-password';
@@ -25,7 +26,7 @@ const NEW_PASSWORD = 'a brand new passphrase';
 describe('password reset', () => {
   let moduleRef: TestingModule;
   let users: InMemoryUsersRepository;
-  let mailbox: InMemoryMailTransport;
+  let mailbox: SilentMailbox;
   let credentials: CredentialsService;
   let recovery: PasswordRecoveryService;
   let sessions: SessionService;
@@ -35,7 +36,7 @@ describe('password reset', () => {
 
   beforeEach(async () => {
     users = new InMemoryUsersRepository();
-    mailbox = new InMemoryMailTransport();
+    mailbox = new SilentMailbox();
     now = Date.parse('2026-10-19T09:00:00Z');
     moduleRef = await Test.createTestingModule({
       imports: [
@@ -72,6 +73,7 @@ describe('password reset', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await moduleRef.close();
   });
 
@@ -106,6 +108,23 @@ describe('password reset', () => {
       await resetTokenSentTo(ada.email);
       expect(mailbox.mails).toHaveLength(1);
       mailbox.assertNotSent({ to: 'nobody@example.com' });
+    });
+
+    it('gives up on a silent mail server after 10 seconds, and logs it', async () => {
+      const limits = shortenTimeLimits();
+      const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      await credentials.register(ada.name, ada.email, ada.password);
+      mailbox.silent = true;
+
+      recovery.forgot(ada.email);
+
+      await vi.waitFor(() =>
+        expect(logged).toHaveBeenCalledWith(
+          'A password reset request failed',
+          expect.stringContaining('TimeoutError'),
+        ),
+      );
+      expect(limits).toHaveBeenCalledWith(10_000);
     });
   });
 

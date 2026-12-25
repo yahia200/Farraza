@@ -124,7 +124,15 @@ class FakeJobs implements Pick<PublicApi<JobsService>, 'get'> {
     const ids: Record<string, string> = { engineer: 'job-1', designer: 'job-3' };
     const id = ids[jobSlug];
     if (membership.company.id !== 'company-1' || !id) throw new NotFoundException();
-    return { id, slug: jobSlug, ratingCriteria: [], stages: [] } as unknown as JobWithStages;
+    return {
+      id,
+      slug: jobSlug,
+      ratingCriteria: ['communication', 'culture_fit'],
+      stages: [
+        { id: 'stage-applied', name: 'Applied', position: 0, kind: 'normal', publicLabel: 'received' },
+        { id: 'stage-rejected', name: 'Rejected', position: 1, kind: 'rejected', publicLabel: 'closed' },
+      ],
+    } as unknown as JobWithStages;
   }
 }
 
@@ -211,7 +219,7 @@ describe('PipelineService.detail: Ratings and their summary', () => {
   });
 
   it('keeps the scores of a Criterion the Job no longer uses, as stored, in the Rating and the summary', async () => {
-    // The Job's selection is empty in this fake: `leadership` is a dropped Criterion.
+    // The Job's selection in this fake has no `leadership`: it is a dropped Criterion.
     repository.seedRating({ applicationId: 'app-1', overall: 4, criteria: { leadership: 2 } });
 
     const result = await detail(member('company-1', 'owner'));
@@ -252,6 +260,20 @@ describe('PipelineService.detail: Ratings and their summary', () => {
       const result = await detail(member('company-1', role));
 
       expect(result.viewerId).toBe(`user-${role}`);
+    },
+  );
+
+  it.each(['recruiter', 'interviewer'] as const)(
+    "carries the Job's Stages in order, its rating Criteria and the viewer's role for a %s",
+    async (role) => {
+      const result = await detail(member('company-1', role));
+
+      expect(result.stages).toEqual([
+        { id: 'stage-applied', name: 'Applied', position: 0, kind: 'normal' },
+        { id: 'stage-rejected', name: 'Rejected', position: 1, kind: 'rejected' },
+      ]);
+      expect(result.ratingCriteria).toEqual(['communication', 'culture_fit']);
+      expect(result.viewerRole).toBe(role);
     },
   );
 

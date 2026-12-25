@@ -53,6 +53,7 @@ export function UploadControl({
   onChange,
   onBusyChange,
   onPick,
+  onTryAgain,
   hideDropzoneWithFile = false,
 }: {
   companySlug: string;
@@ -69,9 +70,12 @@ export function UploadControl({
   onBusyChange: (busy: boolean) => void;
   /**
    * The file that will be uploaded (a File) or no file any more (null: removed, or the new pick was
-   * refused). Not called for "Try again". The CV step uses it to start reading the CV's text.
+   * refused). Not called for "Try again", nor when a drop of several files is refused: that picks
+   * nothing, and a file already there stays. The CV step uses it to start reading the CV's text.
    */
   onPick?: (file: File | null) => void;
+  /** "Try again" was pressed: the file of the last `onPick` is being sent once more. */
+  onTryAgain?: () => void;
   /**
    * The drop zone leaves while a file is shown and comes back when it is removed, so another file
    * can only be picked after Remove. The CV step uses it.
@@ -169,8 +173,10 @@ export function UploadControl({
 
     setUpload({ file, status: 'sending', percent: 0, reducedFrom });
     onBusyChange(true);
-    // Reading starts here, beside the upload, and nothing waits for it. Not on "Try again".
+    // Reading starts here, beside the upload, and nothing waits for it. "Try again" sends the same
+    // file, so it isn't a new pick.
     if (reduce) onPick?.(file);
+    else onTryAgain?.();
 
     try {
       const created = await createUpload(companySlug, jobSlug, {
@@ -244,11 +250,8 @@ export function UploadControl({
                 aria-describedby={`${inputId}-status`}
                 title={shown ? 'Drop a different file here, or browse' : undefined}
                 onFiles={([file]) => void send(file)}
-                onReject={(message) => {
-                  setUpload(null);
-                  onPick?.(null);
-                  setRejection(message);
-                }}
+                // Nothing was picked, so only the message shows: a file already there stays, here and in the form.
+                onReject={setRejection}
               />
             </div>
           </motion.div>

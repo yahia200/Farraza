@@ -13,6 +13,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast';
 import { useFinePointer } from '@/hooks/use-fine-pointer';
+import { callFailedMessage } from '@/lib/action-failure';
 import type { HighlightedQuestion, PipelineColumn } from '@/lib/dal';
 import { CandidateCard } from './candidate-card';
 import { readApplicationDrag, readStageDrop } from './pipeline-drag';
@@ -80,10 +81,16 @@ export function PipelineBoard({
       addMove({ applicationId, toStageId });
       let result: MoveApplicationResult;
       try {
-        result = await moveApplication(companySlug, jobSlug, applicationId, toStageId);
-      } catch {
+        // The column the card is shown in, our own move in progress included: Server Actions run one at
+        // a time, so that move has landed by then. The server's column would refuse a quick second move.
+        result = await moveApplication(companySlug, jobSlug, applicationId, {
+          stageId: toStageId,
+          fromStageId: from.id,
+        });
+      } catch (error) {
         // The request itself failed (offline, server down). The card snaps back when the transition ends; no error boundary.
-        result = { formError: 'Check your connection and try again.' };
+        // A redirect to sign-in is thrown on from here, which ends the transition too, so the card snaps back as well.
+        result = { formError: callFailedMessage(error) };
       }
       // Announced only once the server has answered, so a screen reader never hears "Moved" for a card that snaps back.
       if (result.ok) {

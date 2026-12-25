@@ -22,6 +22,26 @@ import {
   type UploadTarget,
 } from './storage.js';
 
+/**
+ * How long one attempt may wait for the bucket, in milliseconds. The client has no limit of its own,
+ * and it makes three attempts, so a call the bucket never answers fails within about 30 seconds.
+ * Presigning sends nothing, so these do not apply to it. A call that runs out throws `TimeoutError`: it says nothing about the
+ * file, so callers must never treat it as a missing or bad one.
+ *
+ * - `requestTimeout` stops counting once the response headers arrive; `socketTimeout` (silence on
+ *   the connection) also covers a body that stops halfway. That read is not tried again.
+ * - Without `throwOnRequestTimeout` a slow request only logs a warning.
+ *
+ * Docs: `NodeHttpHandlerOptions` in
+ * node_modules/.pnpm/@smithy+types@4.21.0/node_modules/@smithy/types/dist-types/http/httpHandlerInitialization.d.ts
+ */
+const STORAGE_TIME_LIMITS = {
+  connectionTimeout: 3000,
+  requestTimeout: 10_000,
+  socketTimeout: 5000,
+  throwOnRequestTimeout: true,
+};
+
 @Injectable()
 export class StorageService {
   private readonly client: S3Client;
@@ -43,6 +63,7 @@ export class StorageService {
       // string, which a bucket that checks it would then reject for the real bytes. Only the
       // browser has the bytes, so don't ask for a checksum at all.
       requestChecksumCalculation: 'WHEN_REQUIRED',
+      requestHandler: STORAGE_TIME_LIMITS,
       credentials: {
         accessKeyId: config.getOrThrow<string>('S3_ACCESS_KEY'),
         secretAccessKey: config.getOrThrow<string>('S3_SECRET_KEY'),
@@ -97,10 +118,17 @@ export class StorageService {
    * A missing key is a `NoSuchKey` error. A range on an empty object cannot be satisfied
    * (`InvalidRange`, 416: https://developers.cloudflare.com/r2/api/error-codes/), so that one means
    * a size of zero. Anything else is thrown, so an unreachable bucket still surfaces as a failure.
+   *
+   * `STORAGE_TIME_LIMITS` ends a body that goes silent, but not one that keeps trickling in, and
+   * counts each call on its own. So a caller that asks for a lot, or makes several calls, passes a
+   * `limit`: when it fires, the read is cut off and throws.
+   * Docs: `HttpHandlerOptions.abortSignal` in
+   * node_modules/.pnpm/@smithy+types@4.21.0/node_modules/@smithy/types/dist-types/http.d.ts
    */
   async readLeadingBytes(
     key: string,
     length: number,
+    limit?: AbortSignal,
   ): Promise<{ bytes: Uint8Array; sizeBytes: number } | null> {
     try {
       const response = await this.client.send(
@@ -109,6 +137,7 @@ export class StorageService {
           Key: key,
           Range: `bytes=0-${length - 1}`,
         }),
+        { abortSignal: limit },
       );
       const bytes = (await response.Body?.transformToByteArray()) ?? new Uint8Array(0);
       return { bytes, sizeBytes: totalSize(response) };

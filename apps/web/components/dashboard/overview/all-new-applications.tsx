@@ -1,6 +1,5 @@
 'use client';
 
-import { unstable_rethrow } from 'next/navigation';
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
@@ -13,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 import type { NewApplicationsPage } from '@/lib/dal';
 
 const HEADER = 'flex flex-wrap items-end justify-between gap-4';
@@ -51,9 +51,8 @@ export function AllNewApplications({
       try {
         result = await loadNewApplications(companySlug, after);
       } catch (error) {
-        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
         // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: 'Check your connection and try again.' };
+        result = { formError: callFailedMessage(error) };
       }
       const { page, formError } = result;
       if (!page) {

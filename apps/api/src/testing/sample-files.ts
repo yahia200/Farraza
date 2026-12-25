@@ -96,6 +96,16 @@ const ROOT_RELS =
   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
   '</Relationships>';
 
+const DOCX_CONTENT: ZipEntry[] = [
+  { name: '_rels/.rels', data: text(ROOT_RELS) },
+  {
+    name: 'word/document.xml',
+    data: text(
+      '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Ada Lovelace</w:t></w:r></w:p></w:body></w:document>',
+    ),
+  },
+];
+
 /**
  * A DOCX laid out the way Word writes one: `[Content_Types].xml` first, then the relationships and
  * the document. `extraBytes` adds an incompressible part after them (an embedded photo, say), so
@@ -104,13 +114,7 @@ const ROOT_RELS =
 export function sampleDocx(options: { extraBytes?: number } = {}): Buffer {
   const entries: ZipEntry[] = [
     { name: '[Content_Types].xml', data: text(CONTENT_TYPES_DOCX) },
-    { name: '_rels/.rels', data: text(ROOT_RELS) },
-    {
-      name: 'word/document.xml',
-      data: text(
-        '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Ada Lovelace</w:t></w:r></w:p></w:body></w:document>',
-      ),
-    },
+    ...DOCX_CONTENT,
   ];
   if (options.extraBytes) {
     entries.push({ name: 'word/media/image1.png', data: randomBytes(options.extraBytes), stored: true });
@@ -118,9 +122,32 @@ export function sampleDocx(options: { extraBytes?: number } = {}): Buffer {
   return zip(entries);
 }
 
-/** A zip that is not a Word document (what a renamed archive looks like). */
-export function sampleZip(): Buffer {
-  return zip([{ name: 'notes.txt', data: text('not a document') }]);
+/**
+ * A DOCX whose `[Content_Types].xml` starts 200 bytes before `cutAt` and ends after it, so the
+ * first `cutAt` bytes hold only part of it. LibreOffice writes that entry last, so where it falls
+ * depends on the size of the document.
+ */
+export function sampleDocxCutInContentTypes(cutAt: number): Buffer {
+  const upToPicture = (data: Buffer): ZipEntry[] => [
+    ...DOCX_CONTENT,
+    { name: 'word/media/image1.png', data, stored: true },
+  ];
+  // Where the entries end and the central directory starts: the last-but-one field of the zip.
+  const withoutPicture = zip(upToPicture(Buffer.alloc(0)));
+  const before = withoutPicture.readUInt32LE(withoutPicture.length - 6);
+  return zip([
+    ...upToPicture(randomBytes(cutAt - 200 - before)),
+    { name: '[Content_Types].xml', data: text(CONTENT_TYPES_DOCX), stored: true },
+  ]);
+}
+
+/** A zip that is not a Word document (what a renamed archive looks like), at least `extraBytes` big. */
+export function sampleZip(options: { extraBytes?: number } = {}): Buffer {
+  const entries: ZipEntry[] = [{ name: 'notes.txt', data: text('not a document') }];
+  if (options.extraBytes) {
+    entries.push({ name: 'photo.jpg', data: randomBytes(options.extraBytes), stored: true });
+  }
+  return zip(entries);
 }
 
 function pngChunk(type: string, data: Buffer): Buffer {

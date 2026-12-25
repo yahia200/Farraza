@@ -12,8 +12,9 @@ import {
   type CreateCompanyInput,
   type UpdateCompanyInput,
 } from '@repo/shared';
-import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
+import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 import { expirePublicJob } from '@/lib/public-jobs';
 
 /** Company Server Actions: onboarding and the dashboard's settings page. */
@@ -51,13 +52,17 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   if (response.status === 401) {
     redirect('/sign-in');
   }
+  if (response.status >= 500) {
+    // A gateway's timeout, say, can hide a company that was created: trying again could make a second one.
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (!response.ok) {
     return failureFromResponse(response, ['name']);
   }
 
   const { slug } = (await response.json()) as { slug: string };
   // The cached company list (lib/dal.ts) is now out of date.
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   // Someone may have visited /{slug} before the company existed; drop that cached "not found".
   expirePublicJob(slug);
   return { slug };
@@ -81,7 +86,7 @@ export async function checkMembership(): Promise<{ message: string }> {
     return { message: "You haven't been added to a company yet. Check again once your admin has added you." };
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   redirect('/dashboard');
 }
 
@@ -91,7 +96,7 @@ export type CompanySettingsResult = ActionFailure<(typeof SETTINGS_FIELDS)[numbe
 
 /**
  * Saves a company's name, link and color. Stays on the page, so success is a result rather than a
- * redirect. A `logoUrl` left out keeps the logo (`planLogoSave` in @repo/shared decides).
+ * redirect. A field left out is kept (`changedFields` and `planLogoSave` in @repo/shared decide).
  */
 export async function updateCompanySettings(
   slug: string,
@@ -158,7 +163,7 @@ export async function uploadCompanyLogo(slug: string, formData: FormData): Promi
 /** Shared by both: not exported, so it is not callable as a Server Action. */
 function refreshBranding(slug: string) {
   // The sidebar's company list (lib/dal.ts) shows the name, logo and color.
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   // So does every public apply page of this company.
   expirePublicJob(slug);
 }
