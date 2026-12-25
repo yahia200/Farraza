@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FIELDS, parseFormFields } from './form-fields.js';
+import { MAX_FIELDS, parseFormFields, sameFormFields } from './form-fields.js';
 
 const UNKNOWN_PRESET_KEY = "This question's Preset isn't recognised. Reload the page and try again.";
 const WRONG_TYPE_PRESET_KEY = "This question's type doesn't match its Preset. Reload the page and try again.";
@@ -496,5 +496,37 @@ describe('parseFormFields', () => {
         errors: [{ path: '0.config.fields.1.presetKey', message: DUPLICATE_PRESET_KEY }],
       });
     });
+  });
+});
+
+describe('sameFormFields', () => {
+  // The order Postgres gives a jsonb object back in: shortest key first, then alphabetical.
+  const shortTextFromDatabase = {
+    key: ABOUT,
+    type: 'short_text',
+    label: 'About you',
+    config: { maxLength: 200 },
+    helpText: null,
+    required: true,
+  } as const;
+
+  it('treats questions read back from the database as the ones that were saved', () => {
+    const { key, ...rest } = shortText;
+    expect(sameFormFields([{ ...rest, key }], [shortTextFromDatabase])).toBe(true);
+  });
+
+  it('ignores spaces around text, which saving removes', () => {
+    expect(sameFormFields([{ ...shortText, label: ' About you ' }], [shortTextFromDatabase])).toBe(true);
+  });
+
+  it('sees an edited, a removed and a moved question', () => {
+    const link = { key: PORTFOLIO, type: 'url', label: 'Your site', helpText: null, required: false, config: {} };
+    expect(sameFormFields([{ ...shortText, label: 'About me' }], [shortTextFromDatabase])).toBe(false);
+    expect(sameFormFields([], [shortTextFromDatabase])).toBe(false);
+    expect(sameFormFields([link, shortText], [shortTextFromDatabase, link])).toBe(false);
+  });
+
+  it('sees a half-written question that could not be saved yet', () => {
+    expect(sameFormFields([{ ...shortText, label: '' }], [shortTextFromDatabase])).toBe(false);
   });
 });
