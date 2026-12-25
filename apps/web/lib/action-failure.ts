@@ -4,6 +4,13 @@ import type { FieldError } from '@repo/shared';
 export const GENERIC_FAILURE_MESSAGE = 'Something went wrong. Please try again.';
 
 /**
+ * For a create whose call failed before an answer came back: it may have gone through, and sending
+ * it again would make a second company or Job. "Reload", because the list on screen can be old.
+ */
+export const MAY_HAVE_WORKED_MESSAGE =
+  'This may have worked. Reload the page and check before you try again.';
+
+/**
  * What a failed Server Action hands back to its form; success redirects
  * instead. `F` is the form's field names. Safe to import from Client Components.
  */
