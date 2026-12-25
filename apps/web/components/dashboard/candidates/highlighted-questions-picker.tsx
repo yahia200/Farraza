@@ -148,7 +148,8 @@ export function HighlightedQuestionsPicker({
             </fieldset>
           )}
           {questions.length > 0 && (
-            <p id={limitId} className="text-muted-foreground">
+            // Two lines are kept for it, so the popover does not move under the cursor when the text gets shorter.
+            <p id={limitId} className="min-h-[2lh] text-muted-foreground">
               {atLimit
                 ? `You can show up to ${HIGHLIGHT_LIMIT} questions. Untick one to choose another.`
                 : `Choose up to ${HIGHLIGHT_LIMIT}.`}
