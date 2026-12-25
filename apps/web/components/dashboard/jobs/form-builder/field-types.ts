@@ -62,7 +62,7 @@ export function newField(type: BuilderFieldType): FormField {
     case 'short_text':
       return { ...base, type, config: { maxLength: 200 } };
     case 'long_text':
-      return { ...base, type, config: { maxLength: 5000 } };
+      return { ...base, type, config: { maxLength: 1500 } };
     case 'single_select':
       return { ...base, type, config: { options: [newOption('Option 1'), newOption('Option 2')] } };
     case 'multi_select':

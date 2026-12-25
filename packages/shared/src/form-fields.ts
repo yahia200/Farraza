@@ -65,7 +65,7 @@ const longText = z.object({
   ...base,
   type: z.literal('long_text'),
   config: z.object({
-    maxLength: wholeNumber(1, 10000, 'Set an answer limit from 1 to 10,000 characters.'),
+    maxLength: wholeNumber(1, 5000, 'Set an answer limit from 1 to 5,000 characters.'),
   }),
 });
 
