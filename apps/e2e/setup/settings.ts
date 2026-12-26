@@ -7,11 +7,11 @@ import { assertE2eName, assertLocalhost } from './guard.ts';
 
 export const WEB_URL = 'http://localhost:3100';
 export const API_URL = 'http://localhost:3101';
-/** Kept free for the fault proxy between the web app and the API (ticket 09). */
+/** Between the web app and the API, so that a test can break their calls: fault-proxy.ts. */
 export const PROXY_URL = 'http://localhost:3102';
 export const EMBEDDER_URL = 'http://localhost:3103';
 /** What the web app calls. */
-export const WEB_API_URL = API_URL;
+export const WEB_API_URL = PROXY_URL;
 
 export const DATABASE = 'farraza_e2e';
 export const QUEUE_DATABASE = 'farraza_e2e_queue';
