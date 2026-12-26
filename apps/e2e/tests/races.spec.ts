@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { ApiClient, type Answer } from '../support/api.ts';
 import {
@@ -272,5 +273,29 @@ test.describe('two calls at once', { tag: '@races' }, () => {
 
   test('starting the first Re-check runs it once', async () => {
     await raceTenTimes(jobToRecheck, startTogether);
+  });
+
+  test('starting a Re-check after an earlier one runs it once', async () => {
+    await raceTenTimes(async () => {
+      const data = await jobToRecheck();
+      await data.job.company.owner.api.ok('POST', `${data.job.path}/recheck`);
+      await finishedRecheck(data.job);
+      await saveRequirements(data.job, [requirement('Knows Docker', 'docker')]);
+      return data;
+    }, startTogether);
+  });
+
+  test('two sign-ups with the same email make one account', async () => {
+    await raceTenTimes(
+      async () => `twins-${randomUUID()}@example.test`,
+      async (email) => {
+        const people = ['First', 'Second'].map((name) => ({ name, email, password: `password-of-${name}` }));
+        const answers = await Promise.all(people.map((person) => new ApiClient().call('POST', '/auth/sign-up', person)));
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+
+        const signIns = await Promise.all(people.map(({ password }) => new ApiClient().call('POST', '/auth/sign-in', { email, password })));
+        expect.soft(signIns.map(({ status }) => status)).toEqual(answers.map((answer) => (succeeded(answer) ? 200 : 401)));
+      },
+    );
   });
 });
