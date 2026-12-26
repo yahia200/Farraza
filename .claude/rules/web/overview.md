@@ -2,6 +2,7 @@
 description: the company overview, New applications, recent and quiet jobs
 paths:
   - "apps/web/components/dashboard/overview/**"
+  - "apps/web/app/**/dashboard/*/page.tsx"
   - "apps/web/components/dashboard/candidates/mark-seen.tsx"
   - "apps/web/app/**/new-applications/**"
   - "apps/web/app/actions/overview.ts"
