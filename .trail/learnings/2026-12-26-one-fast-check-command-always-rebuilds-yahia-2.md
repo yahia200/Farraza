@@ -3,7 +3,7 @@ title: "One fast check command always rebuilds the shared package first, and doe
 author: Yahia
 date: 2026-12-26
 branch: feat/e2e-tests
-cost: { minutes: 1, tokens: 9073 }
+cost: { minutes: 14, tokens: 47259 }
 id: l-82b120e2
 scope: repo
 status: active
@@ -11,6 +11,15 @@ replaces: l-b588f90c
 src: agent
 touches:
   - turbo.json
+  - ".scratch/e2e-tests/issues/04-roles.md"
+  - ".scratch/e2e-tests/issues/02-main-journey.md"
+  - apps/e2e/support/browser.ts
+  - apps/e2e/tests/browser.spec.ts
+  - apps/e2e/tests/main-journey.spec.ts
+  - apps/e2e/support/api.ts
+  - apps/e2e/support/company-state.ts
+  - apps/e2e/support/valid-bodies.ts
+  - apps/e2e/tests/company-separation.spec.ts
 ---
 
 ## Decided
@@ -18,12 +27,17 @@ The fast check runs lint, type checks and the existing tests, and every type che
 The end-to-end package joins the fast check with the unit tests of its own setup (name guard, lock, fake embedder). The end-to-end tests themselves never run there.
 
 In the code: `pnpm check` = `turbo run lint check-types test`; in `turbo.json`, `check-types` and `test` depend on `^build`. Staging check: `pnpm check && pnpm build`. In `apps/e2e`, `test` is `vitest run`; the Playwright tests run through `pnpm e2e`.
+The setup decides whether Postgres, storage and the test mailbox are running by asking Docker, not by trying their ports. Right after a run stops the mailbox, Docker Desktop on Windows still accepts connections on its port. The next run took it for running, never started it, and stopped after 30 seconds with "Mailpit doesn't answer".
+
+In the code: `isPublished` in `apps/e2e/setup/containers.ts` (`docker ps --filter publish=<port>`). 25 starts right after each other: 12 failed before, 0 after.
 
 ## Tried and ruled out
 - Leaving type checks dependent only on the shared package's own type check (`^check-types`): it builds nothing, so both apps could still be checked against an old `dist/`.
 - A plain `tsc --noEmit` in `apps/api`: with incremental on, it writes a build-info file into `apps/api/dist`, which `pnpm dev` and `nest build` also use. Hence `--incremental false`.
 - Keeping any `test` script out of the end-to-end package, as an earlier version of this learning said: its setup has unit tests worth running on every change.
+- Restarting a separate mailbox container 14 times: it never failed, because the fault was in the check before the start, not in the container.
 
 ## Watch out
 - It stops at the first failing task, which is Turborepo's default. `pnpm check --continue` shows every failure.
 - Both apps now have a `check-types` script; an older learning about isolated worktrees says they have none.
+- An open port on Windows with Docker Desktop doesn't prove that a container is up. Ask Docker, or wait for a real answer from the service.

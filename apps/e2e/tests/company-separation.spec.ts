@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ApiClient, type Answer } from '../support/api.ts';
+import { ApiClient } from '../support/api.ts';
+import { companyRoutes, readEverything } from '../support/company-state.ts';
 import { apply, createCompany, createJob, question, submission, uploadCv } from '../support/data.ts';
 import { addressOf, nameOf, readRoutes, type Route } from '../support/routes.ts';
 import { validBody } from '../support/valid-bodies.ts';
@@ -43,7 +44,6 @@ const NO_ID_TO_SWAP = [
 ];
 
 const routes = readRoutes();
-const companyRoutes = routes.filter(({ path }) => path.startsWith('/companies/:companySlug'));
 const parametersOf = ({ path }: Route) => [...path.matchAll(/:(\w+)/g)].map(([, name]) => name!);
 
 /** A Company with one of everything that has an id in an address. */
@@ -63,20 +63,9 @@ async function companyWithApplication() {
 }
 type CompanyWithApplication = Awaited<ReturnType<typeof companyWithApplication>>;
 
-/** What the owner gets from every company route that reads. */
-async function readEverything({ company, ids }: CompanyWithApplication) {
-  const answers: Record<string, Answer> = {};
-  for (const route of companyRoutes.filter(({ method }) => method === 'GET')) {
-    const { status, body } = await company.owner.api.call('GET', addressOf(route, ids));
-    // A link to a file is signed again on every call.
-    answers[nameOf(route)] = { status, body: body?.url ? { ...body, url: new URL(body.url).pathname } : body };
-  }
-  return answers;
-}
-
 /** The wrong calls changed nothing, and with the right ids and the right person the addresses do work. */
 async function expectUnchanged(company: CompanyWithApplication, before: Awaited<ReturnType<typeof readEverything>>) {
-  const after = await readEverything(company);
+  const after = await readEverything(company.company.owner, company.ids);
   expect(after).toEqual(before);
   expect(Object.entries(after).filter(([, { status }]) => status !== 200)).toEqual([]);
 }
@@ -86,7 +75,7 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
     const { job, ids } = await companyWithApplication();
     const answered: string[] = [];
     for (const route of routes) {
-      const { status } = await new ApiClient().call(route.method, addressOf(route, ids), validBody(route, job));
+      const { status } = await new ApiClient().call(route.method, addressOf(route, ids), await validBody(route, job));
       if (status !== 401) answered.push(nameOf(route));
     }
     expect(answered.sort()).toEqual(PUBLIC_ROUTES);
@@ -95,11 +84,11 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
   test('a User outside the Company gets 404 on every one of its routes', async () => {
     const b = await companyWithApplication();
     const { owner: outsider } = await createCompany();
-    const before = await readEverything(b);
+    const before = await readEverything(b.company.owner, b.ids);
 
     const wrong: string[] = [];
     for (const route of companyRoutes) {
-      const { status } = await outsider.api.call(route.method, addressOf(route, b.ids), validBody(route, b.job));
+      const { status } = await outsider.api.call(route.method, addressOf(route, b.ids), await validBody(route, b.job));
       if (status !== 404) wrong.push(`${nameOf(route)}: ${status}`);
     }
 
@@ -109,8 +98,8 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
 
   test("a Member gets 404 for another Company's ids under their own Company's address", async () => {
     const [a, b] = await Promise.all([companyWithApplication(), companyWithApplication()]);
-    const before = await readEverything(b);
-    const ownBefore = await readEverything(a);
+    const before = await readEverything(b.company.owner, b.ids);
+    const ownBefore = await readEverything(a.company.owner, a.ids);
 
     const wrong: string[] = [];
     const nothingToSwap: string[] = [];
@@ -121,7 +110,7 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
       const swaps = [...parameters.map((name) => [name]), ...(parameters.length > 1 ? [parameters] : [])];
       for (const swap of swaps) {
         const ids = { ...a.ids, ...Object.fromEntries(swap.map((name) => [name, b.ids[name]!])) };
-        const { status } = await a.company.owner.api.call(route.method, addressOf(route, ids), validBody(route, a.job));
+        const { status } = await a.company.owner.api.call(route.method, addressOf(route, ids), await validBody(route, a.job));
         if (status !== 404) wrong.push(`${nameOf(route)} with B's ${swap.join(', ')}: ${status}`);
       }
     }
