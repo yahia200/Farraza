@@ -12,7 +12,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] With only Docker running, `pnpm e2e` ends green and leaves no process on ports 3100 to 3103. Check this on Windows: Playwright ignores `gracefulShutdown` there (https://playwright.dev/docs/test-webserver)
 - [x] It exits with an error when a test fails, and when a server doesn't start, with the server's last log lines
