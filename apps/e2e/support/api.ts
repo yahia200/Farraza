@@ -12,6 +12,8 @@ export interface Answer<T = any> {
 
 export class ApiClient {
   readonly address = newVisitorAddress();
+  /** The headers of the last answer. Not in `Answer`, which tests compare as a whole. */
+  lastHeaders = new Headers();
   private session: string | null = null;
 
   /**
@@ -31,6 +33,7 @@ export class ApiClient {
       },
       body: body === undefined || isForm ? body : JSON.stringify(body),
     });
+    this.lastHeaders = response.headers;
     this.keepSession(response);
     return { status: response.status, body: parse(await response.text()) };
   }

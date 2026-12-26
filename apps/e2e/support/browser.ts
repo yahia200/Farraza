@@ -82,3 +82,10 @@ export async function signUp(page: Page, user: NewUser): Promise<void> {
   await page.getByRole('textbox', { name: 'Password' }).fill(user.password);
   await page.getByRole('button', { name: 'Create account' }).click();
 }
+
+/** Fills in the sign-in page, which must be open, and sends it. The caller checks what comes next. */
+export async function signIn(page: Page, { email, password }: Pick<NewUser, 'email' | 'password'>): Promise<void> {
+  await page.getByRole('textbox', { name: 'Email' }).fill(email);
+  await page.getByRole('textbox', { name: 'Password' }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
