@@ -21,10 +21,10 @@
 
 **Status:** ready-for-agent
 
-- [ ] Every point above
-- [ ] The cache test proves the page was cached first: a second load makes no API request
-- [ ] Each cache test uses its own Company, because the cache lives as long as the server
-- [ ] Seen failing for the right reason: one public refresh removed, and `fromStageId` left out
+- [x] Every point above
+- [x] The cache test proves the page was cached first: a second load makes no API request
+- [x] Each cache test uses its own Company, because the cache lives as long as the server
+- [x] Seen failing for the right reason: one public refresh removed, and `fromStageId` left out
 
 ## Comments
 
@@ -56,3 +56,5 @@
 | Company settings sends every field | The other person's name is gone, and so is the uploaded logo |
 | The overview's color form sends the name too | The new name is gone |
 | Everyone may Move; everyone sees "Add member" | Interviewer: the control is there |
+
+**Time:** the 13 tests take 24 s; 10 times each, 130 passed in 2.8 min.
