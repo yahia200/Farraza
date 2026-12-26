@@ -12,7 +12,7 @@ The fake embedder needs a way to fail for one Application only. A marker word in
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every point above
 - [x] Results are waited for on the page or through the API, with no fixed waits
