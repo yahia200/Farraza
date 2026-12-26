@@ -103,7 +103,7 @@ export function releaseStatus(): { passed: boolean; message: string } {
   const last = `the release run of ${record.passedAt}, at commit ${record.commit.slice(0, 7)}`;
   const { fingerprint, uncommitted } = currentFiles();
   if (fingerprint !== record.fingerprint) {
-    return { passed: false, message: `These files have not passed a release run. The last ones that did: ${last}. Run \`pnpm e2e --release\`.` };
+    return { passed: false, message: `These files have not passed a release run. The last one that passed was ${last}. Run \`pnpm e2e --release\`.` };
   }
   if (uncommitted.length) {
     return { passed: false, message: `The last commit passed ${last}, but these changes are not in it:\n${uncommitted.map((file) => `  ${file}`).join('\n')}` };

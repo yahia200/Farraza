@@ -95,9 +95,9 @@ function forgetRenderedPages(): void {
 async function main(): Promise<number> {
   takeLock();
   const files = currentFiles();
-  if (release && !isFullRun) console.log('This release run will not count for `pnpm e2e --status`: it leaves something out.');
+  if (release && !isFullRun) console.log('This run will not count for `pnpm e2e --status`: only `pnpm e2e --release` with nothing added does.');
   else if (release && files.uncommitted.length) {
-    console.log(`This release run will not count for \`pnpm e2e --status\`. Not committed:\n${files.uncommitted.map((file) => `  ${file}`).join('\n')}`);
+    console.log(`This run will not count for \`pnpm e2e --status\`. Not committed:\n${files.uncommitted.map((file) => `  ${file}`).join('\n')}`);
   }
   await step('Checks', check);
   const stopContainers = await step('Containers', startMissingContainers);
