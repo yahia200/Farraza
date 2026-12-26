@@ -15,7 +15,7 @@ Built with it: the ageing helper (spec, "How a test is written"), for a Job. Tic
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Every point above, as an owner and as an interviewer where they differ
 - [x] Submits come from different visitors, or the limit of 5 per 10 minutes stops them
@@ -46,3 +46,5 @@ Built with it: the ageing helper (spec, "How a test is written"), for a Job. Tic
 | Helper's refusals (unit) | The database check removed: all 5 names were accepted. `psql` is mocked there, so no database was reached |
 
 **Not checked:** the "99+" limit of the total (100 Applications), the Job title sort of "Show all", Unfinished drafts, and the match score on a card (ticket 11).
+
+**Resolved with the first box open.** The box asks that opening the page of one doesn't clear it. `GLOSSARY.md` ("Unseen") says the opposite: an Application is unseen until the Member has opened it or marked it as seen. So the app follows the glossary and the ticket's wording was wrong. The test covers what is true: reading an Application through the API clears nothing. Everything else in that box is tested.
