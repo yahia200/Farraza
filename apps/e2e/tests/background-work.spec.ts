@@ -34,6 +34,7 @@ async function openRequirements(page: Page, job: Job, application: Application) 
 
 /** On the Job's settings: starts the Re-check of `due` Applications and waits for its end. */
 async function recheck(page: Page, due: number): Promise<void> {
+  await expect(recheckButton(page, due)).toBeEnabled();
   await recheckButton(page, due).click();
   await expect(page.getByText('Re-check finished')).toBeVisible(QUEUED);
 }
@@ -54,7 +55,7 @@ test.describe('background work', { tag: '@background' }, () => {
     const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
     const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
 
-    expect((await detail(job, mona)).requirementCheck.results).toMatchObject([{ text: POSTGRES.text, matched: true }]);
+    expect((await detail(job, mona)).requirementCheck).toMatchObject({ results: [{ text: POSTGRES.text, matched: true }] });
     await waitForScore(job, mona);
 
     const { page } = await newVisitor(acme.owner);
