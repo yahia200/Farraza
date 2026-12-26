@@ -27,12 +27,13 @@ export function run(command, args, options = {}) {
 /**
  * Runs apps/api's own Prisma CLI with node, which avoids pnpm's .cmd wrapper on Windows.
  * @param {string[]} args
+ * @param {import('node:child_process').ExecFileSyncOptions} [options]
  */
-export function prisma(args) {
+export function prisma(args, options = {}) {
   const manifest = createRequire(join(API_DIR, 'package.json')).resolve('prisma/package.json');
   const { bin } = createRequire(manifest)(manifest);
   const script = join(dirname(manifest), typeof bin === 'string' ? bin : bin.prisma);
-  return run(process.execPath, [script, ...args], { cwd: API_DIR });
+  return run(process.execPath, [script, ...args], { cwd: API_DIR, ...options });
 }
 
 /** Found by its port, not by Compose project: the project name differs in a git worktree. */

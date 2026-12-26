@@ -11,8 +11,9 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
+const ask = (...input: string[]) => fetch(url, { method: 'POST', body: JSON.stringify({ model: 'any', input, truncate: false }) });
 async function embed(...input: string[]): Promise<number[][]> {
-  const response = await fetch(url, { method: 'POST', body: JSON.stringify({ model: 'any', input, truncate: false }) });
+  const response = await ask(...input);
   expect(response.status).toBe(200);
   return ((await response.json()) as { embeddings: number[][] }).embeddings;
 }
@@ -34,5 +35,15 @@ describe('the fake embedder', () => {
   it('puts texts that share words closer together', async () => {
     const [requirement, close, far] = await embed('TypeScript and Postgres', 'I used Postgres with TypeScript', 'Forklift licence');
     expect(similarity(requirement!, close!)).toBeGreaterThan(similarity(requirement!, far!));
+  });
+
+  it('refuses every call that holds a failing word, and no other call, until the word works again', async () => {
+    const failing = new URL('/failing/outage-1', url);
+    await fetch(failing, { method: 'PUT' });
+    expect((await ask('Five years of TypeScript', 'My word is outage-1.')).status).toBe(503);
+    expect((await ask('My word is outage-2.')).status).toBe(200);
+
+    await fetch(failing, { method: 'DELETE' });
+    expect((await ask('My word is outage-1.')).status).toBe(200);
   });
 });
