@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { apply, createCompany, createJob, createUser } from '../support/data.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
 import { applyPage, jobPage, openApplyForm, shown, toast } from '../support/pages.ts';
+import { fillCache, REFRESHED } from '../support/public-pages.ts';
 import { expect, newUser, signUp, test } from '../support/browser.ts';
 
 const CONNECTION = 'Check your connection and try again.';
@@ -263,8 +264,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
     test('to closing a Job still takes its public page down', async ({ page: applicant, newVisitor, faults }) => {
       const job = await createJob(await createCompany());
-      await applicant.goto(applyPage(job));
-      await expect(applicant.getByRole('button', { name: 'Apply now' })).toBeVisible();
+      await fillCache(applicant, faults, job);
 
       const { page, address } = await newVisitor(job.company.owner);
       await page.goto(jobPage(job));
@@ -277,15 +277,14 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       await expect(async () => {
         await applicant.goto(applyPage(job));
         await expect(shown(applicant, "This job isn't accepting applications")).toBeVisible({ timeout: 500 });
-      }).toPass();
+      }).toPass(REFRESHED);
       await page.reload();
       await expect(page.getByRole('button', { name: 'Reopen job' })).toBeVisible();
     });
 
     test('to publishing says that it may have worked, and the new form is public', async ({ page: applicant, newVisitor, faults }) => {
       const job = await createJob(await createCompany());
-      await applicant.goto(applyPage(job));
-      await expect(applicant.getByRole('button', { name: 'Apply now' })).toBeVisible();
+      await fillCache(applicant, faults, job);
 
       const { page, address } = await newVisitor(job.company.owner);
       await page.goto(`${jobPage(job)}/form`);
@@ -302,7 +301,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       await expect(async () => {
         await openApplyForm(applicant, job);
         await expect(shown(applicant, 'Upload your CV')).toBeVisible({ timeout: 500 });
-      }).toPass();
+      }).toPass(REFRESHED);
       await page.reload();
       await expect(page.getByText('Published version 2')).toBeVisible();
     });

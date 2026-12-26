@@ -9,6 +9,7 @@ import { addMember, apply, boardOf, createCompany, createJob, question, requirem
 import { startOutage } from '../support/embedder.ts';
 import { openFinding } from '../support/open-finding.ts';
 import { applyPage, fillContact, jobPage, next, openApplyForm, send, shown, toast, upload } from '../support/pages.ts';
+import { fillCache, REFRESHED } from '../support/public-pages.ts';
 import { expect, test } from '../support/browser.ts';
 
 test.describe('open findings', { tag: '@findings' }, () => {
@@ -203,12 +204,7 @@ test.describe('open findings', { tag: '@findings' }, () => {
   test('A-59: a Job title whose reply is lost is saved, but the public page keeps the old one', async ({ page: applicant, newVisitor, faults }) => {
     const job = await createJob(await createCompany());
     const renamed = `${job.title} Renamed`;
-    const reads = await faults.watch({ company: job.company.slug, path: new RegExp(`^${job.publicPath}$`) });
-    for (let visit = 1; visit <= 2; visit++) {
-      await applicant.goto(applyPage(job));
-      await expect(shown(applicant, job.title)).toBeVisible();
-    }
-    expect(await reads.settled(), 'the second visit came from the cache').toEqual([`GET ${job.publicPath}`]);
+    await fillCache(applicant, faults, job);
 
     const { page, address } = await newVisitor(job.company.owner);
     await page.goto(jobPage(job));
@@ -222,7 +218,7 @@ test.describe('open findings', { tag: '@findings' }, () => {
       expect(async () => {
         await applicant.goto(applyPage(job));
         await expect(shown(applicant, title)).toBeVisible({ timeout: 500 });
-      }).toPass({ timeout: 5_000 });
+      }).toPass(REFRESHED);
     await openFinding('A-59', { today: () => expectTitle(job.title), fixed: () => expectTitle(renamed) });
   });
 
