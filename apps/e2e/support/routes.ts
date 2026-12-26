@@ -45,3 +45,11 @@ export function readRoutes(): Route[] {
 }
 
 export const nameOf = ({ method, path }: Route) => `${method} ${path}`;
+
+/** The route's address with these ids in it. Throws for a parameter it has no id for, so a new kind of id can't be missed. */
+export function addressOf({ path }: Route, ids: Record<string, string>): string {
+  return path.replace(/:(\w+)/g, (_parameter, name: string) => {
+    if (!ids[name]) throw new Error(`${path} needs a value for ":${name}".`);
+    return ids[name];
+  });
+}
