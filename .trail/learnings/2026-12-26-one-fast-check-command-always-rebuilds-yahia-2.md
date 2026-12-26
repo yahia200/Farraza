@@ -3,7 +3,7 @@ title: "One fast check command always rebuilds the shared package first, and doe
 author: Yahia
 date: 2026-12-26
 branch: feat/e2e-tests
-cost: { minutes: 24, tokens: 127668 }
+cost: { minutes: 41, tokens: 205804 }
 id: l-82b120e2
 scope: repo
 status: active
@@ -40,12 +40,17 @@ The race tests on real Postgres found two bugs that every unit test missed, and 
 The cause was the same: check first, act later. Only the database or the queue can decide who was first, so the code has to handle its refusal.
 
 In the code: `UsersRepository.create` answers null on a taken email; `RecheckService.start` uses `queue.remove(id)`, which reports a job that is already gone, not `job.remove()`, which throws.
+When the API refuses a step that was sent without an answer, the page marks that step as required from then on, instead of only showing the API's message. The label, Skip, the check on Next and the message then all agree. The owner asked for the fix.
+
+In the code: `nowRequired` in `apps/web/components/apply/apply-form.tsx`.
 
 ## Tried and ruled out
 - Leaving type checks dependent only on the shared package's own type check (`^check-types`): it builds nothing, so both apps could still be checked against an old `dist/`.
 - A plain `tsc --noEmit` in `apps/api`: with incremental on, it writes a build-info file into `apps/api/dist`, which `pnpm dev` and `nest build` also use. Hence `--incremental false`.
 - Keeping any `test` script out of the end-to-end package, as an earlier version of this learning said: its setup has unit tests worth running on every change.
 - Restarting a separate mailbox container 14 times: it never failed, because the fault was in the check before the start, not in the container.
+- Only setting the error on the step: the questionnaire hides any error on a step that was skipped and isn't required, so Send looked as if it did nothing.
+- Marking every step with an error as required: someone whose optional answer is too long could then no longer skip it.
 
 ## Watch out
 - It stops at the first failing task, which is Turborepo's default. `pnpm check --continue` shows every failure.
@@ -56,3 +61,4 @@ In the code: `UsersRepository.create` answers null on a taken email; `RecheckSer
 - A release that really has to drop a column can't pass a release run, because the run never answers the question about losing data. The owner decides then.
 - The first real release run says that no old data was tested: a copy exists only for a schema that the suite has already run on.
 - The fake queue's remove never failed, while BullMQ's does. A fake has to refuse where the real thing refuses, or the unit tests can't see a race.
+- A question that the page never had, or a CV step that was off, is still a dead end (A-31 in the audit ledger).
