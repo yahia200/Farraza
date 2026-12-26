@@ -14,17 +14,22 @@ export class ApiClient {
   readonly address = newVisitorAddress();
   private session: string | null = null;
 
-  /** Sends one call and returns the answer, whatever its status. `path` starts after `/api`. */
+  /**
+   * Sends one call and returns the answer, whatever its status. `path` starts after `/api`. The body
+   * goes as JSON, or as multipart when it is a `FormData`.
+   */
   async call<T = any>(method: string, path: string, body?: unknown): Promise<Answer<T>> {
+    const isForm = body instanceof FormData;
     const response = await fetch(`${API_URL}/api${path}`, {
       method,
       redirect: 'manual',
       headers: {
         ...apiVisitorHeaders(this.address),
         ...(this.session && { cookie: `${SESSION_COOKIE}=${this.session}` }),
-        ...(body !== undefined && { 'content-type': 'application/json' }),
+        // For a form, fetch sets the type itself: only it knows the boundary between the parts.
+        ...(body !== undefined && !isForm && { 'content-type': 'application/json' }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     });
     this.keepSession(response);
     return { status: response.status, body: parse(await response.text()) };
