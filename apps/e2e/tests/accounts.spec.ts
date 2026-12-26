@@ -51,6 +51,9 @@ test.describe('accounts', { tag: '@auth' }, () => {
     await signOut(page, acme.owner);
     await expect(signInPage(page)).toBeVisible();
     await page.goBack();
+    // The sign-in page stays on screen until the server has answered for the dashboard, so its heading
+    // alone would prove nothing.
+    await expect(page).toHaveURL('/sign-in');
     await expect(signInPage(page)).toBeVisible();
     await expectNotOnScreen(page, [acme.name, acme.owner.email]);
   });
