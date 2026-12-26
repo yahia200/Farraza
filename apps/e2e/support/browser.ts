@@ -2,12 +2,13 @@
  * The browser fixture: import `test` and `expect` from here, not from Playwright. `page` is the first
  * visitor in a test and is signed out. `newVisitor()` opens another one, and `newVisitor(company.owner)`
  * one who is signed in as a person made by data.ts. Each has an address and cookies of their own, and
- * sees uploaded logos.
+ * sees uploaded logos. `faults` breaks or lists their calls to the API (faults.ts).
  */
 import { randomUUID } from 'node:crypto';
 import { type BrowserContext, type Page, test as base } from '@playwright/test';
 import { LOGO_URL, STORAGE } from '../setup/settings.ts';
 import type { ApiClient } from './api.ts';
+import { Faults } from './faults.ts';
 import { browserVisitorHeaders, newVisitorAddress } from './visitor.ts';
 
 export { expect } from '@playwright/test';
@@ -41,7 +42,13 @@ async function answerLogos(context: BrowserContext): Promise<void> {
   });
 }
 
-export const test = base.extend<{ visitorAddress: string; newVisitor: (signedInAs?: { api: ApiClient }) => Promise<Visitor> }>({
+interface Fixtures {
+  visitorAddress: string;
+  newVisitor: (signedInAs?: { api: ApiClient }) => Promise<Visitor>;
+  faults: Faults;
+}
+
+export const test = base.extend<Fixtures>({
   /** The address of the first visitor, the one behind `page`. */
   // Playwright reads the first argument's pattern, so it can't be left out.
   // oxlint-disable-next-line no-empty-pattern
@@ -66,6 +73,14 @@ export const test = base.extend<{ visitorAddress: string; newVisitor: (signedInA
       return { page: await context.newPage(), context, address };
     });
     for (const context of opened) await context.close();
+  },
+
+  // Same as above: the pattern can't be left out.
+  // oxlint-disable-next-line no-empty-pattern
+  faults: async ({}, use) => {
+    const faults = new Faults();
+    await use(faults);
+    await faults.removeAll();
   },
 });
 
