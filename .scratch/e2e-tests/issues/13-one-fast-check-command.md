@@ -14,7 +14,7 @@ Found on 26 December 2026:
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Green on a clean checkout, with no `dist/` and no `.next/`
 - [x] A shared change that breaks the API's types or tests is caught without building by hand. Shown once
