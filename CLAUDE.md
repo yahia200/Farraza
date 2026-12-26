@@ -17,6 +17,7 @@ Farraza is a multi-tenant hiring-pipeline SaaS (a small ATS). Companies create j
 
 - `apps/api`: NestJS 12 REST API (ESM), Prisma 8 ORM on PostgreSQL. Most of the code lives here.
 - `apps/web`: Next.js 16 frontend (App Router, Tailwind v4, shadcn `base-luma` on `@base-ui/react`). It has a landing page, sign-in/sign-up, onboarding, and a placeholder dashboard. See "Web architecture" below.
+- `apps/e2e`: the Playwright suite that runs both apps for real (`pnpm e2e`). How to run it, write a test and explain a failure: the `e2e` skill.
 - `packages/shared` (`@repo/shared`): Zod schemas and pure logic for form fields and answers, used by the API (and later by the web app).
 - `packages/typescript-config`, `packages/eslint-config`: shared configs.
 
@@ -44,6 +45,8 @@ Use the local docs first: they match the installed version. Paths are relative t
 | TypeScript | 6.0.3 (`packages/shared`, `apps/api`, `apps/web`); 7.1.2 (root `package.json` devDependency only) | `lib.esnext.temporal.d.ts` and the other libs in `apps/api/node_modules/typescript/lib/` | https://www.typescriptlang.org/docs/ |
 | `temporal-polyfill` (web only) | 1.0.9 | `apps/web/node_modules/temporal-polyfill/README.md`; loaded in `apps/web/instrumentation-client.ts` (decision: question-types ticket 01, Owner decisions) | https://github.com/fullcalendar/temporal-polyfill |
 | Vitest | 5.1.2 | `.d.ts` in `apps/api/node_modules/vitest` | https://vitest.dev |
+| Playwright (`@playwright/test`, `apps/e2e` only) | 1.66.1 | `pnpm exec playwright <command> --help` in `apps/e2e`; types in `node_modules/.pnpm/playwright@1.66.1/node_modules/playwright/types/test.d.ts` | https://playwright.dev/docs/intro |
+| Mailpit (test mailbox, Docker image `axllent/mailpit`) | 1.35.1 | none; used by `apps/e2e/support/mail.ts` | https://mailpit.axllent.org/docs/api-v1/ |
 | oxlint | 1.99.0 | `apps/api/node_modules/oxlint/README.md` | https://oxc.rs/docs/guide/usage/linter |
 | ESLint | 9.39.5 (web); 10.17.0 (`packages/eslint-config`) | — | https://eslint.org |
 | Tailwind CSS | 4.3.5 | — | https://tailwindcss.com/docs |
@@ -72,6 +75,8 @@ docker compose up -d                 # Postgres 17 on :5432 (user/pass/db: hirin
 pnpm dev                             # all apps (builds @repo/shared first via ^build)
 pnpm --filter api dev                # API only, watch mode
 pnpm --filter web dev                # web only, http://localhost:3000
+pnpm check                           # after every change: lint, types and unit tests of every package, on a fresh build of @repo/shared (add --continue to see every failure)
+pnpm e2e                             # end-to-end tests of both apps on databases and buckets of their own; needs Docker and no `pnpm dev`. Use the `e2e` skill
 pnpm build | pnpm lint | pnpm check-types
 pnpm format                          # prettier over the whole repo
 ```
@@ -80,7 +85,7 @@ pnpm format                          # prettier over the whole repo
 
 The API imports `@repo/shared` from its built `dist/`. After changing `packages/shared`, rebuild it (`pnpm --filter @repo/shared build`) or keep `pnpm dev` running, which watches it.
 
-Tests use Vitest. API tests match `**/*.spec.ts` and sit next to the code they cover. Shared tests match `*.test.ts`.
+Unit tests use Vitest. API tests match `**/*.spec.ts` and sit next to the code they cover. Shared tests match `*.test.ts`. End-to-end tests use Playwright and are in `apps/e2e/tests/`; the web app has no other tests. Which kind a change needs: "Which test a change needs" in `.claude/rules/api.md` and `.claude/rules/web.md`.
 
 ```bash
 pnpm --filter @repo/shared test
@@ -89,7 +94,7 @@ pnpm --filter api test
 pnpm --filter api exec vitest run src/path/to/file.spec.ts -t "name"  # single test
 ```
 
-API specs test a service through its public methods, with the real service and real authorization policies wired to a hand-written in-memory fake of the repository (`src/jobs/jobs.service.spec.ts` is the pattern to copy). They need no database: `vitest.config.ts` sets a dummy `DATABASE_URL` so importing a service doesn't build a client against the real one. There are no API e2e tests. `packages/shared` has the pure-logic test suite.
+API specs test a service through its public methods, with the real service and real authorization policies wired to a hand-written in-memory fake of the repository (`src/jobs/jobs.service.spec.ts` is the pattern to copy). They need no database: `vitest.config.ts` sets a dummy `DATABASE_URL` so importing a service doesn't build a client against the real one. `packages/shared` has the pure-logic test suite.
 
 Linting: the API uses **oxlint** (`apps/api/oxlint.json`) and the web app uses ESLint. API Prettier config: single quotes, trailing commas.
 
