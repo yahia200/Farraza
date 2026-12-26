@@ -225,25 +225,32 @@ test.describe('open findings', { tag: '@findings' }, () => {
   test('A-61: a sign-out that the API answers with a 503 looks done, and the session still works', async ({ newVisitor, faults }) => {
     const acme = await createCompany();
     const { page, address } = await newVisitor(acme.owner);
+    const companyPage = page.getByRole('heading', { name: acme.name, level: 1 });
     await page.goto(`/dashboard/${acme.slug}`);
-    await expect(page.getByRole('heading', { name: acme.name, level: 1 })).toBeVisible();
+    await expect(companyPage).toBeVisible();
 
     const down = await faults.answer({ visitor: address, path: /\/auth\/sign-out$/ }, 503);
     await page.getByRole('button', { name: acme.owner.email }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     const signInPage = page.getByRole('heading', { name: 'Welcome back' });
-    await expect(signInPage.or(toast(page, "Couldn't sign you out"))).toBeVisible();
+    const failure = toast(page, "Couldn't sign you out");
+    await expect(signInPage.or(failure)).toBeVisible();
+    const saysItFailed = await failure.isVisible();
     expect(await down.requests()).toEqual(['POST /auth/sign-out']);
 
-    // The owner hasn't chosen the fix, so it is only this: the two are not true together any more.
+    // Opened anew: the browser may have lost its cookie and still show the page.
+    await page.goto(`/dashboard/${acme.slug}`);
     const seen = async () => ({
-      looksSignedOut: await signInPage.isVisible(),
-      sessionWorks: (await acme.owner.api.call('GET', '/companies')).status === 200,
+      saysItFailed,
+      browserIsSignedIn: await companyPage.isVisible(),
+      browserIsSignedOut: await signInPage.isVisible(),
+      sessionStatus: (await acme.owner.api.call('GET', '/companies')).status,
     });
-    const both = { looksSignedOut: true, sessionWorks: true };
+    // The API never hears of the sign-out here, so the session goes on whatever the fix is. Right is only
+    // to say so, and to leave the browser signed in for another try.
     await openFinding('A-61', {
-      today: () => expect.poll(seen).toEqual(both),
-      fixed: () => expect.poll(seen).not.toEqual(both),
+      today: () => expect.poll(seen).toEqual({ saysItFailed: false, browserIsSignedIn: false, browserIsSignedOut: true, sessionStatus: 200 }),
+      fixed: () => expect.poll(seen).toEqual({ saysItFailed: true, browserIsSignedIn: true, browserIsSignedOut: false, sessionStatus: 200 }),
     });
   });
 });
