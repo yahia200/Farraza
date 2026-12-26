@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { OLD_COMPANY_VARIABLE } from './setup/old-company.ts';
 import { whenRunEnds } from './setup/run-lifetime.ts';
-import { API_URL, EMBEDDER_URL, WEB_URL } from './setup/settings.ts';
+import { API_URL, EMBEDDER_URL, PROXY_URL, WEB_URL } from './setup/settings.ts';
 
 whenRunEnds(() => process.exit(1));
 
@@ -23,5 +23,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: [server('embedder', EMBEDDER_URL), server('api', `${API_URL}/api/health`), server('web', `${WEB_URL}/sign-in`)],
+  webServer: [
+    server('embedder', EMBEDDER_URL),
+    server('api', `${API_URL}/api/health`),
+    server('proxy', `${PROXY_URL}/api/health`),
+    server('web', `${WEB_URL}/sign-in`),
+  ],
 });
