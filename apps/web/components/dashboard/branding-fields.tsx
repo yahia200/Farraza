@@ -4,7 +4,6 @@ import { ChevronDownIcon } from 'lucide-react';
 import { Controller, useWatch, type Path, type UseFormReturn } from 'react-hook-form';
 import { startingColorFor } from '@repo/shared';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
-import { Button } from '@/components/ui/button';
 import { HexColorPicker } from '@/components/ui/color-picker';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';

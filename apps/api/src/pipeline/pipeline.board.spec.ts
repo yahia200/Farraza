@@ -728,7 +728,7 @@ describe('the pipeline board', () => {
 
       const cards = await cardsOf();
 
-      expect(cards.map((c) => [c.id, c.missedMustHave]).sort()).toEqual([
+      expect(cards.toSorted((a, b) => a.id.localeCompare(b.id)).map((c) => [c.id, c.missedMustHave])).toEqual([
         ['lina', false],
         ['mona', true],
         ['omar', false],

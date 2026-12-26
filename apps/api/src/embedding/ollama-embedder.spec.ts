@@ -14,9 +14,9 @@ function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
   const calls: Call[] = [];
   const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => {
     const call: Call = {
-      url: String(input),
+      url: input instanceof Request ? input.url : String(input),
       init: init ?? {},
-      body: JSON.parse(String(init?.body ?? 'null')) as Record<string, unknown>,
+      body: JSON.parse((init?.body as string | undefined) ?? 'null') as Record<string, unknown>,
     };
     calls.push(call);
     return respond(call);
