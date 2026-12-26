@@ -62,6 +62,31 @@ Merge into `main`, then merge `main` into `staging` straight away so the two don
 git switch staging && git pull && git merge main && git push
 ```
 
+## Remove a worktree
+
+Whoever made a worktree removes it once its branch is merged into `staging` or its work is dropped. Each one holds about 100,000 files. Leave the worktrees of other sessions alone, and wait while an end-to-end test is running (`.e2e/lock.json` in the main checkout): the deleting slows it down.
+
+From the main checkout, in PowerShell:
+
+1. Undo the one tracked file that `pnpm install` changes, then let Git remove the worktree:
+
+   ```powershell
+   git -C .claude/worktrees/<name> checkout -- .claude/skills/.gitignore
+   git worktree remove .claude/worktrees/<name>
+   ```
+
+   "Contains modified or untracked files" means that something in it isn't saved. Stop there: commit it, or ask the owner. `--force` would delete it. "Cannot remove a locked working tree" means that an agent may still be using it: once that agent is done, run `git worktree unlock` on it and try again.
+
+2. Delete the folder that Git leaves behind. Git stops at paths over 260 characters ("Filename too long") and at pnpm's linked folders, but forgets the worktree all the same, sometimes without an error. This needs the full path:
+
+   ```powershell
+   cmd /c rd /s /q "\\?\D:\Side Projects\Farraza\.claude\worktrees\<name>"
+   ```
+
+3. Check that `git worktree list` and the folder `.claude/worktrees/` no longer show it.
+
+Git's side of this: https://git-scm.com/docs/git-worktree
+
 ## Not set up yet
 
 - A staging deployment (API, web and its own database). Until there is one, `staging` is checked locally, and a change that needs the database is tried against a development database.
