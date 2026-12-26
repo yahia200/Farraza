@@ -19,9 +19,10 @@
 3. Check `staging`:
 
    ```bash
-   pnpm build && pnpm lint && pnpm check-types
-   pnpm --filter api test && pnpm --filter @repo/shared test
+   pnpm check && pnpm build
    ```
+
+   `pnpm check` runs lint, type checks and the existing tests on a fresh build of `packages/shared`. `pnpm build` adds the production builds of both apps, which `pnpm check` doesn't make.
 
 4. Release by merging `staging` into `main`. A pull request shows what is going out. If the release changes the database, apply the change in the order it needs (for example: add a column, ship the API, backfill, ship the web app).
 

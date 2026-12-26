@@ -14,12 +14,28 @@ Found on 26 December 2026:
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Green on a clean checkout, with no `dist/` and no `.next/`
-- [ ] A shared change that breaks the API's types or tests is caught without building by hand. Shown once
-- [ ] A type error in an API spec file is caught. Shown once
-- [ ] A second run with no changes comes from the cache; its time is recorded
-- [ ] `docs/branching.md` "Check staging" uses the command
+- [x] Green on a clean checkout, with no `dist/` and no `.next/`
+- [x] A shared change that breaks the API's types or tests is caught without building by hand. Shown once
+- [x] A type error in an API spec file is caught. Shown once
+- [x] A second run with no changes comes from the cache; its time is recorded
+- [x] `docs/branching.md` "Check staging" uses the command
 
 ## Comments
+
+**26 December 2026, how each box was checked**
+
+`pnpm check` is `turbo run lint check-types test`; `check-types` and `test` wait for `^build`.
+
+- **Clean checkout.** With `packages/shared/dist`, `apps/api/dist`, `apps/web/.next`, `next-env.d.ts` and the `.tsbuildinfo` files deleted, `pnpm check --force` passed: 8 tasks, none from the cache, 938 API and 924 shared tests, 16.7 s. Before the change, the same checkout failed 27 of 39 API spec files and `pnpm check-types` checked only the shared package.
+- **A shared change is caught.** `SCREENING_RULES_LIMIT` was renamed in `packages/shared/src` only. Without a build by hand, `pnpm check --continue` failed `api#check-types` (`jobs.service.spec.ts(15,3): TS2724`), `web#check-types` and `api#test` (2 tests), while the shared tests passed. Making `isMediaContentType` always return `false` failed 28 API tests with no type error.
+- **A type error in a spec file.** `const wrongType: number = 'text';` at the end of `storage.spec.ts` failed `api#check-types` only (TS2322); the 938 API tests still passed.
+- **Second run.** 8 of 8 from the cache, 0.35 s in total (51 ms by Turborepo's count).
+- **Old `dist/`.** With `packages/shared/dist/index.js` overwritten by hand and the sources unchanged, the cached build put the right file back.
+
+No existing type errors turned up in the API's spec files.
+
+**The stray `.turbo-clone-temp/`.** `vite-tsconfig-paths` now gets `projects: ['./tsconfig.json']`. The folder is empty in a worktree, so the error was reproduced with a broken `tsconfig.json` placed there: the old config prints it, the new one doesn't. Not run in the main checkout, where the real clone is.
+
+`pnpm check` stops at the first failing task; `pnpm check --continue` shows every failure.
