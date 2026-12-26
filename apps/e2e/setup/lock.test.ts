@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LockHeldError, takeLock } from './lock.ts';
+import { assertLockHeld, LockHeldError, takeLock } from './lock.ts';
 
 let folder: string;
 let file: string;
@@ -49,5 +49,20 @@ describe('the lock', () => {
     writeFileSync(file, heldBy(process.pid + 1));
     lock.release();
     expect(existsSync(file)).toBe(true);
+  });
+
+  it('stops a run whose lock another one has taken over, and names that run', () => {
+    takeLock(file);
+    expect(() => assertLockHeld()).not.toThrow();
+    writeFileSync(file, heldBy(process.pid + 1));
+    expect(() => assertLockHeld()).toThrow(new RegExp(`lost its lock.*process ${process.pid + 1} .*D:/other`, 'i'));
+  });
+
+  it('stops a run whose lock is gone, and one that has none', () => {
+    const lock = takeLock(file);
+    rmSync(file);
+    expect(() => assertLockHeld()).toThrow(/lost its lock/);
+    lock.release();
+    expect(() => assertLockHeld()).toThrow(/has no lock/);
   });
 });

@@ -8,6 +8,6 @@ import { DB, dbUrl, prisma, psql } from './lib.mjs';
 psql('postgres', `DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`);
 psql('postgres', `CREATE DATABASE ${DB}`);
 // --no-advance-ref: a scratch database must not move the refs in apps/api/migrations.
-prisma(['db', 'update', '--db', dbUrl(DB), '--no-advance-ref', '--yes']);
+await prisma(['db', 'update', '--db', dbUrl(DB), '--no-advance-ref', '--yes']);
 const [applications, company1, events, size] = psql(DB, readFileSync(new URL('./scale.sql', import.meta.url), 'utf8')).split('|');
 console.log(`${DB} is ready: ${applications} Applications (${company1} in company-1), ${events} events, ${size}.`);

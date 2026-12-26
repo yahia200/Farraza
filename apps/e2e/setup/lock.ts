@@ -23,6 +23,17 @@ export class LockHeldError extends Error {
   }
 }
 
+/** Another run may own the databases and buckets by now, so this one must not touch them. */
+class LockLostError extends Error {
+  constructor(holder: Holder | null) {
+    const now = holder ? `Process ${holder.pid} has it, started ${holder.startedAt} from ${holder.checkout}.` : 'The file is gone.';
+    super(`this run lost its lock, so it stopped before it could change what may be another run's data. ${now} Find out why, then run again.`);
+  }
+}
+
+/** The file of the lock this process took. A process is one run, so it has one at most. */
+let taken: string | undefined;
+
 export function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -40,6 +51,8 @@ export function takeLock(file = join(sharedFolder(), 'lock.json')): { release():
     const alive = Date.now() - renewedAt < LEFT_BEHIND_AFTER_MS && (!holder || isRunning(holder.pid));
     if (alive || !removeLeftBehind(file, holder) || !create(file)) throw new LockHeldError(read(file) ?? holder);
   }
+  taken = file;
+  // Only fires while this process is free: whatever may take long must run with `runAsync`.
   const renewal = setInterval(() => {
     const now = new Date();
     if (isOurs(file)) utimesSync(file, now, now);
@@ -47,10 +60,22 @@ export function takeLock(file = join(sharedFolder(), 'lock.json')): { release():
   const release = () => {
     clearInterval(renewal);
     process.off('exit', release);
+    taken = undefined;
     if (isOurs(file)) rmSync(file, { force: true });
   };
   process.on('exit', release);
   return { release };
+}
+
+export const isLockHeld = () => taken !== undefined && isOurs(taken);
+
+/**
+ * Throws unless this process still has the lock. To call right before anything that drops, empties
+ * or restores: a computer that slept can come back to find that another run took over.
+ */
+export function assertLockHeld(): void {
+  if (!taken) throw new Error('this process has no lock. Start the suite with `pnpm e2e`.');
+  if (!isLockHeld()) throw new LockLostError(read(taken));
 }
 
 function create(file: string): boolean {

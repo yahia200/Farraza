@@ -5,7 +5,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { API_DIR, ROOT, run } from '../../../scripts/local-db.mjs';
+import { API_DIR, ROOT, run, runAsync } from '../../../scripts/local-db.mjs';
 import { applyContract, dumpDatabase, recreateEmptyDatabase, restoreDatabase, upgradeDatabase } from './databases.ts';
 import { currentFiles, type CheckoutFiles } from './fingerprint.ts';
 import { NEXT_OLD_COMPANY_FILE } from './old-company.ts';
@@ -24,26 +24,26 @@ const copyFolder = (storageHash: string) => join(sharedFolder(), 'copies', stora
  * Builds the database as `main` has it, then upgrades it to this checkout's contract. Returns the
  * file of the old Company in it, or null when no old data was there to upgrade.
  */
-export function prepareUpgradedDatabase(name: string): string | null {
-  const main = readMainContract();
+export async function prepareUpgradedDatabase(name: string): Promise<string | null> {
+  const main = await readMainContract();
   const copy = copyFolder(main.storageHash);
   const hasCopy = existsSync(copy);
   if (hasCopy) {
     console.log(`  main's schema, with the old data of a kept copy: ${copy}`);
-    restoreDatabase(name, readFileSync(join(copy, 'database.sql'), 'utf8'));
+    await restoreDatabase(name, readFileSync(join(copy, 'database.sql'), 'utf8'));
   } else {
     console.log(`  main's schema, empty: no copy of it was kept (${main.storageHash})`);
-    recreateEmptyDatabase(name);
-    applyContract(name, main.configFile);
+    await recreateEmptyDatabase(name);
+    await applyContract(name, main.configFile);
   }
-  upgradeDatabase(name);
+  await upgradeDatabase(name);
   return hasCopy ? join(copy, 'old-company.json') : null;
 }
 
 /** From `origin/main` after a fetch: the local `main` can be behind. */
-function readMainContract(): { storageHash: string; configFile: string } {
+async function readMainContract(): Promise<{ storageHash: string; configFile: string }> {
   // Nobody may be there to type a password.
-  run('git', ['fetch', '--quiet', 'origin', 'main'], { cwd: ROOT, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  await runAsync('git', ['fetch', '--quiet', 'origin', 'main'], { cwd: ROOT, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
   rmSync(MAIN_CONTRACT_DIR, { recursive: true, force: true });
   mkdirSync(MAIN_CONTRACT_DIR, { recursive: true });
   for (const file of ['contract.prisma', 'contract.json', 'contract.d.ts']) {
@@ -63,13 +63,13 @@ export default definePrismaConfig({ orm: ormConfig({ contract: './contract.prism
 }
 
 /** Keeps the database of a green full run for a later release run. One per schema: it replaces the last one. */
-export function keepCopy(database: string): string {
+export async function keepCopy(database: string): Promise<string> {
   const copy = copyFolder(storageHashOf(readFileSync(join(ROOT, CONTRACT_DIR, 'contract.json'), 'utf8')));
   // Written beside it first, so a run that is stopped halfway leaves no half copy.
   const unfinished = `${copy}.unfinished`;
   rmSync(unfinished, { recursive: true, force: true });
   mkdirSync(unfinished, { recursive: true });
-  writeFileSync(join(unfinished, 'database.sql'), dumpDatabase(database));
+  writeFileSync(join(unfinished, 'database.sql'), await dumpDatabase(database));
   copyFileSync(NEXT_OLD_COMPANY_FILE, join(unfinished, 'old-company.json'));
   rmSync(copy, { recursive: true, force: true });
   renameSync(unfinished, copy);

@@ -19,7 +19,7 @@ import { prepareBuckets } from '../setup/buckets.ts';
 import { assertDockerIsRunning, startMissingContainers } from '../setup/containers.ts';
 import { applyContract, recreateEmptyDatabase } from '../setup/databases.ts';
 import { currentFiles } from '../setup/fingerprint.ts';
-import { LOCK_HELD_EXIT_CODE, LockHeldError, takeLock } from '../setup/lock.ts';
+import { assertLockHeld, isLockHeld, LOCK_HELD_EXIT_CODE, LockHeldError, takeLock } from '../setup/lock.ts';
 import { OLD_COMPANY_VARIABLE } from '../setup/old-company.ts';
 import { isPortInUse, waitUntil } from '../setup/ports.ts';
 import { keepCopy, prepareUpgradedDatabase, recordRelease, releaseStatus } from '../setup/release.ts';
@@ -44,6 +44,7 @@ process.on('SIGINT', () => (interrupted = true));
 
 async function step<T>(title: string, action: () => T | Promise<T>): Promise<T> {
   if (interrupted) throw new Error('Interrupted.');
+  assertLockHeld();
   const started = Date.now();
   console.log(`> ${title}`);
   const result = await action();
@@ -60,7 +61,7 @@ async function runShown(script: string, scriptArgs: string[], cwd: string, env: 
 
 async function check(): Promise<void> {
   assertSettingsAreSafe();
-  assertDockerIsRunning();
+  await assertDockerIsRunning();
   // Building the API empties apps/api/dist, which a running dev API uses.
   if (await isPortInUse(DEV_API_PORT)) {
     throw new Error(`Something is running on port ${DEV_API_PORT}, probably the dev API. Stop \`pnpm dev\`, then try again.`);
@@ -102,11 +103,11 @@ async function main(): Promise<number> {
   await step('Checks', check);
   const stopContainers = await step('Containers', startMissingContainers);
   try {
-    const oldCompanyFile = await step('Databases', () => {
-      recreateEmptyDatabase(QUEUE_DATABASE);
+    const oldCompanyFile = await step('Databases', async () => {
+      await recreateEmptyDatabase(QUEUE_DATABASE);
       if (release) return prepareUpgradedDatabase(DATABASE);
-      recreateEmptyDatabase(DATABASE);
-      applyContract(DATABASE);
+      await recreateEmptyDatabase(DATABASE);
+      await applyContract(DATABASE);
       return null;
     });
     await step('Buckets', prepareBuckets);
@@ -120,13 +121,15 @@ async function main(): Promise<number> {
     });
     const testEnv = { [RUN_PID_VARIABLE]: String(process.pid), ...(oldCompanyFile && { [OLD_COMPANY_VARIABLE]: oldCompanyFile }) };
     const code = await step('Tests', () => runShown(PLAYWRIGHT, ['test', ...playwrightArgs], E2E_DIR, testEnv));
+    // Before anyone reads the result: with another run's data in between, it says nothing.
+    assertLockHeld();
     if (release && !oldCompanyFile) console.log("\nNo old data was tested: no copy of main's schema was kept. The upgrade ran on an empty database.");
     if (code !== 0) {
       console.error(`\nFailed. Results, traces and screenshots: ${join(E2E_DIR, 'test-results')}\nServer logs: ${join(sharedFolder(), 'logs')}`);
       return code;
     }
     if (isFullRun) {
-      await step('Copy of the database for a later release run', () => console.log(`  ${keepCopy(DATABASE)}`));
+      await step('Copy of the database for a later release run', async () => console.log(`  ${await keepCopy(DATABASE)}`));
       if (release) {
         const problem = recordRelease(files, oldCompanyFile !== null);
         console.log(problem ? `\nPassed, but not recorded for \`pnpm e2e --status\`: ${problem}.` : '\nThe release run passed. `pnpm e2e --status` now matches these files.');
@@ -134,7 +137,8 @@ async function main(): Promise<number> {
     }
     return code;
   } finally {
-    stopContainers();
+    if (isLockHeld()) await stopContainers();
+    else console.error('\nThe containers were left running: the run that took over the lock may use them.');
   }
 }
 

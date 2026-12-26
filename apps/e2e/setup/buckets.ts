@@ -10,6 +10,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { ROOT } from '../../../scripts/local-db.mjs';
 import { assertE2eName, assertLocalhost } from './guard.ts';
+import { assertLockHeld } from './lock.ts';
 import { STORAGE, WEB_URL } from './settings.ts';
 
 /** The rules the dev buckets get (docker-compose.yml, `createbuckets`), so the two can't differ in anything but names. */
@@ -44,6 +45,7 @@ export async function prepareBuckets(): Promise<void> {
 
 async function createOrEmpty(client: S3Client, bucket: string): Promise<void> {
   assertE2eName(bucket);
+  assertLockHeld();
   try {
     await client.send(new CreateBucketCommand({ Bucket: bucket }));
   } catch (error) {
