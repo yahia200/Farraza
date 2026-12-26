@@ -1,17 +1,17 @@
 # Writing an E2E test
 
-Tests are `apps/e2e/tests/*.spec.ts`. The comment at the top of each file in `apps/e2e/support/` says how to use it, so read the helper before you use it, and extend it with a small option rather than writing a second one. The reasons behind the setup are in `.scratch/e2e-tests/spec.md`.
+Tests are `apps/e2e/tests/*.spec.ts`. The comment at the top of each file in `apps/e2e/support/` says how to use it, so read the helper before you use it, and extend it with a small option rather than writing a second one. Addresses, toasts and the steps of the apply form are in `support/pages.ts`. The reasons behind the setup are in `.scratch/e2e-tests/spec.md`.
 
 ## The rules
 
 1. **Own data.** Each test makes its own Company, Users and Jobs through the API (`support/data.ts`), with random names. Nothing is shared or cleaned up, so any order and any number of workers works.
 2. **Own visitor.** Sign-up and submit allow 5 calls per 10 minutes per visitor address. `ApiClient`, `page` and `newVisitor()` each have their own. Anything else that calls the API needs one from `support/visitor.ts`.
 3. **Found as a person finds it, checked as a person sees it.** `getByRole` with the visible name; then a page, a response, an email (`support/mail.ts`) or a downloaded file. The database is written by one helper only, `support/ageing.ts`, for rules that wait for hours or days, and read by none.
-4. **Wait for a result, never for a time.** `expect(locator)` waits by itself; for the API use `expect.poll` or `toPass`.
+4. **Wait for a result, never for a time.** `expect(locator)` waits by itself; for the API use `expect.poll`, or `toPass` with a `timeout`: without one it goes on until the test's 30 seconds are over, and hides a result that came too late.
 5. **Invented people only.** CVs come from `support/cvs.ts`. `test/cvs/` holds real people's CVs: never open it.
-6. **One tag**, the area's: `{ tag: '@apply' }`. `@smoke` is the main journey alone.
+6. **One tag**, the area's: `{ tag: '@apply' }`. `@smoke` is the main journey alone. A new tag needs a line in the list of areas in `SKILL.md`; a unit test compares them.
 
-Browser tests import `test` and `expect` from `support/browser.ts`. API-only tests import them from `@playwright/test`.
+Tests that use a page import `test` and `expect` from `support/browser.ts`. API-only tests import them from `@playwright/test`.
 
 ## Prove that it can fail
 
@@ -28,7 +28,7 @@ If the test shows that the app is wrong, the expected result stays: report the f
 | A call that fails, is slow, or loses its reply; how many calls a page makes | The `faults` fixture (`support/faults.ts`) |
 | Two people, or two tabs | `newVisitor(company.recruiter)` for each person; `context.newPage()` for a tab |
 | Two calls at once | `Promise.all`, ten races in one test (`tests/races.spec.ts`). A pass makes a race bug unlikely, it doesn't rule one out. Under load the second call can arrive after the first one's work is done, so state the right result for that order too |
-| A public page that must change at once | `fillCache` in `tests/public-pages.spec.ts`: it first proves that the page came from the cache |
+| A public page that must change at once | `fillCache` (`support/public-pages.ts`) before the change: it proves that the page comes from the cache |
 | The embedder failing | `startOutage()` (`support/embedder.ts`) |
 | Every route of the API | `support/routes.ts` reads them from the controllers, for `@separation` and `@roles`. What a new route needs there: `.claude/rules/api.md`, "Which test a change needs" |
 
@@ -45,7 +45,7 @@ If the test shows that the app is wrong, the expected result stays: report the f
 - The board's desktop and phone layouts are both in the DOM, and so is the previous page after a navigation. `getByRole` skips what is hidden; `getByText` and `getByLabel` need `.filter({ visible: true })`.
 - Candidate links need `exact: true`: "Call {name}" and "Email {name}" match too.
 - A toast is a `dialog` named by its title. `alert` also matches the email reminder and Next.js's route announcer, so look for the whole text.
-- The public pages have no headings.
+- The apply page has no headings: use `shown` (`support/pages.ts`).
 - A closed select's text ends in "▼": use `toContainText`.
 
 **What the app does**
