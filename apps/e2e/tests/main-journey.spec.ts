@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PDF_CV } from '../support/cvs.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
-import { expect, newUser, signUp, test } from '../support/people.ts';
+import { expect, newUser, signUp, test } from '../support/browser.ts';
 
-test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, async ({ page, newPerson }) => {
+test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, async ({ page, newVisitor }) => {
   const owner = newUser();
   const company = `Riverbank ${randomUUID().slice(0, 8)}`;
   const question = 'Why do you want this job?';
@@ -51,7 +51,7 @@ test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, asyn
   });
 
   await test.step('an Applicant with no session applies with a CV', async () => {
-    const applicant = (await newPerson()).page;
+    const applicant = (await newVisitor()).page;
     const next = applicant.getByRole('button', { name: 'Next' });
     await applicant.goto(publicJobAddress);
     await applicant.getByRole('button', { name: 'Apply now' }).click();

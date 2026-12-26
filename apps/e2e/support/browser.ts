@@ -1,19 +1,21 @@
 /**
  * The browser fixture: import `test` and `expect` from here, not from Playwright. `page` is the first
- * person in a test; `newPerson()` opens another one, with a browser session of their own. Each has a
- * visitor address of their own and sees uploaded logos.
+ * visitor in a test and is signed out. `newVisitor()` opens another one, and `newVisitor(company.owner)`
+ * one who is signed in as a person made by data.ts. Each has an address and cookies of their own, and
+ * sees uploaded logos.
  */
 import { randomUUID } from 'node:crypto';
 import { type BrowserContext, type Page, test as base } from '@playwright/test';
 import { LOGO_URL, STORAGE } from '../setup/settings.ts';
+import type { ApiClient } from './api.ts';
 import { browserVisitorHeaders, newVisitorAddress } from './visitor.ts';
 
 export { expect } from '@playwright/test';
 
-export interface Person {
+export interface Visitor {
   page: Page;
   context: BrowserContext;
-  /** What the API counts this person's calls by. */
+  /** What the API counts this visitor's calls by. */
   address: string;
 }
 
@@ -39,8 +41,8 @@ async function answerLogos(context: BrowserContext): Promise<void> {
   });
 }
 
-export const test = base.extend<{ visitorAddress: string; newPerson: () => Promise<Person> }>({
-  /** The address of the first person, the one behind `page`. */
+export const test = base.extend<{ visitorAddress: string; newVisitor: (signedInAs?: { api: ApiClient }) => Promise<Visitor> }>({
+  /** The address of the first visitor, the one behind `page`. */
   // Playwright reads the first argument's pattern, so it can't be left out.
   // oxlint-disable-next-line no-empty-pattern
   visitorAddress: async ({}, use) => use(newVisitorAddress()),
@@ -52,14 +54,15 @@ export const test = base.extend<{ visitorAddress: string; newPerson: () => Promi
     await use(context);
   },
 
-  newPerson: async ({ browser }, use) => {
+  newVisitor: async ({ browser }, use) => {
     const opened: BrowserContext[] = [];
-    await use(async () => {
-      const address = newVisitorAddress();
+    await use(async (signedInAs) => {
+      const address = signedInAs?.api.address ?? newVisitorAddress();
       // The rest (baseURL, viewport) comes from the config: Playwright applies `use` to every new context.
       const context = await browser.newContext({ extraHTTPHeaders: browserVisitorHeaders(address) });
       opened.push(context);
       await answerLogos(context);
+      if (signedInAs) await context.addCookies(signedInAs.api.browserCookies());
       return { page: await context.newPage(), context, address };
     });
     for (const context of opened) await context.close();
