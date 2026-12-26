@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ApiClient } from '../support/api.ts';
+import { ApiClient, type Answer } from '../support/api.ts';
 import { apply, createCompany, createJob, question, submission, uploadCv } from '../support/data.ts';
 import { addressOf, nameOf, readRoutes, type Route } from '../support/routes.ts';
 import { validBody } from '../support/valid-bodies.ts';
@@ -65,14 +65,20 @@ type CompanyWithApplication = Awaited<ReturnType<typeof companyWithApplication>>
 
 /** What the owner gets from every company route that reads. */
 async function readEverything({ company, ids }: CompanyWithApplication) {
-  const answers: Record<string, unknown> = {};
+  const answers: Record<string, Answer> = {};
   for (const route of companyRoutes.filter(({ method }) => method === 'GET')) {
     const { status, body } = await company.owner.api.call('GET', addressOf(route, ids));
-    expect(status, nameOf(route)).toBe(200);
     // A link to a file is signed again on every call.
-    answers[nameOf(route)] = body.url ? { ...body, url: new URL(body.url).pathname } : body;
+    answers[nameOf(route)] = { status, body: body?.url ? { ...body, url: new URL(body.url).pathname } : body };
   }
   return answers;
+}
+
+/** The wrong calls changed nothing, and with the right ids and the right person the addresses do work. */
+async function expectUnchanged(company: CompanyWithApplication, before: Awaited<ReturnType<typeof readEverything>>) {
+  const after = await readEverything(company);
+  expect(after).toEqual(before);
+  expect(Object.entries(after).filter(([, { status }]) => status !== 200)).toEqual([]);
 }
 
 test.describe("another Company's data", { tag: '@separation' }, () => {
@@ -98,14 +104,13 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
     }
 
     expect(wrong).toEqual([]);
-    expect(await readEverything(b)).toEqual(before);
+    await expectUnchanged(b, before);
   });
 
   test("a Member gets 404 for another Company's ids under their own Company's address", async () => {
     const [a, b] = await Promise.all([companyWithApplication(), companyWithApplication()]);
     const before = await readEverything(b);
-    // With their own ids, the same addresses work.
-    await readEverything(a);
+    const ownBefore = await readEverything(a);
 
     const wrong: string[] = [];
     const nothingToSwap: string[] = [];
@@ -123,7 +128,8 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
 
     expect(wrong).toEqual([]);
     expect(nothingToSwap.sort()).toEqual(NO_ID_TO_SWAP);
-    expect(await readEverything(b)).toEqual(before);
+    await expectUnchanged(b, before);
+    await expectUnchanged(a, ownBefore);
   });
 
   test("another Company's Application gives an empty page in the New applications list", async () => {
