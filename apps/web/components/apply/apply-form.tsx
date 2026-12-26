@@ -130,8 +130,8 @@ export function ApplyForm({
   jobSlug,
   jobTitle,
   jobDescription,
-  cvMode,
-  fields,
+  cvMode: loadedCvMode,
+  fields: loadedFields,
   source,
 }: {
   company: PublicJob["company"];
@@ -146,6 +146,17 @@ export function ApplyForm({
 }) {
   // Unique ids even if two apply pages stay mounted (Next keeps recent pages alive).
   const idPrefix = useId();
+  // Optional steps that a newer published form requires (applyServerErrors). The page takes that over,
+  // or the questionnaire would hide the error of a step that was skipped.
+  const [nowRequired, setNowRequired] = useState<string[]>([]);
+  const cvMode = nowRequired.includes(CV_STEP) ? "required" : loadedCvMode;
+  const fields = useMemo(
+    () =>
+      loadedFields.map((field) =>
+        nowRequired.includes(field.key) ? { ...field, required: true } : field,
+      ),
+    [loadedFields, nowRequired],
+  );
   const resolver = useMemo(() => applyResolver(fields, cvMode), [fields, cvMode]);
   const form = useForm<ApplyValues>({
     resolver,
@@ -270,6 +281,16 @@ export function ApplyForm({
 
   /** Puts the server's errors on their steps; anything else is shown by the buttons. */
   function applyServerErrors(errors: FieldError[]) {
+    // Refused without an answer: the step must be required now.
+    const { cvFileId, answers } = form.getValues();
+    const answered = compactAnswers(answers, fields);
+    const unanswered = errors
+      .map(({ path }) => path)
+      .filter((path) => (path === CV_STEP ? !cvFileId : order.includes(path) && !(path in answered)));
+    if (unanswered.length > 0) {
+      setNowRequired((current) => [...current, ...unanswered]);
+    }
+
     for (const { path, message } of errors) {
       const step = stepOf(path);
       if (path === CV_STEP) {

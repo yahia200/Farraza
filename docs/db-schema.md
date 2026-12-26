@@ -371,7 +371,7 @@ A Member's own Rating of an Application (`GLOSSARY.md`, "Rating"): one overall s
 - The Application detail (`GET .../applications/:applicationId`, `PipelineRepository.findDetail`) reads every Rating of the Application in one query joined to the author's name (`include('user')`, filtered by `company_id` and `application_id`, oldest `created_at` first, after the Application itself was found for the company and Job). A NULL `user_id` gives the name "Former member" in the service; the Rating still counts in the summary. `user_id` becomes NULL only when the **user row** is deleted (SET NULL); a Member who is merely removed from the company (`memberships` row deleted) keeps their `user_id` and so their real name on the Rating (checked in the browser pass). The payload (`ratings`, `ratingSummary`) is described in `.claude/rules/api.md` (Pipeline, "Detail payload"). No public route reads this table.
 
 ### 3.17 `refresh_tokens` (model `RefreshToken`)
-Refresh tokens of the auth library's `RefreshTokenStore`, persisted by `PrismaRefreshTokenStore`. Each rotation of a token stays in the **family** of the original sign-in. Nothing issues refresh tokens yet (the `accessToken` option is not configured); the table exists because the library's production guard requires a store for them.
+Refresh tokens of the auth library's `RefreshTokenStore`, persisted by `PrismaRefreshTokenStore`. Each rotation of a token stays in the **family** of the original sign-in. Nothing issues refresh tokens yet (the `accessToken` option is not configured); the table is there for when that option is turned on: the library's production check then requires a store for them.
 
 | Column | Field | Type | Constraints |
 |---|---|---|---|

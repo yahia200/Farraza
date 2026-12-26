@@ -3,8 +3,9 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
   // Resolves the path aliases declared in tsconfig.json, including the ones
-  // added by `nest g library`.
-  plugins: [tsconfigPaths()],
+  // added by `nest g library`. Without `projects` the plugin reads every
+  // tsconfig.json in the whole monorepo.
+  plugins: [tsconfigPaths({ projects: ['./tsconfig.json'] })],
   test: {
     globals: true,
     root: './',

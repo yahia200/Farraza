@@ -27,14 +27,15 @@ export class CredentialsService {
   }
 
   async register(name: string, email: string, password: string): Promise<User> {
-    if (await this.usersRepository.findByEmail(email)) {
+    // Looked up first, so that a taken email costs no hashing. `create` decides between two at once.
+    const taken = await this.usersRepository.findByEmail(email);
+    const user = taken
+      ? null
+      : await this.usersRepository.create({ name, email, passwordHash: await this.passwordHasher.hash(password) });
+    if (!user) {
       throw new ConflictException('An account with this email already exists. Try signing in instead.');
     }
-    return this.usersRepository.create({
-      name,
-      email,
-      passwordHash: await this.passwordHasher.hash(password),
-    });
+    return user;
   }
 
   async verify(email: string, password: string): Promise<User | null> {
