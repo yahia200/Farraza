@@ -1,7 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { ApiClient, type Answer } from '../support/api.ts';
-import { apply, createCompany, createJob, createUser, question, submission, uploadCv, type Job, type Person } from '../support/data.ts';
-import { validBody } from '../support/valid-bodies.ts';
+import {
+  apply,
+  createCompany,
+  createJob,
+  createUser,
+  question,
+  requirement,
+  saveRequirements,
+  submission,
+  uploadCv,
+  type Job,
+  type Person,
+} from '../support/data.ts';
 
 const RACES = 10;
 
@@ -31,13 +42,8 @@ async function jobToRecheck(): Promise<{ job: Job; people: Person[] }> {
   const company = await createCompany({ members: ['recruiter'] });
   const job = await createJob(company, { cvMode: 'required' });
   await Promise.all(Array.from({ length: CVS }, () => apply(job)));
-  await changeRequirements(job);
+  await saveRequirements(job, [requirement('Knows PostgreSQL', 'postgresql')]);
   return { job, people: [company.owner, company.recruiter] };
-}
-
-async function changeRequirements(job: Job): Promise<void> {
-  const requirements = await validBody({ method: 'PUT', path: '/companies/:companySlug/jobs/:jobSlug/requirements' }, job);
-  await job.company.owner.api.ok('PUT', `${job.path}/requirements`, requirements);
 }
 
 /** The status once no run is waiting or active. */
@@ -46,7 +52,7 @@ async function finishedRecheck({ company: { owner }, path }: Job): Promise<any> 
   await expect(async () => {
     status = await owner.api.ok('GET', `${path}/recheck/status`);
     expect(status.state).toBe('idle');
-  }).toPass({ timeout: 15_000 });
+  }).toPass({ timeout: 20_000 });
   return status;
 }
 

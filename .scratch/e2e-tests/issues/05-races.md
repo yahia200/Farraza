@@ -39,7 +39,7 @@
 
 The first Re-check of a Job is in the green suite: 110 of 110 races gave 202 twice and one run.
 
-**The two calls really overlap.** For one run each, the API wrote down when a request arrived and when it was answered (`http.server.request.start` and `http.server.response.finish`, https://nodejs.org/api/diagnostics_channel.html). In every race of every row the second call arrived before the first was answered, mostly within 1 ms. The broken builds below show it too: nearly every one of them went wrong in 10 of 10 races, which needs both calls past the first check.
+**The two calls really overlap.** For one run each, the API wrote down when a request arrived and when it was answered (`http.server.request.start` and `http.server.response.finish`, https://nodejs.org/api/diagnostics_channel.html). In every race the second call arrived before the first was answered, mostly within 1 ms. The exception is the Company name, where the trace also holds the Companies that other tests were making. There, and in the other rows, the broken builds below show it: they went wrong in 10 of 10 races, which needs both calls past the first check.
 
 **Seen failing.** The protection was removed from the built API (`apps/api/dist`), then put back.
 
