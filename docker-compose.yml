@@ -66,6 +66,16 @@ services:
          aws --endpoint-url http://rustfs:9000 s3api put-bucket-policy --bucket farraza-dev-public-bucket --policy file:///public-policy.json && \
          echo 'Buckets ready.'"
 
+  # Test mailbox for the end-to-end tests: SMTP on 1025, web UI and API on http://localhost:8025.
+  # Behind a profile, so `docker compose up -d` doesn't start it; `pnpm e2e` does
+  # (https://docs.docker.com/compose/how-tos/profiles/).
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    profiles: ["e2e"]
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   pgdata:
   rustfs-data:
