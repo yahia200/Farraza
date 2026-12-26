@@ -12,14 +12,13 @@ test.describe('people in a test', { tag: '@setup' }, () => {
 
     const second = (await newPerson()).page;
     const third = (await newPerson()).page;
-    const tooMany = 'Too many attempts. Wait a minute and try again.';
+    const message = second.getByRole('alert').filter({ hasText: /\S/ });
     for (let attempt = 1; attempt <= 5; attempt++) {
       await signUp(second, taken);
-      await expect(second.getByRole('textbox', { name: 'Email' })).toHaveAttribute('aria-invalid', 'true');
-      await expect(second.getByText(tooMany)).toBeHidden();
+      await expect(message).toHaveText('An account with this email already exists. Try signing in instead.');
     }
     await signUp(second, taken);
-    await expect(second.getByText(tooMany)).toBeVisible();
+    await expect(message).toHaveText('Too many attempts. Wait a minute and try again.');
 
     await signUp(third, newUser());
     await expect(third.getByRole('heading', { name: 'Welcome, Salma!' })).toBeVisible();
