@@ -19,6 +19,7 @@
     "start:prod": "node dist/main",
     "dev": "nest start --watch",
     "lint": "oxlint src/",
+    "check-types": "tsc --noEmit --incremental false",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
