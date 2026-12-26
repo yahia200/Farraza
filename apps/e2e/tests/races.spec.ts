@@ -1,0 +1,276 @@
+import { expect, test } from '@playwright/test';
+import { ApiClient, type Answer } from '../support/api.ts';
+import {
+  apply,
+  createCompany,
+  createJob,
+  createUser,
+  question,
+  requirement,
+  saveRequirements,
+  submission,
+  uploadCv,
+  type Job,
+  type Person,
+} from '../support/data.ts';
+
+const RACES = 10;
+
+/**
+ * Prepares ten sets of data, then races on each in turn. The races use `expect.soft`, so a failure
+ * shows how many of the ten went wrong.
+ */
+async function raceTenTimes<T>(prepare: () => Promise<T>, race: (data: T) => Promise<void>): Promise<void> {
+  const prepared = await Promise.all(Array.from({ length: RACES }, prepare));
+  for (const [index, data] of prepared.entries()) await test.step(`race ${index + 1}`, () => race(data));
+}
+
+/** The statuses, lowest first: which of the two calls wins is luck. */
+const statusesOf = (answers: Answer[]) => answers.map(({ status }) => status).sort();
+
+const succeeded = ({ status }: Answer) => status < 300;
+
+async function boardOf(job: Job): Promise<any[]> {
+  const { columns } = await job.company.owner.api.ok('GET', `${job.path}/applications`);
+  return columns.flatMap(({ applications }: any) => applications);
+}
+
+const CVS = 3;
+
+/** A Job with three CVs that were never checked against its Requirements, and two people who may start a Re-check. */
+async function jobToRecheck(): Promise<{ job: Job; people: Person[] }> {
+  const company = await createCompany({ members: ['recruiter'] });
+  const job = await createJob(company, { cvMode: 'required' });
+  await Promise.all(Array.from({ length: CVS }, () => apply(job)));
+  await saveRequirements(job, [requirement('Knows PostgreSQL', 'postgresql')]);
+  return { job, people: [company.owner, company.recruiter] };
+}
+
+/** The status once no run is waiting or active. */
+async function finishedRecheck({ company: { owner }, path }: Job): Promise<any> {
+  let status: any;
+  await expect(async () => {
+    status = await owner.api.ok('GET', `${path}/recheck/status`);
+    expect(status.state).toBe('idle');
+  }).toPass({ timeout: 20_000 });
+  return status;
+}
+
+async function startTogether({ job, people }: { job: Job; people: Person[] }): Promise<void> {
+  const answers = await Promise.all(people.map(({ api }) => api.call('POST', `${job.path}/recheck`)));
+  expect.soft(statusesOf(answers)).toEqual([202, 202]);
+  expect.soft(await finishedRecheck(job)).toMatchObject({ count: 0, lastRun: { processed: CVS, failed: false } });
+}
+
+test.describe('two calls at once', { tag: '@races' }, () => {
+  test('moving one Application to two Stages moves it once', async () => {
+    const company = await createCompany({ members: ['recruiter'] });
+    await raceTenTimes(
+      async () => {
+        const job = await createJob(company);
+        return { job, application: await apply(job) };
+      },
+      async ({ job, application }) => {
+        const path = `${job.path}/applications/${application.id}`;
+        const [applied, screening, interview] = job.stages;
+        const answers = await Promise.all([
+          company.owner.api.call('POST', `${path}/move`, { stageId: screening!.id, fromStageId: applied!.id }),
+          company.recruiter.api.call('POST', `${path}/move`, { stageId: interview!.id, fromStageId: applied!.id }),
+        ]);
+        expect.soft(statusesOf(answers)).toEqual([200, 409]);
+
+        const winner = answers.find(({ status }) => status === 200);
+        const { stage, events } = await company.owner.api.ok('GET', path);
+        expect.soft(stage.id).toBe(winner?.body.stageId);
+        const moves = events.filter(({ type }: { type: string }) => type === 'stage_changed');
+        expect.soft(moves.map(({ fromStageId, toStageId }: any) => [fromStageId, toStageId])).toEqual([[applied!.id, stage.id]]);
+      },
+    );
+  });
+
+  test('opening the same Job opens it once', async () => {
+    const company = await createCompany({ members: ['recruiter'] });
+    await raceTenTimes(
+      () => createJob(company, { open: false }),
+      async (job) => {
+        const answers = await Promise.all([
+          company.owner.api.call('POST', `${job.path}/open`),
+          company.recruiter.api.call('POST', `${job.path}/open`),
+        ]);
+        expect.soft(statusesOf(answers)).toEqual([200, 409]);
+        expect.soft((await company.owner.api.ok('GET', job.path)).status).toBe('open');
+      },
+    );
+  });
+
+  test('closing the same Job closes it once', async () => {
+    const company = await createCompany({ members: ['recruiter'] });
+    await raceTenTimes(
+      () => createJob(company),
+      async (job) => {
+        const answers = await Promise.all([
+          company.owner.api.call('POST', `${job.path}/close`),
+          company.recruiter.api.call('POST', `${job.path}/close`),
+        ]);
+        expect.soft(statusesOf(answers)).toEqual([200, 409]);
+        expect.soft((await company.owner.api.ok('GET', job.path)).status).toBe('closed');
+      },
+    );
+  });
+
+  test('publishing the same draft makes one new version', async () => {
+    const company = await createCompany({ members: ['recruiter'] });
+    await raceTenTimes(
+      async () => {
+        const job = await createJob(company);
+        const fields = [question('short_text', 'City')];
+        await company.owner.api.ok('PUT', `${job.path}/form`, { fields, cvMode: 'off' });
+        return { job, fields };
+      },
+      async ({ job, fields }) => {
+        const answers = await Promise.all([
+          company.owner.api.call('POST', `${job.path}/form/publish`),
+          company.recruiter.api.call('POST', `${job.path}/form/publish`),
+        ]);
+        expect.soft(statusesOf(answers)).toEqual([200, 409]);
+        // `createJob` published version 1.
+        const form = await company.owner.api.ok('GET', `${job.path}/form`);
+        expect.soft(form).toMatchObject({ draft: null, published: { version: 2, fields } });
+      },
+    );
+  });
+
+  test('starting a draft after a publish makes one draft', async () => {
+    const company = await createCompany({ members: ['recruiter'] });
+    await raceTenTimes(
+      () => createJob(company),
+      async (job) => {
+        const start = (label: string) => ({ fields: [question('short_text', label)], cvMode: 'off' });
+        const answers = await Promise.all([
+          company.owner.api.call('PUT', `${job.path}/form`, start('City')),
+          company.recruiter.api.call('PUT', `${job.path}/form`, start('Country')),
+        ]);
+        // Both may succeed: the later call then edits the draft that the first one started.
+        for (const { status } of answers) expect.soft([200, 409]).toContain(status);
+        const saved = answers.filter(succeeded).map(({ body }) => body.fields);
+        expect.soft((await company.owner.api.ok('GET', `${job.path}/form`)).draft).toMatchObject({ version: 2 });
+
+        // A second draft would still be there after the first one is published.
+        await company.owner.api.ok('POST', `${job.path}/form/publish`);
+        const { draft, published } = await company.owner.api.ok('GET', `${job.path}/form`);
+        expect.soft(draft).toBeNull();
+        expect.soft(published.version).toBe(2);
+        expect.soft(saved).toContainEqual(published.fields);
+      },
+    );
+  });
+
+  test('two submits with the same email make one Application', async () => {
+    const company = await createCompany();
+    await raceTenTimes(
+      () => createJob(company),
+      async (job) => {
+        const [first, second] = [submission(), submission()];
+        second.email = first.email;
+        const answers = await Promise.all([
+          new ApiClient().call('POST', `${job.publicPath}/applications`, first),
+          new ApiClient().call('POST', `${job.publicPath}/applications`, second),
+        ]);
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+        expect.soft(answers.find(({ status }) => status === 409)?.body.message).toBe("You've already applied for this job.");
+        expect.soft((await boardOf(job)).map(({ candidate }) => candidate.email)).toEqual([first.email]);
+      },
+    );
+  });
+
+  test('two submits with the same uploaded file make one Application, which has the file', async () => {
+    const company = await createCompany();
+    await raceTenTimes(
+      async () => {
+        const job = await createJob(company, { cvMode: 'required' });
+        return { job, cvFileId: await uploadCv(job) };
+      },
+      async ({ job, cvFileId }) => {
+        const bodies = [submission({ cvFileId }), submission({ cvFileId })];
+        const answers = await Promise.all(bodies.map((body) => new ApiClient().call('POST', `${job.publicPath}/applications`, body)));
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+        // Refused for the file, not as a second Application of one person.
+        expect.soft(answers.find(({ status }) => status === 409)?.body.errors).toEqual([expect.objectContaining({ path: 'cvFileId' })]);
+
+        const cards = await boardOf(job);
+        expect.soft(cards.map(({ candidate }) => candidate.email)).toEqual([bodies[answers.findIndex(succeeded)]?.email]);
+        const { files } = await company.owner.api.ok('GET', `${job.path}/applications/${cards[0].id}`);
+        expect.soft(files.map(({ id }: { id: string }) => id)).toEqual([cvFileId]);
+      },
+    );
+  });
+
+  test('adding the same person makes one Member', async () => {
+    const company = await createCompany({ members: ['admin'] });
+    await raceTenTimes(
+      () => createUser(),
+      async (person) => {
+        const answers = await Promise.all([
+          company.owner.api.call('POST', `${company.path}/members`, { email: person.email, role: 'recruiter' }),
+          company.admin.api.call('POST', `${company.path}/members`, { email: person.email, role: 'interviewer' }),
+        ]);
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+
+        const members = await company.owner.api.ok('GET', `${company.path}/members`);
+        const theirs = members.filter(({ userId }: { userId: string }) => userId === person.id);
+        expect.soft(theirs.map(({ role }: { role: string }) => role)).toEqual([answers.find(succeeded)?.body.role]);
+      },
+    );
+  });
+
+  test('saving your own Rating from two screens leaves one of the two', async () => {
+    const company = await createCompany({ members: ['interviewer'] });
+    const { api, id } = company.interviewer;
+    await raceTenTimes(
+      async () => {
+        const job = await createJob(company);
+        return `${job.path}/applications/${(await apply(job)).id}`;
+      },
+      async (path) => {
+        const answers = await Promise.all([
+          api.call('PUT', `${path}/rating`, { overall: 2 }),
+          api.call('PUT', `${path}/rating`, { overall: 5 }),
+        ]);
+        // The last save wins, so both succeed.
+        expect.soft(statusesOf(answers)).toEqual([200, 200]);
+        const { ratings } = await api.ok('GET', path);
+        expect.soft(ratings).toHaveLength(1);
+        expect.soft(ratings[0]).toMatchObject({ userId: id });
+        expect.soft([2, 5]).toContain(ratings[0].overall);
+      },
+    );
+  });
+
+  test('two Companies with the same name never share an address or an owner', async () => {
+    await raceTenTimes(
+      () => Promise.all([createUser(), createUser()]),
+      async (people) => {
+        const name = `Twins ${people[0].id.slice(0, 8)}`;
+        const answers = await Promise.all(people.map(({ api }) => api.call('POST', '/companies', { name })));
+        // The loser gets an address of its own, or is asked to try again.
+        expect.soft([[201, 201], [201, 409]]).toContainEqual(statusesOf(answers));
+        const slugs = answers.filter(succeeded).map(({ body }) => body.slug);
+        expect.soft(new Set(slugs).size).toBe(slugs.length);
+
+        for (const [index, { id, api }] of people.entries()) {
+          const own = answers[index]!;
+          const companies = await api.ok('GET', '/companies');
+          expect.soft(companies.map(({ slug }: { slug: string }) => slug)).toEqual(succeeded(own) ? [own.body.slug] : []);
+          for (const { slug } of companies) {
+            const members = await api.ok('GET', `/companies/${slug}/members`);
+            expect.soft(members).toEqual([expect.objectContaining({ userId: id, role: 'owner' })]);
+          }
+        }
+      },
+    );
+  });
+
+  test('starting the first Re-check runs it once', async () => {
+    await raceTenTimes(jobToRecheck, startTogether);
+  });
+});
