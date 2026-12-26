@@ -17,7 +17,7 @@ The exact messages and expected results are under "Results" in `.scratch/audit-f
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every point above
 - [x] A rule in one test doesn't affect another running at the same time, shown by a test

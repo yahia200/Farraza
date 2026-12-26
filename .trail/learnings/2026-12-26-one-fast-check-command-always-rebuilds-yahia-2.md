@@ -3,7 +3,7 @@ title: "One fast check command always rebuilds the shared package first, and doe
 author: Yahia
 date: 2026-12-26
 branch: feat/e2e-tests
-cost: { minutes: 14, tokens: 47259 }
+cost: { minutes: 15, tokens: 61034 }
 id: l-82b120e2
 scope: repo
 status: active
@@ -30,6 +30,9 @@ In the code: `pnpm check` = `turbo run lint check-types test`; in `turbo.json`, 
 The setup decides whether Postgres, storage and the test mailbox are running by asking Docker, not by trying their ports. Right after a run stops the mailbox, Docker Desktop on Windows still accepts connections on its port. The next run took it for running, never started it, and stopped after 30 seconds with "Mailpit doesn't answer".
 
 In the code: `isPublished` in `apps/e2e/setup/containers.ts` (`docker ps --filter publish=<port>`). 25 starts right after each other: 12 failed before, 0 after.
+Every end-to-end run empties the folder where the production web server keeps the pages it rendered. A real build empties it, but a build that comes out of the build cache doesn't, so pages of older code came back after a restart. A test failed on code that was already restored, and one could just as well pass on code that is broken.
+
+In the code: `forgetRenderedPages` in `apps/e2e/scripts/run.ts` removes `apps/web/.next/server/route-cache` before Playwright starts.
 
 ## Tried and ruled out
 - Leaving type checks dependent only on the shared package's own type check (`^check-types`): it builds nothing, so both apps could still be checked against an old `dist/`.
@@ -41,3 +44,4 @@ In the code: `isPublished` in `apps/e2e/setup/containers.ts` (`docker ps --filte
 - It stops at the first failing task, which is Turborepo's default. `pnpm check --continue` shows every failure.
 - Both apps now have a `check-types` script; an older learning about isolated worktrees says they have none.
 - An open port on Windows with Docker Desktop doesn't prove that a container is up. Ask Docker, or wait for a real answer from the service.
+- The same can mislead anyone who runs `next start` by hand after a cached `turbo run build`. Remove that folder first.
