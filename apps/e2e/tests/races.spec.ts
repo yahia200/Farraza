@@ -273,4 +273,14 @@ test.describe('two calls at once', { tag: '@races' }, () => {
   test('starting the first Re-check runs it once', async () => {
     await raceTenTimes(jobToRecheck, startTogether);
   });
+
+  test('starting a Re-check after an earlier one runs it once', async () => {
+    await raceTenTimes(async () => {
+      const data = await jobToRecheck();
+      await data.job.company.owner.api.ok('POST', `${data.job.path}/recheck`);
+      await finishedRecheck(data.job);
+      await saveRequirements(data.job, [requirement('Knows Docker', 'docker')]);
+      return data;
+    }, startTogether);
+  });
 });
