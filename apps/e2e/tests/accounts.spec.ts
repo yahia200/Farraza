@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { makeEmailLinkOlder } from '../support/ageing.ts';
 import { createCompany, createJob, createUser, type Company, type Person } from '../support/data.ts';
 import { emailsTo, linkIn, waitForEmail } from '../support/mail.ts';
+import { jobPage } from '../support/pages.ts';
 import { expect, newUser, signIn, signUp, test } from '../support/browser.ts';
 
 const RESET = 'Reset your password';
@@ -73,7 +74,7 @@ test.describe('accounts', { tag: '@auth' }, () => {
     const editing = await context.newPage();
     await page.goto(`/dashboard/${acme.slug}`);
     await expect(companyPage(page, acme)).toBeVisible();
-    await editing.goto(`/dashboard/${acme.slug}/jobs/${job.slug}`);
+    await editing.goto(jobPage(job));
     await editing.getByRole('textbox', { name: 'Job title' }).fill('Never saved');
 
     await acme.owner.api.ok('POST', '/auth/sign-out');

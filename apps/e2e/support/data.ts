@@ -188,14 +188,18 @@ export function submission({ cvFileId, cvText = CV_TEXT, ...rest }: ApplicationI
   };
 }
 
+/** The Job's board as this person gets it. `cards` are the Applications of all its Stages, in their order. */
+export async function boardOf(job: Job, person: Person = job.company.owner): Promise<{ columns: any[]; cards: any[]; [more: string]: any }> {
+  const board = await person.api.ok('GET', `${job.path}/applications`);
+  return { ...board, cards: board.columns.flatMap(({ applications }: any) => applications) };
+}
+
 /** Applies as a new visitor. The Application's id is read from the board, because a submit doesn't return it. */
 export async function apply(job: Job, input: ApplicationInput = {}): Promise<Application> {
   const cvFileId = input.cvFileId ?? (job.cvMode === 'off' ? undefined : await uploadCv(job));
   const body = submission({ ...input, cvFileId });
   await new ApiClient().ok('POST', `${job.publicPath}/applications`, body);
-  const board = await job.company.owner.api.ok('GET', `${job.path}/applications`);
-  const cards: { id: string; candidate: { email: string } }[] = board.columns.flatMap((column: any) => column.applications);
-  const card = cards.find(({ candidate }) => candidate.email === body.email.toLowerCase());
+  const card = (await boardOf(job)).cards.find(({ candidate }) => candidate.email === body.email.toLowerCase());
   if (!card) throw new Error(`The Application of ${body.email} is not on the board of ${job.path}.`);
   return { id: card.id, name: body.name, email: body.email, phone: body.phone, cvFileId: cvFileId ?? null };
 }

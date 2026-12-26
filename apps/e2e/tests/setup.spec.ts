@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { API_URL } from '../setup/settings.ts';
+import { expect, test } from '../support/browser.ts';
 
 test.describe('the setup', { tag: '@setup' }, () => {
   test('the sign-in page opens in the browser', async ({ page }) => {

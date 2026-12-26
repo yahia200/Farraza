@@ -1,23 +1,15 @@
 /**
- * A body the API accepts, by route. With a bad one, a 400 could hide that a check on who is calling is
- * missing. A changing route that isn't here takes no body.
+ * A body the API accepts, by company route. With a bad one, a 400 could hide that a check on who is
+ * calling is missing. A company route that changes something and isn't here takes no body.
  */
 import { randomUUID } from 'node:crypto';
 import { LOGO_URL } from '../setup/settings.ts';
-import { createUser, question, type Job } from './data.ts';
+import { createUser, question, requirement, type Job } from './data.ts';
+import { logoForm } from './logo.ts';
 import { nameOf, type Route } from './routes.ts';
 
 const JOB = '/companies/:companySlug/jobs/:jobSlug';
 const APPLICATION = `${JOB}/applications/:applicationId`;
-
-/** One pixel. The API looks at the bytes, not at the name or the type. */
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-
-function logoForm(): FormData {
-  const form = new FormData();
-  form.set('file', new Blob([PNG], { type: 'image/png' }), 'logo.png');
-  return form;
-}
 
 const VALID_BODIES: Record<string, (job: Job) => object | Promise<object>> = {
   'PATCH /companies/:companySlug': () => ({
@@ -45,9 +37,7 @@ const VALID_BODIES: Record<string, (job: Job) => object | Promise<object>> = {
         condition: { type: 'short_text', op: 'any_of', words: ['Cairo'] },
       })),
   }),
-  [`PUT ${JOB}/requirements`]: () => ({
-    requirements: [{ id: randomUUID(), text: 'Knows PostgreSQL', tier: 'must_have', keywords: ['postgresql'] }],
-  }),
+  [`PUT ${JOB}/requirements`]: () => ({ requirements: [requirement('Knows PostgreSQL', 'postgresql')] }),
   [`POST ${APPLICATION}/move`]: (job) => ({ stageId: job.stages[1]!.id }),
   [`POST ${APPLICATION}/notes`]: () => ({ body: 'A note' }),
   [`PUT ${APPLICATION}/rating`]: () => ({ overall: 4 }),

@@ -1,18 +1,15 @@
 /**
  * Problems the owner knows about and nobody has fixed yet, one test each (support/open-finding.ts). The
- * ids are from the audit ledger, .scratch/api-audit/ledger.md. A-45 and A-46 are left out: they depend on
- * timing, so they would look fixed by chance.
+ * ids are from the audit ledger, .scratch/api-audit/ledger.md. A-45, A-46 and A-65 are left out: they
+ * depend on timing, so they would look fixed by chance.
  */
 import type { Page } from '@playwright/test';
 import { PDF_CV } from '../support/cvs.ts';
-import { addMember, apply, createCompany, createJob, question, requirement, saveRequirements, type Application, type Job } from '../support/data.ts';
+import { addMember, apply, boardOf, createCompany, createJob, question, requirement, saveRequirements, type Application } from '../support/data.ts';
 import { startOutage } from '../support/embedder.ts';
 import { openFinding } from '../support/open-finding.ts';
+import { applyPage, fillContact, jobPage, next, openApplyForm, send, shown, toast, upload } from '../support/pages.ts';
 import { expect, test } from '../support/browser.ts';
-
-const jobPage = (job: Job) => `/dashboard/${job.company.slug}/jobs/${job.slug}`;
-/** A toast is a dialog named by its title. */
-const toast = (page: Page, title: string | RegExp) => page.getByRole('dialog', { name: title });
 
 test.describe('open findings', { tag: '@findings' }, () => {
   test("A-22: the second of two people who save a draft of one form removes the first one's questions", async ({ newVisitor }) => {
@@ -93,29 +90,20 @@ test.describe('open findings', { tag: '@findings' }, () => {
 
   test('A-30: an application whose reply is lost, sent again, says that the CV failed', async ({ page, visitorAddress, faults }) => {
     const job = await createJob(await createCompany(), { cvMode: 'required' });
-    const next = page.getByRole('button', { name: 'Next' });
-    const send = page.getByRole('button', { name: 'Send application' });
-    await page.goto(`/${job.company.slug}/${job.slug}`);
-    await page.getByRole('button', { name: 'Apply now' }).click();
-    await page.getByLabel('Drag a file here, or browse').setInputFiles(PDF_CV.path);
-    await expect(page.getByText('uploaded')).toBeVisible();
-    await next.click();
-    await page.getByRole('textbox', { name: "What's your full name?" }).fill(PDF_CV.name);
-    await next.click();
-    await page.getByRole('textbox', { name: "What's your email address?" }).fill(PDF_CV.email);
-    await next.click();
-    await page.getByRole('textbox', { name: "What's your phone number?" }).fill(PDF_CV.phone);
+    await openApplyForm(page, job);
+    await upload(page, 'Upload your CV', PDF_CV.path);
+    await next(page);
+    await fillContact(page, PDF_CV);
 
     const lost = await faults.dropReply({ visitor: visitorAddress, path: /\/applications$/ });
-    await send.click();
+    await send(page);
     await expect(page.getByText("We couldn't send your application. Check your connection and try again.")).toBeVisible();
     expect(await lost.settled()).toEqual([`POST ${job.publicPath}/applications`]);
     await lost.remove();
-    const board = await job.company.owner.api.ok('GET', `${job.path}/applications`);
-    const names = board.columns.flatMap((column: any) => column.applications.map(({ candidate }: any) => candidate.name));
-    expect(names, 'the Application exists').toEqual([PDF_CV.name]);
+    const { cards } = await boardOf(job);
+    expect(cards.map(({ candidate }) => candidate.name), 'the Application exists').toEqual([PDF_CV.name]);
 
-    await send.click();
+    await send(page);
     await openFinding('A-30', {
       today: () => expect(page.getByText("Your CV couldn't be attached to this application. Upload it again and resubmit.")).toBeVisible(),
       fixed: () => expect(page.getByText(/already (have your application|applied for this job)/)).toBeVisible(),
@@ -214,12 +202,11 @@ test.describe('open findings', { tag: '@findings' }, () => {
 
   test('A-59: a Job title whose reply is lost is saved, but the public page keeps the old one', async ({ page: applicant, newVisitor, faults }) => {
     const job = await createJob(await createCompany());
-    const publicPage = `/${job.company.slug}/${job.slug}`;
     const renamed = `${job.title} Renamed`;
     const reads = await faults.watch({ company: job.company.slug, path: new RegExp(`^${job.publicPath}$`) });
     for (let visit = 1; visit <= 2; visit++) {
-      await applicant.goto(publicPage);
-      await expect(applicant.getByText(job.title, { exact: true }).filter({ visible: true })).toBeVisible();
+      await applicant.goto(applyPage(job));
+      await expect(shown(applicant, job.title)).toBeVisible();
     }
     expect(await reads.settled(), 'the second visit came from the cache').toEqual([`GET ${job.publicPath}`]);
 
@@ -231,11 +218,10 @@ test.describe('open findings', { tag: '@findings' }, () => {
     expect(await lost.settled()).toEqual([`PATCH ${job.path}`]);
     expect((await job.company.owner.api.ok('GET', job.path)).title, 'the title is saved').toBe(renamed);
 
-    /** Each try loads the page anew: a refreshed one may be a second late (apps/web/lib/public-jobs.ts). */
     const expectTitle = (title: string) =>
       expect(async () => {
-        await applicant.goto(publicPage);
-        await expect(applicant.getByText(title, { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 500 });
+        await applicant.goto(applyPage(job));
+        await expect(shown(applicant, title)).toBeVisible({ timeout: 500 });
       }).toPass({ timeout: 5_000 });
     await openFinding('A-59', { today: () => expectTitle(job.title), fixed: () => expectTitle(renamed) });
   });

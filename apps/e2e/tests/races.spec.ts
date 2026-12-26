@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import { ApiClient, type Answer } from '../support/api.ts';
 import {
   apply,
+  boardOf,
   createCompany,
   createJob,
   createUser,
@@ -31,11 +32,6 @@ async function raceTenTimes<T>(prepare: () => Promise<T>, race: (data: T) => Pro
 const statusesOf = (answers: Answer[]) => answers.map(({ status }) => status).sort();
 
 const succeeded = ({ status }: Answer) => status < 300;
-
-async function boardOf(job: Job): Promise<any[]> {
-  const { columns } = await job.company.owner.api.ok('GET', `${job.path}/applications`);
-  return columns.flatMap(({ applications }: any) => applications);
-}
 
 const CVS = 3;
 
@@ -187,7 +183,7 @@ test.describe('two calls at once', { tag: '@races' }, () => {
         ]);
         expect.soft(statusesOf(answers)).toEqual([201, 409]);
         expect.soft(answers.find(({ status }) => status === 409)?.body.message).toBe("You've already applied for this job.");
-        expect.soft((await boardOf(job)).map(({ candidate }) => candidate.email)).toEqual([first.email]);
+        expect.soft((await boardOf(job)).cards.map(({ candidate }) => candidate.email)).toEqual([first.email]);
       },
     );
   });
@@ -206,7 +202,7 @@ test.describe('two calls at once', { tag: '@races' }, () => {
         // Refused for the file, not as a second Application of one person.
         expect.soft(answers.find(({ status }) => status === 409)?.body.errors).toEqual([expect.objectContaining({ path: 'cvFileId' })]);
 
-        const cards = await boardOf(job);
+        const { cards } = await boardOf(job);
         expect.soft(cards.map(({ candidate }) => candidate.email)).toEqual([bodies[answers.findIndex(succeeded)]?.email]);
         const { files } = await company.owner.api.ok('GET', `${job.path}/applications/${cards[0].id}`);
         expect.soft(files.map(({ id }: { id: string }) => id)).toEqual([cvFileId]);

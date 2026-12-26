@@ -6,37 +6,11 @@ import { expect, test } from '../support/browser.ts';
 import { DOCX_CV, PDF_CV } from '../support/cvs.ts';
 import { apply, createCompany, createJob, question, submission, type Job, type Question } from '../support/data.ts';
 import { LOGO } from '../support/logo.ts';
+import { fillContact, jobPage, next, openApplyForm, send, shown, step, upload } from '../support/pages.ts';
 
 type Applicant = Pick<ReturnType<typeof submission>, 'name' | 'email' | 'phone'>;
 
 const newApplicant = (name = 'Hana Mansour'): Applicant => submission({ name });
-
-/** The step on screen, by its question. The other steps are in the page too, hidden. */
-const step = (page: Page, title: string) => page.getByRole('group', { name: title, exact: true });
-const next = (page: Page) => page.getByRole('button', { name: 'Next', exact: true }).click();
-const send = (page: Page) => page.getByRole('button', { name: 'Send application' }).click();
-/** The public pages have no headings. */
-const shown = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
-
-async function openForm(page: Page, job: Job): Promise<void> {
-  await page.goto(`/${job.company.slug}/${job.slug}`);
-  await page.getByRole('button', { name: 'Apply now' }).click();
-}
-
-/** Fills in the three contact steps, and leaves the page on the last one. */
-async function fillContact(page: Page, { name, email, phone }: Applicant): Promise<void> {
-  await page.getByRole('textbox', { name: "What's your full name?" }).fill(name);
-  await next(page);
-  await page.getByRole('textbox', { name: "What's your email address?" }).fill(email);
-  await next(page);
-  await page.getByRole('textbox', { name: "What's your phone number?" }).fill(phone);
-}
-
-/** Puts a file in the step's file box, and waits until it is stored. */
-async function upload(page: Page, title: string, file: string | { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
-  await step(page, title).getByLabel('or browse').setInputFiles(file);
-  await expect(step(page, title).getByText('uploaded')).toBeVisible();
-}
 
 async function expectSent(page: Page, job: Job): Promise<void> {
   await expect(shown(page, 'Application sent')).toBeVisible();
@@ -45,7 +19,7 @@ async function expectSent(page: Page, job: Job): Promise<void> {
 
 /** Opens the Candidate from the list, as a recruiter does. */
 async function openCandidate(page: Page, job: Job, name: string) {
-  await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}/candidates`);
+  await page.goto(`${jobPage(job)}/candidates`);
   await page.getByRole('link', { name, exact: true }).click();
   const sheet = page.getByRole('dialog', { name });
   await expect(sheet.getByRole('heading', { name: 'Answers' })).toBeVisible();
@@ -93,7 +67,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       ],
     });
 
-    await openForm(page, job);
+    await openApplyForm(page, job);
     await fillContact(page, applicant);
     await next(page);
     await page.getByRole('textbox', { name: 'City' }).fill('Cairo');
@@ -166,7 +140,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
         await expect(step(page, title)).toBeVisible();
       };
 
-      await openForm(page, job);
+      await openApplyForm(page, job);
       await next(page);
       await refused("What's your full name?", 'Enter your full name.');
       await fillContact(page, newApplicant());
@@ -218,7 +192,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
 
       test('whose answer is now too long, with a message', async ({ page }) => {
         const job = await createJob(await createCompany(), { questions: [city, noticePeriod] });
-        await openForm(page, job);
+        await openApplyForm(page, job);
         await fillContact(page, newApplicant());
         await next(page);
         await page.getByRole('textbox', { name: 'City (optional)' }).fill('Alexandria');
@@ -238,7 +212,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
 
       test('that was skipped and is now required, with a message', async ({ page }) => {
         const job = await createJob(await createCompany(), { questions: [city, noticePeriod] });
-        await openForm(page, job);
+        await openApplyForm(page, job);
         await fillContact(page, newApplicant());
         await next(page);
         await page.getByRole('button', { name: 'Skip' }).click();
@@ -257,7 +231,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
 
       test('for a CV that was skipped and is now required, with a message', async ({ page }) => {
         const job = await createJob(await createCompany(), { questions: [city, noticePeriod], cvMode: 'optional' });
-        await openForm(page, job);
+        await openApplyForm(page, job);
         await page.getByRole('button', { name: 'Skip' }).click();
         await fillContact(page, newApplicant());
         await next(page);
@@ -277,7 +251,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       test(`a ${kind} fills in the name, email and phone`, async ({ page, newVisitor }) => {
         const acme = await createCompany({ members: ['recruiter'] });
         const job = await createJob(acme, { cvMode: 'required' });
-        await openForm(page, job);
+        await openApplyForm(page, job);
         await upload(page, 'Upload your CV', cv.path);
         await expect(page.getByRole('status').filter({ hasText: 'Filled from your CV' })).toBeVisible();
         await next(page);
@@ -297,7 +271,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
 
     test('an answer the Applicant typed is not replaced', async ({ page }) => {
       const job = await createJob(await createCompany(), { cvMode: 'optional' });
-      await openForm(page, job);
+      await openApplyForm(page, job);
       await page.getByRole('button', { name: 'Skip' }).click();
       const name = page.getByRole('textbox', { name: "What's your full name?" });
       await name.fill('Nadia F. Fahmy');
@@ -316,7 +290,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
     test('a wrong type or a file that is too large is refused, and nothing is uploaded', async ({ page, visitorAddress, faults }) => {
       const job = await createJob(await createCompany(), { cvMode: 'required' });
       const uploads = await faults.watch({ visitor: visitorAddress, path: /\/uploads$/ });
-      await openForm(page, job);
+      await openApplyForm(page, job);
       const cv = step(page, 'Upload your CV');
       const fileBox = cv.getByLabel('or browse');
 
@@ -332,7 +306,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
 
     test('another kind of file renamed to .pdf is refused at Send, and a real CV is then accepted', async ({ page }) => {
       const job = await createJob(await createCompany(), { cvMode: 'required' });
-      await openForm(page, job);
+      await openApplyForm(page, job);
       await upload(page, 'Upload your CV', { name: 'cv.pdf', mimeType: 'application/pdf', buffer: LOGO.buffer });
       await next(page);
       await fillContact(page, newApplicant());
@@ -351,7 +325,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       const acme = await createCompany({ members: ['recruiter'] });
       const job = await createJob(acme, { questions: [certificate()] });
       const applicant = newApplicant();
-      await openForm(page, job);
+      await openApplyForm(page, job);
       await fillContact(page, applicant);
       await next(page);
       await upload(page, 'Certificate', PDF_CV.path);
@@ -372,7 +346,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       const acme = await createCompany({ members: ['recruiter'] });
       const job = await createJob(acme, { cvMode: 'optional' });
       const applicant = newApplicant();
-      await openForm(page, job);
+      await openApplyForm(page, job);
       await upload(page, 'Upload your CV (optional)', PDF_CV.path);
       await expect(page.getByRole('status').filter({ hasText: 'Filled from your CV' })).toBeVisible();
       await page.getByRole('button', { name: `Remove ${PDF_CV.fileName}` }).click();
@@ -390,7 +364,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
     test('the recruiter gets the file that replaced the first one', async ({ page, newVisitor }) => {
       const acme = await createCompany({ members: ['recruiter'] });
       const job = await createJob(acme, { questions: [certificate()], cvMode: 'required' });
-      await openForm(page, job);
+      await openApplyForm(page, job);
       await upload(page, 'Upload your CV', PDF_CV.path);
       await page.getByRole('button', { name: `Remove ${PDF_CV.fileName}` }).click();
       await upload(page, 'Upload your CV', DOCX_CV.path);
@@ -415,7 +389,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       const job = await createJob(await createCompany(), { cvMode: 'required' });
       // Only the first try: https://playwright.dev/docs/api/class-page#page-route
       await page.route(`${STORAGE.endpoint}/${STORAGE.bucket}/**`, (route) => route.abort(), { times: 1 });
-      await openForm(page, job);
+      await openApplyForm(page, job);
       const cv = step(page, 'Upload your CV');
       await cv.getByLabel('or browse').setInputFiles(PDF_CV.path);
       await expect(cv.getByText('The upload could not reach the server.')).toBeVisible();
@@ -435,20 +409,20 @@ test.describe('apply page', { tag: '@apply' }, () => {
     const acme = await createCompany({ members: ['recruiter'] });
     const job = await createJob(acme);
     const applicant = newApplicant();
-    await openForm(page, job);
+    await openApplyForm(page, job);
     await fillContact(page, applicant);
     await send(page);
     await expectSent(page, job);
 
     const again = (await newVisitor()).page;
-    await openForm(again, job);
+    await openApplyForm(again, job);
     await fillContact(again, { ...applicant, name: 'Hana M.' });
     await send(again);
     await expect(shown(again, "You've already applied for this job.")).toBeVisible();
     await expect(shown(again, 'Application sent')).toHaveCount(0);
 
     const recruiter = (await newVisitor(acme.recruiter)).page;
-    await recruiter.goto(`/dashboard/${acme.slug}/jobs/${job.slug}/candidates`);
+    await recruiter.goto(`${jobPage(job)}/candidates`);
     await expect(recruiter.getByRole('link', { name: applicant.name, exact: true })).toBeVisible();
     await expect(recruiter.getByRole('link', { name: 'Hana M.', exact: true })).toHaveCount(0);
   });
@@ -465,7 +439,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       ],
     });
     const applyWith = async (applicantPage: Page, name: string, hasPermit: 'Yes' | 'No', yearsAnswer: string) => {
-      await openForm(applicantPage, job);
+      await openApplyForm(applicantPage, job);
       await fillContact(applicantPage, newApplicant(name));
       await next(applicantPage);
       await applicantPage.getByRole('radio', { name: hasPermit, exact: true }).check();
@@ -526,7 +500,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       expect(tooWide).toEqual([]);
     };
 
-    await openForm(page, job);
+    await openApplyForm(page, job);
     await upload(page, 'Upload your CV', PDF_CV.path);
     await fits();
     await next(page);
@@ -555,7 +529,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
     // Already applied, so every try before the limit gives that answer.
     const { name, email, phone } = await apply(job);
     const tries = await faults.watch({ visitor: visitorAddress, method: 'POST', path: /\/applications$/ });
-    await openForm(page, job);
+    await openApplyForm(page, job);
     await fillContact(page, { name, email, phone });
     for (let attempt = 1; attempt <= 6; attempt++) {
       const answered = page.waitForResponse((response) => response.request().method() === 'POST');

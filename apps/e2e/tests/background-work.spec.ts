@@ -7,6 +7,7 @@ import { apiEnv } from '../setup/settings.ts';
 import { expect, test } from '../support/browser.ts';
 import { apply, createCompany, createJob, requirement, saveRequirements, type Application, type Job } from '../support/data.ts';
 import { startOutage } from '../support/embedder.ts';
+import { jobPage } from '../support/pages.ts';
 
 const POSTGRES = requirement('Has run PostgreSQL in production', 'postgresql');
 const TERRAFORM = requirement('Has set up servers with Terraform', 'terraform');
@@ -18,7 +19,6 @@ const SCANNED_CV = 'Page 1';
 /** All tests that run at the same time share one queue, so a score or a Re-check can wait for its turn. */
 const QUEUED = { timeout: 20_000 };
 
-const jobPage = (job: Job) => `/dashboard/${job.company.slug}/jobs/${job.slug}`;
 const detail = (job: Job, application: Application) => job.company.owner.api.ok('GET', `${job.path}/applications/${application.id}`);
 const recheckButton = (page: Page, due: number) => page.getByRole('button', { name: `Re-check ${due}`, exact: true });
 

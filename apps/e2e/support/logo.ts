@@ -1,4 +1,4 @@
-/** An invented logo, a 64 px orange square, for `setFiles` on a file chooser. */
+/** An invented logo, a 64 px orange square: `LOGO` for `setFiles` on a file chooser, `logoForm()` for the API. */
 export const LOGO = {
   name: 'logo.png',
   mimeType: 'image/png',
@@ -7,3 +7,9 @@ export const LOGO = {
     'base64',
   ),
 };
+
+export function logoForm(): FormData {
+  const form = new FormData();
+  form.set('file', new Blob([LOGO.buffer], { type: LOGO.mimeType }), LOGO.name);
+  return form;
+}

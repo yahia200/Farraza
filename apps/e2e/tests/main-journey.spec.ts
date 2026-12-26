@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PDF_CV } from '../support/cvs.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
+import { fillContact, jobPage, next, openApplyForm, send, upload } from '../support/pages.ts';
 import { expect, newUser, signUp, test } from '../support/browser.ts';
 
 test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, async ({ page, newVisitor }) => {
@@ -10,7 +11,7 @@ test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, asyn
   const question = 'Why do you want this job?';
   const answer = 'I like building tools that people use every day.';
   const inFirstStage = page.getByRole('region', { name: 'Applied', exact: true }).getByRole('link', { name: PDF_CV.name, exact: true });
-  let publicJobAddress = '';
+  let job = { company: { slug: '' }, slug: '' };
 
   await test.step('sign up and confirm the email address', async () => {
     await signUp(page, owner);
@@ -47,25 +48,18 @@ test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, asyn
     await page.getByRole('button', { name: 'Open job' }).click();
     await expect(page.getByText('Job opened')).toBeVisible();
     const [, companySlug, jobSlug] = /\/dashboard\/([^/]+)\/jobs\/([^/]+)/.exec(page.url())!;
-    publicJobAddress = `/${companySlug}/${jobSlug}`;
+    job = { company: { slug: companySlug! }, slug: jobSlug! };
   });
 
   await test.step('an Applicant with no session applies with a CV', async () => {
     const applicant = (await newVisitor()).page;
-    const next = applicant.getByRole('button', { name: 'Next' });
-    await applicant.goto(publicJobAddress);
-    await applicant.getByRole('button', { name: 'Apply now' }).click();
-    await applicant.getByLabel('Drag a file here, or browse').setInputFiles(PDF_CV.path);
-    await expect(applicant.getByText('uploaded')).toBeVisible();
-    await next.click();
-    await applicant.getByRole('textbox', { name: "What's your full name?" }).fill(PDF_CV.name);
-    await next.click();
-    await applicant.getByRole('textbox', { name: "What's your email address?" }).fill(PDF_CV.email);
-    await next.click();
-    await applicant.getByRole('textbox', { name: "What's your phone number?" }).fill(PDF_CV.phone);
-    await next.click();
+    await openApplyForm(applicant, job);
+    await upload(applicant, 'Upload your CV', PDF_CV.path);
+    await next(applicant);
+    await fillContact(applicant, PDF_CV);
+    await next(applicant);
     await applicant.getByRole('textbox', { name: question }).fill(answer);
-    await applicant.getByRole('button', { name: 'Send application' }).click();
+    await send(applicant);
     await expect(applicant.getByText('Application sent')).toBeVisible();
   });
 
@@ -74,7 +68,7 @@ test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, asyn
     await expect(page.getByRole('heading', { name: 'New applications' })).toBeVisible();
     await expect(page.getByRole('link', { name: PDF_CV.name, exact: true })).toBeVisible();
 
-    await page.goto(`/dashboard${publicJobAddress.replace(/^(\/[^/]+)/, '$1/jobs')}/candidates?view=board`);
+    await page.goto(`${jobPage(job)}/candidates?view=board`);
     await expect(inFirstStage).toBeVisible();
   });
 

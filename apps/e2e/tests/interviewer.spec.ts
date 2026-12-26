@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../support/browser.ts';
 import { apply, createCompany, createJob } from '../support/data.ts';
+import { jobPage } from '../support/pages.ts';
 
 const button = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
 const select = (name: string) => (page: Page) => page.getByRole('combobox', { name, exact: true }).filter({ visible: true });
@@ -13,13 +14,13 @@ test("an interviewer sees no control they can't use", { tag: '@roles' }, async (
   const [{ page: owner }, { page: interviewer }] = await Promise.all([newVisitor(acme.owner), newVisitor(acme.interviewer)]);
 
   const company = `/dashboard/${acme.slug}`;
-  const at = `${company}/jobs/${job.slug}`;
+  const at = jobPage(job);
   /** `ready` is drawn together with the controls, so once it is there, a missing control stays missing. */
   const pages: { address: string; ready: (page: Page) => Locator; controls: ((page: Page) => Locator)[] }[] = [
     { address: company, ready: (page) => page.getByRole('heading', { name: acme.name, level: 1 }), controls: [button('New job'), button('Brand it')] },
     { address: `${company}/jobs`, ready: (page) => page.getByRole('link', { name: job.title }), controls: [button('New job')] },
     { address: at, ready: (page) => page.getByRole('textbox', { name: 'Job title' }), controls: [button('Save changes'), button('Close job')] },
-    { address: `${company}/jobs/${closed.slug}`, ready: (page) => page.getByRole('textbox', { name: 'Job title' }), controls: [button('Open job')] },
+    { address: jobPage(closed), ready: (page) => page.getByRole('textbox', { name: 'Job title' }), controls: [button('Open job')] },
     { address: `${at}/form`, ready: (page) => page.getByText('Published version 1'), controls: [button('Save draft'), button('Publish'), button('Add question')] },
     {
       address: `${at}/settings`,

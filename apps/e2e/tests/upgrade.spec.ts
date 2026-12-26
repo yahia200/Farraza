@@ -1,6 +1,7 @@
 import { readOldCompany, writeOldCompany } from '../setup/old-company.ts';
-import { expect, test } from '../support/browser.ts';
+import { expect, signIn, test } from '../support/browser.ts';
 import { apply, createCompany, createJob, question } from '../support/data.ts';
+import { jobPage } from '../support/pages.ts';
 
 test('a Company with an Application is left for the next release run', { tag: '@setup' }, async () => {
   const company = await createCompany();
@@ -16,14 +17,12 @@ test('an old Company still finds its Application after the upgrade', { tag: '@up
   const application = page.getByRole('link', { name: applicant, exact: true });
 
   await page.goto('/sign-in');
-  await page.getByRole('textbox', { name: 'Email' }).fill(owner.email);
-  await page.getByRole('textbox', { name: 'Password' }).fill(owner.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await signIn(page, owner);
 
   await expect(page.getByRole('heading', { name: company.name, level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'New applications' })).toBeVisible();
   await expect(application).toBeVisible();
 
-  await page.goto(`/dashboard/${company.slug}/jobs/${job.slug}/candidates?view=board`);
+  await page.goto(`${jobPage({ company, slug: job.slug })}/candidates?view=board`);
   await expect(page.getByRole('region', { name: 'Applied', exact: true }).getByRole('link', { name: applicant, exact: true })).toBeVisible();
 });

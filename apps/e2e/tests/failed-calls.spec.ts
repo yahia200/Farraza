@@ -2,17 +2,14 @@
 import type { Page } from '@playwright/test';
 import { apply, createCompany, createJob, createUser } from '../support/data.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
+import { applyPage, jobPage, openApplyForm, shown, toast } from '../support/pages.ts';
 import { expect, newUser, signUp, test } from '../support/browser.ts';
 
 const CONNECTION = 'Check your connection and try again.';
 const MAY_HAVE_WORKED = 'This may have worked. Reload the page and check before you try again.';
 
-/** A toast is a dialog named by its title. */
-const toast = (page: Page, title: string) => page.getByRole('dialog', { name: title });
 /** By its whole text: the dashboard's email reminder and Next.js's route announcer are alerts too. */
 const alert = (page: Page, text: string) => page.getByRole('alert').getByText(text, { exact: true }).filter({ visible: true });
-/** The public pages have no headings. */
-const shown = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
 
 test.describe('failed calls', { tag: '@failed-calls' }, () => {
   test('a page that cannot load says so beside the sidebar, and "Try again" loads it', async ({ newVisitor, faults }) => {
@@ -39,7 +36,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
     test('Job details', async ({ newVisitor, faults }) => {
       const job = await createJob(await createCompany());
       const { page, address } = await newVisitor(job.company.owner);
-      await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}`);
+      await page.goto(jobPage(job));
       const title = page.getByRole('textbox', { name: 'Job title' });
       const description = page.getByRole('textbox', { name: 'Description' });
       await title.fill('Night shift engineer');
@@ -63,7 +60,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
     test('a draft form', async ({ newVisitor, faults }) => {
       const job = await createJob(await createCompany());
       const { page, address } = await newVisitor(job.company.owner);
-      await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}/form`);
+      await page.goto(`${jobPage(job)}/form`);
       await page.getByRole('button', { name: 'Add question' }).click();
       await page.getByRole('menuitem', { name: 'Short text' }).click();
       const label = page.getByRole('textbox', { name: 'Question', exact: true });
@@ -110,7 +107,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       const job = await createJob(await createCompany());
       const application = await apply(job);
       const { page, address } = await newVisitor(job.company.owner);
-      await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}/candidates/${application.id}`);
+      await page.goto(`${jobPage(job)}/candidates/${application.id}`);
       const note = page.getByRole('textbox', { name: 'Add a note' });
       const inTheTimeline = page.getByRole('listitem').filter({ hasText: 'Call her on Sunday.' });
       await note.fill('Call her on Sunday.');
@@ -266,21 +263,19 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
     test('to closing a Job still takes its public page down', async ({ page: applicant, newVisitor, faults }) => {
       const job = await createJob(await createCompany());
-      const publicPage = `/${job.company.slug}/${job.slug}`;
-      await applicant.goto(publicPage);
+      await applicant.goto(applyPage(job));
       await expect(applicant.getByRole('button', { name: 'Apply now' })).toBeVisible();
 
       const { page, address } = await newVisitor(job.company.owner);
-      await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}`);
+      await page.goto(jobPage(job));
       const lost = await faults.dropReply({ visitor: address, method: 'POST' });
       await page.getByRole('button', { name: 'Close job' }).click();
       await page.getByRole('alertdialog', { name: 'Close this job?' }).getByRole('button', { name: 'Close job' }).click();
       await expect(toast(page, "Couldn't change the job's status")).toContainText(MAY_HAVE_WORKED);
       expect(await lost.requests()).toEqual([`POST ${job.path}/close`]);
 
-      // The old page may be served for one second more (apps/web/lib/public-jobs.ts, refreshAfterCall).
       await expect(async () => {
-        await applicant.goto(publicPage);
+        await applicant.goto(applyPage(job));
         await expect(shown(applicant, "This job isn't accepting applications")).toBeVisible({ timeout: 500 });
       }).toPass();
       await page.reload();
@@ -289,13 +284,11 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
     test('to publishing says that it may have worked, and the new form is public', async ({ page: applicant, newVisitor, faults }) => {
       const job = await createJob(await createCompany());
-      const publicPage = `/${job.company.slug}/${job.slug}`;
-      await applicant.goto(publicPage);
-      await applicant.getByRole('button', { name: 'Apply now' }).click();
-      await expect(applicant.getByRole('textbox', { name: "What's your full name?" })).toBeVisible();
+      await applicant.goto(applyPage(job));
+      await expect(applicant.getByRole('button', { name: 'Apply now' })).toBeVisible();
 
       const { page, address } = await newVisitor(job.company.owner);
-      await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}/form`);
+      await page.goto(`${jobPage(job)}/form`);
       const cv = page.getByRole('group', { name: 'CV' }).getByRole('button', { name: 'Required' });
       await cv.click();
       const lost = await faults.dropReply({ visitor: address, path: /\/publish$/ });
@@ -307,8 +300,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       expect(await lost.requests()).toEqual([`POST ${job.path}/form/publish`]);
 
       await expect(async () => {
-        await applicant.goto(publicPage);
-        await applicant.getByRole('button', { name: 'Apply now' }).click();
+        await openApplyForm(applicant, job);
         await expect(shown(applicant, 'Upload your CV')).toBeVisible({ timeout: 500 });
       }).toPass();
       await page.reload();
@@ -325,7 +317,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
       const branding = { company: acme.slug, path: /^\/public\/[^/]+\/branding$/ };
       const down = await (how === 'refused' ? faults.refuse(branding) : faults.answer(branding, 500));
-      await page.goto(`/${acme.slug}/${job.slug}`);
+      await page.goto(applyPage(job));
       await expect(shown(page, job.title)).toBeVisible();
       await expect(frame).not.toHaveCSS('background-color', 'rgb(10, 125, 50)');
       await page.getByRole('button', { name: 'Apply now' }).click();
@@ -342,7 +334,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
     const job = await createJob(await createCompany());
     const application = await apply(job, { name: 'Mona Ali' });
     const { page, address } = await newVisitor(job.company.owner);
-    await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}/candidates?view=board`);
+    await page.goto(`${jobPage(job)}/candidates?view=board`);
     const stage = (name: string) => page.getByRole('region', { name, exact: true });
     const card = { name: 'Mona Ali', exact: true };
     const moveTo = async (name: string) => {
@@ -365,7 +357,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
     expect(await moves.requests()).toEqual(Array(2).fill(`POST ${job.path}/applications/${application.id}/move`));
 
     await faults.removeAll();
-    await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}/candidates/${application.id}`);
+    await page.goto(`${jobPage(job)}/candidates/${application.id}`);
     await expect(page.getByText('Moved from Applied to Screening')).toBeVisible();
     await expect(page.getByText('Moved from Screening to Interview')).toBeVisible();
   });
@@ -376,7 +368,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       const application = await apply(job, { name: 'Mona Ali' });
       const { page, address } = await newVisitor(job.company.owner);
       const loading = await faults.watch({ visitor: address });
-      await page.goto(`/dashboard/${job.company.slug}/jobs/${job.slug}/candidates`);
+      await page.goto(`${jobPage(job)}/candidates`);
       const link = page.getByRole('link', { name: 'Mona Ali', exact: true });
       await expect(link).toBeVisible();
       await loading.settled();
@@ -419,7 +411,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
     await expect(stranger.getByRole('heading', { name: 'Welcome, Salma!' })).toBeVisible();
     expect(await lost.settled()).toEqual(['POST /auth/sign-up']);
 
-    await Promise.all([page.goto(`/${acme.slug}/${job.slug}`), stranger.goto(`/${other.slug}/${otherJob.slug}`)]);
+    await Promise.all([page.goto(applyPage(job)), stranger.goto(applyPage(otherJob))]);
     await expect(page.getByRole('heading', { name: "We couldn't load this page" })).toBeVisible();
     await expect(shown(stranger, otherJob.title)).toBeVisible();
     expect(await down.requests()).toContain(`GET /public/${acme.slug}/${job.slug}`);

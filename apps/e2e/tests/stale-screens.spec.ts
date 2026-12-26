@@ -3,13 +3,11 @@ import type { Page } from '@playwright/test';
 import { LOGO_URL } from '../setup/settings.ts';
 import { expect, test } from '../support/browser.ts';
 import { apply, createCompany, createJob, type Company, type Job } from '../support/data.ts';
-import { LOGO } from '../support/logo.ts';
+import { logoForm } from '../support/logo.ts';
+import { jobPage, toast } from '../support/pages.ts';
 
 const NAME = 'Mona Ali';
 
-/** A toast is a dialog named by its title. */
-const toast = (page: Page, title: string) => page.getByRole('dialog', { name: title });
-const jobPage = ({ company, slug }: Job) => `/dashboard/${company.slug}/jobs/${slug}`;
 const settingsPage = ({ slug }: Company) => `/dashboard/${slug}/settings`;
 
 const cardIn = (page: Page, stage: string) =>
@@ -167,9 +165,7 @@ test.describe('stale screens', { tag: '@stale-screens' }, () => {
     const logo = page.getByRole('group', { name: 'Logo' }).locator(`img[src^="${LOGO_URL}/"]`);
     await page.goto(settingsPage(acme));
     await name.fill(`${acme.name} 2`);
-    const form = new FormData();
-    form.set('file', new Blob([LOGO.buffer], { type: LOGO.mimeType }), LOGO.name);
-    await acme.owner.api.ok('PUT', `${acme.path}/logo`, form);
+    await acme.owner.api.ok('PUT', `${acme.path}/logo`, logoForm());
     await expect(logo, 'the screen is old').toHaveCount(0);
     await saveSettings(page);
     await page.reload();

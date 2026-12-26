@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ApiClient } from '../support/api.ts';
 import { companyRoutes, readEverything } from '../support/company-state.ts';
-import { apply, createCompany, createJob, question, submission, uploadCv } from '../support/data.ts';
+import { apply, boardOf, createCompany, createJob, question, submission, uploadCv } from '../support/data.ts';
 import { addressOf, nameOf, readRoutes, type Route } from '../support/routes.ts';
 import { validBody } from '../support/valid-bodies.ts';
 
@@ -146,8 +146,7 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
     for (const wrongJob of [sameCompany, otherCompany]) {
       const answer = await new ApiClient().call('POST', `${wrongJob.publicPath}/applications`, submission({ cvFileId }));
       expect(answer).toMatchObject({ status: 409, body: { message, errors: [{ path: 'cvFileId', message }] } });
-      const board = await wrongJob.company.owner.api.ok('GET', `${wrongJob.path}/applications`);
-      expect(board.columns.flatMap((column: any) => column.applications)).toEqual([]);
+      expect((await boardOf(wrongJob)).cards).toEqual([]);
     }
     // The file was fine, and still is for its own Job.
     const application = await apply(job, { cvFileId });

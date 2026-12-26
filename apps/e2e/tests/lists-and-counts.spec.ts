@@ -2,7 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { makeJobOlder } from '../support/ageing.ts';
 import { ApiClient } from '../support/api.ts';
-import { addMember, apply, createCompany, createJob, question, submission, type Application, type Company, type Job, type Person } from '../support/data.ts';
+import {
+  addMember,
+  apply,
+  boardOf,
+  createCompany,
+  createJob,
+  question,
+  requirement,
+  saveRequirements,
+  submission,
+  type Application,
+  type Company,
+  type Job,
+  type Person,
+} from '../support/data.ts';
 
 const overviewOf = (person: Person, company: Company) => person.api.ok('GET', `${company.path}/overview`);
 
@@ -219,9 +233,7 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     const job = await createJob(company, { questions: [city, years, levels], cvMode: 'required' });
     const rule = { id: randomUUID(), questionKey: years.key, outcome: 'flag', condition: { type: 'number', op: 'min', value: 3 } };
     await owner.api.ok('PUT', `${job.path}/screening-rules`, { rules: [rule] });
-    await owner.api.ok('PUT', `${job.path}/requirements`, {
-      requirements: [{ id: randomUUID(), text: 'Knows PostgreSQL', tier: 'must_have', keywords: ['postgresql'] }],
-    });
+    await saveRequirements(job, [requirement('Knows PostgreSQL', 'postgresql')]);
     await owner.api.ok('PUT', `${job.path}/highlighted-questions`, { keys: [city.key, levels.key] });
 
     const cv = (skill: string) => `Software engineer with many years of experience in web applications for small companies, mostly working with ${skill}.`;
@@ -234,7 +246,6 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     await rate(recruiter, job, mona, 5);
     await rate(interviewer, job, mona, 2);
 
-    const boardOf = (person: Person) => person.api.ok('GET', `${job.path}/applications`);
     const stagesOn = (board: any) => Object.fromEntries(board.columns.map(({ name, applications }: any) => [name, namesIn(applications)]));
     const flag = { ruleId: rule.id, questionKey: years.key, questionLabel: 'Years of experience', reason: 'Years of experience was 1, minimum 3' };
     const monasCard = {
@@ -256,22 +267,21 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     };
 
     for (const person of [owner, interviewer]) {
-      const board = await boardOf(person);
+      const board = await boardOf(job, person);
       expect(stagesOn(board)).toEqual({ Applied: ['Omar Said', 'Mona Ali'], Screening: [], Interview: [], Offer: [], Rejected: [], Hired: [] });
       expect(board.columns[0].applications).toEqual([expect.objectContaining(omarsCard), expect.objectContaining(monasCard)]);
       expect(board.highlightedQuestions.map(({ label }: any) => label)).toEqual(['City', 'Level']);
     }
     // What can be highlighted is only for those who may choose it.
-    expect((await boardOf(owner)).highlightQuestionChoices).toHaveLength(3);
-    expect((await boardOf(interviewer)).highlightQuestionChoices).toBeNull();
+    expect((await boardOf(job, owner)).highlightQuestionChoices).toHaveLength(3);
+    expect((await boardOf(job, interviewer)).highlightQuestionChoices).toBeNull();
 
     await move(recruiter, job, mona, 'Hired');
     await move(recruiter, job, omar, 'Interview');
     for (const person of [owner, interviewer]) {
-      const board = await boardOf(person);
+      const board = await boardOf(job, person);
       expect(stagesOn(board)).toEqual({ Applied: [], Screening: [], Interview: ['Omar Said'], Offer: [], Rejected: [], Hired: ['Mona Ali'] });
-      const cards = board.columns.flatMap((column: any) => column.applications);
-      expect(cards).toEqual([
+      expect(board.cards).toEqual([
         expect.objectContaining({ ...omarsCard, stageId: stage(job, 'Interview').id }),
         expect.objectContaining({ ...monasCard, status: 'hired', stageId: stage(job, 'Hired').id }),
       ]);
