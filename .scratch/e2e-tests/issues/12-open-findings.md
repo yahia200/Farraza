@@ -19,7 +19,7 @@ All in the browser, except A-41: the fixes for A-22 and A-25 will change the API
 
 **Blocked by:** 09, 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The helper passes on today's result, fails with the finding's id on the fixed one, and fails as a broken test on anything else. All three are shown
 - [x] `today` names the exact wrong result ("two notes"), never only "not the right one"
