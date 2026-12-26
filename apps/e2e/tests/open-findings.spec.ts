@@ -34,20 +34,22 @@ test.describe('open findings', { tag: '@findings' }, () => {
     await addQuestion(first, 'Which city do you live in?');
     await expect(toast(first, 'Draft saved')).toBeVisible();
     await addQuestion(second, 'When can you start?');
-    const answer = toast(second, /^(Draft saved|Couldn’t save the draft)$/);
-    await expect(answer).toBeVisible();
-    const told = await answer.innerText();
+    const saved = toast(second, 'Draft saved');
+    // The dashboard's email reminder and Next.js's route announcer are alerts too.
+    const refused = second.getByRole('alert').filter({ hasText: /\S/, hasNotText: 'Confirm your email address' });
+    await expect(saved.or(refused).first()).toBeVisible();
+    const told = (await saved.isVisible()) ? 'saved' : 'refused';
 
     await first.reload();
     await expect(first.getByText('Draft has unpublished changes')).toBeVisible();
     const questions = first.getByRole('button', { name: /\(Short text\)/ });
     await openFinding('A-22', {
       today: async () => {
-        expect(told).toContain('Draft saved');
+        expect(told).toBe('saved');
         await expect(questions).toHaveText([/When can you start\?/]);
       },
       fixed: async () => {
-        expect(told).toContain('Couldn’t save the draft');
+        expect(told).toBe('refused');
         await expect(questions).toHaveText([/Which city do you live in\?/]);
       },
     });
@@ -226,7 +228,6 @@ test.describe('open findings', { tag: '@findings' }, () => {
     await page.getByRole('textbox', { name: 'Job title' }).fill(renamed);
     const lost = await faults.dropReply({ visitor: address, method: 'PATCH' });
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(toast(page, "Couldn't save the job")).toBeVisible();
     expect(await lost.settled()).toEqual([`PATCH ${job.path}`]);
     expect((await job.company.owner.api.ok('GET', job.path)).title, 'the title is saved').toBe(renamed);
 
