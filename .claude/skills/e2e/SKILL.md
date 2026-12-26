@@ -11,7 +11,9 @@ Writing or changing a test: read [`writing-tests.md`](writing-tests.md) first.
 
 ## 1. Choose the run
 
-- Every change: `pnpm check` (lint, types, unit tests; no E2E).
+Run E2E **once, when the code changes are done**. While you work, `pnpm check` is the test of each step. Repeat a test ten times only when you wrote or fixed that test.
+
+- Every change on the way: `pnpm check` (lint, types, unit tests; no E2E).
 - A feature is finished, or an urgent fix: `pnpm e2e --grep "@smoke|@<area>"`.
 - `staging` is about to go to `main`: `pnpm e2e --release`, with everything committed.
 - Before any push to `main`: `pnpm e2e --status`.
