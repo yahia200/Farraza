@@ -19,10 +19,10 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Every row, repeated 10 times with fresh data
-- [ ] No answer in the 500s, in any row
+- [x] Every row, repeated 10 times with fresh data
+- [x] No answer in the 500s, in any row
 - [x] Seen failing for the right reason: the condition removed from the Move's `UPDATE`, with `fromStageId` left out of both calls. The service's own check would otherwise hide it
 - [x] The time the whole file takes is recorded; it should stay under a minute
 
@@ -53,3 +53,10 @@ The first Re-check of a Job is in the green suite: 110 of 110 races gave 202 twi
 | First Re-check | The fixed job id | No last run and three CVs still to check, 10 of 10 |
 
 **Time.** The green tests take 11.5 s with six workers and 17 s with one, server start included. Repeated ten times (100 races a row): 110 passed in 63 s.
+
+**Both bugs fixed on 2026-12-26**, on the owner's word ("fix the bugs"), and both tests are in the suite now.
+
+- Sign-up: `UsersRepository.create` answers null when the email is taken, as `createWithIdentity` does, and `register()` turns that into its 409. 150 races, none wrong.
+- Re-check: `queue.remove(id)` instead of `existing.remove()`. It answers 0, without an error, when the run is already gone (`apps/api/node_modules/bullmq/dist/esm/classes/queue.d.ts`). 550 races, none wrong.
+
+Each has a unit test that failed first. The fake queue in `recheck.service.spec.ts` now throws where BullMQ does; before, its `remove()` never failed, which hid the bug.
