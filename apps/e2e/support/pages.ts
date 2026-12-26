@@ -39,3 +39,12 @@ export async function upload(page: Page, title: string, file: string | { name: s
   await step(page, title).getByLabel('or browse').setInputFiles(file);
   await expect(step(page, title).getByText('uploaded')).toBeVisible();
 }
+
+/**
+ * Uploads a CV and waits until the page has filled in the contact steps from it. To call before
+ * `fillContact`: a value that arrives while the test types into the same box comes out twice.
+ */
+export async function uploadAndReadCv(page: Page, file: string): Promise<void> {
+  await upload(page, 'Upload your CV', file);
+  await expect(page.getByRole('status').filter({ hasText: 'Filled from your CV' })).toBeVisible();
+}

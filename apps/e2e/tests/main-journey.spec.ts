@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PDF_CV } from '../support/cvs.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
-import { fillContact, jobPage, next, openApplyForm, send, upload } from '../support/pages.ts';
+import { fillContact, jobPage, next, openApplyForm, send, uploadAndReadCv } from '../support/pages.ts';
 import { expect, newUser, signUp, test } from '../support/browser.ts';
 
 test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, async ({ page, newVisitor }) => {
@@ -54,7 +54,7 @@ test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, asyn
   await test.step('an Applicant with no session applies with a CV', async () => {
     const applicant = (await newVisitor()).page;
     await openApplyForm(applicant, job);
-    await upload(applicant, 'Upload your CV', PDF_CV.path);
+    await uploadAndReadCv(applicant, PDF_CV.path);
     await next(applicant);
     await fillContact(applicant, PDF_CV);
     await next(applicant);

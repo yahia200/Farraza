@@ -6,7 +6,7 @@ import { expect, test } from '../support/browser.ts';
 import { DOCX_CV, PDF_CV } from '../support/cvs.ts';
 import { apply, createCompany, createJob, question, submission, type Job, type Question } from '../support/data.ts';
 import { LOGO } from '../support/logo.ts';
-import { fillContact, jobPage, next, openApplyForm, send, shown, step, upload } from '../support/pages.ts';
+import { fillContact, jobPage, next, openApplyForm, send, shown, step, upload, uploadAndReadCv } from '../support/pages.ts';
 
 type Applicant = Pick<ReturnType<typeof submission>, 'name' | 'email' | 'phone'>;
 
@@ -501,7 +501,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
     };
 
     await openApplyForm(page, job);
-    await upload(page, 'Upload your CV', PDF_CV.path);
+    await uploadAndReadCv(page, PDF_CV.path);
     await fits();
     await next(page);
     await fillContact(page, newApplicant());
