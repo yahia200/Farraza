@@ -46,6 +46,17 @@ describe('CredentialsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
+    it('conflicts for the later of two sign-ups at the same moment', async () => {
+      const answers = await Promise.allSettled([
+        credentials.register('Ada', 'ada@example.com', 'correct horse battery'),
+        credentials.register('Ada again', 'ada@example.com', 'another long password'),
+      ]);
+
+      const refused = answers.filter((answer) => answer.status === 'rejected');
+      expect(refused).toHaveLength(1);
+      expect(refused[0]!.reason).toBeInstanceOf(ConflictException);
+    });
+
     it('conflicts for an address already taken by a Google-only account', async () => {
       await users.createWithIdentity(
         { email: 'grace@example.com', name: 'Grace' },
