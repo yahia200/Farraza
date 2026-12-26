@@ -11,7 +11,7 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A run upgraded from `main`'s contract is green, and its plan is in the output
 - [x] With no matching copy it says that no old data was tested
