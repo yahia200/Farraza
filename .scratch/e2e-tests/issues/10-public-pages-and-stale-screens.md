@@ -19,7 +19,7 @@
 
 **Blocked by:** 09 (the proxy counts requests)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every point above
 - [x] The cache test proves the page was cached first: a second load makes no API request
