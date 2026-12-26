@@ -13,7 +13,7 @@ Built with it, because later tickets need them: the invented CVs (one PDF, one D
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The test passes 10 times in a row (`--repeat-each=10`), with several workers
 - [x] The visitor address reaches the API: with the header removed, repeated sign-ups get "Too many attempts"; with it, they don't
