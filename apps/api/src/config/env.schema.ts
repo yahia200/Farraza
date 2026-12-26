@@ -10,7 +10,7 @@ import { z } from 'zod';
 const httpUrl = () => z.url({ protocol: /^https?$/ });
 
 /*
- * Boot-time validation of the API's environment (CLAUDE.md env list).
+ * Boot-time validation of the API's environment (docs/environment.md).
  * Wired into `ConfigModule.forRoot({ validate })` in app.module.ts, so a
  * missing or malformed variable stops the app at startup, not at first use.
  *

@@ -45,8 +45,8 @@ if (p.endsWith('apps/api/src/prisma/contract.prisma')) {
       '(1) run `pnpm --filter api exec prisma contract emit` to regenerate ' +
       'contract.json and contract.d.ts, and commit both; ' +
       '(2) apply it to the dev DB with `pnpm --filter api exec prisma db update`; ' +
-      '(3) update docs/db-schema.md, which must stay in sync with the contract. ' +
-      'See CLAUDE.md > Database (Prisma 8).',
+      '(3) update the docs/db-schema/ file of that table (docs/db-schema.md lists them), which must stay in sync with the contract. ' +
+      'See .claude/rules/api/database.md.',
   );
 }
 
@@ -55,7 +55,7 @@ if (/(^|\/)packages\/shared\/src\//.test(p) && !p.endsWith('.test.ts')) {
     'You edited @repo/shared source. The API imports its built dist/, so ' +
       'rebuild it with `pnpm --filter @repo/shared build` (or rely on `pnpm dev`, ' +
       'which watches it) before API code sees the change. ' +
-      'See CLAUDE.md > @repo/shared.',
+      'See CLAUDE.md > Commands.',
   );
 }
 

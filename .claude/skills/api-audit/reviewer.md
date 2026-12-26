@@ -36,7 +36,7 @@ Prove what you can. Run read-only SQL, or `EXPLAIN (ANALYZE, BUFFERS)`, on the a
 docker exec -i "$(docker ps --filter publish=5432 --format '{{.Names}}')" psql -U hiring -d farraza_scale
 ```
 
-Read an installed library's types or docs before you claim how it behaves (`CLAUDE.md` lists where they are). Never read a `.env` file, and leave ports 3000 and 3001 alone.
+Read an installed library's types or docs before you claim how it behaves (`docs/references.md` lists where they are). Never read a `.env` file, and leave ports 3000 and 3001 alone.
 
 ## Your report
 
