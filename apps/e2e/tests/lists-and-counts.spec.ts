@@ -71,6 +71,7 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     const [, two] = await applyInOrder(job, ['One', 'Two', 'Three']);
     const everything = { names: ['Three', 'Two', 'One'], total: 3 };
 
+    // Reading it marks nothing: the web app sends `seen` itself once the page is on screen.
     await owner.api.ok('GET', `${job.path}/applications/${two!.id}`);
     expect(await newTo(owner, company)).toEqual(everything);
 

@@ -18,9 +18,31 @@ Built with it: the ageing helper (spec, "How a test is written"), for a Job. Tic
 **Status:** ready-for-agent
 
 - [ ] Every point above, as an owner and as an interviewer where they differ
-- [ ] Submits come from different visitors, or the limit of 5 per 10 minutes stops them
-- [ ] The ageing helper refuses any database but `farraza_e2e`, seen refusing
-- [ ] A Job just under 14 days old is not Quiet
-- [ ] Seen failing for the right reason: record what was broken
+- [x] Submits come from different visitors, or the limit of 5 per 10 minutes stops them
+- [x] The ageing helper refuses any database but `farraza_e2e`, seen refusing
+- [x] A Job just under 14 days old is not Quiet
+- [x] Seen failing for the right reason: record what was broken
 
 ## Comments
+
+**2026-12-26.** Ten tests in `apps/e2e/tests/lists-and-counts.spec.ts` (`@lists`) and the ageing helper `makeJobOlder` in `apps/e2e/support/ageing.ts`, with its unit tests beside it. 10 tests take 8 s; `--repeat-each=10` gave 100 of 100 in 31 s.
+
+**First box left open: one point is not what the app does.** "Opening the page of one doesn't clear it" holds for the API's read (`GET .../applications/:id`), which is what the test checks. In a browser, opening the page does clear it: the page sends `seen` once it is on screen (`apps/web/components/dashboard/candidates/mark-seen.tsx`). Seen on 26 December with a throwaway browser test: the total went from 1 to 0. That is the documented design (`GLOSSARY.md`, "Unseen"), so the ticket's wording looks wrong, not the app. For the owner to confirm. Every other point is tested, as an owner and as an interviewer where they differ.
+
+**Broken to see each test fail** (API code, since restored). Each failed on the assertion for that point.
+
+| Test | Broken |
+|---|---|
+| Five newest and the total | The total is the list's length (5, not 7); oldest first |
+| Stays New until seen | The seen filter; "Mark all as seen" for the whole Company; reading marks as seen |
+| Later Member | The join date filter |
+| Auto-rejected | A Move keeps `screening_rejected`; interviewers get them too; no reasons |
+| "Show all" | The cursor row repeated; a cursor on a full last page |
+| Closed Jobs | The open-Job filter |
+| Waiting for your rating | The rating filter; anyone's Rating counts; every Stage counts |
+| Board | The highest Rating instead of the average; no missed must-have; no Highlighted answers; no flags; every card in every Stage |
+| Quiet and recent | Reopening keeps `opened_at`; the last Application ignored; Quiet Jobs also under Recent; Quiet order reversed |
+| Just under 14 days | Quiet after 13 days |
+| Helper's refusals (unit) | The database check removed: all 5 names were accepted. `psql` is mocked there, so no database was reached |
+
+**Not checked:** the "99+" limit of the total (100 Applications), the Job title sort of "Show all", Unfinished drafts, and the match score on a card (ticket 11).
