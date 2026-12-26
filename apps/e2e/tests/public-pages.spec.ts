@@ -150,14 +150,14 @@ test.describe('public pages', { tag: '@public-pages' }, () => {
     // The first visit of all, so this page is no older copy that merely hides the draft.
     await answerContactSteps();
     await expect(applicant.getByRole('button', { name: 'Send application' })).toBeVisible();
-    // All questions are in the page, also those of later steps.
-    expect(await applicant.content()).not.toContain(label);
+    // The page holds the questions of all steps. `includes`, or a failure prints the whole page.
+    expect((await applicant.content()).includes(label), 'the draft is in the page').toBe(false);
 
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await page.getByRole('alertdialog', { name: 'Publish this form?' }).getByRole('button', { name: 'Publish' }).click();
     await expect(toast(page, 'Form published')).toBeVisible();
     await answerContactSteps();
-    expect(await applicant.content()).toContain(label);
+    expect((await applicant.content()).includes(label), 'the published form is in the page').toBe(true);
     await applicant.getByRole('button', { name: 'Next' }).click();
     await expect(applicant.getByRole('textbox', { name: label })).toBeVisible();
   });
