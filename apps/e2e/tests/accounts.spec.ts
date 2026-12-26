@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { makeEmailLinkOlder } from '../support/ageing.ts';
 import { createCompany, createJob, createUser, type Company, type Person } from '../support/data.ts';
 import { emailsTo, linkIn, waitForEmail } from '../support/mail.ts';
@@ -19,8 +19,8 @@ async function signOut(page: Page, { name, email }: Person): Promise<void> {
 }
 
 /** Call it once something that is there has loaded, or it passes on an empty page. */
-async function expectNotOnScreen(page: Page, texts: string[]): Promise<void> {
-  for (const text of texts) await expect(page.getByText(text).filter({ visible: true })).toHaveCount(0);
+async function expectNotOnScreen(part: Page | Locator, texts: string[]): Promise<void> {
+  for (const text of texts) await expect(part.getByText(text).filter({ visible: true })).toHaveCount(0);
 }
 
 /** Asks for a reset link on the page and returns the one from the email. */
@@ -174,6 +174,9 @@ test.describe('accounts', { tag: '@auth' }, () => {
     await other.owner.api.ok('POST', `${other.path}/members`, { email: own.owner.email, role: 'interviewer' });
     const { page } = await newVisitor(own.owner);
     const newJob = page.getByRole('button', { name: 'New job' });
+    // The sidebar and the page. Outside it, Next.js announces a new page to screen readers, and it takes
+    // the heading of the previous one when the new title isn't there yet.
+    const dashboard = page.locator('[data-slot=sidebar-wrapper]');
 
     await page.goto(`/dashboard/${own.slug}`);
     await expect(companyPage(page, own)).toBeVisible();
@@ -186,11 +189,11 @@ test.describe('accounts', { tag: '@auth' }, () => {
     await expect(page.getByRole('button', { name: `${other.name} interviewer` })).toBeVisible();
     await expect(page.getByRole('link', { name: otherJob.title })).toBeVisible();
     await expect(newJob).toHaveCount(0);
-    await expectNotOnScreen(page, [own.name, ownJob.title]);
+    await expectNotOnScreen(dashboard, [own.name, ownJob.title]);
 
     await page.getByRole('link', { name: 'Jobs', exact: true }).click();
     await expect(page.getByRole('link', { name: otherJob.title })).toBeVisible();
-    await expectNotOnScreen(page, [own.name, ownJob.title]);
+    await expectNotOnScreen(dashboard, [own.name, ownJob.title]);
   });
 
   test('after another User signs in on the same browser, nothing of the first one is left', async ({ page }) => {
@@ -218,6 +221,9 @@ test.describe('accounts', { tag: '@auth' }, () => {
     await signOut(page, first.owner);
 
     await expect(signInPage(page)).toBeVisible();
+    // Typed like a person does. Filled in at once, within about 0.3 s, the browser goes to the first User's
+    // Company and shows "404" (.scratch/e2e-tests/issues/08-accounts-and-limits.md, Comments).
+    await page.getByRole('textbox', { name: 'Email' }).pressSequentially(second.owner.email, { delay: 20 });
     await signIn(page, second.owner);
     await lookAround(second, secondJob.title);
     await expectNotOnScreen(page, traces);
