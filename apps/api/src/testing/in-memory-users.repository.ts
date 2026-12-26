@@ -23,10 +23,10 @@ export class InMemoryUsersRepository implements PublicApi<UsersRepository> {
     name: string;
     passwordHash: string | null;
     emailVerified?: boolean;
-  }): Promise<User> {
+  }): Promise<User | null> {
     const email = normalize(input.email);
     if (this.users.some((user) => user.email === email)) {
-      throw new Error('users_email_key: duplicate email (the real table is UNIQUE)');
+      return null;
     }
     const row = {
       id: `user-${this.nextId++}`,
@@ -99,7 +99,7 @@ export class InMemoryUsersRepository implements PublicApi<UsersRepository> {
       return null;
     }
     const user = await this.create({ ...input, passwordHash: null, emailVerified: true });
-    await this.linkIdentity(user.id, identity.provider, identity.subject);
+    if (user) await this.linkIdentity(user.id, identity.provider, identity.subject);
     return user;
   }
 }
