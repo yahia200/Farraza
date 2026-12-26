@@ -34,7 +34,11 @@ export const MAILPIT_URL = 'http://localhost:8025';
 /** With it, an API call may name its own visitor address in `x-client-ip`. */
 export const INTERNAL_API_SECRET = 'e2e-only-internal-secret';
 
-/** Every variable of apps/api/src/config/env.schema.ts. One left out must stop the API, so nothing fills it in. */
+/**
+ * Every variable of apps/api/src/config/env.schema.ts, the optional ones too. A required one that is left
+ * out stops the API, but an optional one quietly changes the setup: without `QUEUE_DATABASE_URL`, the
+ * queue uses `DATABASE_URL`.
+ */
 export const apiEnv: Record<string, string> = {
   NODE_ENV: 'production',
   PORT: new URL(API_URL).port,
