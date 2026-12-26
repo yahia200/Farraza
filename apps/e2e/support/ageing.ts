@@ -1,8 +1,9 @@
 /**
- * Makes a Job older, for rules that wait for days. It is the one helper that writes to the database
- * (spec, D11), and only to `farraza_e2e`. A test names a Job and an age, never SQL, and still checks
- * the result through a page or the API.
+ * Makes a Job or an email link older, for rules that wait for hours or days. It is the one helper that
+ * writes to the database (spec, D11), and only to `farraza_e2e`. A test names a Job or a link and an
+ * age, never SQL, and still checks the result through a page or the API.
  */
+import { createHash } from 'node:crypto';
 import { psql } from '../../../scripts/local-db.mjs';
 import { DATABASE } from '../setup/settings.ts';
 import type { Job } from './data.ts';
@@ -27,6 +28,23 @@ export function makeJobOlder(job: Pick<Job, 'id'>, age: Age, database = DATABASE
      RETURNING id`,
   );
   if (!changed) throw new Error(`There is no such Job: ${job.id}`);
+}
+
+/**
+ * As if this link, from an email of `support/mail.ts`, had been sent this much earlier. A password reset
+ * link lasts an hour and a verification link 24 hours. Its expiry is stored with it when it is sent
+ * (`email_tokens.expires_at`), under the SHA-256 of its token.
+ */
+export function makeEmailLinkOlder(link: string, age: Age, database = DATABASE): void {
+  const token = new URL(link).searchParams.get('token') ?? '';
+  if (!/^[\w-]{43}$/.test(token)) throw new Error(`Refused: there is no token in "${link}".`);
+  const id = createHash('sha256').update(token).digest('base64url');
+  const earlier = `interval '${wholeHours(age)} hours'`;
+  const changed = write(
+    database,
+    `UPDATE email_tokens SET created_at = created_at - ${earlier}, expires_at = expires_at - ${earlier} WHERE id = '${id}' RETURNING id`,
+  );
+  if (!changed) throw new Error(`This link is no longer in the database: ${link}`);
 }
 
 /** Every change of an age goes through here. Returns what the statement returns. */
