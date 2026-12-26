@@ -96,7 +96,7 @@ pnpm --filter api exec vitest run src/path/to/file.spec.ts -t "name"  # single t
 
 API specs test a service through its public methods, with the real service and real authorization policies wired to a hand-written in-memory fake of the repository (`src/jobs/jobs.service.spec.ts` is the pattern to copy). They need no database: `vitest.config.ts` sets a dummy `DATABASE_URL` so importing a service doesn't build a client against the real one. `packages/shared` has the pure-logic test suite.
 
-Linting: the API uses **oxlint** (`apps/api/oxlint.json`) and the web app uses ESLint. API Prettier config: single quotes, trailing commas.
+Linting: the API and the end-to-end tests use **oxlint** (`apps/api/oxlint.json`, `apps/e2e/.oxlintrc.json`) and the web app uses ESLint. API Prettier config: single quotes, trailing commas.
 
 ## Database (Prisma 8)
 
@@ -122,7 +122,7 @@ If you're reasoning about cross-cutting work before touching files, open the rel
 
 - **Commit messages** follow Conventional Commits: `<type>(<scope>): <subject>`.
   - Type is one of `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `build`.
-  - Scope is the app or feature touched: `jobs`, `auth`, `forms`, `applications`, `pipeline`, `companies`, `web`, `api`, `shared`, `db`, `storage`, `deps`. Examples: `feat(jobs): add status filter`, `fix(auth): relay session cookie on sign-out`.
+  - Scope is the app or feature touched: `jobs`, `auth`, `forms`, `applications`, `pipeline`, `companies`, `web`, `api`, `shared`, `db`, `storage`, `deps`, `e2e`. Examples: `feat(jobs): add status filter`, `fix(auth): relay session cookie on sign-out`.
   - One logical change per commit; keep the subject in the imperative and under ~72 chars.
 - **Branches.** `main` is production and `staging` is where finished work lands first. Start branches from `staging`, merge them into `staging`, and release by merging `staging` into `main`. See `docs/branching.md`.
 - **Worktrees per session.** Each parallel desktop session runs in its own git worktree under `.claude/worktrees/` on its own branch, so sessions don't collide. A worktree is a fresh checkout: `.worktreeinclude` copies the `.env` files in automatically, but you must run `pnpm install` in a new worktree before `pnpm dev` works. Two sessions can't both bind ports 3000/3001, so only run dev servers in one at a time.
