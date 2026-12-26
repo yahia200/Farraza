@@ -59,7 +59,7 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
   /** Test setup: the job holds `count` more Applications, all in `status`. */
   seedApplications(job: JobWithStages, count: number, status = 'active'): void {
     const existing = this.applicationStatuses.get(job.id) ?? [];
-    this.applicationStatuses.set(job.id, [...existing, ...new Array<string>(count).fill(status)]);
+    this.applicationStatuses.set(job.id, [...existing, ...Array.from({ length: count }, () => status)]);
   }
 
   /** Every Application counts, whatever its status; never more than `upTo` (as the real query). */
@@ -1064,7 +1064,7 @@ describe('JobsService', () => {
         response: { errors: [{ path: 'rules' }] },
       });
       await expect(
-        validate({ rules: new Array(SCREENING_RULES_LIMIT + 1).fill({}) }),
+        validate({ rules: Array.from({ length: SCREENING_RULES_LIMIT + 1 }, () => ({})) }),
       ).rejects.toMatchObject({ response: { errors: [{ path: 'rules' }] } });
     });
   });

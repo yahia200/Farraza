@@ -474,7 +474,7 @@ export class ApplicationsService {
       await this.storage.deleteObject(row.storageKey);
     } catch (error) {
       this.logger.warn(
-        `Could not delete refused upload ${row.storageKey}: ${error instanceof Error ? error.message : error}`,
+        `Could not delete refused upload ${row.storageKey}: ${error instanceof Error ? error.message : String(error)}`,
       );
       return;
     }

@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { HighlightedQuestion, PipelineCard } from "@/lib/dal";
 import { cn } from "@/lib/utils";
-import { ApplicationStatusBadge } from "./application-status-badge";
 import { AverageRatingLabel } from "./average-rating-label";
 import { candidatesHref } from "./candidates-href";
 import { ContactActions } from "./contact-actions";

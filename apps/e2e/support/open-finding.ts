@@ -27,7 +27,7 @@ async function look(id: string, name: keyof Checks, check: () => Promise<void>):
     // Playwright puts `matcherResult` on a failed `expect`, and on nothing else. Any other error, such as
     // a closed page, says nothing about the finding.
     if (error instanceof Error && 'matcherResult' in error) return error.message;
-    throw new Error(`The test of ${id} is broken: \`${name}\` didn't end in an assertion.\n\n${error}`, { cause: error });
+    throw new Error(`The test of ${id} is broken: \`${name}\` didn't end in an assertion.\n\n${String(error)}`, { cause: error });
   }
 }
 

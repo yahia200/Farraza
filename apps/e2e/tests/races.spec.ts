@@ -29,7 +29,7 @@ async function raceTenTimes<T>(prepare: () => Promise<T>, race: (data: T) => Pro
 }
 
 /** The statuses, lowest first: which of the two calls wins is luck. */
-const statusesOf = (answers: Answer[]) => answers.map(({ status }) => status).sort();
+const statusesOf = (answers: Answer[]) => answers.map(({ status }) => status).sort((a, b) => a - b);
 
 const succeeded = ({ status }: Answer) => status < 300;
 
