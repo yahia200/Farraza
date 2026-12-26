@@ -41,6 +41,13 @@ export interface Question {
   config: object;
 }
 
+export interface Requirement {
+  id: string;
+  text: string;
+  tier: 'must_have' | 'nice_to_have';
+  keywords: string[];
+}
+
 export type CvMode = 'off' | 'optional' | 'required';
 
 export interface Stage {
@@ -114,16 +121,32 @@ export function question(type: string, label: string, { required = false, config
   return { key: randomUUID(), type, label, helpText: null, required, config };
 }
 
+/** A must-have that a CV meets when it holds the keyword. */
+export function requirement(text: string, keyword: string): Requirement {
+  return { id: randomUUID(), text, tier: 'must_have', keywords: [keyword] };
+}
+
+/** Replaces the Job's Requirements. Applications already there are behind until a Re-check. */
+export async function saveRequirements(job: Pick<Job, 'path' | 'company'>, requirements: Requirement[]): Promise<void> {
+  await job.company.owner.api.ok('PUT', `${job.path}/requirements`, { requirements });
+}
+
 /** A Job with a published form. It is open unless the test asks otherwise. */
 export async function createJob(
   company: Company,
-  { questions = [], cvMode = 'off', open = true }: { questions?: Question[]; cvMode?: CvMode; open?: boolean } = {},
+  {
+    questions = [],
+    cvMode = 'off',
+    requirements = [],
+    open = true,
+  }: { questions?: Question[]; cvMode?: CvMode; requirements?: Requirement[]; open?: boolean } = {},
 ): Promise<Job> {
   const { api } = company.owner;
   const { id, title, slug, stages } = await api.ok('POST', `${company.path}/jobs`, { title: `Engineer ${unique()}` });
   const path = `${company.path}/jobs/${slug}`;
   await api.ok('PUT', `${path}/form`, { fields: questions, cvMode });
   await api.ok('POST', `${path}/form/publish`);
+  if (requirements.length) await saveRequirements({ path, company }, requirements);
   if (open) await api.ok('POST', `${path}/open`);
   return { id, title, slug, path, publicPath: `/public/${company.slug}/${slug}`, stages, questions, cvMode, company };
 }
@@ -149,7 +172,7 @@ export interface ApplicationInput {
   answers?: Record<string, unknown>;
   /** A file from `uploadCv`. Without it, a Job that takes a CV gets a new one. */
   cvFileId?: string;
-  /** What the browser would have read from the CV. */
+  /** What the browser would have read from the CV. Under 100 characters, the API marks the CV as unreadable. */
   cvText?: string;
 }
 
