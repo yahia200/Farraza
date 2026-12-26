@@ -11,12 +11,12 @@ Writing or changing a test: read [`writing-tests.md`](writing-tests.md) first.
 
 ## 1. Choose the run
 
-| When | Run |
-|---|---|
-| Every change | `pnpm check` (lint, types, unit tests; no E2E) |
-| A feature is finished, or an urgent fix | `pnpm e2e --grep "@smoke\|@<area>"` |
-| `staging` is about to go to `main` | `pnpm e2e --release`, with everything committed |
-| Before any push to `main` | `pnpm e2e --status` |
+- Every change: `pnpm check` (lint, types, unit tests; no E2E).
+- A feature is finished, or an urgent fix: `pnpm e2e --grep "@smoke|@<area>"`.
+- `staging` is about to go to `main`: `pnpm e2e --release`, with everything committed.
+- Before any push to `main`: `pnpm e2e --status`.
+
+What to know about them:
 
 - **Areas** are the tags in the tests: `git grep -hoE "tag: '@[a-z-]+'" apps/e2e/tests`. Run every area the change can reach.
 - **Whether a change needs a new E2E test** is decided in `.claude/rules/api.md` ("Which test a change needs") and `.claude/rules/web.md` (same heading).
@@ -25,7 +25,7 @@ Writing or changing a test: read [`writing-tests.md`](writing-tests.md) first.
 
 ## 2. Run it
 
-Run it in the background: a full run takes minutes.
+A full run takes about two minutes, `@smoke` alone half a minute, and the first build and Chromium's download come on top.
 
 - **Exit code 75**: another run holds the lock, which covers every worktree. Wait and try again: `until pnpm e2e <args>; [ $? -ne 75 ]; do sleep 15; done` in Bash. That run belongs to someone else, so leave it and its lock alone.
 - **"Something is running on port 3001"**: the owner's `pnpm dev`. Ask them to stop it.
@@ -39,12 +39,12 @@ Retries are 0 on purpose. A test that fails once in ten is a failure, and a late
 
 **a. Save the evidence before you run anything again.** The next run empties `apps/e2e/test-results/`, and any worktree's run overwrites the server logs. Copy both to your scratchpad:
 
-- `apps/e2e/test-results/`: `results.json` (each test's error, and the attachments' paths), and a folder per failed test with `trace.zip` and `test-failed-1.png`.
+- `apps/e2e/test-results/`: `results.json` (each test's error, and the attachments' paths), and a folder per failed test with `trace.zip`, `error-context.md` (what was on the page, as text) and a screenshot per open page.
 - `.e2e/logs/` **in the main checkout**: `api.log`, `web.log`.
 
-**b. Read it**, in this order: the error in `results.json`, the screenshot, the trace, then the server logs. From `apps/e2e`, `pnpm exec playwright trace open <trace.zip>`, then `trace actions`, `trace errors`, `trace requests --failed`, `trace snapshot <action-id>`, and `trace close`. A trace shows the browser only. For the web app's calls to the API, and for an API test, read `api.log`.
+**b. Read it**, in this order: the error in `results.json`, `error-context.md` and the screenshots, the trace, then the server logs. From `apps/e2e`, `pnpm exec playwright trace open <trace.zip>`, then `trace actions`, `trace errors`, `trace requests --failed`, `trace snapshot <action-id>`, and `trace close`. The trace knows only what the browser did, and the server logs hold start-up, warnings and errors, not each call. To see which calls the web app made, run the test again with `faults.watch(...)` in it for a moment.
 
-**c. Run that test alone, ten times**: `pnpm e2e --no-build --grep "<title>" --repeat-each=10`. Ten failures mean a real change in behaviour. Some mean timing, or something it shares with other tests. None means that it needs the other tests around it: repeat the whole run with its order (`--shuffle=<seed>`, printed on the "Running" line) and the same `--workers`.
+**c. Run that test alone, ten times**: `pnpm e2e --no-build <file>.spec.ts:<line> --repeat-each=10`. Ten failures mean a real change in behaviour. Some mean timing, or something it shares with other tests. None means that it needs a busy computer or the other tests: form a hypothesis from the evidence and make it happen on purpose, such as a delay before one of two calls. You have the cause when that gives the same error every time. The order of a shuffled run can be repeated with `--shuffle=<seed>` (printed on the "Running" line).
 
 **d. Give the verdict**, with the evidence that rules the other two out:
 
@@ -56,7 +56,7 @@ Retries are 0 on purpose. A test that fails once in ten is a failure, and a late
 
 Name the cause down to the line: compare `git log -p` and `git diff` of the code behind the failing step with what the evidence shows, uncommitted changes included. "Probably flaky" is not a verdict.
 
-Known already: `openFinding` tests are problems that the ledger (`.scratch/api-audit/ledger.md`) holds. "A-37 looks fixed" is good news: follow what the message says. Two more app faults wait for the owner, in the Comments of tickets 07 and 08 (`.scratch/e2e-tests/issues/`).
+Look in the ledger of known app faults (`.scratch/api-audit/ledger.md`) before you call one new. An `openFinding` test that says "A-37 looks fixed" is good news: do what the message says.
 
 **e. Fix the cause.** A check stays as strict as it was: no `skip`, no retry, no longer time limit, no weaker assertion to get to green. When the expected behaviour really changed, change the test and name that change in your summary. Then run the test ten times again, and its area once.
 

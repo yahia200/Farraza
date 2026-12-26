@@ -27,7 +27,7 @@ If the test shows that the app is wrong, the expected result stays: report the f
 |---|---|
 | A call that fails, is slow, or loses its reply; how many calls a page makes | The `faults` fixture (`support/faults.ts`) |
 | Two people, or two tabs | `newVisitor(company.recruiter)` for each person; `context.newPage()` for a tab |
-| Two calls at once | `Promise.all`, ten races in one test (`tests/races.spec.ts`). A pass makes a race bug unlikely, it doesn't rule one out |
+| Two calls at once | `Promise.all`, ten races in one test (`tests/races.spec.ts`). A pass makes a race bug unlikely, it doesn't rule one out. Under load the second call can arrive after the first one's work is done, so state the right result for that order too |
 | A public page that must change at once | `fillCache` in `tests/public-pages.spec.ts`: it first proves that the page came from the cache |
 | The embedder failing | `startOutage()` (`support/embedder.ts`) |
 | Every route of the API | `support/routes.ts` reads them from the controllers, for `@separation` and `@roles`. What a new route needs there: `.claude/rules/api.md`, "Which test a change needs" |
@@ -56,4 +56,4 @@ If the test shows that the app is wrong, the expected result stays: report the f
 - After a failed embed, "Scoring…" stays for about 150 seconds while the queue tries again. A Re-check after a change of the Requirements takes the Application at once.
 - Cached public reads carry no visitor: match them by `company` in a fault rule.
 - `ApiClient` goes straight to the API, past the fault proxy.
-- Signing in as someone else within 0.3 seconds of a sign-out hits a known app fault (ticket 08). Type at a person's pace there.
+- Signing in as someone else within 0.3 seconds of a sign-out hits a known app fault (A-65 in `.scratch/api-audit/ledger.md`). Type at a person's pace there.
