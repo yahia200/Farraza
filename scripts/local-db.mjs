@@ -2,6 +2,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
+import { devNull } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,14 +48,19 @@ export async function runAsync(command, args, { input, ...options } = {}) {
 
 /**
  * Runs apps/api's own Prisma CLI with node, which avoids pnpm's .cmd wrapper on Windows.
+ *
+ * Its config file imports `dotenv/config`, which would load apps/api/.env. A database is only ever named
+ * by `--db` here, so nothing from that file may get in. An empty path would not do: dotenv then takes the
+ * default one. `DOTENV_PATH` goes before the older `DOTENV_CONFIG_PATH`
+ * (apps/api/node_modules/dotenv/README.md, "Environment defaults").
  * @param {string[]} args
  * @param {import('node:child_process').SpawnOptions} [options]
  */
-export function prisma(args, options = {}) {
+export function prisma(args, { env = process.env, ...options } = {}) {
   const manifest = createRequire(join(API_DIR, 'package.json')).resolve('prisma/package.json');
   const { bin } = createRequire(manifest)(manifest);
   const script = join(dirname(manifest), typeof bin === 'string' ? bin : bin.prisma);
-  return runAsync(process.execPath, [script, ...args], { cwd: API_DIR, ...options });
+  return runAsync(process.execPath, [script, ...args], { cwd: API_DIR, ...options, env: { ...env, DOTENV_PATH: devNull } });
 }
 
 /** Found by its port, not by Compose project: the project name differs in a git worktree. */
