@@ -1,7 +1,7 @@
 /** Postgres, RustFS and Mailpit. They are found by port: the Compose project name differs in a git worktree. */
 import { basename, dirname, join } from 'node:path';
 import { container, ROOT, run } from '../../../scripts/local-db.mjs';
-import { isPortInUse, waitUntil } from './ports.ts';
+import { waitUntil } from './ports.ts';
 import { MAILPIT_URL, STORAGE } from './settings.ts';
 import { sharedFolder } from './shared-folder.ts';
 
@@ -28,10 +28,12 @@ function compose(...args: string[]): string {
   return run('docker', ['compose', '--file', join(ROOT, 'docker-compose.yml'), '--project-name', project, ...args]);
 }
 
+/** Asks Docker, not the port: Docker Desktop keeps a port open for a moment after its container has stopped. */
+const isPublished = (port: number) => run('docker', ['ps', '--quiet', '--filter', `publish=${port}`]).trim() !== '';
+
 /** Starts the containers that aren't running yet. Returns a function that stops those again. */
 export async function startMissingContainers(): Promise<() => void> {
-  const missing: string[] = [];
-  for (const { name, port } of SERVICES) if (!(await isPortInUse(port))) missing.push(name);
+  const missing = SERVICES.filter(({ port }) => !isPublished(port)).map(({ name }) => name);
   // Naming a service also turns its profile on: https://docs.docker.com/compose/how-tos/profiles/
   if (missing.length) compose('up', '--detach', '--no-recreate', ...missing);
   const stop = () => {
