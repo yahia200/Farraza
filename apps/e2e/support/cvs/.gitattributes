@@ -1,0 +1,3 @@
+# Checked out byte for byte: line endings are part of a PDF, and a test compares the download with the file.
+*.pdf binary
+*.docx binary

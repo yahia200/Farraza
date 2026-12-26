@@ -13,13 +13,38 @@ Built with it, because later tickets need them: the invented CVs (one PDF, one D
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The test passes 10 times in a row (`--repeat-each=10`), with several workers
-- [ ] The visitor address reaches the API: with the header removed, repeated sign-ups get "Too many attempts"; with it, they don't
-- [ ] The upload to storage still works with the extra header on every request of the context
-- [ ] A logo uploaded to a Company shows on its public page in this setup
-- [ ] Seen failing for the right reason: record what was broken
-- [ ] Controls are found by role and name. Any accessible name added to the product is listed below
+- [x] The test passes 10 times in a row (`--repeat-each=10`), with several workers
+- [x] The visitor address reaches the API: with the header removed, repeated sign-ups get "Too many attempts"; with it, they don't
+- [x] The upload to storage still works with the extra header on every request of the context
+- [x] A logo uploaded to a Company shows on its public page in this setup
+- [x] Seen failing for the right reason: record what was broken
+- [x] Controls are found by role and name. Any accessible name added to the product is listed below
 
 ## Comments
+
+Done on 26 December 2026. The journey is `apps/e2e/tests/main-journey.spec.ts` (`@smoke`). What the browser fixture promises is checked in `tests/browser.spec.ts` (`@setup`).
+
+**Time:** the journey takes 10 to 15 seconds. The three tests, 10 times each with 4 workers: 30 passed in about a minute.
+
+**What was broken to see each test fail** (each restored afterwards)
+
+| Broken | Seen |
+|---|---|
+| A Move doesn't write the new Stage (`pipeline.repository.ts`) | After the reload the Stage is "Applied", not "Hired" |
+| The New applications of the overview are empty (`overview.service.ts`) | The Candidate isn't on the overview |
+| A submit stores no answers (`applications.repository.ts`) | The answer isn't in the Candidate's sheet |
+| The download link names the file "file" (`storage.service.ts`) | "file" instead of "nadia-fahmy.pdf" |
+| No visitor address in the browser's headers (`support/visitor.ts`) | "Too many attempts. Wait a minute and try again." within the first five sign-ups |
+| The logo address isn't answered (`support/browser.ts`) | No logo on the public page |
+
+The steps for sign-up, email verification, the form, publishing and the public page were not broken one by one.
+
+**Extra header and storage:** the CV's `PUT` to RustFS carried `x-forwarded-for` and got 200 (logged once in a temporary edit).
+
+**CVs:** both were read in the browser by the apply page, which filled in name, email and phone (temporary copy of the journey; ticket 07 keeps that check). They are made by `support/cvs/make-cvs.ts`.
+
+**Accessible names added to the product:** none. Two things have no name to find them by: the logo's file input, reached through the "Upload image" button, and the logo itself (`alt=""`), found by its address.
+
+**Not solved:** two of about 15 runs stopped before any test with "Mailpit doesn't answer on http://localhost:8025" after 30 seconds. Both came seconds after another run had stopped Mailpit. In the one that could be looked up, the container was running. 14 quick restarts of a separate Mailpit container didn't show it. The next run worked each time.

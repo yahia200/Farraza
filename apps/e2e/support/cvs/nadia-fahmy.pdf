@@ -1,0 +1,46 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /Bold 5 0 R /Plain 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 477 >>
+stream
+BT /Bold 20 Tf 60 780 Td (Nadia Fahmy) Tj /Plain 11 Tf
+0 -24 Td (Backend Developer) Tj
+0 -24 Td (Email: nadia.fahmy@example.com) Tj
+0 -24 Td (Phone: +1 202 555 0142) Tj
+0 -24 Td (Experience) Tj
+0 -24 Td (Backend Developer at Riverbank Books, 2021 to 2025. Built the ordering API with Node.js and PostgreSQL.) Tj
+0 -24 Td (Education) Tj
+0 -24 Td (BSc Computer Science, Northfield University, 2020) Tj
+0 -24 Td (Skills) Tj
+0 -24 Td (TypeScript, Node.js, PostgreSQL, Docker) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000256 00000 n 
+0000000784 00000 n 
+0000000886 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+983
+%%EOF
