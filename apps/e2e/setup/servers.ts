@@ -58,7 +58,7 @@ export async function startServer(spec: ServerSpec): Promise<RunningServer> {
 
   const server: RunningServer = {
     exited: once(child, 'exit').then(() => undefined),
-    lastLogLines: () => `Last lines of ${logFile}:\n${readFileSync(logFile, 'utf8').trimEnd().split('\n').slice(-40).join('\n')}`,
+    lastLogLines: () => `Last lines of ${logFile}:\n${readFileSync(logFile, 'utf8').trimEnd().split('\n').slice(-60).join('\n')}`,
     async stop() {
       if (hasExited()) return;
       child.kill();

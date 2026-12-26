@@ -8,7 +8,7 @@
  */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { ROOT } from '../../../scripts/local-db.mjs';
@@ -75,6 +75,14 @@ function assertAppsAreBuilt(): void {
   }
 }
 
+/**
+ * `next start` keeps the pages it renders here and serves them again after a restart. `next build` empties
+ * it, but a build that comes from Turborepo's cache doesn't, and then pages of an older build show up.
+ */
+function forgetRenderedPages(): void {
+  rmSync(join(ROOT, 'apps/web/.next/server/route-cache'), { recursive: true, force: true });
+}
+
 async function main(): Promise<number> {
   takeLock();
   await step('Checks', check);
@@ -88,6 +96,7 @@ async function main(): Promise<number> {
     await step('Buckets', prepareBuckets);
     if (build) await step('Build', buildApps);
     else assertAppsAreBuilt();
+    forgetRenderedPages();
     // Does nothing when this version's Chromium is there. https://playwright.dev/docs/browsers
     await step('Browser', async () => {
       const code = await runShown(PLAYWRIGHT, ['install', '--no-remove', 'chromium'], E2E_DIR);
