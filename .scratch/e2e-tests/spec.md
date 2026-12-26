@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Status: ready-for-agent
+Status: resolved
 
 Written on 2026-12-26 against `2732302` (`staging`). Reviewed with the owner the same day: decisions D6 to D16.
 

@@ -3,7 +3,7 @@ title: "One fast check command always rebuilds the shared package first, and doe
 author: Yahia
 date: 2026-12-26
 branch: feat/e2e-tests
-cost: { minutes: 41, tokens: 205804 }
+cost: { minutes: 72, tokens: 519449 }
 id: l-82b120e2
 scope: repo
 status: active
@@ -43,6 +43,9 @@ In the code: `UsersRepository.create` answers null on a taken email; `RecheckSer
 When the API refuses a step that was sent without an answer, the page marks that step as required from then on, instead of only showing the API's message. The label, Skip, the check on Next and the message then all agree. The owner asked for the fix.
 
 In the code: `nowRequired` in `apps/web/components/apply/apply-form.tsx`.
+Everything slow in the end-to-end setup runs without blocking, and the run checks that it still has the lock right before anything that drops, empties or restores a database or bucket. Before, a first image download of over two minutes let a second run take the lock and drop the first one's database.
+
+In the code: `runAsync` in `scripts/local-db.mjs`, `assertLockHeld` in `apps/e2e/setup/lock.ts`.
 
 ## Tried and ruled out
 - Leaving type checks dependent only on the shared package's own type check (`^check-types`): it builds nothing, so both apps could still be checked against an old `dist/`.
@@ -51,6 +54,7 @@ In the code: `nowRequired` in `apps/web/components/apply/apply-form.tsx`.
 - Restarting a separate mailbox container 14 times: it never failed, because the fault was in the check before the start, not in the container.
 - Only setting the error on the step: the questionnaire hides any error on a step that was skipped and isn't required, so Send looked as if it did nothing.
 - Marking every step with an error as required: someone whose optional answer is too long could then no longer skip it.
+- Trusting the lock for as long as its process number is alive: Windows gives a dead process's number to a new one, so an old lock could then block every run.
 
 ## Watch out
 - It stops at the first failing task, which is Turborepo's default. `pnpm check --continue` shows every failure.
@@ -62,3 +66,5 @@ In the code: `nowRequired` in `apps/web/components/apply/apply-form.tsx`.
 - The first real release run says that no old data was tested: a copy exists only for a schema that the suite has already run on.
 - The fake queue's remove never failed, while BullMQ's does. A fake has to refuse where the real thing refuses, or the unit tests can't see a race.
 - A question that the page never had, or a CV step that was off, is still a dead end (A-31 in the audit ledger).
+- A blocking call such as `execFileSync` in the setup brings the fault back, because the renewal timer can't fire during it.
+- Upload a CV in a test, then wait for "Filled from your CV" before typing the contact steps. Otherwise the autofill and the test can both fill in the phone number (1 of 1,070 runs).
