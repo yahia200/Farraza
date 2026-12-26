@@ -25,7 +25,7 @@ What an interviewer reads is narrower too: no Unfinished drafts, no choices for 
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every row above, with a valid body, so a 400 can't hide a missing check
 - [x] A refused call changes nothing, checked by reading as the owner
