@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the fast check before a push. `pnpm install` turns this folder on (the "prepare" script in package.json).
+# It checks the files as they are now, uncommitted changes included. To push without it: git push --no-verify
+# https://git-scm.com/docs/githooks#_pre_push
+
+# Git points these at the repository being pushed, which would mislead the tests that call git themselves.
+unset $(git rev-parse --local-env-vars)
+exec pnpm check </dev/null
