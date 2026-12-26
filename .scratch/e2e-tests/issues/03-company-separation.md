@@ -12,7 +12,7 @@ Built with it: the data helper that makes a Company, Members of each role, a Job
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The number of routes found is checked against a minimum, so a broken reader can't pass with none
 - [x] No route is skipped silently: one that can't be called is listed with its reason
