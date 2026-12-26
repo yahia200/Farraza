@@ -210,9 +210,9 @@ test.describe('apply page', { tag: '@apply' }, () => {
     test.describe('Send goes back to an earlier question when the form was published again meanwhile', () => {
       const city = question('short_text', 'City');
       const noticePeriod = question('short_text', 'Notice period');
-      const publishAgain = async (job: Job, changedCity: Question) => {
+      const publishAgain = async (job: Job, changedCity: Question, cvMode: Job['cvMode'] = 'off') => {
         const { api } = job.company.owner;
-        await api.ok('PUT', `${job.path}/form`, { fields: [changedCity, noticePeriod], cvMode: 'off' });
+        await api.ok('PUT', `${job.path}/form`, { fields: [changedCity, noticePeriod], cvMode });
         await api.ok('POST', `${job.path}/form/publish`);
       };
 
@@ -236,8 +236,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
         await expectSent(page, job);
       });
 
-      // No message shows on a skipped question, which is wrong: see the Comments of e2e-tests ticket 07.
-      test('that was skipped and is now required', async ({ page }) => {
+      test('that was skipped and is now required, with a message', async ({ page }) => {
         const job = await createJob(await createCompany(), { questions: [city, noticePeriod] });
         await openForm(page, job);
         await fillContact(page, newApplicant());
@@ -247,10 +246,28 @@ test.describe('apply page', { tag: '@apply' }, () => {
 
         await publishAgain(job, { ...city, required: true });
         await send(page);
-        await page.getByRole('textbox', { name: 'City (optional)' }).fill('Cairo');
+        await expect(step(page, 'City').getByRole('alert')).toHaveText('This question needs an answer.');
+        await expect(page.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+
+        await page.getByRole('textbox', { name: 'City' }).fill('Cairo');
         await next(page);
         await send(page);
         await expectSent(page, job);
+      });
+
+      test('for a CV that was skipped and is now required, with a message', async ({ page }) => {
+        const job = await createJob(await createCompany(), { questions: [city, noticePeriod], cvMode: 'optional' });
+        await openForm(page, job);
+        await page.getByRole('button', { name: 'Skip' }).click();
+        await fillContact(page, newApplicant());
+        await next(page);
+        await page.getByRole('textbox', { name: 'City (optional)' }).fill('Cairo');
+        await next(page);
+        await page.getByRole('textbox', { name: 'Notice period (optional)' }).fill('One month');
+
+        await publishAgain(job, city, 'required');
+        await send(page);
+        await expect(page.getByRole('alert').filter({ hasText: 'Upload your CV to apply.' })).toBeVisible();
       });
     });
   });

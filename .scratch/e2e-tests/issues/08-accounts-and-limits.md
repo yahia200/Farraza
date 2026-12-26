@@ -22,7 +22,7 @@
 
 **Blocked by:** 02, 03, 06 (the ageing helper)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Every point above
 - [x] The limit tests use their own visitors and don't slow or block other tests. The call without the secret counts against the test machine's own address, so check that no other test depends on it
@@ -43,7 +43,7 @@
 | 3, 15 and 40 s | 0 of 24 |
 | 0 ms, with a reload of the sign-in page first | 0 of 8 |
 
-It comes from the browser, not from the server. With the server's answer to `/dashboard` held back for half a second, the browser had already asked for the first User's Company 7 to 38 ms after asking for `/dashboard`, and the held answer named only the second User's Company. So Next.js's client router reuses where `/dashboard` led last time; the exact place in Next.js was not looked for. A person can hardly be that quick, so in the test the second User types the email at a person's pace. It is not an `openFinding`, because it depends on timing (spec, D13). For the owner to decide whether it needs a ledger entry.
+It comes from the browser, not from the server. With the server's answer to `/dashboard` held back for half a second, the browser had already asked for the first User's Company 7 to 38 ms after asking for `/dashboard`, and the held answer named only the second User's Company. So Next.js's client router reuses where `/dashboard` led last time; the exact place in Next.js was not looked for. A person can hardly be that quick, so in the test the second User types the email at a person's pace. It is not an `openFinding`, because it depends on timing (spec, D13). The owner chose the ledger on 2026-12-26: it is A-65 there, not fixed.
 
 **Also seen, not tested:** after switching Company, Next.js's announcement for screen readers (`next-route-announcer`) can hold the name of the previous Company. It takes the first `h1` while the new title isn't there yet (`apps/web/node_modules/next/dist/client/components/app-router-announcer.js`). It is not on screen, so the test looks at the dashboard only.
 

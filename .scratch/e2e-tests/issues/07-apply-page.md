@@ -14,9 +14,9 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Every point above
+- [x] Every point above
 - [x] The submit limit is seen once: the sixth try from one visitor shows the "Too many attempts" message
 - [x] Only invented CVs are used, and nothing under `test/cvs/` is read
 - [x] Passes with `--repeat-each=5`
@@ -61,3 +61,5 @@
 **Time:** the 18 tests take 21 s; 5 times each, 90 passed in 1.3 min.
 
 **Not covered here:** Attachments other than a document (image, video and audio have their own checks in the browser), a DOCX or an image renamed to something else, and dropping two files on the CV step.
+
+**The app bug is fixed on 2026-12-26**, on the owner's word ("fix 07"). When the API refuses a step that was sent without an answer, the page now treats that step as required (`nowRequired` in `apps/web/components/apply/apply-form.tsx`). The message then shows, "(optional)" and Skip go away, and Next checks the answer. An optional answer that is refused for another reason can still be skipped. The CV step had the same bug and has its own test. Both tests were seen failing first. A-31 in the ledger (a new form can hold questions that this page never had) is a different problem and still open.
