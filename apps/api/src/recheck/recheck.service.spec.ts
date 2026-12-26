@@ -253,7 +253,7 @@ class FakeQueue {
       state: 'waiting',
       getState: async () => job.state,
       remove: async () => {
-        this.jobs.delete(opts.jobId);
+        if (!(await this.remove(opts.jobId))) throw new Error(`Job ${opts.jobId} could not be removed`);
       },
     };
     this.jobs.set(opts.jobId, job);
@@ -262,6 +262,12 @@ class FakeQueue {
 
   async getJob(id: string) {
     return this.jobs.get(id);
+  }
+
+  /** 1 when it was removed. 0, without an error, when it is gone or a worker is on it. */
+  async remove(id: string): Promise<number> {
+    if (this.jobs.get(id)?.state === 'active') return 0;
+    return this.jobs.delete(id) ? 1 : 0;
   }
 }
 
@@ -403,6 +409,18 @@ describe('RecheckService', () => {
       expect(queue.addCalls).toBe(2);
       expect(queue.jobs.get(`recheck-${job.id}`)).not.toBe(first);
       expect(status.state).toBe('running');
+    });
+
+    it('answers both of two starts at the same moment after a finished run', async () => {
+      const owner = membershipWithRole('owner');
+      await service.start(user, owner, slug);
+      queue.jobs.get(`recheck-${job.id}`)!.state = 'completed';
+      repo.seedVersion(job.id, [req('go', 'must_have', ['golang'])]);
+
+      const statuses = await Promise.all([service.start(user, owner, slug), service.start(user, owner, slug)]);
+
+      expect(statuses.map(({ state }) => state)).toEqual(['running', 'running']);
+      expect(queue.jobs.size).toBe(1);
     });
 
     it('does not enqueue when nothing needs a Re-check', async () => {

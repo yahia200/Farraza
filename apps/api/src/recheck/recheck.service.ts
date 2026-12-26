@@ -83,7 +83,8 @@ export class RecheckService {
       if (ACTIVE_STATES.has(await existing.getState())) {
         return this.toStatus(existing, membership.company.id, job.id);
       }
-      await existing.remove();
+      // Not `existing.remove()`, which throws when another start has just removed it.
+      await this.queue.remove(id);
     }
 
     const total = await this.countNeeding(membership.company.id, job.id, currentOf(job));
