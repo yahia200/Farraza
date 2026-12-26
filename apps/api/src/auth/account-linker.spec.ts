@@ -40,7 +40,7 @@ describe('AccountLinker', () => {
   });
 
   it('signs a returning Google account in as the user it is linked to', async () => {
-    const ada = await users.create({ email: 'ada@example.com', name: 'Ada', passwordHash: null });
+    const ada = (await users.create({ email: 'ada@example.com', name: 'Ada', passwordHash: null }))!;
     await users.linkIdentity(ada.id, 'google', 'google-sub-1');
 
     const resolved = await linker.resolveUser(googleProfile(), tokens, {});
@@ -84,12 +84,12 @@ describe('AccountLinker', () => {
 
   describe('first visit with the email of an existing account', () => {
     it('links to the account when its owner has verified the address too', async () => {
-      const ada = await users.create({
+      const ada = (await users.create({
         email: 'Ada@Example.com',
         name: 'Ada',
         passwordHash: 'hash',
         emailVerified: true,
-      });
+      }))!;
 
       const resolved = await linker.resolveUser(googleProfile(), tokens, {});
 
@@ -113,7 +113,7 @@ describe('AccountLinker', () => {
 
   describe('link flow ("connect Google" while signed in)', () => {
     it('attaches the Google account to the signed-in user, whatever its email', async () => {
-      const ada = await users.create({ email: 'ada@work.example', name: 'Ada', passwordHash: 'hash' });
+      const ada = (await users.create({ email: 'ada@work.example', name: 'Ada', passwordHash: 'hash' }))!;
 
       const resolved = await linker.resolveUser(
         googleProfile({ email: 'ada.personal@gmail.example', emailVerified: false }),
@@ -126,7 +126,7 @@ describe('AccountLinker', () => {
     });
 
     it('accepts a Google account already linked to the same user', async () => {
-      const ada = await users.create({ email: 'ada@example.com', name: 'Ada', passwordHash: 'hash' });
+      const ada = (await users.create({ email: 'ada@example.com', name: 'Ada', passwordHash: 'hash' }))!;
       await users.linkIdentity(ada.id, 'google', 'google-sub-1');
 
       const resolved = await linker.resolveUser(googleProfile(), tokens, { linkTo: { id: ada.id } });
@@ -135,9 +135,9 @@ describe('AccountLinker', () => {
     });
 
     it('conflicts (409) when the Google account belongs to someone else', async () => {
-      const owner = await users.create({ email: 'owner@example.com', name: 'Owner', passwordHash: null });
+      const owner = (await users.create({ email: 'owner@example.com', name: 'Owner', passwordHash: null }))!;
       await users.linkIdentity(owner.id, 'google', 'google-sub-1');
-      const other = await users.create({ email: 'other@example.com', name: 'Other', passwordHash: 'hash' });
+      const other = (await users.create({ email: 'other@example.com', name: 'Other', passwordHash: 'hash' }))!;
 
       await expect(
         linker.resolveUser(googleProfile(), tokens, { linkTo: { id: other.id } }),

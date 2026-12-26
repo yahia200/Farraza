@@ -24,11 +24,39 @@
 
    `pnpm check` runs lint, type checks and the existing tests on a fresh build of `packages/shared`. `pnpm build` adds the production builds of both apps, which `pnpm check` doesn't make.
 
-4. Release by merging `staging` into `main`. A pull request shows what is going out. If the release changes the database, apply the change in the order it needs (for example: add a column, ship the API, backfill, ship the web app).
+   Before `staging` goes to `main`, also run:
+
+   ```bash
+   pnpm e2e --release
+   ```
+
+   This builds a local database from the contract on `origin/main`, upgrades it to `staging`'s contract, shows the plan, and runs every end-to-end test on it. Commit first: a run with uncommitted changes isn't recorded.
+
+   - **Old data.** Every green full run (`pnpm e2e` with no other argument) keeps a copy of its database in `.e2e/` of the main checkout, one per version of the schema. When a copy fits `main`'s contract, the upgrade is tried on its rows. Otherwise the run says that no old data was tested.
+   - **It stops before the tests** when the upgrade would lose data, or when a new required column has no default. In the second case Prisma would put an invented value such as `''` in the old rows. Nothing is applied. Split such a change over two releases, or decide by hand what happens to the old rows.
+   - **Not covered:** backfill scripts, and the change to production's own database. You still apply that by hand.
+
+4. Check that what you are about to push has passed a release run:
+
+   ```bash
+   pnpm e2e --status
+   ```
+
+   It compares files, not commits, so a merge commit with the same files still matches. Markdown files, `docs/`, `.scratch/`, `.trail/` and `.claude/` don't count. Claude runs it before any push to `main`. When there is no match it tells the owner, who decides: it doesn't block the push.
+
+5. Release by merging `staging` into `main`. A pull request shows what is going out. If the release changes the database, apply the change in the order it needs (for example: add a column, ship the API, backfill, ship the web app).
 
 ## Urgent fixes
 
-Branch from `main`, merge into `main`, then merge `main` into `staging` straight away so the two don't drift:
+Branch from `main` and run the main journey and the tests of the area you fixed (the areas are the tags in `apps/e2e/tests/`):
+
+```bash
+pnpm e2e --grep "@smoke|@<area>"
+```
+
+A full release run isn't needed for an urgent fix. `pnpm e2e --status` then finds no match; Claude runs it anyway and says so before the push.
+
+Merge into `main`, then merge `main` into `staging` straight away so the two don't drift:
 
 ```bash
 git switch staging && git pull && git merge main && git push

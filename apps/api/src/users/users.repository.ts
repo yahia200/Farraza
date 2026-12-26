@@ -13,13 +13,21 @@ export class UsersRepository {
     return this.prisma.db.orm.public.User;
   }
 
-  async create(input: { email: string; name: string; passwordHash: string | null }): Promise<User> {
-    const row = await this.users.create({
-      email: normalize(input.email),
-      name: input.name,
-      passwordHash: input.passwordHash,
-    });
-    return toUser(row);
+  /** Returns null when the email is taken, also by a sign-up at the same moment. */
+  async create(input: { email: string; name: string; passwordHash: string | null }): Promise<User | null> {
+    try {
+      const row = await this.users.create({
+        email: normalize(input.email),
+        name: input.name,
+        passwordHash: input.passwordHash,
+      });
+      return toUser(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   /** For the rest of the app, which never needs the password hash, so it stays unread. */
