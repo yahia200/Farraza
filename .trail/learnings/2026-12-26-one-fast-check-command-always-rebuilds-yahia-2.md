@@ -3,7 +3,7 @@ title: "One fast check command always rebuilds the shared package first, and doe
 author: Yahia
 date: 2026-12-26
 branch: feat/e2e-tests
-cost: { minutes: 15, tokens: 61034 }
+cost: { minutes: 16, tokens: 75456 }
 id: l-82b120e2
 scope: repo
 status: active
@@ -33,6 +33,9 @@ In the code: `isPublished` in `apps/e2e/setup/containers.ts` (`docker ps --filte
 Every end-to-end run empties the folder where the production web server keeps the pages it rendered. A real build empties it, but a build that comes out of the build cache doesn't, so pages of older code came back after a restart. A test failed on code that was already restored, and one could just as well pass on code that is broken.
 
 In the code: `forgetRenderedPages` in `apps/e2e/scripts/run.ts` removes `apps/web/.next/server/route-cache` before Playwright starts.
+The release run on an upgraded database refuses a new required column that has no default. The spec expected such a change to fail on old rows by itself. It doesn't: Prisma 8 puts an invented value (an empty text, for example) in the old rows and only prints a warning. So the run reads Prisma's plan first and stops when the plan names such a value.
+
+In the code: `upgradeDatabase` in `apps/e2e/setup/databases.ts` reads `temporaryValues` from `prisma db update --dry-run --json`.
 
 ## Tried and ruled out
 - Leaving type checks dependent only on the shared package's own type check (`^check-types`): it builds nothing, so both apps could still be checked against an old `dist/`.
@@ -45,3 +48,6 @@ In the code: `forgetRenderedPages` in `apps/e2e/scripts/run.ts` removes `apps/we
 - Both apps now have a `check-types` script; an older learning about isolated worktrees says they have none.
 - An open port on Windows with Docker Desktop doesn't prove that a container is up. Ask Docker, or wait for a real answer from the service.
 - The same can mislead anyone who runs `next start` by hand after a cached `turbo run build`. Remove that folder first.
+- Production gets the same made-up values when the change is applied there by hand. Read the plan's warnings.
+- A release that really has to drop a column can't pass a release run, because the run never answers the question about losing data. The owner decides then.
+- The first real release run says that no old data was tested: a copy exists only for a schema that the suite has already run on.
