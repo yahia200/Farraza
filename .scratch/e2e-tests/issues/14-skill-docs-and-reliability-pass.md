@@ -17,7 +17,7 @@
 - [x] The full suite passes 5 times in a row in random order (`--shuffle`), with retries at 0
 - [x] It passes with one worker and with the default number
 - [x] The full run and `@smoke` are timed against the targets (10 and 2 minutes, build excluded). A miss is reported with the slowest tests, not hidden by dropping tests
-- [ ] A fresh session, given only the skill, runs the suite and correctly explains one failure planted on purpose
+- [x] A fresh session, given only the skill, runs the suite and correctly explains one failure planted on purpose
 - [x] Works from a git worktree, with the database container started from the main checkout
 - [x] API coverage of the repositories can't be read from this suite, so none is claimed
 
@@ -59,3 +59,5 @@ Both targets are met: 1.5 minutes of 10 for the full run (5.4 with one worker), 
 - `docs/branching.md` matches what `release.ts`, `fingerprint.ts` and `run.ts` do. Nothing to change.
 
 **Not checked:** macOS and Linux, a computer with fewer cores or less memory, and `pnpm e2e --release` (ticket 15 did, on earlier files).
+
+**Fresh session, 2026-12-26.** Planted on a throwaway branch, in a commit that looked like a cleanup: `findOpenJobs` (`apps/api/src/overview/overview.repository.ts`) gave `created_at` as `openedAt`, so a reopened Job counted as Quiet. Types and the 91 unit tests of the overview passed with it. A new agent, given the skill and "somebody changed the overview", ran `@smoke` and `@lists` (1 of 11 failed), repeated the test ten times (10 of 10 failed), and named the app, the commit and the line, with the ticket's rule and the stored dates as evidence. It also listed what the skill got wrong or left open; those points are fixed with the review findings.
