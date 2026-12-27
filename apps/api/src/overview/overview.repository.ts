@@ -61,6 +61,20 @@ export class OverviewRepository {
   }
 
   /**
+   * Moves the same mark, but never back: the UPDATE itself checks that the new time is later, as a
+   * "Mark all as seen" in another tab can come in between.
+   */
+  async moveSeenBeforeForward(
+    companyId: string,
+    userId: string,
+    seenBefore: Date,
+  ): Promise<void> {
+    await this.prisma.db.orm.public.Membership.where({ companyId, userId })
+      .where((membership) => membership.applicationsSeenBefore.lt(seenBefore))
+      .updateAndCount({ applicationsSeenBefore: seenBefore });
+  }
+
+  /**
    * Up to `limit` of the Unseen Applications, newest first (the id breaks ties), or with `sort` by
    * Job title and newest first within one. With `after`, only those listed below that Application,
    * which need not be Unseen any more.
@@ -71,18 +85,32 @@ export class OverviewRepository {
     after?: string,
     sort?: NewApplicationsSort,
   ): Promise<NewApplicationRecord[]> {
-    // Sorted by Job, the next page starts from the cursor row's Job title.
+    // Sorted by Job, the next rows start from the cursor row's Job title; else from its time.
     const lastTitle =
       sort !== undefined && after !== undefined
         ? await this.jobTitleOf(query.companyId, after)
         : undefined;
+    const lastSubmittedAt =
+      sort === undefined && after !== undefined
+        ? await this.submittedAtOf(query.companyId, after)
+        : undefined;
     // No such Application: nothing is listed below it.
-    if (lastTitle === null) return [];
+    if (lastTitle === null || lastSubmittedAt === null) return [];
     // The database reads the cursor row's `submitted_at` and `id` and compares them itself: the
     // column keeps microseconds and a `Date` only milliseconds, so a time sent back by the caller
     // would skip or repeat rows. It is the table's EXISTS over itself, hence the alias.
     const last = this.prisma.db.sql.public.applications.as('last_shown');
     const rows = await this.unseen(query)
+      // Where to start reading `applications_unseen_idx`. Postgres can't take that from the EXISTS
+      // below, so it would walk past everyone already opened. 1 ms later than the cursor row,
+      // because a `Date` drops its microseconds: the EXISTS still decides exactly.
+      .with(
+        (unseen) =>
+          lastSubmittedAt !== undefined &&
+          unseen.where((application) =>
+            application.submittedAt.lt(new Date(lastSubmittedAt.getTime() + 1)),
+          ),
+      )
       .with(
         (unseen) =>
           after !== undefined &&
@@ -148,6 +176,19 @@ export class OverviewRepository {
         events.filter((event) => event.applicationId === row.id),
       ),
     );
+  }
+
+  /** When an Application was submitted, null if the company has no such Application. */
+  async submittedAtOf(
+    companyId: string,
+    applicationId: string,
+  ): Promise<Date | null> {
+    const row = await this.prisma.db.orm.public.Application.select(
+      'submittedAt',
+    )
+      .where({ companyId, id: applicationId })
+      .first();
+    return row?.submittedAt ?? null;
   }
 
   /** The title of an Application's Job, null if the company has no such Application. */

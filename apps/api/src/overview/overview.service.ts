@@ -2,14 +2,12 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   canManageJobs,
   NEW_APPLICATIONS_COUNT_LIMIT,
+  NEW_APPLICATIONS_SHOWN,
   ruleReasonText,
   screeningDisplay,
-  type NewApplicationsSort,
 } from '@repo/shared';
 import type { CallerMembership, Membership } from '../companies/company.js';
 import {
-  NEW_APPLICATIONS_PAGE_SIZE,
-  NEW_APPLICATIONS_SHOWN,
   QUIET_AFTER_DAYS,
   QUIET_JOBS_SHOWN,
   RECENT_JOBS_SHOWN,
@@ -17,11 +15,13 @@ import {
   WAITING_FOR_RATING_SHOWN,
   type NewApplicationRecord,
   type NewApplicationRow,
-  type NewApplicationsPage,
+  type NewApplicationRows,
   type NewApplicationsQuery,
+  type NextNewApplications,
   type OpenJobActivity,
   type Overview,
   type OverviewApplication,
+  type OverviewApplications,
 } from './overview.js';
 import { OverviewRepository } from './overview.repository.js';
 
@@ -87,15 +87,15 @@ export class OverviewService {
     // The open Jobs, read once: the two Application lists filter on their ids, and the Job
     // sections are made of them.
     const openJobsRead = this.overview.findOpenJobs(companyId);
-    const openJobIdsRead = openJobsRead.then((jobs) =>
-      jobs.map(({ id }) => id),
-    );
-    const [{ items, total }, openJobs, openJobIds, hasJobs, unfinishedDrafts] =
+    const [applications, openJobs, hasJobs, unfinishedDrafts] =
       await Promise.all([
-        // New applications: every role gets it.
-        openJobIdsRead.then((ids) => this.unseenRowsAndTotal(membership, ids)),
+        openJobsRead.then((jobs) =>
+          this.applicationLists(
+            membership,
+            jobs.map(({ id }) => id),
+          ),
+        ),
         openJobsRead,
-        openJobIdsRead,
         // An open Job answers it already.
         openJobsRead.then(
           (jobs) => jobs.length > 0 || this.overview.hasJobs(companyId),
@@ -103,17 +103,6 @@ export class OverviewService {
         // Unfinished drafts: only for those who manage Jobs.
         canManage ? this.unfinishedDrafts(companyId) : undefined,
       ]);
-
-    // Waiting for your rating: only for interviewers, without what New applications shows.
-    const waitingForRating =
-      membership.role === 'interviewer'
-        ? await this.waitingForRating(
-            companyId,
-            membership.userId,
-            openJobIds,
-            items,
-          )
-        : undefined;
 
     // Quiet jobs: for Members who manage Jobs.
     const quiet = canManage ? findQuietJobs(openJobs) : undefined;
@@ -133,43 +122,92 @@ export class OverviewService {
 
     return {
       hasJobs,
-      newApplications: { items: items.map(toRow), total },
-      ...(waitingForRating && { waitingForRating }),
+      ...applications,
       recentJobs,
       ...(quietJobs && { quietJobs }),
       ...(unfinishedDrafts && { unfinishedDrafts }),
     };
   }
 
-  /**
-   * All of the Member's New applications, a page at a time, for "Show all". `after` is the id
-   * of the last row already shown. Newest first, or by Job title with `sort`.
-   */
+  /** Only the two Application lists of the overview, to read them again without the rest. */
+  async applications(
+    membership: CallerMembership,
+  ): Promise<OverviewApplications> {
+    return this.applicationLists(
+      membership,
+      await this.overview.findOpenJobIds(membership.company.id),
+    );
+  }
+
+  /** The New applications listed below `after`: whoever takes the place of those opened. */
   async newApplications(
     membership: CallerMembership,
-    after?: string,
-    sort?: NewApplicationsSort,
-  ): Promise<NewApplicationsPage> {
+    { after, limit, sort }: NextNewApplications,
+  ): Promise<NewApplicationRows> {
     const openJobIds = await this.overview.findOpenJobIds(
       membership.company.id,
     );
     const rows = await this.overview.findNewApplications(
       this.unseenBy(membership, openJobIds),
-      // One more than a page, to know whether another page follows.
-      NEW_APPLICATIONS_PAGE_SIZE + 1,
+      limit,
       after,
       sort,
     );
-    const shown = rows.slice(0, NEW_APPLICATIONS_PAGE_SIZE);
-    return {
-      items: shown.map(toRow),
-      nextCursor:
-        rows.length > shown.length ? shown[shown.length - 1]!.id : null,
-    };
+    return { items: rows.map(toRow) };
   }
 
   /**
-   * Which Applications are New to this Member: the same rule for the overview and "Show all".
+   * The end of a review, which listed no one newer than `newestId`. Returns who is Unseen by now,
+   * changing nothing. With nobody left, everything up to `newestId` counts as seen, so that later
+   * reads start after the people reviewed instead of walking past each one. Not up to the current
+   * time, as `markAllSeen`: someone applying at this moment would count as seen.
+   */
+  async finishReview(
+    membership: CallerMembership,
+    newestId: string,
+  ): Promise<NewApplicationRows> {
+    const companyId = membership.company.id;
+    const newestSubmittedAt = await this.overview.submittedAtOf(
+      companyId,
+      newestId,
+    );
+    if (!newestSubmittedAt) throw new NotFoundException();
+    const left = await this.newApplications(membership, {
+      limit: NEW_APPLICATIONS_SHOWN,
+    });
+    if (left.items.length === 0) {
+      await this.overview.moveSeenBeforeForward(
+        companyId,
+        membership.userId,
+        newestSubmittedAt,
+      );
+    }
+    return left;
+  }
+
+  private async applicationLists(
+    membership: CallerMembership,
+    openJobIds: string[],
+  ): Promise<OverviewApplications> {
+    // New applications: every role gets it.
+    const { items, total } = await this.unseenRowsAndTotal(
+      membership,
+      openJobIds,
+    );
+    const newApplications = { items: items.map(toRow), total };
+    // Waiting for your rating: only for interviewers, without what New applications shows.
+    if (membership.role !== 'interviewer') return { newApplications };
+    const waitingForRating = await this.waitingForRating(
+      membership.company.id,
+      membership.userId,
+      openJobIds,
+      items,
+    );
+    return { newApplications, waitingForRating };
+  }
+
+  /**
+   * Which Applications are New to this Member: one rule for every read of them.
    * The membership is the one CompanyMemberGuard read for this request, so it is not read again.
    */
   private unseenBy(

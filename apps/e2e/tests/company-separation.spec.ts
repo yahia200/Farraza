@@ -33,12 +33,15 @@ const NO_ID_TO_SWAP = [
   'GET /companies/:companySlug/jobs',
   'GET /companies/:companySlug/members',
   'GET /companies/:companySlug/overview',
+  'GET /companies/:companySlug/overview/applications',
   // Takes an Application id in `?after=`, which has a test of its own below.
   'GET /companies/:companySlug/overview/new-applications',
   'PATCH /companies/:companySlug',
   'POST /companies/:companySlug/jobs',
   // Takes an email address: adding someone from another Company is allowed.
   'POST /companies/:companySlug/members',
+  // Takes an Application id in its body, which has a test of its own below.
+  'POST /companies/:companySlug/overview/finish-review',
   'POST /companies/:companySlug/overview/seen-all',
   'PUT /companies/:companySlug/logo',
 ];
@@ -130,7 +133,21 @@ test.describe("another Company's data", { tag: '@separation' }, () => {
     const all = await a.company.owner.api.ok('GET', list);
     expect(all.items).toHaveLength(1);
     const after = await a.company.owner.api.call('GET', `${list}?after=${b.application.id}`);
-    expect(after).toEqual({ status: 200, body: { items: [], nextCursor: null } });
+    expect(after).toEqual({ status: 200, body: { items: [] } });
+  });
+
+  test("another Company's Application cannot end a review", async () => {
+    const a = await companyWithApplication();
+    const b = await companyWithApplication();
+    const { api } = a.company.owner;
+    await api.ok('POST', `${a.job.path}/applications/${a.application.id}/seen`);
+
+    const { status } = await api.call('POST', `${a.company.path}/overview/finish-review`, { newestId: b.application.id });
+    expect(status).toBe(404);
+    // B's is the newer one: with its date, this one would count as seen already.
+    const next = await apply(a.job);
+    const { items } = await api.ok('GET', `${a.company.path}/overview/new-applications`);
+    expect(items.map(({ id }: { id: string }) => id)).toEqual([next.id]);
   });
 
   test('a file uploaded for one Job cannot be attached to an Application for another', async () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useOptimistic, useTransition } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createNoteSchema, type CreateNoteInput } from '@repo/shared';
 import { addApplicationNote, type AddNoteResult } from '@/app/actions/applications';
@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import type { ActivityItem } from './activity-items';
+import { useCandidateSheetHost, useReportUnsaved } from './candidate-sheet-host';
 
 /** Source of a unique id per pending note, made when a note is submitted: the optimistic reducer must stay pure. */
 let pendingNotes = 0;
@@ -35,6 +36,7 @@ export function CandidateActivity({
   applicationId: string;
   items: ActivityItem[];
 }) {
+  const host = useCandidateSheetHost();
   const [pending, startTransition] = useTransition();
   const [optimisticItems, addOptimisticNote] = useOptimistic(
     items,
@@ -47,6 +49,8 @@ export function CandidateActivity({
     resolver: zodResolver(createNoteSchema),
     defaultValues: { body: '' },
   });
+  const body = useWatch({ control: form.control, name: 'body' });
+  useReportUnsaved('note', body.trim() !== '');
 
   function onSubmit({ body }: CreateNoteInput) {
     startTransition(async () => {
@@ -55,7 +59,8 @@ export function CandidateActivity({
       form.reset({ body: '' });
       let result: AddNoteResult;
       try {
-        result = await addApplicationNote(companySlug, jobSlug, applicationId, body);
+        result = await addApplicationNote(companySlug, jobSlug, applicationId, body, host !== null);
+        host?.onSaveAnswered(applicationId);
       } catch {
         // The request itself failed (offline, server down). Keep the text rather than lose it to the error boundary.
         result = { formError: 'Check your connection and try again.' };

@@ -5,6 +5,7 @@ import { ApiClient } from '../support/api.ts';
 import {
   addMember,
   apply,
+  applyInOrder,
   boardOf,
   createCompany,
   createJob,
@@ -28,16 +29,16 @@ async function newTo(person: Person, company: Company) {
   return { names: namesIn(items), total };
 }
 
-/** "Show all", page by page until there is no cursor. */
-async function allNewTo(person: Person, company: Company): Promise<any[][]> {
-  const pages: any[][] = [];
-  let after = '';
-  do {
-    const { items, nextCursor } = await person.api.ok('GET', `${company.path}/overview/new-applications${after && `?after=${after}`}`);
-    pages.push(items);
-    after = nextCursor;
-  } while (after && pages.length < 10);
-  return pages;
+/** Everyone New, `limit` at a time, each time after the last one, as the overview's table fills up. */
+async function allNewTo(person: Person, company: Company, limit = 10): Promise<any[]> {
+  const all: any[] = [];
+  for (let calls = 0; calls < 60; calls++) {
+    const after = all.length ? `&after=${all.at(-1).id}` : '';
+    const { items } = await person.api.ok('GET', `${company.path}/overview/new-applications?limit=${limit}${after}`);
+    all.push(...items);
+    if (items.length < limit) return all;
+  }
+  throw new Error('The list of New applications does not end.');
 }
 
 const stage = (job: Job, name: string) => job.stages.find((each) => each.name === name)!;
@@ -48,33 +49,32 @@ const move = (person: Person, job: Job, application: Application, to: string) =>
 const rate = (person: Person, job: Job, application: Application, overall: number) =>
   person.api.ok('PUT', `${job.path}/applications/${application.id}/rating`, { overall });
 
-/** Applies in this order, one after the other, so the last name is the newest. */
-async function applyInOrder(job: Job, names: string[]): Promise<Application[]> {
-  const applications: Application[] = [];
-  for (const name of names) applications.push(await apply(job, { name }));
-  return applications;
-}
-
 test.describe('the lists and counts', { tag: '@lists' }, () => {
-  test('New applications shows the five newest and counts them all', async () => {
+  test('New applications shows the ten newest and counts them all', async () => {
     const company = await createCompany({ members: ['interviewer'] });
     const [first, second] = [await createJob(company), await createJob(company)];
     await applyInOrder(first, ['One', 'Two', 'Three']);
     await applyInOrder(second, ['Four', 'Five', 'Six']);
-    await applyInOrder(first, ['Seven']);
+    await applyInOrder(first, ['Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']);
 
     for (const person of [company.owner, company.interviewer]) {
       const { newApplications } = await overviewOf(person, company);
-      expect(newApplications.total).toBe(7);
+      expect(newApplications.total).toBe(12);
       expect(newApplications.items.map((item: any) => [item.candidate.name, item.job.slug, item.marker])).toEqual([
+        ['Twelve', first.slug, null],
+        ['Eleven', first.slug, null],
+        ['Ten', first.slug, null],
+        ['Nine', first.slug, null],
+        ['Eight', first.slug, null],
         ['Seven', first.slug, null],
         ['Six', second.slug, null],
         ['Five', second.slug, null],
         ['Four', second.slug, null],
         ['Three', first.slug, null],
       ]);
-      const pages = await allNewTo(person, company);
-      expect(pages.map(namesIn)).toEqual([['Seven', 'Six', 'Five', 'Four', 'Three', 'Two', 'One']]);
+      const after = newApplications.items.at(-1).id;
+      const next = await person.api.ok('GET', `${company.path}/overview/new-applications?limit=1&after=${after}`);
+      expect(namesIn(next.items)).toEqual(['Two']);
     }
   });
 
@@ -95,7 +95,7 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
 
     await interviewer.api.ok('POST', `${company.path}/overview/seen-all`);
     expect(await newTo(interviewer, company)).toEqual({ names: [], total: 0 });
-    expect(await allNewTo(interviewer, company)).toEqual([[]]);
+    expect(await allNewTo(interviewer, company)).toEqual([]);
     expect(await newTo(owner, company)).toEqual({ names: ['Three', 'One'], total: 2 });
   });
 
@@ -120,7 +120,6 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     const job = await createJob(company, { questions: [permit] });
     const rule = { id: randomUUID(), questionKey: permit.key, outcome: 'reject', condition: { type: 'yes_no', answer: true } };
     await owner.api.ok('PUT', `${job.path}/screening-rules`, { rules: [rule] });
-    // Five others, so the overview's list is full and its total comes from the count.
     await applyInOrder(job, ['One', 'Two', 'Three', 'Four', 'Five']);
     const rejected = await apply(job, { name: 'No permit', answers: { [permit.key]: false } });
 
@@ -128,18 +127,18 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     const managers = [owner, admin, recruiter];
     const expectListedWith = async (person: Person, marker: object | null) => {
       const { newApplications } = await overviewOf(person, company);
-      const [pageOfAll] = await allNewTo(person, company);
+      const all = await allNewTo(person, company);
       expect(newApplications.total).toBe(6);
-      expect(namesIn(newApplications.items)).toEqual(['No permit', ...others.slice(0, 4)]);
-      expect(namesIn(pageOfAll!)).toEqual(['No permit', ...others]);
-      for (const [first, ...rest] of [newApplications.items, pageOfAll!]) {
+      expect(namesIn(newApplications.items)).toEqual(['No permit', ...others]);
+      expect(namesIn(all)).toEqual(['No permit', ...others]);
+      for (const [first, ...rest] of [newApplications.items, all]) {
         expect(first.marker).toEqual(marker);
         expect(rest.filter((item: any) => item.marker)).toEqual([]);
       }
     };
     const expectNotListed = async (person: Person) => {
       expect(await newTo(person, company)).toEqual({ names: others, total: 5 });
-      expect((await allNewTo(person, company)).map(namesIn)).toEqual([others]);
+      expect(namesIn(await allNewTo(person, company))).toEqual(others);
     };
 
     for (const person of managers) {
@@ -154,24 +153,18 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     for (const person of [...managers, interviewer]) await expectNotListed(person);
   });
 
-  test('"Show all" gives every New application once, over as many pages as it takes', async () => {
+  test('New applications sent at the same moment are each listed once', async () => {
     const company = await createCompany({ members: ['interviewer'] });
     const job = await createJob(company);
-    const submit = (name: string) => new ApiClient().ok('POST', `${job.publicPath}/applications`, submission({ name }));
-    const names = Array.from({ length: 50 }, (_, index) => `Applicant ${index + 1}`);
-    for (const name of names) await submit(name);
-    const newestFirst = names.toReversed();
+    // Many at once, so that some share a millisecond, which is as exact as the API reads a date.
+    const names = Array.from({ length: 40 }, (_, index) => `Applicant ${index + 1}`);
+    await Promise.all(names.map((name) => new ApiClient().ok('POST', `${job.publicPath}/applications`, submission({ name }))));
 
     for (const person of [company.owner, company.interviewer]) {
-      // Two full pages: the second must know that nothing follows.
-      expect((await allNewTo(person, company)).map(namesIn)).toEqual([newestFirst.slice(0, 25), newestFirst.slice(25)]);
-      expect((await newTo(person, company)).total).toBe(50);
+      expect((await newTo(person, company)).total).toBe(40);
+      // One at a time: every Application is once the last one on screen.
+      expect(namesIn(await allNewTo(person, company, 1)).sort()).toEqual(names.toSorted());
     }
-
-    await submit('One more');
-    const pages = await allNewTo(company.owner, company);
-    expect(pages.map(({ length }) => length)).toEqual([25, 25, 1]);
-    expect(namesIn(pages.flat())).toEqual(['One more', ...newestFirst]);
   });
 
   test('Applications of a closed Job leave New applications and come back when it reopens', async () => {
@@ -185,13 +178,13 @@ test.describe('the lists and counts', { tag: '@lists' }, () => {
     await company.owner.api.ok('POST', `${closing.path}/close`);
     for (const person of people) {
       expect(await newTo(person, company)).toEqual({ names: ['Two'], total: 1 });
-      expect((await allNewTo(person, company)).map(namesIn)).toEqual([['Two']]);
+      expect(namesIn(await allNewTo(person, company))).toEqual(['Two']);
     }
 
     await company.owner.api.ok('POST', `${closing.path}/open`);
     for (const person of people) {
       expect(await newTo(person, company)).toEqual({ names: ['Three', 'Two', 'One'], total: 3 });
-      expect((await allNewTo(person, company)).map(namesIn)).toEqual([['Three', 'Two', 'One']]);
+      expect(namesIn(await allNewTo(person, company))).toEqual(['Three', 'Two', 'One']);
     }
   });
 

@@ -157,6 +157,8 @@ export interface ApplicationDetail {
   viewerId: string;
   /** Their role, so the page knows whether to offer a Move without a request for the company. */
   viewerRole: MemberRole;
+  /** For the sheet over the overview, which is not on the Job's own page. */
+  jobTitle: string;
   /** The Job's Stages, in order: where the Application can be moved. */
   stages: Omit<Stage, 'publicLabel'>[];
   /** Keys of the Job's rating Criteria now, as last saved; `ratings` can hold scores for others. */
@@ -253,6 +255,7 @@ export type ApplicationDetailRow = Omit<
   | 'embeddingMatch'
   | 'viewerId'
   | 'viewerRole'
+  | 'jobTitle'
   | 'stages'
   | 'ratingCriteria'
 > & {

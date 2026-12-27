@@ -15,7 +15,7 @@ import type {
   RatingValues,
 } from '@repo/shared';
 import { type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
-import { apiFetch, hasSessionCookie } from './api';
+import { apiFetch, applicationPath, hasSessionCookie } from './api';
 
 /**
  * Data Access Layer: the one place that resolves "who is signed in".
@@ -523,6 +523,8 @@ export interface ApplicationDetailView {
   stages: JobStage[];
   /** Keys of the Job's rating Criteria now; `ratings` can hold scores for Criteria it no longer uses. */
   ratingCriteria: string[];
+  /** The Job's title, for the sheet over the overview. */
+  jobTitle: string;
 }
 
 /** One application in full, or null if it isn't in this job (the sheet says so). */
@@ -533,9 +535,21 @@ export async function getApplication(
 ): Promise<ApplicationDetailView | null> {
   'use cache: private';
 
-  const response = await apiFetch(
-    `${jobsPath(companySlug, jobSlug)}/applications/${encodeURIComponent(applicationId)}`,
-  );
+  return readApplication(companySlug, jobSlug, applicationId);
+}
+
+/**
+ * The same read without the cache, for the sheet over the overview: a save there revalidates nothing,
+ * so a cached copy would leave the sheet one save behind
+ * (`node_modules/next/dist/docs/app/api-reference/directives/use-cache-private.md`). Callers render
+ * inside `<Suspense>`.
+ */
+export async function readApplication(
+  companySlug: string,
+  jobSlug: string,
+  applicationId: string,
+): Promise<ApplicationDetailView | null> {
+  const response = await apiFetch(applicationPath(companySlug, jobSlug, applicationId));
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -628,6 +642,7 @@ export async function getApplication(
     viewerRole: detail.viewerRole,
     stages: detail.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
     ratingCriteria: detail.ratingCriteria,
+    jobTitle: detail.jobTitle,
   };
 }
 
@@ -684,40 +699,34 @@ function toNewApplication(row: NewApplication): NewApplication {
   return { ...toOverviewApplication(row), marker: row.marker };
 }
 
-/** A page of all of the Member's New applications, newest first. */
-export interface NewApplicationsPage {
-  items: NewApplication[];
-  /** What to ask the next page with; null on the last one. */
-  nextCursor: string | null;
+/** Rows of New applications as the API sends them, with only what the UI needs. */
+export function toNewApplications({ items }: { items: NewApplication[] }): NewApplication[] {
+  return items.map(toNewApplication);
 }
 
-/** Where the API lists them; `after` is a page's `nextCursor`. */
-export function newApplicationsPath(companySlug: string, after?: string): string {
-  const path = `/api/companies/${encodeURIComponent(companySlug)}/overview/new-applications`;
-  return after === undefined ? path : `${path}?${new URLSearchParams({ after })}`;
+/** The two application lists of the overview, which the browser can read again on their own. */
+export interface OverviewApplications {
+  /**
+   * The Member's Unseen Applications: the newest few, and how many there are. The API stops counting
+   * at `NEW_APPLICATIONS_COUNT_LIMIT`; show the total with `formatNewApplicationsTotal`.
+   */
+  newApplications: { items: NewApplication[]; total: number };
+  /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
+  waitingForRating?: { items: OverviewApplication[]; total: number };
 }
 
 /** Expose only what the UI needs. */
-export function toNewApplicationsPage({ items, nextCursor }: NewApplicationsPage): NewApplicationsPage {
-  return { items: items.map(toNewApplication), nextCursor };
-}
-
-/**
- * The first page of all New applications. Not `'use cache: private'`, for the reason `getOverview`
- * gives: an opened Application has to be gone on return. Callers render inside `<Suspense>`.
- */
-export async function getNewApplications(companySlug: string): Promise<NewApplicationsPage> {
-  const response = await apiFetch(newApplicationsPath(companySlug));
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (response.status === 404) {
-    notFound();
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the new applications (HTTP ${response.status}).`);
-  }
-  return toNewApplicationsPage((await response.json()) as NewApplicationsPage);
+export function toOverviewApplications({
+  newApplications,
+  waitingForRating,
+}: OverviewApplications): OverviewApplications {
+  return {
+    newApplications: { total: newApplications.total, items: toNewApplications(newApplications) },
+    waitingForRating: waitingForRating && {
+      total: waitingForRating.total,
+      items: waitingForRating.items.map(toOverviewApplication),
+    },
+  };
 }
 
 /** What the API gives this Member on the company overview. */
@@ -726,13 +735,7 @@ export interface CompanyOverview {
   hasJobs: boolean;
   /** Draft Jobs: the newest few, and how many there are. Only for those who manage Jobs. */
   unfinishedDrafts?: { items: OverviewJob[]; total: number };
-  /**
-   * The Member's Unseen Applications: the newest few, and how many there are. The API stops counting
-   * at `NEW_APPLICATIONS_COUNT_LIMIT`; show the total with `formatNewApplicationsTotal`.
-   */
-  newApplications: { items: NewApplication[]; total: number };
-  /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
-  waitingForRating?: { items: OverviewApplication[]; total: number };
+  applications: OverviewApplications;
   /** Up to three open Jobs, the latest activity first. */
   recentJobs: OverviewRecentJob[];
   /** Open Jobs with no Application for 14 days; only for Members who manage Jobs. */
@@ -757,7 +760,7 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
     throw new Error(`Could not load the overview (HTTP ${response.status}).`);
   }
   const { hasJobs, newApplications, waitingForRating, recentJobs, quietJobs, unfinishedDrafts } =
-    (await response.json()) as CompanyOverview;
+    (await response.json()) as Omit<CompanyOverview, 'applications'> & OverviewApplications;
   // Expose only what the UI needs.
   return {
     hasJobs,
@@ -765,14 +768,7 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
       total: unfinishedDrafts.total,
       items: unfinishedDrafts.items.map(toOverviewJob),
     },
-    newApplications: {
-      total: newApplications.total,
-      items: newApplications.items.map(toNewApplication),
-    },
-    waitingForRating: waitingForRating && {
-      total: waitingForRating.total,
-      items: waitingForRating.items.map(toOverviewApplication),
-    },
+    applications: toOverviewApplications({ newApplications, waitingForRating }),
     recentJobs: recentJobs.map(({ title, slug, openedAt, lastApplicationAt }) => ({
       title,
       slug,

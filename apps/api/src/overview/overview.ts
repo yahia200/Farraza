@@ -1,13 +1,8 @@
-import type { ScreeningFlag } from '@repo/shared';
+import type { NewApplicationsSort, ScreeningFlag } from '@repo/shared';
 
-// The company overview (.scratch/dashboard-overview/spec.md). One response holds every section a
+// The company overview (.scratch/dashboard-overview/spec.md, and .scratch/new-applications-feed/spec.md
+// for reviewing the applications). One response holds every section a
 // role gets; a section the role doesn't get, or that a later ticket adds, is its own key.
-
-/** How many rows of New applications the overview shows; the total is counted separately, up to a limit. */
-export const NEW_APPLICATIONS_SHOWN = 5;
-
-/** How many rows the page of all New applications loads at a time. */
-export const NEW_APPLICATIONS_PAGE_SIZE = 25;
 
 /** How many rows of Waiting for your rating the overview shows; the total is counted separately. */
 export const WAITING_FOR_RATING_SHOWN = 5;
@@ -67,12 +62,18 @@ export interface NewApplicationRow extends OverviewApplication {
   marker: ApplicationMarker | null;
 }
 
-/** One page of all of a Member's New applications, newest first unless sorted by Job. */
-export interface NewApplicationsPage {
-  /** At most `NEW_APPLICATIONS_PAGE_SIZE`. */
+/** Which of a Member's New applications to read. */
+export interface NextNewApplications {
+  /** The last Application already listed, which need not be Unseen any more. */
+  after?: string;
+  limit: number;
+  /** Newest first without it. */
+  sort?: NewApplicationsSort;
+}
+
+/** New applications without their total. Fewer than were asked for means that nothing follows. */
+export interface NewApplicationRows {
   items: NewApplicationRow[];
-  /** The last row's id when there are more after it, to ask for the next page with; else null. */
-  nextCursor: string | null;
 }
 
 /** A New application as the repository reads it: what the service needs to choose the marker. */
@@ -106,15 +107,14 @@ export interface OpenJob extends OpenJobActivity {
   id: string;
 }
 
-export interface Overview {
-  /** False for a company with no Job of any status: New applications is replaced then. */
-  hasJobs: boolean;
+/** The two Application lists: what `GET overview/applications` reads again on its own. */
+export interface OverviewApplications {
   newApplications: {
-    /** At most `NEW_APPLICATIONS_SHOWN`, newest first. */
+    /** At most `NEW_APPLICATIONS_SHOWN` (`@repo/shared`), newest first. */
     items: NewApplicationRow[];
     /**
      * All of them, not only the ones in `items`, counted no further than
-     * `NEW_APPLICATIONS_COUNT_LIMIT` (`@repo/shared`): that value means more than 99.
+     * `NEW_APPLICATIONS_COUNT_LIMIT`: that value means more than 99.
      */
     total: number;
   };
@@ -125,6 +125,11 @@ export interface Overview {
     /** All of them, not only the ones in `items`, without those under New applications. */
     total: number;
   };
+}
+
+export interface Overview extends OverviewApplications {
+  /** False for a company with no Job of any status: New applications is replaced then. */
+  hasJobs: boolean;
   /** At most `RECENT_JOBS_SHOWN` open Jobs, the one with the latest activity first. */
   recentJobs: OpenJobActivity[];
   /** Only for Members who manage Jobs. */

@@ -7,7 +7,7 @@ import { LocalDateTime } from '@/components/local-time';
 import type { OverviewApplication } from '@/lib/dal';
 
 /**
- * One Application in an overview list, for a list inside an `AnimatePresence`: the name (to the
+ * One Application under Waiting for your rating, for a list inside an `AnimatePresence`: the name (to the
  * candidate's sheet), the Job's title and when it was submitted.
  */
 export function ApplicationRow({
@@ -21,7 +21,7 @@ export function ApplicationRow({
     <Fade asChild>
       <li className={`${APPLICATION_ROW} ${ROW_HOVER}`}>
         <div className="min-w-0 wrap-anywhere">
-          <ApplicationLink companySlug={companySlug} application={application} />
+          <ApplicationLink companySlug={companySlug} application={application} list="rating" />
           <p className="text-muted-foreground">{application.job.title}</p>
         </div>
         <span className="shrink-0 text-muted-foreground">

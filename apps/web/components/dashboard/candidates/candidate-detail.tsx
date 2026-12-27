@@ -5,11 +5,12 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getApplication } from '@/lib/dal';
+import { getApplication, readApplication } from '@/lib/dal';
 import { toActivityItems } from './activity-items';
 import { CandidateAnswer } from './candidate-answer';
 import { CandidateActivity } from './candidate-activity';
 import { CandidateFile } from './candidate-file';
+import { CandidateJobLink } from './candidate-job-link';
 import { CandidateMove } from './candidate-move';
 import { CandidateRatings } from './candidate-ratings';
 import { CandidateRequirements } from './candidate-requirements';
@@ -22,24 +23,34 @@ import { MarkSeen } from './mark-seen';
  * form version they saw, the Ratings, and the activity timeline with a note composer. A
  * Server Component, rendered inside the sheet on the candidate's route (candidates/[applicationId]).
  * Everything comes from the one read, the job's stages and the viewer's role included.
+ *
+ * Over the company overview (`overOverview`) the header also names the job, and the read is not cached
+ * (`readApplication`).
  */
 export async function CandidateDetail({
   companySlug,
   jobSlug,
   applicationId,
+  overOverview = false,
 }: {
   companySlug: string;
   jobSlug: string;
   applicationId: string;
+  overOverview?: boolean;
 }) {
-  const application = await getApplication(companySlug, jobSlug, applicationId);
+  const read = overOverview ? readApplication : getApplication;
+  const application = await read(companySlug, jobSlug, applicationId);
 
   if (!application) {
     return (
-      <SheetHeader>
-        <SheetTitle>Candidate not found</SheetTitle>
-        <SheetDescription>This application doesn&apos;t exist or isn&apos;t part of this job.</SheetDescription>
-      </SheetHeader>
+      <>
+        {/* Nothing is left to see of them, so they leave the overview's list as if opened. */}
+        {overOverview && <MarkSeen companySlug={companySlug} jobSlug={jobSlug} applicationId={applicationId} />}
+        <SheetHeader>
+          <SheetTitle>Candidate not found</SheetTitle>
+          <SheetDescription>This application doesn&apos;t exist or isn&apos;t part of this job.</SheetDescription>
+        </SheetHeader>
+      </>
     );
   }
 
@@ -54,6 +65,9 @@ export async function CandidateDetail({
       <SheetHeader className="gap-3 border-b pr-14">
         <div className="flex flex-col gap-1">
           <SheetTitle className="text-lg">{candidate.name}</SheetTitle>
+          {overOverview && (
+            <CandidateJobLink companySlug={companySlug} jobSlug={jobSlug} jobTitle={application.jobTitle} />
+          )}
           <SheetDescription>
             Applied <LocalDate iso={application.submittedAt} />
             {application.source && <> via {application.source}</>}

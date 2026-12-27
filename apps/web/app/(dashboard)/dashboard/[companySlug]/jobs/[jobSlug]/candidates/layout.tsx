@@ -6,6 +6,7 @@ import { candidatesPath } from '@/components/dashboard/candidates/candidates-hre
 import { CandidatesViews } from '@/components/dashboard/candidates/candidates-views';
 import { CandidatesViewToggle } from '@/components/dashboard/candidates/candidates-view-toggle';
 import { HighlightedQuestionsPicker } from '@/components/dashboard/candidates/highlighted-questions-picker';
+import { RefreshOutdatedBoard } from '@/components/dashboard/candidates/outdated-board';
 import { JobPageTransition } from '@/components/dashboard/jobs/job-page-transition';
 import { JobPage, type LoadedJob } from '@/components/dashboard/jobs/job-page';
 import { CandidatesSkeleton } from '@/components/dashboard/skeletons';
@@ -39,6 +40,7 @@ export default function CandidatesLayout({
           {(company, job) => <Candidates company={company} job={job} />}
         </JobPage>
       </JobPageTransition>
+      <RefreshOutdatedBoard />
       {/* Its own boundary, so a candidate's sheet doesn't wait for the list. */}
       <Suspense fallback={null}>
         <CandidateSheet>{children}</CandidateSheet>

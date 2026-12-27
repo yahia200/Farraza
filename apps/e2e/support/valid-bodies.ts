@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { LOGO_URL } from '../setup/settings.ts';
-import { createUser, question, requirement, type Job } from './data.ts';
+import { boardOf, createUser, question, requirement, type Job } from './data.ts';
 import { logoForm } from './logo.ts';
 import { nameOf, type Route } from './routes.ts';
 
@@ -20,6 +20,7 @@ const VALID_BODIES: Record<string, (job: Job) => object | Promise<object>> = {
   'PUT /companies/:companySlug/logo': logoForm,
   // Someone with an account who is no Member yet: for an unknown email the answer is 404, as for an outsider.
   'POST /companies/:companySlug/members': async () => ({ email: (await createUser()).email, role: 'interviewer' }),
+  'POST /companies/:companySlug/overview/finish-review': async (job) => ({ newestId: (await boardOf(job)).cards[0].id }),
   'POST /companies/:companySlug/jobs': () => ({ title: `Added ${randomUUID().slice(0, 8)}` }),
   'PATCH /companies/:companySlug/members/:userId': () => ({ role: 'interviewer' }),
   [`PATCH ${JOB}`]: () => ({ title: 'Changed title' }),

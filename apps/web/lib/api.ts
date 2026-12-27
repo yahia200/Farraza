@@ -35,6 +35,14 @@ export interface ApiErrorBody {
   errors?: FieldError[];
 }
 
+/** The API's path of one Application, for the signed-in Members of its company. */
+export function applicationPath(companySlug: string, jobSlug: string, applicationId: string): string {
+  return (
+    `/api/companies/${encodeURIComponent(companySlug)}/jobs/${encodeURIComponent(jobSlug)}` +
+    `/applications/${encodeURIComponent(applicationId)}`
+  );
+}
+
 export function apiUrl(path: string): string {
   const base = process.env.API_URL;
   if (!base) {

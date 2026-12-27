@@ -8,18 +8,30 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
 
+export const LOAD_FAILED_TEXT = 'Something went wrong on our side. Wait a moment, then try again.';
+
 /**
- * The message both error pages show (app/error.tsx and app/(dashboard)/error.tsx). It never gets
- * the error itself, so no technical details can reach the screen.
- *
  * `retry` reads the page's data again; `reset` would only draw the failed result again
  * (node_modules/next/dist/docs/app/api-reference/file-conventions/error.md, "retry" and "reset").
  */
-export function PageLoadFailed({ retry }: Pick<ErrorInfo, 'retry'>) {
+export function TryAgainButton({ retry }: Pick<ErrorInfo, 'retry'>) {
   // `retry` refreshes inside a transition of its own; wrapping it here keeps `pending` true until
   // the new result is on screen.
   const [pending, startTransition] = useTransition();
 
+  return (
+    <Button type="button" onClick={() => startTransition(() => retry())} disabled={pending}>
+      {pending && <Spinner data-icon="inline-start" />}
+      Try again
+    </Button>
+  );
+}
+
+/**
+ * The message both error pages show (app/error.tsx and app/(dashboard)/error.tsx). It never gets
+ * the error itself, so no technical details can reach the screen.
+ */
+export function PageLoadFailed({ retry }: Pick<ErrorInfo, 'retry'>) {
   return (
     <Fade className="flex w-full flex-1 flex-col">
       <Empty role="alert" className="border">
@@ -30,13 +42,10 @@ export function PageLoadFailed({ retry }: Pick<ErrorInfo, 'retry'>) {
           <EmptyTitle>
             <h1>We couldn&apos;t load this page</h1>
           </EmptyTitle>
-          <EmptyDescription>Something went wrong on our side. Wait a moment, then try again.</EmptyDescription>
+          <EmptyDescription>{LOAD_FAILED_TEXT}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button type="button" onClick={() => startTransition(() => retry())} disabled={pending}>
-            {pending && <Spinner data-icon="inline-start" />}
-            Try again
-          </Button>
+          <TryAgainButton retry={retry} />
         </EmptyContent>
       </Empty>
     </Fade>

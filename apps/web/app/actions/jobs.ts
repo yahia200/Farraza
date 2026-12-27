@@ -381,8 +381,8 @@ export async function getRecheckStatus(companySlug: string, jobSlug: string): Pr
 /**
  * Called by the Re-check control when a run has finished: the board, table and sheet read the stored
  * results through `use cache: private` DAL functions (lib/dal.ts), which nothing else invalidates, so
- * without this they kept showing the pre-run markers (found in the ticket 09 browser pass). Revalidates
- * the Candidates layout only; it reads nothing and changes nothing.
+ * without this they kept showing the pre-run markers (found in the ticket 09 browser pass). Also after
+ * saves in the sheet over the overview (`RefreshOutdatedBoard`). Revalidates the Candidates layout only; it reads nothing and changes nothing.
  */
 export async function refreshCandidates(): Promise<void> {
   revalidatePath(CANDIDATES_ROUTE, 'layout');

@@ -203,3 +203,10 @@ export async function apply(job: Job, input: ApplicationInput = {}): Promise<App
   if (!card) throw new Error(`The Application of ${body.email} is not on the board of ${job.path}.`);
   return { id: card.id, name: body.name, email: body.email, phone: body.phone, cvFileId: cvFileId ?? null };
 }
+
+/** Applies in this order, one after the other, so the last name is the newest. */
+export async function applyInOrder(job: Job, names: string[]): Promise<Application[]> {
+  const applications: Application[] = [];
+  for (const name of names) applications.push(await apply(job, { name }));
+  return applications;
+}

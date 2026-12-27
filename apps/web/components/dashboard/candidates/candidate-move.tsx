@@ -6,6 +6,7 @@ import { moveApplication, type MoveApplicationResult } from '@/app/actions/appli
 import { toast } from '@/components/ui/toast';
 import { callFailedMessage } from '@/lib/action-failure';
 import { ApplicationStatusBadge } from './application-status-badge';
+import { useCandidateSheetHost } from './candidate-sheet-host';
 import { MoveToStageSelect, type MoveStageOption } from './move-to-stage-select';
 
 /** An outcome colours the closed Select, so it needs no status badge beside it. */
@@ -39,6 +40,7 @@ export function CandidateMove({
   status: ApplicationStatus;
   stages: (MoveStageOption & { kind: StageKind })[];
 }) {
+  const host = useCandidateSheetHost();
   const [pending, startTransition] = useTransition();
   const [optimisticStageId, setOptimisticStageId] = useOptimistic(stageId);
 
@@ -48,10 +50,14 @@ export function CandidateMove({
       let result: MoveApplicationResult;
       try {
         // The server's stage, not the optimistic one: that is where the person saw the candidate.
-        result = await moveApplication(companySlug, jobSlug, applicationId, {
-          stageId: toStageId,
-          fromStageId: stageId,
-        });
+        result = await moveApplication(
+          companySlug,
+          jobSlug,
+          applicationId,
+          { stageId: toStageId, fromStageId: stageId },
+          host !== null,
+        );
+        host?.onSaveAnswered(applicationId);
       } catch (error) {
         // The request itself failed (offline, server down). The control snaps back when the transition ends; no error boundary.
         result = { formError: callFailedMessage(error) };

@@ -127,6 +127,7 @@ class FakeJobs implements Pick<PublicApi<JobsService>, 'get'> {
     return {
       id,
       slug: jobSlug,
+      title: 'Software Engineer',
       ratingCriteria: ['communication', 'culture_fit'],
       stages: [
         { id: 'stage-applied', name: 'Applied', position: 0, kind: 'normal', publicLabel: 'received' },
@@ -216,6 +217,12 @@ describe('PipelineService.detail: Ratings and their summary', () => {
         culture_fit: { count: 1, average: 4 },
       },
     });
+  });
+
+  it('names the Job, which the sheet over the overview shows', async () => {
+    const result = await detail(member('company-1', 'interviewer'));
+
+    expect(result.jobTitle).toBe('Software Engineer');
   });
 
   it('keeps the scores of a Criterion the Job no longer uses, as stored, in the Rating and the summary', async () => {

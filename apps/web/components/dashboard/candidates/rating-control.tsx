@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useCandidateSheetHost, useReportUnsaved } from './candidate-sheet-host';
 
 const SCORES = Array.from({ length: RATING_MAX - RATING_MIN + 1 }, (_, index) => RATING_MIN + index);
 
@@ -60,6 +61,7 @@ export function RatingControl({
   /** The viewer's saved Rating, or null if they have not rated yet. */
   saved: RatingValues | null;
 }) {
+  const host = useCandidateSheetHost();
   const [draft, setDraft] = useState<RatingDraft>(NO_CHOICES);
   const [saving, startTransition] = useTransition();
   const [announcement, setAnnouncement] = useState('');
@@ -71,6 +73,13 @@ export function RatingControl({
   const scores: RatingCriteriaScores = { ...saved?.criteria, ...draft.criteria };
   const pending = ratingToSave(saved, draft);
   const blocked = 'blocked' in pending ? pending.blocked : undefined;
+  // Criteria chosen before the overall can't be saved yet, but are work too.
+  useReportUnsaved(
+    'rating',
+    !saving &&
+      (blocked === undefined ||
+        (blocked === 'no-overall' && Object.values(draft.criteria).some((score) => typeof score === 'number'))),
+  );
 
   function choose(change: Partial<RatingDraft>) {
     setAnnouncement('');
@@ -82,7 +91,8 @@ export function RatingControl({
     startTransition(async () => {
       let result: SaveRatingResult;
       try {
-        result = await saveRating(companySlug, jobSlug, applicationId, pending.input);
+        result = await saveRating(companySlug, jobSlug, applicationId, pending.input, host !== null);
+        host?.onSaveAnswered(applicationId, { rating: !!result.ok });
       } catch {
         // The request itself failed (offline, server down).
         result = { formError: 'Check your connection and try again.' };

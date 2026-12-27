@@ -56,7 +56,7 @@
       "flow": "A Member lands on the company overview and works through New applications",
       "files": [
         "apps/api/src/overview/**", "apps/web/app/actions/overview.ts", "apps/web/components/dashboard/overview/**",
-        "apps/web/app/(dashboard)/dashboard/[companySlug]/page.tsx", "apps/web/app/(dashboard)/dashboard/[companySlug]/new-applications/**"
+        "apps/web/app/(dashboard)/dashboard/[companySlug]/(overview)/**", "packages/shared/src/{overview-review,review-list}.ts"
       ]
     },
     {

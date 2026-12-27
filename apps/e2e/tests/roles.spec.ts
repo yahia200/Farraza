@@ -44,6 +44,9 @@ const MEMBER_ROUTES = [
   'POST /companies/:companySlug/members',
 ];
 
+/** What it changes shows only once someone else applies, so it has a test of its own below. */
+const FINISH_REVIEW = 'POST /companies/:companySlug/overview/finish-review';
+
 /** Changing routes outside a Company, where nobody has a role. */
 const NO_ROLE = [
   'POST /auth/email/verification',
@@ -78,7 +81,7 @@ const PREPARE: Record<string, (owner: Person, job: Job) => Promise<unknown>> = {
 test.describe('roles', { tag: '@roles' }, () => {
   test('every route that changes something has an expected result for each role', () => {
     const changing = readRoutes().filter(({ method }) => method !== 'GET').map(nameOf);
-    expect(changing.sort()).toEqual([...Object.keys(ALLOWED), ...MEMBER_ROUTES, ...NO_ROLE].sort());
+    expect(changing.sort()).toEqual([...Object.keys(ALLOWED), ...MEMBER_ROUTES, FINISH_REVIEW, ...NO_ROLE].sort());
   });
 
   for (const [name, allowed] of Object.entries(ALLOWED)) {
@@ -112,6 +115,26 @@ test.describe('roles', { tag: '@roles' }, () => {
       }
     });
   }
+
+  test(`${FINISH_REVIEW}: every role`, async () => {
+    const company = await createCompany({ members: MEMBERS });
+    const job = await createJob(company);
+    const application = await apply(job);
+    for (const role of ['owner', ...MEMBERS] as const) {
+      const { api } = company[role];
+      const finish = async () => idsOf((await api.ok('POST', `${company.path}/overview/finish-review`, { newestId: application.id })).items);
+
+      expect(await finish(), `someone is still new to the ${role}`).toEqual([application.id]);
+      await api.ok('POST', `${job.path}/applications/${application.id}/seen`);
+      expect(await finish(), `nobody is new to the ${role}`).toEqual([]);
+    }
+
+    const next = await apply(job);
+    for (const role of ['owner', ...MEMBERS] as const) {
+      const { newApplications } = await company[role].api.ok('GET', `${company.path}/overview`);
+      expect(idsOf(newApplications.items), `new to the ${role} after their review`).toEqual([next.id]);
+    }
+  });
 
   for (const role of ['owner', ...MEMBERS] as const) {
     test(`Members: the ${role} may add, change and remove ${BELOW[role].join(', ') || 'nobody'}`, async () => {

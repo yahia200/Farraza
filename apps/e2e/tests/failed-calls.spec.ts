@@ -1,6 +1,6 @@
 /** What a person sees when the web app's call to the API fails, is slow or loses its reply (support/faults.ts). */
 import type { Page } from '@playwright/test';
-import { apply, createCompany, createJob, createUser } from '../support/data.ts';
+import { apply, applyInOrder, createCompany, createJob, createUser } from '../support/data.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
 import { applyPage, jobPage, openApplyForm, shown, toast } from '../support/pages.ts';
 import { fillCache, REFRESHED } from '../support/public-pages.ts';
@@ -379,22 +379,121 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       expect((await opening.settled()).sort()).toEqual([`GET ${path}`, `POST ${path}/seen`]);
     });
 
-    test('coming back to the overview costs two', async ({ newVisitor, faults }) => {
+    test('a review over the overview never reads the whole overview again', async ({ newVisitor, faults }) => {
       const acme = await createCompany();
-      await apply(await createJob(acme), { name: 'Mona Ali' });
+      const job = await createJob(acme);
+      const people = await applyInOrder(job, Array.from({ length: 12 }, (_, index) => `Person ${index + 1}`));
+      const pathOf = (number: number) => `${job.path}/applications/${people[number - 1]!.id}`;
+      const lists = `GET ${acme.path}/overview/applications`;
+      const nextRow = `GET ${acme.path}/overview/new-applications`;
       const { page, address } = await newVisitor(acme.owner);
+      const loading = await faults.watch({ visitor: address });
       await page.goto(`/dashboard/${acme.slug}`);
-      const link = page.getByRole('link', { name: 'Mona Ali', exact: true });
-      const opening = await faults.watch({ visitor: address });
-      await link.click();
-      await expect(page.getByRole('dialog', { name: 'Mona Ali' }).getByRole('textbox', { name: 'Add a note' })).toBeVisible();
-      await opening.settled();
+      const link = page.getByRole('link', { name: 'Person 12', exact: true });
+      await expect(link).toBeVisible();
+      await loading.settled();
 
-      const back = await faults.watch({ visitor: address });
-      await page.goBack();
-      await expect(page.getByText('No new applications.')).toBeVisible();
-      expect((await back.settled()).sort()).toEqual(['GET /companies', `GET ${acme.path}/overview`]);
+      /** The calls that something on screen makes, in any order. */
+      const callsOf = async (act: () => Promise<unknown>) => {
+        const calls = await faults.watch({ visitor: address });
+        await act();
+        return (await calls.settled()).sort();
+      };
+      const sheetOf = (number: number) => page.getByRole('dialog', { name: `Person ${number}` });
+      const ready = (number: number) => expect(sheetOf(number).getByRole('textbox', { name: 'Add a note' })).toBeVisible();
+
+      expect(await callsOf(async () => {
+        await link.click();
+        await ready(12);
+      }), 'opening someone').toEqual([`GET ${pathOf(12)}`, nextRow, `POST ${pathOf(12)}/seen`].sort());
+
+      expect(await callsOf(async () => {
+        await sheetOf(12).getByRole('button', { name: 'Next' }).click();
+        await ready(11);
+      }), 'going to the next person').toEqual([`GET ${pathOf(11)}`, nextRow, `POST ${pathOf(11)}/seen`].sort());
+
+      expect(await callsOf(async () => {
+        await sheetOf(11).getByRole('button', { name: 'Previous' }).click();
+        await ready(12);
+      }), 'going back to someone').toEqual([`GET ${pathOf(12)}`]);
+
+      expect(await callsOf(async () => {
+        await sheetOf(12).getByRole('textbox', { name: 'Add a note' }).fill('Looks good');
+        await sheetOf(12).getByRole('button', { name: 'Add note' }).click();
+        await expect(sheetOf(12).getByRole('listitem').filter({ hasText: 'Looks good' })).not.toContainText('Sending');
+      }), 'saving a note').toEqual([`GET ${pathOf(12)}`, `POST ${pathOf(12)}/notes`]);
+
+      expect(await callsOf(async () => {
+        await sheetOf(12).getByRole('combobox', { name: 'Move to stage' }).click();
+        await page.getByRole('option', { name: 'Screening', exact: true }).click();
+        await expect(sheetOf(12).getByText('Moved from Applied to Screening')).toBeVisible();
+      }), 'a Move').toEqual([`GET ${pathOf(12)}`, `POST ${pathOf(12)}/move`]);
+
+      expect(await callsOf(async () => {
+        await sheetOf(12).getByRole('group', { name: /^Overall/ }).getByRole('button', { name: '4', exact: true }).click();
+        await sheetOf(12).getByRole('button', { name: 'Save rating' }).click();
+        await expect(sheetOf(12).getByText('rated 4 out of 5')).toBeVisible();
+      }), 'a Rating').toEqual([`GET ${pathOf(12)}`, `PUT ${pathOf(12)}/rating`]);
+
+      expect(await callsOf(async () => {
+        await page.goBack();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }), 'closing the sheet').toEqual([lists]);
+
+      await page.getByRole('link', { name: 'Members' }).click();
+      await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible();
+      expect(await callsOf(async () => {
+        await page.goBack();
+        await expect(page.getByRole('link', { name: 'Person 10', exact: true })).toBeVisible();
+      }), 'coming back from another page').toEqual([lists]);
     });
+  });
+
+  test('someone who could not be marked as seen, or whose page did not load, does not stop a review', async ({ newVisitor, faults }) => {
+    const acme = await createCompany();
+    const job = await createJob(acme);
+    const [one] = await applyInOrder(job, ['One', 'Two']);
+    const { page, address } = await newVisitor(acme.owner);
+    const sheet = page.getByRole('dialog');
+    await page.goto(`/dashboard/${acme.slug}`);
+
+    const seen = await faults.refuse({ visitor: address, method: 'POST', path: /\/seen$/ });
+    await page.getByRole('link', { name: 'Two', exact: true }).click();
+    await expect(sheet.getByRole('heading', { name: 'Two' })).toBeVisible();
+    expect(await seen.settled()).toHaveLength(1);
+    await seen.remove();
+
+    const load = await faults.refuse({ visitor: address, method: 'GET', path: new RegExp(`/applications/${one!.id}$`) });
+    await sheet.getByRole('button', { name: 'Next' }).click();
+    await expect(sheet.getByRole('heading', { name: "We couldn't load this candidate" })).toBeVisible();
+    // They haven't been seen, so the review can't end here.
+    await expect(sheet.getByRole('button', { name: 'Finish' })).toBeDisabled();
+    await expect(sheet.getByRole('button', { name: 'Finish' })).toHaveAccessibleDescription("This candidate hasn't loaded yet.");
+    await load.remove();
+    await sheet.getByRole('button', { name: 'Try again' }).click();
+    await expect(sheet.getByRole('heading', { name: 'One' })).toBeVisible();
+
+    await sheet.getByRole('button', { name: 'Finish' }).click();
+    await expect(sheet.getByRole('heading', { name: "You're all caught up" })).toBeVisible();
+    const { newApplications } = await acme.owner.api.ok('GET', `${acme.path}/overview`);
+    expect(newApplications.total, 'the one that failed was sent again').toBe(0);
+  });
+
+  test('Finish says when it could not check for new applications, and stays', async ({ newVisitor, faults }) => {
+    const acme = await createCompany();
+    await apply(await createJob(acme), { name: 'Mona Ali' });
+    const { page, address } = await newVisitor(acme.owner);
+    const sheet = page.getByRole('dialog', { name: 'Mona Ali' });
+    await page.goto(`/dashboard/${acme.slug}`);
+    await page.getByRole('link', { name: 'Mona Ali', exact: true }).click();
+
+    const down = await faults.refuse({ visitor: address, path: /\/finish-review$/ });
+    await sheet.getByRole('button', { name: 'Finish' }).click();
+    await expect(toast(page, "Couldn't check for new applications")).toBeVisible();
+    await expect(sheet).toBeVisible();
+    await down.remove();
+    await sheet.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByRole('heading', { name: "You're all caught up" })).toBeVisible();
   });
 
   test("one visitor's and one Company's faults leave everybody else alone", async ({ page, visitorAddress, newVisitor, faults }) => {

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { canManageJobs } from '@repo/shared';
 import { BrandingCard } from '@/components/dashboard/branding-card';
 import { CompanyPage, PageTitle } from '@/components/dashboard/company-page';
@@ -8,7 +8,8 @@ import { JobsCard, JobsCardSkeleton } from '@/components/dashboard/overview/job-
 import { NewApplications, NewApplicationsSkeleton } from '@/components/dashboard/overview/new-applications';
 import { NoJobs } from '@/components/dashboard/overview/no-jobs';
 import { OverviewColumns } from '@/components/dashboard/overview/overview-columns';
-import { RefreshWhenShownAgain } from '@/components/dashboard/overview/refresh-when-shown-again';
+import { OverviewReviewProvider } from '@/components/dashboard/overview/overview-review';
+import { ReviewSheet } from '@/components/dashboard/overview/review-sheet';
 import { UnfinishedDrafts, UnfinishedDraftsSkeleton } from '@/components/dashboard/overview/unfinished-drafts';
 import { WaitingForRating, WaitingForRatingSkeleton } from '@/components/dashboard/overview/waiting-for-rating';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
@@ -17,7 +18,12 @@ import { getOverview } from '@/lib/dal';
 
 export const metadata: Metadata = { title: 'Overview · Farraza' };
 
-export default function OverviewPage({ params }: PageProps<'/dashboard/[companySlug]'>) {
+/**
+ * The company overview. Its lists are in this layout and only the candidate in the address is in the
+ * page below it, so going through people doesn't read the lists again (see the page). The route group
+ * keeps the layout off the company's other pages.
+ */
+export default function OverviewLayout({ params, children }: LayoutProps<'/dashboard/[companySlug]'>) {
   return (
     <CompanyPage
       params={params}
@@ -56,7 +62,9 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
               />
             }
           >
-            <OverviewSections companySlug={company.slug} canManage={canManageJobs(company.role)} />
+            <OverviewSections companySlug={company.slug} canManage={canManageJobs(company.role)}>
+              {children}
+            </OverviewSections>
           </Suspense>
         </>
       )}
@@ -65,21 +73,28 @@ export default function OverviewPage({ params }: PageProps<'/dashboard/[companyS
 }
 
 /** The sections that come from the overview endpoint, in their order on a narrow screen. */
-async function OverviewSections({ companySlug, canManage }: { companySlug: string; canManage: boolean }) {
+async function OverviewSections({
+  companySlug,
+  canManage,
+  children,
+}: {
+  companySlug: string;
+  canManage: boolean;
+  /** The candidate in the address, for the sheet. */
+  children: ReactNode;
+}) {
   const overview = await getOverview(companySlug);
   return (
-    <>
+    <OverviewReviewProvider companySlug={companySlug} applications={overview.applications}>
       <OverviewColumns
         main={
           <>
             {overview.hasJobs ? (
-              <NewApplications companySlug={companySlug} newApplications={overview.newApplications} />
+              <NewApplications companySlug={companySlug} />
             ) : (
               <NoJobs canManage={canManage} />
             )}
-            {overview.waitingForRating && (
-              <WaitingForRating companySlug={companySlug} waitingForRating={overview.waitingForRating} />
-            )}
+            {overview.applications.waitingForRating && <WaitingForRating companySlug={companySlug} />}
           </>
         }
         side={
@@ -91,7 +106,7 @@ async function OverviewSections({ companySlug, canManage }: { companySlug: strin
           </>
         }
       />
-      <RefreshWhenShownAgain payload={overview.newApplications.items} />
-    </>
+      <ReviewSheet>{children}</ReviewSheet>
+    </OverviewReviewProvider>
   );
 }

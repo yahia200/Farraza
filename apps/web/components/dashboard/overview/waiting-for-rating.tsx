@@ -7,21 +7,17 @@ import { ApplicationRowSkeletons, SkeletonGroup } from '@/components/dashboard/s
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { CompanyOverview } from '@/lib/dal';
 import { CARD_TITLE } from '@/components/dashboard/overview/list-classes';
+import { useOverviewLists } from '@/components/dashboard/overview/overview-review';
 
 /**
- * The Applications an Interviewer still has to rate: the oldest few and the total. Hidden when
- * there are none. The `AnimatePresence`s let the card, and a row a refresh removes, fade out with
+ * The Applications an Interviewer still has to rate: the oldest few and the total, without anyone the
+ * New applications table lists. Hidden when there are none, and for the other roles. The `AnimatePresence`s let the card, and a row a refresh removes, fade out with
  * Animate UI's `Fade`.
  */
-export function WaitingForRating({
-  companySlug,
-  waitingForRating: { items, total },
-}: {
-  companySlug: string;
-  waitingForRating: NonNullable<CompanyOverview['waitingForRating']>;
-}) {
+export function WaitingForRating({ companySlug }: { companySlug: string }) {
+  const { items, total } = useOverviewLists().waitingForRating ?? { items: [], total: 0 };
+
   return (
     <AnimatePresence>
       {total > 0 && (

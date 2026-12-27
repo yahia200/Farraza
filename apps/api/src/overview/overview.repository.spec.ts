@@ -165,4 +165,65 @@ describe('OverviewRepository lists', () => {
     ).resolves.toEqual([listed]);
     expect(db.columnsRead('candidates')).toEqual(['name']);
   });
+
+  describe('the rows after one already listed', () => {
+    const listAfter = async (rowExists: boolean, sort?: 'job_asc') => {
+      const db = recordingDb((sql) => (rowExists ? answer(sql) : []));
+      const rows = await new OverviewRepository(db.prisma).findNewApplications(
+        newApplications,
+        1,
+        'application-1',
+        sort,
+      );
+      const list = db.sent.find(({ sql }) => sql.includes('"flags"'));
+      return { db, rows, list };
+    };
+    const plainBound = /"applications"\."submitted_at" < \$(\d+)/;
+
+    it('start from its submitted_at, given as a plain bound beside the exact EXISTS', async () => {
+      const { db, rows, list } = await listAfter(true);
+
+      expect(rows).toHaveLength(1);
+      expect(db.statements).toHaveLength(2);
+      // 1 ms later than the row: a `Date` has no microseconds, so its own time could cut off
+      // someone submitted within the same millisecond.
+      const parameter = Number(plainBound.exec(list!.sql)?.[1]);
+      expect(new Date(list!.values[parameter - 1] as string)).toEqual(
+        new Date('2026-01-02T03:04:05.001Z'),
+      );
+      expect(list!.sql).toMatch(/EXISTS \(SELECT .*"last_shown"/);
+    });
+
+    it('are not read when the company has no such Application', async () => {
+      const { db, rows } = await listAfter(false);
+
+      expect(rows).toEqual([]);
+      expect(db.statements).toHaveLength(1);
+    });
+
+    it('have no such bound sorted by Job, where an older row can come first', async () => {
+      const { list } = await listAfter(true, 'job_asc');
+
+      expect(list!.sql).not.toMatch(plainBound);
+    });
+  });
+
+  it('moves the seen-before mark only forwards, checked by the UPDATE itself', async () => {
+    const db = recordingDb();
+    const seenBefore = new Date('2026-02-01T00:00:00Z');
+
+    await new OverviewRepository(db.prisma).moveSeenBeforeForward(
+      'company-1',
+      'user-1',
+      seenBefore,
+    );
+
+    expect(db.statements).toHaveLength(1);
+    expect(db.valuesSet('memberships', 'applications_seen_before')).toEqual([
+      seenBefore.toISOString(),
+    ]);
+    expect(db.statements[0]).toMatch(
+      /WHERE .*"memberships"\."applications_seen_before" < \$\d+/,
+    );
+  });
 });
