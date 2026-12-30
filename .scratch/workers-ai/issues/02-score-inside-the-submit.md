@@ -6,7 +6,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Tests: a submit with a working embedder stores `scored`; a failing, slow or paused one stores `not_scored / embedder_failed`; the Applicant gets the same answer in every case
 - [x] Test: a database error while scoring is logged and does not fail the submit

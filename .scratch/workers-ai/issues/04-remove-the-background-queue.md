@@ -6,7 +6,7 @@ Remove the packages, the Re-check queue and worker, `QueueStartup`, the queue pa
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] A search for `bullmq` and `QUEUE_DATABASE_URL` finds only history: old ADRs, `.scratch/`, `.trail/` and migration snapshots
 - [x] The health check still fails when the app database is unreachable

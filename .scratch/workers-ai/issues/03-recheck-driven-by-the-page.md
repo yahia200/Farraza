@@ -6,7 +6,7 @@ The loop in `RecheckService.run` becomes one batch per call. The start and statu
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Service tests: a run over several batches does each Application once; the time limit ends a batch after at least one; a Requirements edit mid-run starts over on the new version; a failing embedder still ends the run; a run that was cut off continues
 - [x] Service tests while paused: keyword checks are done, scores are neither counted nor tried

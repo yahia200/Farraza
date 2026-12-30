@@ -6,7 +6,7 @@ A new class beside `apps/api/src/embedding/ollama-embedder.ts`, picked in `creat
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Env tests: each provider with its complete set starts; every missing, extra or provider-less variable is refused with a message naming it; nothing set means Layer 3 is off
 - [x] Embedder tests with a fake `fetch`: address and headers, the `text` body, the query prefix, 33 texts sent as two calls with the order kept, blank texts skipped, vectors scaled to length 1
