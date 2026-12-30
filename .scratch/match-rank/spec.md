@@ -133,10 +133,19 @@ The rank puts Applications that match the most must-have Requirements by keyword
 
 **Release order**
 
+The steps to follow, with their commands, are in [ticket 05](issues/05-end-to-end-test-and-docs.md), "Release".
+
 1. Add the two columns to production. The old API keeps working, because both may be empty.
-2. Release the API and the web app.
+2. Release the web app, then the API.
 3. Run the fill script once. Until then, Applications from before the release show "–".
-4. After a rollback to the old API, run the script again: rows written meanwhile have empty counts.
+4. Run the re-embed command, if production has an embedder.
+5. A rollback goes the other way: the API first, then the web app. After the next release, empty all counts, then run the fill script and the re-embed command again.
+
+*Corrected on 2026-12-30, while building:*
+
+- *Step 2 said "the API and the web app". The web app of before reads the Requirements of a candidate's embedding match without a fallback, and the new API doesn't send them, so opening a scored candidate would fail. The new web app works with the old API: it only has no Match rank column yet.*
+- *Step 4 is new: this release also changes `CHUNKER_VERSION` to 3, and scores of two versions don't compare.*
+- *Step 5 said that running the script again is enough. It isn't: a Re-check by the old API leaves the old counts beside new results, and the script changes only empty rows.*
 
 The production steps are the owner's to approve, one by one.
 

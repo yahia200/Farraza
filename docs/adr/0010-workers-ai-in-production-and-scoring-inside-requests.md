@@ -10,6 +10,8 @@ Two decisions, taken together because the second decides whether the first ever 
 
 Production calls `@cf/qwen/qwen3-embedding-0.6b` over Cloudflare's REST API, through a new implementation of the `Embedder` interface. Development stays on Ollama with `qwen3-embedding:0.6b`. It is the same model, so the Strong and Weak cutoffs carry over, subject to a check: the two hosts may run it at different precision.
 
+Since later on 2026-12-30 there are no cutoffs any more: the score only breaks ties in the Match rank (`.scratch/match-rank/spec.md`). The cutoffs named here are reasons of that moment; the choice stands.
+
 Considered options:
 
 - **`@cf/baai/bge-m3`** — rejected: the same price, but another model, so the cutoffs would need tuning again.

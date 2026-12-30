@@ -116,7 +116,7 @@ For must-haves this is more reliable than an embedding, which is why it sits bel
 
 ### What it does
 
-Turn the CV text and each Requirement into vectors with a text embedding model and compare them by cosine similarity. The result is a **Best match** sort on the candidate list and, per Requirement, a "strong or weak" indication. It measures how on-topic a CV is. It does not verify that a Requirement is met: "Postgres" and "MySQL" land close together. So it is advisory, and it never auto-rejects, partly because embeddings pick up proxies such as school names.
+Turn the CV text and each Requirement into vectors with a text embedding model and compare them by cosine similarity. The result is one score per Application, which only breaks ties in the **Match rank** (since 2026-12-30, `.scratch/match-rank/spec.md`; before that it was a sort of its own, with a label per Requirement). It measures how on-topic a CV is. It does not verify that a Requirement is met: "Postgres" and "MySQL" land close together. So it is advisory, and it never auto-rejects, partly because embeddings pick up proxies such as school names.
 
 ### What gets embedded
 

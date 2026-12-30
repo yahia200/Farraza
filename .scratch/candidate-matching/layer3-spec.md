@@ -1,5 +1,7 @@
 Status: ticketed (13 tickets in `.scratch/embedding-match/issues/`, which supersede the slice list at the bottom). Written after the grilling session of 2026-11-08.
 
+> **Partly replaced on 2026-12-30 by [the Match rank spec](../match-rank/spec.md).** The Strong, Related and Weak labels, their cutoffs, "Sort by score" and the scoring text in the candidate sheet are gone. Replaced: stories 1, 2, 4 and 12, the part of story 3 about saying why an Application has no score, and the decision that Layers 2 and 3 stay independent with no combined order. Stories 5 and 6 still hold. The rest describes scoring as it was planned; how it works now is in `.claude/rules/api/embedding-match.md`.
+
 # Embedding match (candidate matching, Layer 3)
 
 Related: the design notes (`.scratch/candidate-matching/layers.md`, Layer 3), the measurements (`.scratch/candidate-matching/layer3-embeddings-notes.md`), ADR-0008 (the `Embedder` interface and `real[]` storage), ADR-0007 (background work), the Layer 2 spec (`.scratch/keyword-match/spec.md`, whose Requirement list and versions this layer reuses), ADR-0006 (CV text), and the glossary entries **Requirement**, **CV text**, **Edit limit** and **Application limit** (`GLOSSARY.md`).

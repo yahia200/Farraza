@@ -50,23 +50,24 @@ v1 shipped deliberately narrow (`.scratch/repeating-groups/spec.md`, "Out of Sco
 
 ### Candidate matching, Layer 3: embeddings
 
-Rank candidates by topical similarity between the CV and each Requirement ("Best match" sort, strong or weak per Requirement). Advisory only, never auto-rejects.
+Compares the CV with each Requirement by topic. **Built:** the resulting score is never shown; it breaks ties in the **Match rank** column of the candidate table, after the keyword matches of Layer 2 ([`.scratch/match-rank/spec.md`](../.scratch/match-rank/spec.md)). Advisory only, never auto-rejects.
 
 Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md), spec in [`layer3-spec.md`](../.scratch/candidate-matching/layer3-spec.md).
 
 - Needs an embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
 - An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, Cloudflare Workers AI in production ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).
-- It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application so "Best match" is a plain `ORDER BY`.
+- It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application, so a sort in the database can use it.
 - Build only if Layer 2 does not rank well enough.
-- **Cutoffs and chunking tested (2026-11-09 and 2026-11-18).** Now strong from 0.50 and weak below 0.42, on 200-character windows scored by the mean of the best two (`packages/shared/src/embedding-match.ts`, `CHUNKER_VERSION` 2). On 38 software-developer CVs and two Jobs (qwen3-embedding:0.6b) that gives balanced accuracy 0.638, against 0.595 for the old chunking with its own best cutoffs (strong 0.47, weak 0.415). The cutoffs only fit this chunking, so change them together, and run the re-embed command after deploying. Evidence: [ticket 12](../.scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md). Limits: one rater (Claude, text layer only), two technical Jobs, the same 38 CVs, and the labels rank topic, not level (students with a topic match come out strong). Per-Requirement cutoffs did not beat one global pair, and the instruction prefix is worth keeping (wording variants are within noise). Retest if the model or the chunking changes, and on more Jobs before trusting the labels widely.
+- **Chunking tested (2026-11-09 and 2026-11-18).** 200-character windows scored by the mean of the best two (`packages/shared/src/embedding-match.ts`) came closer to the marks than the chunking before it, on 38 software-developer CVs and two Jobs (qwen3-embedding:0.6b). Evidence: [ticket 12](../.scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md). Limits: one rater (Claude, text layer only), two technical Jobs, the same 38 CVs, and the score ranks topic, not level. The instruction prefix is worth keeping (wording variants are within noise). Retest if the model or the chunking changes, and run the re-embed command after deploying such a change.
+- **The labels and their cutoffs are gone (2026-12-30).** "Related" was right only 36% of the time, and the other two mostly repeated the keyword result.
 
 ### Say that the match rank is only a suggestion
 
-Added by the owner on 2026-12-30, with the decision to replace the Strong, Related and Weak labels and "Sort by score" with a "Match rank" column in the candidate list (not built yet).
+Added by the owner on 2026-12-30, with the decision to replace the Strong, Related and Weak labels and "Sort by score" with a "Match rank" column in the candidate table. The column is built, and its header's tooltip says "A guide, not a verdict."
 
 The product has to say that the rank is only a comparison, a suggestion of how close a CV is to the Job's Requirements next to the Job's other candidates. It is not a verdict on the person: someone is always first, even when nobody fits, and it compares topics, not depth of experience.
 
-- **Open:** where to say it. A tooltip on the column header is the minimum; help pages, onboarding and the landing page are other places.
+- **Open:** where else to say it: help pages, onboarding and the landing page. Tooltips don't open on touch, so a phone doesn't show the header's text.
 
 ### Check the match rank against real hiring decisions
 
@@ -81,7 +82,8 @@ Added on 2026-12-30: the owner chose to ship the rank without a human check and 
 The candidate list returns every Application at once (nothing in `apps/api/src/applications` limits or pages it). With Jobs of up to 500 Applications that will get heavy. Split out of Layer 3 on 2026-11-08.
 
 - Check how the board (all cards per stage) and the table each fetch before choosing offset or cursor paging.
-- Once it lands, the list API must sort by Layer 3's stored score on the server.
+- Once it lands, the sort by Match rank moves to the database: `must_haves_matched`, then `nice_to_haves_matched` (both in `application_requirement_results`), then `score` (`application_match_scores`), each highest first, and a missing score after every score. A score counts only when it is `scored` and of the current Requirements version.
+- The rank is over all active Applications of the Job, before any filter. So number them first and filter and cut the page afterwards, or the numbers change with the page. Those without a rank stay last in both directions. The rules are in `apps/api/src/pipeline/match-rank.ts`, and whether a Re-check is needed is also a question about the whole Job, not about one page.
 
 ### Job tiers and the Application limit
 

@@ -1,4 +1,4 @@
-/** Requirement results and match scores on real Postgres: made during a submit, and by a Re-check. The embedder is the fake one. */
+/** Requirement results, match scores and Match ranks on real Postgres: made during a submit, and by a Re-check. The embedder is the fake one. */
 import type { Page } from '@playwright/test';
 import { expect, test } from '../support/browser.ts';
 import { apply, createCompany, createJob, requirement, saveRequirements, type Application, type Job } from '../support/data.ts';
@@ -83,6 +83,55 @@ test.describe('background work', { tag: '@background' }, () => {
         state: { status: 'scored' },
       });
     }
+  });
+
+  test('the table ranks by must-haves, then nice-to-haves, and shows "–" for everyone from a change of the Requirements until a Re-check', async ({ newVisitor }) => {
+    const acme = await createCompany();
+    const kubernetes = 'Has worked with Kubernetes';
+    const job = await createJob(acme, {
+      cvMode: 'required',
+      requirements: [POSTGRES, TERRAFORM, requirement(kubernetes, 'kubernetes', { tier: 'nice_to_have' })],
+    });
+    // In this order, so that neither the oldest nor the newest first is the order of the ranks.
+    const omar = await apply(job, { name: 'Omar Saleh', cvText: POSTGRES_CV });
+    const mona = await apply(job, { name: 'Mona Ali', cvText: `${POSTGRES_CV} ${TERRAFORM_CV}` });
+    const hana = await apply(job, { name: 'Hana Samir', cvText: SCANNED_CV });
+    const karim = await apply(job, { name: 'Karim Nabil', cvText: `${POSTGRES_CV} Moved it to Kubernetes.` });
+
+    const { page } = await newVisitor(acme.owner);
+    const row = ({ name }: Application) => page.getByRole('row').filter({ hasText: name });
+    const header = page.getByRole('button', { name: 'Match rank', exact: true });
+    const expectRank = (application: Application, rank: string, matched: string) =>
+      expect(row(application).getByRole('button', { name: rank, exact: true })).toHaveAccessibleDescription(matched);
+    const expectNotRanked = (application: Application) => expect(row(application)).toContainText('Not ranked');
+    const expectOrder = (...applications: Application[]) => expect(page.getByRole('row')).toContainText(applications.map(({ name }) => name));
+
+    await page.goto(`${jobPage(job)}/candidates`);
+    await expectRank(mona, '1', '2/2 must-haves · 0/1 nice-to-haves');
+    await expectRank(karim, '2', '1/2 must-haves · 1/1 nice-to-haves');
+    await expectRank(omar, '3', '1/2 must-haves · 0/1 nice-to-haves');
+    await expectNotRanked(hana);
+    await expect(header).toHaveAccessibleDescription('A guide, not a verdict.');
+
+    await expectOrder(karim, hana, mona, omar);
+    await header.click();
+    await expectOrder(mona, karim, omar, hana);
+    await header.click();
+    await expectOrder(omar, karim, mona, hana);
+
+    await saveRequirements(job, [requirement(kubernetes, 'kubernetes'), requirement(TERRAFORM.text, 'terraform', { tier: 'nice_to_have' })]);
+    await page.reload();
+    for (const application of [omar, mona, hana, karim]) await expectNotRanked(application);
+    await expect(header).toHaveAccessibleDescription('A guide, not a verdict. Requirements changed. Run Re-check in Settings.');
+
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await recheck(page, 3);
+    await page.getByRole('tab', { name: 'Candidates' }).click();
+    await expectRank(karim, '1', '1/1 must-haves · 0/1 nice-to-haves');
+    await expectRank(mona, '2', '0/1 must-haves · 1/1 nice-to-haves');
+    await expectRank(omar, '3', '0/1 must-haves · 0/1 nice-to-haves');
+    await expectNotRanked(hana);
+    await expect(header).toHaveAccessibleDescription('A guide, not a verdict.');
   });
 
   test('leaving the page during a Re-check still puts the results of its last batch on the board', async ({ newVisitor, faults }) => {

@@ -121,9 +121,9 @@ export function question(type: string, label: string, { required = false, config
   return { key: randomUUID(), type, label, helpText: null, required, config };
 }
 
-/** A must-have that a CV meets when it holds the keyword. */
-export function requirement(text: string, keyword: string): Requirement {
-  return { id: randomUUID(), text, tier: 'must_have', keywords: [keyword] };
+/** A must-have, unless the test asks otherwise, that a CV meets when it holds the keyword. */
+export function requirement(text: string, keyword: string, { tier = 'must_have' }: { tier?: Requirement['tier'] } = {}): Requirement {
+  return { id: randomUUID(), text, tier, keywords: [keyword] };
 }
 
 /** Replaces the Job's Requirements. Applications already there are behind until a Re-check. */

@@ -6,7 +6,7 @@
 
 **Status:** ready-for-human
 
-**Do not set these variables before ticket 01 is deployed.** Today's code would treat them as an Ollama server, and every new Application would end as "Not scored".
+**Do not set these variables before ticket 01 is deployed.** Today's code would treat them as an Ollama server, and no new Application would get a score.
 
 | Variable                | Value                                                                                  |
 | ----------------------- | -------------------------------------------------------------------------------------- |
@@ -17,9 +17,9 @@
 
 `EMBEDDING_BASE_URL` stays unset.
 
-- [ ] A submit with a readable CV shows Strong, Related or Weak, not "Not scored"
+- [ ] A submit with a readable CV is scored. Check it in a Job whose Requirements have no keywords: there an Application has a Match rank only when it has a score, and "–" means that it has none (corrected on 2026-12-30: the labels are gone, `.scratch/match-rank/spec.md`)
 - [ ] The extra wait on submit is written down here, for a normal and a long CV
 - [ ] The stored vector length is written down here (1024 is expected from Ollama, but Cloudflare does not state it)
 - [ ] A Re-check finishes with the page open
-- [ ] The labels look right on CVs you know. If they don't, compare the two hosts on the synthetic set in `.scratch/embedding-eval/` before changing a cutoff. Suggested bars: the same text at least 0.99 similar, and at most 2% of labels changed
+- [ ] In that Job, the order of the Match ranks looks right on CVs you know. If it doesn't, compare the two hosts on the synthetic set in `.scratch/embedding-eval/`. Suggested bar: the same text at least 0.99 similar
 - [ ] The privacy page (ticket 05, moved to the backlog: "Legal pages") is live and legally checked before the first real Applicant
