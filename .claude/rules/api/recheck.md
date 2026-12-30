@@ -17,7 +17,7 @@ Routes under `companies/:companySlug/jobs/:jobSlug/recheck` (`RecheckController`
 One batch (`RecheckService.batch`):
 
 - It takes the Applications still behind the Job's current version in id order from the cursor `after` (raw SQL in `RecheckRepository`, because the contract has no Application back-relations to File/CvText), `RECHECK_CHUNK_SIZE` (10) at a time, and writes their results.
-- "Readable CV" is the join of `countNeeding` to `files` and `cv_texts`. `PipelineRepository.findReadableCvIds` repeats it for the board's Match rank and its "Re-check needed", so change both together (`pipeline.repository.spec.ts` compares the two).
+- "Readable CV" is the join of `countNeeding` to `files` and `cv_texts`. `PipelineRepository.findCvStates` reads the status of the same row for the board's Match rank and its "Re-check needed", so change both together (`pipeline.repository.spec.ts` compares the two).
 - The keyword result it writes comes from `checkRequirements` in `@repo/shared`, the same call as in a submit.
 - It starts no new Application after `RECHECK_BATCH_MS` (2 s), but always does at least one. The Application under way is finished.
 - The embedder gets at most 5 s per Application, all its calls together (`RECHECK_SCORING_MS`, one abort signal); then that one ends `embedder_failed`. So with a hanging embedder one request takes at most about 7 s plus its database calls, which nothing cuts off, and a Save on the same page waits as long.

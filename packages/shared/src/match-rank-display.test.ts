@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchRankHeaderTexts, matchRankText } from './match-rank-display.js';
+import { matchRankHeaderTexts, matchRankText, notRankedText, type NotRankedReason } from './match-rank-display.js';
 
 /* The Match rank column's tooltips, word for word as in `.scratch/match-rank/spec.md` ("Web"). */
 
@@ -29,6 +29,29 @@ describe('matchRankText', () => {
     expect(
       matchRankText({ mustHavesMatched: 0, niceToHavesMatched: 0 }, { mustHaves: 0, niceToHaves: 0 }),
     ).toBeNull();
+  });
+});
+
+describe('notRankedText', () => {
+  it.each<[NotRankedReason, string]>([
+    ['rejected', 'Rejected candidates are not ranked.'],
+    ['hired', 'Hired candidates are not ranked.'],
+    ['withdrawn', 'Withdrawn candidates are not ranked.'],
+    ['no_cv', 'No CV.'],
+    ['cv_unreadable', 'CV could not be read.'],
+    ['not_available', "Ranking isn't available for this CV yet."],
+  ])('says the same to everyone for %s', (reason, text) => {
+    expect(notRankedText(reason, { canRecheck: true })).toBe(text);
+    expect(notRankedText(reason, { canRecheck: false })).toBe(text);
+  });
+
+  it('says what to do about a missing check only to a Member who may run the Re-check', () => {
+    expect(notRankedText('needs_recheck', { canRecheck: true })).toBe(
+      'Not checked against the current requirements. Run Re-check in Settings.',
+    );
+    expect(notRankedText('needs_recheck', { canRecheck: false })).toBe(
+      'Not checked against the current requirements.',
+    );
   });
 });
 

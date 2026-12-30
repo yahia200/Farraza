@@ -8,6 +8,8 @@ import {
   matchRequirements,
   matchedCounts,
   missedMustHave,
+  missedMustHaveLabel,
+  missedMustHaves,
   requirementsSchema,
   requirementTotals,
   type Requirement,
@@ -94,6 +96,24 @@ describe('keywordResultText', () => {
     ['a Requirement with no keywords', { matched: null, terms: [] }, 'Not checked'],
   ])('words %s', (_case, result, text) => {
     expect(keywordResultText(result)).toBe(text);
+  });
+});
+
+describe('missedMustHaves', () => {
+  it('names only the must-haves that did not match, in the order of the list', () => {
+    const list = [
+      req(1, ['Rust']),
+      req(2, ['Go']),
+      req(3, ['Kafka'], 'nice_to_have'),
+      req(4, []),
+      req(5, ['AWS']),
+    ];
+    expect(missedMustHaves(list, matchRequirements(list, 'Go only'))).toEqual(['Requirement 1', 'Requirement 5']);
+  });
+
+  it('is read out after the words of the marker', () => {
+    expect(missedMustHaveLabel(['Knows Go'])).toBe('Missing must-have: Knows Go');
+    expect(missedMustHaveLabel(['Knows Go', 'Knows AWS'])).toBe('Missing must-have: Knows Go; Knows AWS');
   });
 });
 

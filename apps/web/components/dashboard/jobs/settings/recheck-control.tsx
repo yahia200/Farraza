@@ -38,9 +38,10 @@ function showNewResults() {
 }
 
 /**
- * The Re-check control at the right end of the Requirements heading. `children` is that heading; the
- * progress bar and errors go under the whole row. The button is an icon only: its tooltip holds the name,
- * what it does, and why it is disabled (`recheckButton` in `@repo/shared`, `recheck-progress.ts`, tested).
+ * The Requirements heading with the Re-check control right after it. `children` is that heading and
+ * `description` the line below it; the progress bar and errors go under both. The button is an icon
+ * only: its tooltip holds the name, what it does, and why it is disabled (`recheckButton` in
+ * `@repo/shared`, `recheck-progress.ts`, tested).
  *
  * The page itself drives a run (ADR-0010): `start` asks for one batch after the other through a Server
  * Action, and `afterBatch` says whether to ask again. So a run ends when the page is left, and the next
@@ -53,11 +54,13 @@ export function RecheckControl({
   companySlug,
   jobSlug,
   requirementsVersion,
+  description,
   children,
 }: {
   companySlug: string;
   jobSlug: string;
   requirementsVersion: number;
+  description: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [state, setState] = useState<RecheckState>(null);
@@ -156,50 +159,53 @@ export function RecheckControl({
 
   return (
     <div className="flex flex-col gap-2" data-recheck-state={button.running ? 'running' : 'idle'}>
-      <div className="flex items-start justify-between gap-3">
-        {children}
-        {/* -mt-1 centres the 32px button on the 24px heading line. */}
-        <div className="-mt-1 shrink-0">
-          <Tooltip>
-            {/* The span is the trigger because a disabled button gets no hover or focus (as in `DisabledReason`). */}
-            <TooltipTrigger
-              render={<span />}
-              tabIndex={button.disabled ? 0 : undefined}
-              aria-describedby={button.disabled ? helpId : undefined}
-              // A click on the button must not dismiss what it just asked for.
-              closeOnClick={false}
-              className="inline-flex rounded-4xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
-            >
-              <Button
-                variant="outline"
-                size="icon-sm"
-                disabled={button.disabled}
-                onClick={() => void start()}
-                aria-label={button.label}
-                aria-describedby={helpId}
+      <div className="space-y-1">
+        <div className="flex items-center gap-1">
+          {children}
+          {/* -my-1 keeps the 32px button from making the 24px heading line taller than the other sections'. */}
+          <div className="-my-1 shrink-0">
+            <Tooltip>
+              {/* The span is the trigger because a disabled button gets no hover or focus (as in `DisabledReason`). */}
+              <TooltipTrigger
+                render={<span />}
+                tabIndex={button.disabled ? 0 : undefined}
+                aria-describedby={button.disabled ? helpId : undefined}
+                // A click on the button must not dismiss what it just asked for.
+                closeOnClick={false}
+                className="inline-flex rounded-4xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
               >
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.span
-                    // The icon swaps only between idle and running.
-                    key={button.running ? 'running' : 'idle'}
-                    {...iconMotion}
-                    className="flex"
-                  >
-                    {button.running ? <Spinner /> : <RefreshCwIcon />}
-                  </motion.span>
-                </AnimatePresence>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="flex-col items-start gap-0.5">
-              <span className="font-medium tabular-nums">{button.label}</span>
-              <span>{button.help}</span>
-              {button.reason && <span>{button.reason}</span>}
-            </TooltipContent>
-            <span id={helpId} className="sr-only">
-              {button.help} {button.reason}
-            </span>
-          </Tooltip>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={button.disabled}
+                  onClick={() => void start()}
+                  aria-label={button.label}
+                  aria-describedby={helpId}
+                >
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.span
+                      // The icon swaps only between idle and running.
+                      key={button.running ? 'running' : 'idle'}
+                      {...iconMotion}
+                      className="flex"
+                    >
+                      {button.running ? <Spinner /> : <RefreshCwIcon />}
+                    </motion.span>
+                  </AnimatePresence>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="flex-col items-start gap-0.5">
+                <span className="font-medium tabular-nums">{button.label}</span>
+                <span>{button.help}</span>
+                {button.reason && <span>{button.reason}</span>}
+              </TooltipContent>
+              <span id={helpId} className="sr-only">
+                {button.help} {button.reason}
+              </span>
+            </Tooltip>
+          </div>
         </div>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       {state?.state === 'running' && (
         <Progress

@@ -3,7 +3,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CheckIcon, XIcon } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { DisabledReason } from '@/components/disabled-reason';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
@@ -38,6 +37,8 @@ export function SettingsSaveProvider({ children }: { children: React.ReactNode }
   const [saving, startTransition] = useTransition();
   const reduceMotion = useReducedMotion();
   const changed = dirty.size > 0;
+  // While saving, each saved section stops being dirty, so `changed` alone would flip the label early.
+  const label = changed || saving ? 'Save changes' : 'No changes';
 
   const register = useCallback((name: SectionName, section: SectionHandlers) => {
     handlers.current.set(name, section);
@@ -87,18 +88,25 @@ export function SettingsSaveProvider({ children }: { children: React.ReactNode }
 
   return (
     <SettingsSaveContext.Provider value={value}>
-      <div className="flex max-w-3xl flex-col gap-10 xl:max-w-7xl">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 xl:max-w-480">
         {children}
         {/* Buttons on the left: the toasts sit bottom right and would cover them. */}
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-background py-3">
-          <DisabledReason reason={!changed && !saving ? 'There are no changes to save.' : undefined}>
-            {(describedBy) => (
-              <Button onClick={save} disabled={!changed || saving} aria-describedby={describedBy}>
-                {saving ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
+          {/* No tooltip for why it is disabled: the label says it. */}
+          <Button onClick={save} disabled={!changed || saving}>
+            {saving ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
+            {/* Both labels share one grid cell with the longer one, so the button keeps its width. */}
+            <span className="grid justify-items-center *:col-start-1 *:row-start-1">
+              <span className="invisible" aria-hidden="true">
                 Save changes
-              </Button>
-            )}
-          </DisabledReason>
+              </span>
+              <AnimatePresence initial={false}>
+                <motion.span key={label} {...motionProps}>
+                  {label}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+          </Button>
           <AnimatePresence initial={false}>
             {changed && !saving && (
               <motion.div key="discard" {...motionProps}>

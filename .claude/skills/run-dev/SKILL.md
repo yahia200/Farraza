@@ -55,4 +55,4 @@ It refuses a change that would lose data and lists its questions. Take those to 
 pnpm --filter api seed yahiaamr90@gmail.com
 ```
 
-It fills the company Wizardlly, at `/dashboard/wizardlly`. Every run **deletes and rebuilds** that company's jobs, applications and candidates, so when it already exists, run this only if the owner asked for it. "No account for …" means that the owner has to sign up at `/sign-up` first.
+It fills the company Wizardlly, at `/dashboard/wizardlly`. The CVs go to the local bucket, so RustFS must be running; a database or bucket that is not on this machine is refused. It makes no embedding match scores: where Layer 3 is on, use Re-check on a job for those. Every run **deletes and rebuilds** that company's jobs, applications and candidates, so when it already exists, run this only if the owner asked for it. "No account for …" means that the owner has to sign up at `/sign-up` first.

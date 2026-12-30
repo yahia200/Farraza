@@ -35,13 +35,13 @@ type SortableColumn = { getIsSorted?: () => false | 'asc' | 'desc'; toggleSortin
 const sortStateOf = (column: unknown) => (column as SortableColumn).getIsSorted?.() ?? false;
 
 /** A row that opens when it joins and closes when it leaves; its cells hold their content in `RowHeight`. */
-function AnimatedTableRow({ children }: { children: ReactNode }) {
+function AnimatedTableRow({ className, children }: { className?: string; children: ReactNode }) {
   const isPresent = useIsPresent();
   return (
     <Fade asChild>
       {/* A leaving row gives up its line while it is still closing. Kept until the end, the lines of ten
           rows that leave together would make the table drop by 10px. */}
-      <TableRow className={cn(!isPresent && 'border-b-0 transition-[border-width] delay-100 duration-0')}>
+      <TableRow className={cn(className, !isPresent && 'border-b-0 transition-[border-width] delay-100 duration-0')}>
         {children}
       </TableRow>
     </Fade>
@@ -51,11 +51,14 @@ function AnimatedTableRow({ children }: { children: ReactNode }) {
 export function DataTable<TFeatures extends TableFeatures, TData extends RowData>({
   table,
   emptyMessage = 'No results.',
+  rowClassName,
   animateRows = false,
   flush = false,
 }: {
   table: ReactTable<TFeatures, TData, unknown>;
   emptyMessage?: ReactNode;
+  /** Extra classes for one row, from its data, e.g. a tint for a status. */
+  rowClassName?: (row: TData) => string | undefined;
   /**
    * Rows open and close as they are added and removed, but not on the first load. Needs a stable
    * `getRowId` on the table.
@@ -69,7 +72,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
 
   const BodyRow = animateRows ? AnimatedTableRow : TableRow;
   const bodyRows = rows.map((row) => (
-    <BodyRow key={row.id}>
+    <BodyRow key={row.id} className={rowClassName?.(row.original)}>
       {row.getAllCells().map((cell) => (
         <TableCell key={cell.id} className={cn(metaOf(cell.column)?.className, animateRows && 'py-0')}>
           {animateRows ? (

@@ -8,7 +8,14 @@ import type { FormsRepository } from '../forms/forms.repository.js';
 import type { JobWithRequirements } from '../jobs/job.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { StorageService } from '../storage/storage.service.js';
-import type { CardRow, CardRowWithAnswers, MatchScoreSummary, RequirementResultSummary } from './pipeline.js';
+import type {
+  ApplicationStatus,
+  CardRow,
+  CardRowWithAnswers,
+  CvState,
+  MatchScoreSummary,
+  RequirementResultSummary,
+} from './pipeline.js';
 import type { PipelineRepository } from './pipeline.repository.js';
 import { PipelineService } from './pipeline.service.js';
 
@@ -33,8 +40,9 @@ class InMemoryPipelineRepository implements Pick<
   | 'findFormFields'
   | 'findRatingSummaries'
   | 'findRequirementResults'
+  | 'findRequirementsOfVersions'
   | 'findMatchScores'
-  | 'findReadableCvIds'
+  | 'findCvStates'
 > {
   private readonly matchScores: (MatchScoreSummary & {
     companyId: string;
@@ -80,6 +88,7 @@ class InMemoryPipelineRepository implements Pick<
       applicationId,
       version: 1,
       missedMustHave: false,
+      results: {},
       counts: { mustHavesMatched: 0, niceToHavesMatched: 0 },
       ...row,
     });
@@ -91,28 +100,60 @@ class InMemoryPipelineRepository implements Pick<
     return new Map(
       this.requirementResults
         .filter((r) => r.companyId === companyId && r.jobId === jobId)
-        .map(({ applicationId, version, missedMustHave, counts }) => [
+        .map(({ applicationId, version, missedMustHave, results, counts }) => [
           applicationId,
-          { version, missedMustHave, counts },
+          { version, missedMustHave, results, counts },
         ]),
     );
   }
 
-  private readonly readableCvs: { companyId: string; jobId: string; applicationId: string }[] = [];
-  /** Per call of `findReadableCvIds`: its length is the query count for the CV state. */
-  readonly readableCvReads: { companyId: string; jobId: string }[] = [];
+  private readonly requirementVersions: {
+    companyId: string;
+    jobId: string;
+    version: number;
+    requirements: Requirement[];
+  }[] = [];
+  /** The versions asked for, per call of `findRequirementsOfVersions` that reads: its length is the query count. */
+  readonly requirementVersionReads: number[][] = [];
 
-  seedReadableCv(applicationId: string, owner = { companyId: 'company-1', jobId: 'job-1' }): void {
-    this.readableCvs.push({ ...owner, applicationId });
+  seedRequirements(version: number, requirements: Requirement[], owner = { companyId: 'company-1', jobId: 'job-1' }): void {
+    this.requirementVersions.push({ ...owner, version, requirements });
   }
 
-  /** Mirrors the SQL: the Job's Applications whose CV text is `readable`. */
-  async findReadableCvIds(companyId: string, jobId: string): Promise<Set<string>> {
-    this.readableCvReads.push({ companyId, jobId });
-    return new Set(
-      this.readableCvs
+  /** Mirrors the SQL: these versions of the Job, and no query for none. */
+  async findRequirementsOfVersions(
+    companyId: string,
+    jobId: string,
+    versions: readonly number[],
+  ): Promise<Map<number, Requirement[]>> {
+    if (versions.length === 0) return new Map();
+    this.requirementVersionReads.push([...versions]);
+    return new Map(
+      this.requirementVersions
+        .filter((row) => row.companyId === companyId && row.jobId === jobId && versions.includes(row.version))
+        .map((row) => [row.version, row.requirements]),
+    );
+  }
+
+  private readonly cvs: { companyId: string; jobId: string; applicationId: string; state: CvState }[] = [];
+  /** Per call of `findCvStates`: its length is the query count for the CV state. */
+  readonly cvStateReads: { companyId: string; jobId: string }[] = [];
+
+  seedCv(applicationId: string, state: CvState, owner = { companyId: 'company-1', jobId: 'job-1' }): void {
+    this.cvs.push({ ...owner, applicationId, state });
+  }
+
+  seedReadableCv(applicationId: string, owner = { companyId: 'company-1', jobId: 'job-1' }): void {
+    this.seedCv(applicationId, 'readable', owner);
+  }
+
+  /** Mirrors the SQL: the Job's Applications with a CV, each with the state of its CV text. */
+  async findCvStates(companyId: string, jobId: string): Promise<Map<string, CvState>> {
+    this.cvStateReads.push({ companyId, jobId });
+    return new Map(
+      this.cvs
         .filter((cv) => cv.companyId === companyId && cv.jobId === jobId)
-        .map((cv) => cv.applicationId),
+        .map((cv) => [cv.applicationId, cv.state]),
     );
   }
 
@@ -770,6 +811,59 @@ describe('the pipeline board', () => {
       ]);
     });
 
+    describe('names the must-haves', () => {
+      const requirement = (id: string, text: string, tier: Requirement['tier'] = 'must_have'): Requirement => ({
+        id,
+        text,
+        tier,
+        keywords: [id],
+      });
+      const hit = { matched: true, terms: ['go'] };
+      const miss = { matched: false, terms: [] };
+      const missed = async () => Object.fromEntries((await cardsOf()).map((card) => [card.id, card.missedMustHaves]));
+
+      it('that did not match, and nothing for a card without the marker', async () => {
+        jobs.engineer.requirements = [
+          requirement('go', 'Knows Go'),
+          requirement('sql', 'Knows SQL'),
+          requirement('aws', 'Knows AWS'),
+          requirement('figma', 'Knows Figma', 'nice_to_have'),
+        ];
+        jobs.engineer.requirementsVersion = 1;
+        for (const id of ['mona', 'omar', 'lina']) repository.seedApplication({ id });
+        repository.seedResult('mona', { missedMustHave: true, results: { go: hit, sql: miss, aws: miss, figma: miss } });
+        repository.seedResult('omar', { results: { go: hit, sql: hit, aws: hit, figma: miss } });
+
+        await expect(missed()).resolves.toEqual({ mona: ['Knows SQL', 'Knows AWS'], omar: [], lina: [] });
+        expect(repository.requirementVersionReads).toEqual([]);
+      });
+
+      it('in the words of the version each CV was checked against, in one more query', async () => {
+        jobs.engineer.requirements = [requirement('go', 'Knows Go well')];
+        jobs.engineer.requirementsVersion = 3;
+        repository.seedRequirements(1, [requirement('go', 'Knows Go')]);
+        repository.seedRequirements(2, [requirement('sql', 'Knows SQL')]);
+        repository.seedRequirements(1, [requirement('go', 'Theirs')], { companyId: 'company-2', jobId: 'job-1' });
+        for (const [id, version, results] of [
+          ['first', 1, { go: miss }],
+          ['second', 2, { sql: miss }],
+          ['also-first', 1, { go: miss }],
+          ['current', 3, { go: miss }],
+        ] as const) {
+          repository.seedApplication({ id });
+          repository.seedResult(id, { version, missedMustHave: true, results });
+        }
+
+        await expect(missed()).resolves.toEqual({
+          first: ['Knows Go'],
+          second: ['Knows SQL'],
+          'also-first': ['Knows Go'],
+          current: ['Knows Go well'],
+        });
+        expect(repository.requirementVersionReads.map((versions) => versions.toSorted((a, b) => a - b))).toEqual([[1, 2]]);
+      });
+    });
+
     it('costs one query for the whole board, with or without Highlighted questions', async () => {
       publish('version-1', formOf([city]));
       for (const id of ['a', 'b', 'c']) repository.seedApplication({ id });
@@ -954,6 +1048,73 @@ describe('the pipeline board', () => {
       await expect(ranks()).resolves.toEqual({ high: 1, low: 2, 'no-score': null });
     });
 
+    describe('why there is none', () => {
+      /** Every card's reason (null for a ranked one), by Application id. */
+      const reasons = async (role?: MemberRole) =>
+        Object.fromEntries((await cardsOf(role)).map((card) => [card.id, card.notRankedReason]));
+
+      it('names the first reason that applies, and none beside a rank', async () => {
+        requires(threeMustsTwoNices, 2);
+        const seed = (id: string, cv: CvState, result: Partial<RequirementResultSummary> | null, status: ApplicationStatus = 'active') => {
+          repository.seedApplication({ id, status });
+          if (cv !== 'none') repository.seedCv(id, cv);
+          if (result) repository.seedResult(id, result);
+        };
+        // A closed Application, whatever else is wrong with it.
+        seed('rejected', 'none', null, 'rejected');
+        seed('hired', 'unreadable', null, 'hired');
+        seed('withdrawn', 'readable', { version: 1 }, 'withdrawn');
+        // Then the CV, before the Re-check that could not help it.
+        seed('no-cv', 'none', null);
+        seed('unreadable', 'unreadable', null);
+        seed('failed', 'failed', { version: 1 });
+        // Then the Re-check, before counts that it would fill.
+        seed('unchecked', 'readable', null);
+        seed('older', 'readable', { version: 1, counts: null });
+        seed('not-filled', 'readable', { version: 2, counts: null });
+        // The Requirements were saved again between the board's reads.
+        seed('newer', 'readable', { version: 3 });
+        seed('ranked', 'readable', { version: 2 });
+
+        await expect(reasons()).resolves.toEqual({
+          rejected: 'rejected',
+          hired: 'hired',
+          withdrawn: 'withdrawn',
+          'no-cv': 'no_cv',
+          unreadable: 'cv_unreadable',
+          failed: 'cv_unreadable',
+          unchecked: 'needs_recheck',
+          older: 'needs_recheck',
+          'not-filled': 'not_available',
+          newer: 'not_available',
+          ranked: null,
+        });
+        await expect(ranks()).resolves.toMatchObject({ ranked: 1, 'not-filled': null, newer: null });
+      });
+
+      it('is a missing score only in a Job without keywords', async () => {
+        candidate('no-score', [0, 0]);
+
+        requires([requirement('go', 'must_have', [])]);
+        await expect(reasons()).resolves.toEqual({ 'no-score': 'not_available' });
+        requires(threeMustsTwoNices);
+        await expect(reasons()).resolves.toEqual({ 'no-score': null });
+      });
+
+      it('is not given when the Job has no current Requirements', async () => {
+        repository.seedApplication({ id: 'mona', status: 'rejected' });
+
+        await expect(reasons()).resolves.toEqual({ mona: null });
+      });
+
+      it('reaches an interviewer', async () => {
+        requires(threeMustsTwoNices);
+        repository.seedApplication({ id: 'mona' });
+
+        await expect(reasons('interviewer')).resolves.toEqual({ mona: 'no_cv' });
+      });
+    });
+
     describe('what the board says about it', () => {
       const boardRank = async (role: MemberRole = 'recruiter') =>
         (await service.board(member('company-1', role), 'engineer')).matchRank;
@@ -1000,7 +1161,7 @@ describe('the pipeline board', () => {
           await expect(boardRank()).resolves.toBeNull();
           expect(Object.values(await ranks()).every((rank) => rank === null)).toBe(true);
         }
-        expect(repository.readableCvReads).toEqual([]);
+        expect(repository.cvStateReads).toEqual([]);
       });
     });
 
@@ -1043,7 +1204,7 @@ describe('the pipeline board', () => {
       const once = [{ companyId: 'company-1', jobId: 'job-1' }];
       expect(repository.resultReads).toEqual(once);
       expect(repository.matchScoreReads).toEqual(once);
-      expect(repository.readableCvReads).toEqual(once);
+      expect(repository.cvStateReads).toEqual(once);
     });
 
     it('reads nothing for a Job with no Applications, and still carries the totals', async () => {
@@ -1054,7 +1215,7 @@ describe('the pipeline board', () => {
       expect(board.matchRank).toEqual({ mustHaves: 3, niceToHaves: 2, needsRecheck: false });
       expect(repository.resultReads).toEqual([]);
       expect(repository.matchScoreReads).toEqual([]);
-      expect(repository.readableCvReads).toEqual([]);
+      expect(repository.cvStateReads).toEqual([]);
     });
 
     it('sends no score or scoring state with it', async () => {

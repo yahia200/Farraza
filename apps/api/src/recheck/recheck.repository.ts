@@ -51,8 +51,8 @@ export class RecheckRepository {
 
   /**
    * How many Applications after `after` (null: all) still need a Re-check. The joins to `files` and
-   * `cv_texts` are what "readable CV" means, and the board uses the same two to say that a Re-check is
-   * needed (`PipelineRepository.findReadableCvIds`): change both together.
+   * `cv_texts` are what "readable CV" means, and the board means the same by it when it says that a
+   * Re-check is needed (`PipelineRepository.findCvStates`): change both together.
    */
   async countNeeding(
     companyId: string,

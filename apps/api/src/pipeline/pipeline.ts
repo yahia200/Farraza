@@ -6,6 +6,7 @@ import type {
   Highlight,
   HighlightKind,
   MatchedCounts,
+  NotRankedReason,
   RatingSummary,
   RatingValues,
   Requirement,
@@ -50,10 +51,17 @@ export interface ApplicationCard {
    */
   missedMustHave: boolean;
   /**
+   * The texts of those must-haves, as in the Requirements version the CV was checked against, in that
+   * version's order. `[]` when `missedMustHave` is false.
+   */
+  missedMustHaves: string[];
+  /**
    * Where this Application stands among the Job's active ones (`matchRanks`), or null when it can't be
    * ranked. A guide for the reviewer: it never rejects, moves or flags anyone.
    */
   matchRank: MatchRank | null;
+  /** Why `matchRank` is null; null with a rank, and when the Job has no current Requirements. */
+  notRankedReason: NotRankedReason | null;
 }
 
 /**
@@ -74,11 +82,13 @@ export type BoardMatchRank = RequirementTotals & {
   needsRecheck: boolean;
 };
 
-/** An `application_requirement_results` row as the board reads it, without the per-Requirement results. */
+/** An `application_requirement_results` row as the board reads it. */
 export interface RequirementResultSummary {
   /** The `job_requirement_versions.version` it was checked against. */
   version: number;
   missedMustHave: boolean;
+  /** Per Requirement id. Only names the missed must-haves: the matched terms never leave with a card. */
+  results: RequirementMatches;
   /** Null: not filled in yet (a row from before the counts were stored), never 0. */
   counts: MatchedCounts | null;
 }
@@ -95,8 +105,8 @@ export interface MatchScoreSummary {
   score: number | null;
 }
 
-/** The part of a card the service adds from other reads: rating, marker and Match rank. */
-export type CardAddOns = 'rating' | 'missedMustHave' | 'matchRank';
+/** The part of a card the service adds from other reads: rating, marker and Match rank, or why there is none. */
+export type CardAddOns = 'rating' | 'missedMustHave' | 'missedMustHaves' | 'matchRank' | 'notRankedReason';
 
 /** A card as `PipelineRepository` reads it, before the service adds the Highlighted answers, the rating and the markers. */
 export type CardRow = Omit<ApplicationCard, 'highlights' | CardAddOns>;

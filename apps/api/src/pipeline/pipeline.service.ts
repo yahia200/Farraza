@@ -6,6 +6,7 @@ import {
   checkRatingCriteria,
   highlightableQuestions,
   highlightKindOf,
+  missedMustHaves,
   previewKindOf,
   summariseRatings,
   toHighlight,
@@ -38,6 +39,7 @@ import type {
   MatchState,
   RequirementCheck,
   RequirementCheckRow,
+  RequirementResultSummary,
   FileLink,
   HighlightedQuestion,
   SavedRating,
@@ -201,7 +203,9 @@ export class PipelineService {
    * without current Requirements, which has no ranks. The rating is a grouped query by the ids of the
    * cards just read (a Rating has no job id); a card whose Application has no Rating gets
    * `{ average: null, count: 0 }`. The marker is the stored result's missed must-have; a card with no
-   * stored result is not marked. The scores only break ties in the rank.
+   * stored result is not marked. It names the must-haves by the version each CV was checked against, so
+   * a marked result of older Requirements costs one more query, for all such versions together. The
+   * scores only break ties in the rank.
    */
   private async cardsAndMatchRank(
     companyId: string,
@@ -211,29 +215,36 @@ export class PipelineService {
     const current = currentRequirementsOf(job);
     if (cards.length === 0) return { cards: [], matchRank: boardMatchRank([], current) };
 
-    const [summaries, results, matches, readableCvs] = await Promise.all([
+    const [summaries, results, matches, cvStates] = await Promise.all([
       this.pipeline.findRatingSummaries(
         companyId,
         cards.map((card) => card.id),
       ),
       this.pipeline.findRequirementResults(companyId, job.id),
       this.pipeline.findMatchScores(companyId, job.id),
-      job.requirements.length > 0 ? this.pipeline.findReadableCvIds(companyId, job.id) : new Set<string>(),
+      job.requirements.length > 0 ? this.pipeline.findCvStates(companyId, job.id) : new Map<string, CvState>(),
     ]);
     const rankRows = cards.map(({ id, status }) => ({
       id,
       status,
-      hasReadableCv: readableCvs.has(id),
+      cvState: cvStates.get(id) ?? 'none',
       result: results.get(id),
       match: matches.get(id),
     }));
     const ranks = matchRanks(rankRows, current);
+    const marked = [...results.values()].filter((result) => result.missedMustHave);
+    const olderVersions = new Set(marked.map(({ version }) => version).filter((version) => version !== current.version));
+    const requirementsOf = await this.pipeline.findRequirementsOfVersions(companyId, job.id, [...olderVersions]);
+    requirementsOf.set(current.version, current.requirements);
+    const missedBy = (result: RequirementResultSummary | undefined): string[] =>
+      result?.missedMustHave ? missedMustHaves(requirementsOf.get(result.version) ?? [], result.results) : [];
     return {
       cards: cards.map((card) => ({
         ...card,
         rating: summaries.get(card.id) ?? { average: null, count: 0 },
         missedMustHave: results.get(card.id)?.missedMustHave ?? false,
-        matchRank: ranks.get(card.id) ?? null,
+        missedMustHaves: missedBy(results.get(card.id)),
+        ...(ranks.get(card.id) ?? { matchRank: null, notRankedReason: null }),
       })),
       matchRank: boardMatchRank(rankRows, current),
     };

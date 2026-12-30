@@ -1,49 +1,65 @@
 /**
  * Seeds the local database with Wizardlly, a wizard company: jobs, application forms, screening
  * rules, Requirements, teammates, and applicants spread across the pipeline with history, notes and
- * ratings. Database rows only: no CVs or other files. Dates are relative to the run, so the overview
- * has New applications (the last week's) and Quiet jobs each time.
+ * ratings. Most applicants have a CV: a real PDF in the bucket, its text, and what the job's
+ * Requirements say about it. Dates are relative to the run, so the overview has New applications (the
+ * last week's) and Quiet jobs each time.
  *
  * DESTRUCTIVE for Wizardlly: every run deletes that company's jobs, applications and candidates and
- * builds them again. Other companies are not touched. It refuses a database that isn't on this machine.
+ * builds them again. Other companies are not touched. It refuses a database or a bucket that isn't on
+ * this machine.
  *
  * The owner is an account you already have (sign up in the app first):
  *   pnpm --filter api seed you@example.com
  *
  * It writes rows directly, but checks everything with the same @repo/shared rules the API uses, and
- * lets `evaluateScreeningRules` decide who is auto-rejected or flagged.
+ * lets `evaluateScreeningRules` decide who is auto-rejected or flagged and `checkRequirements` who meets
+ * the Requirements. It makes no embedding match scores, because those need the embedder: where that is
+ * on, use Re-check on a job afterwards.
  */
 import { createHash } from 'node:crypto';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
+  CV_EXTRACTOR_VERSION,
+  CV_PDF_TYPE,
   checkHighlightKeys,
   checkRatingCriteria,
+  checkRequirements,
   evaluateScreeningRules,
+  extractContactSuggestions,
+  normalizeCvText,
   parseAnswers,
   parseFormFields,
   parseScreeningRules,
   phoneSchema,
   ratingCriteriaKeysSchema,
   requirementsSchema,
+  resolveCvTextStatus,
+  type FormField,
+  type Requirement,
 } from '@repo/shared';
 import { db } from '../src/prisma/db.ts';
 import { DEFAULT_STAGES } from '../src/jobs/job.ts';
+import { buildObjectKey } from '../src/storage/storage.ts';
+import { makeCv } from './cv-pdf.ts';
+import { CVS } from './wizardlly-cvs.ts';
 
-const COMPANY = { slug: 'wizardlly', name: 'Wizardlly', brandColor: '#8b20bd' };
+export const COMPANY = { slug: 'wizardlly', name: 'Wizardlly', brandColor: '#8b20bd' };
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 /** Every Member counts as having seen nothing newer than this, so the overview has New applications. */
 const UNSEEN_DAYS = 7;
 
-const TEAM = {
+export const TEAM = {
   admin: { name: 'Morwenna Ashgrove', email: 'morwenna@wizardlly.example', role: 'admin' },
   recruiter: { name: 'Barnaby Thistlewick', email: 'barnaby@wizardlly.example', role: 'recruiter' },
   elder: { name: 'Elder Grizelda Moss', email: 'grizelda@wizardlly.example', role: 'interviewer' },
   seer: { name: 'Percival Nightjar', email: 'percival@wizardlly.example', role: 'interviewer' },
 } as const;
-type Rater = keyof typeof TEAM | 'owner';
+export type Rater = keyof typeof TEAM | 'owner';
 
 /** The same name always gives the same UUID, so ids (and URLs) survive a re-seed. */
-function id(name: string): string {
+export function id(name: string): string {
   const h = createHash('sha256').update(`wizardlly:${name}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -160,7 +176,7 @@ type JobSeed = {
   applicants?: Applicant[];
 };
 
-const JOBS: JobSeed[] = [
+export const JOBS: JobSeed[] = [
   {
     slug: 'fire-wizard',
     title: 'Fire Wizard',
@@ -252,6 +268,71 @@ const JOBS: JobSeed[] = [
         source: 'linkedin',
         answers: [2, 'No', 'A candle choir got carried away. I conducted it to a quiet finish.', 'Agree on goals that do not involve the village.', ['Candles', 'Campfires'], 'Yes', '2027-02-01'],
       },
+      {
+        name: 'Morgana Hearthstone',
+        daysAgo: 23,
+        stage: 'Offer',
+        source: 'referral',
+        answers: [1, 'No', 'A bakery oven developed opinions. I listened, then turned it down two degrees.', 'Ask it to rate itself first. Dragons are surprisingly hard on themselves.', ['Candles', 'Campfires', "The boss's birthday cake", 'A room, with my personality'], 'Yes', '2027-01-18'],
+        ratings: [['elder', 5, { problem_solving: 5, communication: 5 }], ['seer', 4, { culture_fit: 4 }], ['admin', 4]],
+        notes: [['seer', 'Saw her in the role before she applied. Did not tell her.'], ['admin', 'Asked for a window seat that opens.']],
+      },
+      {
+        name: 'Magnus Coalridge',
+        daysAgo: 26,
+        stage: 'Rejected',
+        source: 'indeed',
+        answers: [2, 'No', 'It was never out of control. It was expressing itself.', 'Remind it who is bigger. It is bigger.', ['Campfires', 'A room, with my personality'], 'No', '2027-01-04'],
+        ratings: [['elder', 2, { problem_solving: 2, culture_fit: 1 }]],
+        notes: [['elder', 'Set fire to the interview question.']],
+      },
+      {
+        name: 'Rufus Scorchley',
+        daysAgo: 19,
+        source: 'linkedin',
+        answers: [0, 'Yes', 'Which time? I have a list.', 'Hide behind the Water team.', ['Campfires'], 'We have history', '2027-01-11'],
+      },
+      {
+        name: 'Linnea Brandt',
+        daysAgo: 17,
+        stage: 'Interview',
+        source: 'linkedin',
+        answers: [2, 'No', 'A stage curtain, a spotlight and a very dry week. I had it out before the second verse.', 'Meet somewhere with a high ceiling and agree on three goals.', ['Candles', 'Campfires', "The boss's birthday cake"], 'Yes', '2027-02-15'],
+        ratings: [['seer', 4, { communication: 4, problem_solving: 4 }], ['recruiter', 4]],
+        notes: [['recruiter', 'Two months of notice. The theatre does not want to let her go.']],
+      },
+      {
+        name: 'Petra Flintlock',
+        daysAgo: 14,
+        stage: 'Interview',
+        source: 'referral',
+        answers: [1, 'No', 'A forge at midnight. I blamed the bellows, and the bellows confessed.', 'Give the review again, slower, from further away.', ['Candles', 'Campfires'], 'Yes', '2027-01-25'],
+        ratings: [['elder', 4, { problem_solving: 5 }]],
+      },
+      {
+        name: 'Edmund Smoulder',
+        daysAgo: 10,
+        stage: 'Screening',
+        answers: [2, 'No', 'My own hat, during a talk on hat safety.', 'Apologise first and find out why later.', ['Candles'], 'We have history', '2027-02-01'],
+        notes: [['recruiter', 'Ask what happened with the Water team. Everyone goes quiet.']],
+      },
+      {
+        name: 'Theodora Wick',
+        daysAgo: 4,
+        source: 'indeed',
+        answers: [2, 'No', 'One candle lit the next, and I had 400 of them. It was beautiful until it was not.', 'Write down what it says and read it back calmly.', ['Candles', "The boss's birthday cake"], 'Yes', '2027-02-08'],
+      },
+      {
+        name: 'Casper Dimmock',
+        daysAgo: 1.5,
+        source: 'linkedin',
+        answers: [2, 'No', 'I have never had a fire get out of control. I have rarely had one start.', 'Cry, professionally.', ['Candles'], 'Yes', '2027-01-04'],
+      },
+      {
+        name: 'Gideon Ashpool',
+        daysAgo: 0.3,
+        answers: [1, 'No', 'A barbecue for six became a barbecue for the street. Nobody complained.', 'Offer it the good chair.', ['Campfires', "The boss's birthday cake"], 'Yes', '2027-01-18'],
+      },
     ],
   },
   {
@@ -333,6 +414,50 @@ const JOBS: JobSeed[] = [
         notes: [['recruiter', 'Tried to brew a love potion for the panel.']],
         ratings: [['elder', 2]],
       },
+      {
+        name: 'Ambrose Kettlewell',
+        daysAgo: 17,
+        stage: 'Hired',
+        source: 'referral',
+        answers: [14, 'Run tests', ['Healing draught', 'Invisibility tonic', 'Very good soup'], true, [{ 'Master or mistress': 'The Royal Stillroom', Years: 10, 'Why did you leave?': 'The king got better.' }, { 'Master or mistress': 'Widow Harrow', Years: 4 }], 'https://example.com/ambrose-kettlewell'],
+        ratings: [['elder', 5, { technical_skills: 5, relevant_experience: 5, problem_solving: 4 }], ['admin', 5]],
+        notes: [['admin', 'Starts in January. Bringing his own cauldron, so measure the door.']],
+      },
+      {
+        name: 'Rosalind Fenwick',
+        daysAgo: 14,
+        stage: 'Interview',
+        source: 'linkedin',
+        answers: [5, 'Run tests', ['Healing draught', 'Love potion'], true, [{ 'Master or mistress': 'Doctor Pell', Years: 5, 'Why did you leave?': 'I ran out of things to learn and he ran out of leeches.' }], 'https://example.com/rosalind-fenwick'],
+        ratings: [['seer', 4, { technical_skills: 4 }], ['elder', 3, { problem_solving: 3 }]],
+      },
+      {
+        name: 'Ulric Stein',
+        daysAgo: 12,
+        stage: 'Rejected',
+        answers: [8, 'Give it to an intern', ['Invisibility tonic'], true, [{ 'Master or mistress': 'Baron Stein, my father', Years: 8, 'Why did you leave?': 'Villagers.' }], null],
+        ratings: [['recruiter', 2, { problem_solving: 1 }]],
+        notes: [['recruiter', 'We met two of his former interns. We could not see the third.']],
+      },
+      {
+        name: 'Nettie Bogwater',
+        daysAgo: 9,
+        stage: 'Screening',
+        source: 'indeed',
+        answers: [6, 'Smell it', ['Very good soup', 'Healing draught'], true, [{ 'Master or mistress': 'Granny Bogwater', Years: 6 }], null],
+        notes: [['recruiter', 'Sent a jar of something with her application. It is still warm.']],
+      },
+      {
+        name: 'Silas Greycap',
+        daysAgo: 3,
+        answers: [2, 'Run tests', ['Very good soup'], true, [], null],
+      },
+      {
+        name: 'Philippa Dew',
+        daysAgo: 1,
+        source: 'referral',
+        answers: [1, 'Run tests', ['Healing draught'], true, [{ 'Master or mistress': 'Mossbank Teaching Kitchen', Years: 1 }], 'https://example.com/philippa-dew'],
+      },
     ],
   },
   {
@@ -380,6 +505,50 @@ const JOBS: JobSeed[] = [
         source: 'indeed',
         answers: ['Flat-pack pine', ['Regular string'], 3, 'It came with an Allen key.', false, null],
       },
+      {
+        name: 'Fiora Ashgrain',
+        daysAgo: 13,
+        stage: 'Offer',
+        source: 'linkedin',
+        answers: ['Elder', ['Phoenix feather', 'Unicorn hair'], 160, 'An elder wand for a left-handed witch who had been told to use her right for forty years.', true, 'https://example.com/fiora-ashgrain'],
+        ratings: [['seer', 5, { technical_skills: 5 }], ['elder', 4, { culture_fit: 4, technical_skills: 5 }]],
+        notes: [['admin', 'Wants one day a week in the forest. Agreed.']],
+      },
+      {
+        name: 'Saskia Birchwood',
+        daysAgo: 12,
+        stage: 'Interview',
+        answers: ['Willow', ['Dragon heartstring'], 88, 'A travel wand that folds. It has only folded during a duel once.', true, 'https://example.com/saskia-birchwood'],
+        ratings: [['elder', 4, { technical_skills: 4 }]],
+        notes: [['elder', 'Asked good questions about our glue.']],
+      },
+      {
+        name: 'Leopold Splint',
+        daysAgo: 10,
+        stage: 'Rejected',
+        source: 'indeed',
+        answers: ['Oak', ['Regular string'], 9, 'It is technically a chair leg.', false, null],
+        ratings: [['seer', 2, { technical_skills: 1, culture_fit: 4 }]],
+        notes: [['seer', 'Lovely person. Send him to Furniture.']],
+      },
+      {
+        name: 'Jasper Knott',
+        daysAgo: 9,
+        stage: 'Screening',
+        source: 'referral',
+        answers: ['Oak', ['Phoenix feather'], 52, 'A wand cut from the tree that fell on my workshop. We have made peace.', true, null],
+      },
+      {
+        name: 'Wren Hollybrook',
+        daysAgo: 3,
+        source: 'linkedin',
+        answers: ['Willow', ['Unicorn hair', 'Phoenix feather'], 21, 'My first one. It hums when it rains.', true, 'https://example.com/wren-hollybrook'],
+      },
+      {
+        name: 'Otis Plank',
+        daysAgo: 0.6,
+        answers: ['Flat-pack pine', ['Regular string'], 1, 'I have two screws left over, so it may be two wands.', true, null],
+      },
     ],
   },
   {
@@ -397,6 +566,11 @@ const JOBS: JobSeed[] = [
     ],
     highlight: ['Your conflict style', 'Are you flammable?'],
     criteria: ['communication', 'leadership', 'culture_fit'],
+    requirements: [
+      { text: 'Has settled disputes between proud colleagues', tier: 'must_have', keywords: ['mediation', 'conflict resolution'] },
+      { text: 'Has run performance reviews', tier: 'must_have', keywords: ['performance review', 'appraisal'] },
+      { text: 'Speaks Draconic', tier: 'nice_to_have', keywords: ['draconic'] },
+    ],
     applicants: [
       {
         name: 'Mirabel Stonewright',
@@ -417,6 +591,42 @@ const JOBS: JobSeed[] = [
         source: 'referral',
         answers: ['Yes, if it counts it first. That buys us a year.', 'Calm mediation', false, '2027-02-01'],
       },
+      {
+        name: 'Beatrix Cragmoor',
+        daysAgo: 7.5,
+        stage: 'Interview',
+        source: 'referral',
+        answers: ['I ask what the gold is for. It is never about the gold.', 'Calm mediation', false, '2027-01-11'],
+        ratings: [['admin', 5, { leadership: 5, communication: 4 }], ['seer', 4]],
+        notes: [['admin', 'Has a burn on every sleeve and a kind word for each of them.']],
+      },
+      {
+        name: 'Cedric Palewater',
+        daysAgo: 6.5,
+        stage: 'Rejected',
+        source: 'indeed',
+        answers: ['Whatever it wants to hear.', 'Hiding', true, '2027-01-04'],
+        notes: [['recruiter', 'Held the first call from inside a cupboard.']],
+      },
+      {
+        name: 'Valentina Moor',
+        daysAgo: 6,
+        stage: 'Screening',
+        source: 'linkedin',
+        answers: ['I propose a title instead. Most dragons would rather be Magnificent than paid.', 'Calm mediation', true, '2027-02-15'],
+        ratings: [['recruiter', 4, { communication: 4 }]],
+      },
+      {
+        name: 'Humphrey Scales',
+        daysAgo: 4,
+        answers: ['As a former accountant, I would like to see the receipts.', 'Riddles', false, '2027-01-18'],
+      },
+      {
+        name: 'Imogen Tarn',
+        daysAgo: 0.8,
+        source: 'linkedin',
+        answers: ['Yes, over three years, with a review of the hoard each spring.', 'Calm mediation', false, '2027-03-01'],
+      },
     ],
   },
   {
@@ -426,9 +636,31 @@ const JOBS: JobSeed[] = [
     daysAgo: 40,
     description: 'Keep the fleet airworthy. Straighten bristles, tune lift charms and explain what that rattle was.',
     questions: [num('Years around flying brooms'), yesNo('Are you afraid of heights?')],
+    requirements: [
+      { text: 'Has repaired flying brooms', tier: 'must_have', keywords: ['broomstick repair', 'broom repair', 'bristle replacement'] },
+      { text: 'Can tune a lift charm', tier: 'nice_to_have', keywords: ['lift charm', 'levitation'] },
+    ],
     applicants: [
       { name: 'Osric Pennywhistle', daysAgo: 33, stage: 'Screening', answers: [6, false] },
       { name: 'Tamsin Gale', daysAgo: 26, answers: [2, true] },
+      {
+        name: 'Della Swift',
+        daysAgo: 35,
+        stage: 'Rejected',
+        source: 'indeed',
+        answers: [1, true],
+        notes: [['recruiter', 'Would only test brooms indoors, under a table.']],
+      },
+      {
+        name: 'Rowan Updraft',
+        daysAgo: 30,
+        stage: 'Interview',
+        source: 'referral',
+        answers: [11, false],
+        ratings: [['seer', 5], ['recruiter', 4]],
+        notes: [['seer', 'Fixed my broom while answering the questions about brooms.']],
+      },
+      { name: 'Gilbert Twigg', daysAgo: 21, source: 'linkedin', answers: [3, false] },
     ],
   },
   {
@@ -438,6 +670,23 @@ const JOBS: JobSeed[] = [
     daysAgo: 20,
     description: 'Run the night post. Sort letters, soothe owls and find out where the parcels go.',
     questions: [yesNo('Do owls like you?')],
+    requirements: [
+      { text: 'Has looked after owls or other working birds', tier: 'must_have', keywords: ['owl', 'falconry', 'aviary'] },
+      { text: 'Knows how a sorting office runs', tier: 'nice_to_have', keywords: ['sorting office', 'postal', 'parcel'] },
+    ],
+    // Over 14 days ago, so the overview still counts this job as quiet.
+    applicants: [
+      {
+        name: 'Florence Tawny',
+        daysAgo: 18,
+        stage: 'Screening',
+        source: 'referral',
+        answers: [true],
+        ratings: [['recruiter', 4]],
+        notes: [['recruiter', 'An owl delivered her application and then refused to leave.']],
+      },
+      { name: 'Archibald Plume', daysAgo: 16, answers: [false] },
+    ],
   },
   {
     slug: 'night-shift-necromancer',
@@ -450,6 +699,10 @@ const JOBS: JobSeed[] = [
       long('How do you feel about colleagues who do not breathe?'),
     ],
     criteria: ['culture_fit'],
+    requirements: [
+      { text: 'Has worked nights', tier: 'must_have', keywords: ['night shift', 'overnight'] },
+      { text: 'Trained in necromancy', tier: 'nice_to_have', keywords: ['necromancy'] },
+    ],
     applicants: [
       {
         name: 'Lucinda Graves',
@@ -464,6 +717,38 @@ const JOBS: JobSeed[] = [
         stage: 'Rejected',
         answers: [false, 'Nervous, honestly.'],
       },
+      {
+        name: 'Mortimer Vale',
+        daysAgo: 57,
+        stage: 'Rejected',
+        source: 'indeed',
+        answers: [true, 'I prefer them. That came out wrong.'],
+        ratings: [['admin', 2, { culture_fit: 2 }]],
+        notes: [['admin', 'Tried to recruit the residents for his own project.']],
+      },
+      {
+        name: 'Ophelia Dusk',
+        daysAgo: 55,
+        stage: 'Interview',
+        source: 'referral',
+        answers: [true, 'They have time for you, which is more than I can say for the day shift.'],
+        ratings: [['elder', 4, { culture_fit: 4 }], ['admin', 4]],
+        notes: [['admin', 'Close second. Call her first if we open another night post.']],
+      },
+      {
+        name: 'Sybil Nightingale',
+        daysAgo: 48,
+        stage: 'Rejected',
+        answers: [false, 'Warmly. I would just like it to be lunchtime.'],
+        notes: [['recruiter', 'Good, but asked for the day crypt. There is no day crypt.']],
+      },
+      {
+        name: 'Thaddeus Crow',
+        daysAgo: 44,
+        stage: 'Rejected',
+        source: 'linkedin',
+        answers: [true, 'I have an uncle like that.'],
+      },
     ],
   },
   {
@@ -473,6 +758,10 @@ const JOBS: JobSeed[] = [
     daysAgo: 1,
     description: 'Turn visions into reports leadership will actually read.',
     questions: [num('How accurate were your last ten predictions, out of ten?'), long('Predict our next quarter.')],
+    requirements: [
+      { text: 'Can read a crystal ball', tier: 'must_have', keywords: ['crystal ball', 'scrying', 'divination'] },
+      { text: 'Has written reports for leadership', tier: 'nice_to_have', keywords: ['reporting', 'dashboard', 'board report'] },
+    ],
   },
 ];
 
@@ -481,7 +770,7 @@ const JOBS: JobSeed[] = [
 // ---------------------------------------------------------------------------
 
 /** Check a job's definition with the API's own rules before anything is deleted. */
-function prepare(job: JobSeed) {
+export function prepare(job: JobSeed) {
   const form = parseFormFields(job.questions.map((question) => toField(question, job.slug)));
   if (!form.ok) throw new Error(`${job.slug} form: ${JSON.stringify(form.errors)}`);
 
@@ -544,10 +833,13 @@ function prepare(job: JobSeed) {
 
     const handle = applicant.name.toLowerCase().replaceAll(' ', '.');
     const phoneDigits = BigInt(`0x${id(handle).slice(0, 8)}`) % 100_000_000n;
+    const email = `${handle}@example.com`;
+    const phone = phoneSchema.parse(`+2010${String(phoneDigits).padStart(8, '0')}`);
     return {
       ...applicant,
-      email: `${handle}@example.com`,
-      phone: phoneSchema.parse(`+2010${String(phoneDigits).padStart(8, '0')}`),
+      email,
+      phone,
+      cv: prepareCv({ name: applicant.name, email, phone }),
       answers: parsed.answers,
       submittedAt,
       rejections,
@@ -558,23 +850,245 @@ function prepare(job: JobSeed) {
   return { ...job, fields: form.fields, rules: rules.rules, highlight: highlight.keys, criteria, requirements, applicants };
 }
 
+/**
+ * Guards what the demo is for: every job has Requirements, and most applicants have a CV. Runs before
+ * anything is deleted, so a job or an applicant added later without them is noticed.
+ */
+function checkCoverage(jobs: ReturnType<typeof prepare>[]) {
+  // TODO(human)
+}
+
+/** The applicant's CV as a PDF and its text, or null for someone who applied without one. */
+function prepareCv(contact: { name: string; email: string; phone: string }) {
+  const written = CVS[contact.name];
+  if (!written) return null;
+  const { pdf, text: printed } = makeCv(written, contact);
+  const text = normalizeCvText(printed);
+  // An unreadable CV gets no Requirement result, so the demo would silently lose it.
+  if (resolveCvTextStatus(text, 'readable') !== 'readable') throw new Error(`${contact.name}'s CV is too short to be read.`);
+  return { pdf, text, originalName: `${contact.name.replaceAll(' ', '-')}-CV.pdf` };
+}
+
+type Orm = Parameters<Parameters<typeof db.transaction>[0]>[0]['orm']['public'];
+
+type Prepared = ReturnType<typeof prepare>['applicants'][number];
+
+/**
+ * Everything about one applicant but their CV: the candidate, the application, and its history, ratings
+ * and notes. The ids in `answers`, `flags` and `rejections` must be those of the job's form and rules.
+ */
+export async function writeApplicant(
+  orm: Orm,
+  { companyId, jobId, applicationId, formVersionId, stages, userIds, applicant }: {
+    companyId: string;
+    jobId: string;
+    applicationId: string;
+    formVersionId: string;
+    /** The job's stages, in order of position. */
+    stages: { id: string; name: string; kind: 'normal' | 'hired' | 'rejected'; position: number }[];
+    userIds: Record<Rater, string>;
+    applicant: Prepared;
+  },
+) {
+  const stageNamed = (name: string) => stages.find((stage) => stage.name === name)!;
+  const applied = stageNamed('Applied');
+  const { submittedAt, rejections, flags } = applicant;
+  const rejected = rejections.length > 0;
+  const stage = stageNamed(rejected ? 'Rejected' : (applicant.stage ?? 'Applied'));
+  const contact = { email: applicant.email, phone: applicant.phone };
+
+  const candidate = await orm.Candidate.create({ companyId, name: applicant.name, ...contact, createdAt: submittedAt });
+  await orm.Application.create({
+    id: applicationId,
+    companyId,
+    jobId,
+    candidateId: candidate.id,
+    ...contact,
+    formVersionId,
+    stageId: stage.id,
+    status: stage.kind === 'normal' ? 'active' : stage.kind,
+    // Set at submit by the API: true only for the ones a reject rule places here.
+    screeningRejected: rejected,
+    answers: applicant.answers,
+    flags,
+    source: applicant.source ?? null,
+    submittedAt,
+  });
+
+  // History: each step a few hours after the last, always in the past.
+  const step = Math.min(6 * HOUR, (applicant.daysAgo * DAY) / 12);
+  let at = submittedAt.getTime();
+  const next = () => new Date((at += step));
+  const event = { companyId, applicationId };
+
+  await orm.ApplicationEvent.create({
+    ...event,
+    type: 'applied',
+    toStageId: applied.id,
+    data: { source: applicant.source ?? null },
+    createdAt: submittedAt,
+  });
+  if (rejected) {
+    await orm.ApplicationEvent.create({
+      ...event,
+      type: 'auto_rejected',
+      fromStageId: applied.id,
+      toStageId: stage.id,
+      data: { rules: rejections.map((rule) => ({ ...rule })) },
+      createdAt: submittedAt,
+    });
+  }
+  if (flags.length > 0) {
+    await orm.ApplicationEvent.create({
+      ...event,
+      type: 'flagged',
+      toStageId: rejected ? stage.id : applied.id,
+      data: { rules: flags },
+      createdAt: submittedAt,
+    });
+  }
+
+  // Walk the pipeline one stage at a time up to where they are now.
+  if (!rejected) {
+    const path =
+      stage.kind === 'rejected'
+        ? [stage]
+        : stages.filter(
+            (s) => s.position > applied.position && s.position <= stage.position && (s.kind === 'normal' || s === stage),
+          );
+    let from = applied;
+    for (const to of path) {
+      await orm.ApplicationEvent.create({
+        ...event,
+        type: to.kind === 'normal' ? 'stage_changed' : to.kind,
+        fromStageId: from.id,
+        toStageId: to.id,
+        actorId: userIds.recruiter,
+        data: { fromStageName: from.name, toStageName: to.name },
+        createdAt: next(),
+      });
+      from = to;
+    }
+  }
+
+  for (const [rater, overall, criteria = {}] of applicant.ratings ?? []) {
+    const createdAt = next();
+    await orm.Rating.create({ ...event, userId: userIds[rater], overall, criteria, createdAt });
+    await orm.ApplicationEvent.create({
+      ...event,
+      type: 'rated',
+      actorId: userIds[rater],
+      data: { previous: null, current: { overall, criteria }, stage: stage.name },
+      createdAt,
+    });
+  }
+  for (const [rater, body] of applicant.notes ?? []) {
+    const createdAt = next();
+    const note = await orm.Note.create({ ...event, authorId: userIds[rater], body, createdAt });
+    await orm.ApplicationEvent.create({
+      ...event,
+      type: 'note_added',
+      actorId: userIds[rater],
+      data: { noteId: note.id },
+      createdAt,
+    });
+  }
+}
+
+/** The rows a submit writes for a CV (`ApplicationsRepository.submit`). The PDF is already in the bucket. */
+export async function writeCv(
+  orm: Orm,
+  { companyId, jobId, applicationId, fileId, storageKey, cv, fields, requirements, submittedAt }: {
+    companyId: string;
+    jobId: string;
+    applicationId: string;
+    fileId: string;
+    storageKey: string;
+    cv: NonNullable<ReturnType<typeof prepareCv>>;
+    /** Of the form version the applicant answered. */
+    fields: FormField[];
+    /** The job's current version, or null when it has none. */
+    requirements: { version: number; list: Requirement[] } | null;
+    submittedAt: Date;
+  },
+) {
+  const owner = { companyId, jobId };
+  await orm.File.create({
+    ...owner,
+    id: fileId,
+    applicationId,
+    purpose: 'cv',
+    storageKey,
+    originalName: cv.originalName,
+    mimeType: CV_PDF_TYPE,
+    sizeBytes: cv.pdf.length,
+    status: 'uploaded',
+    uploadedAt: submittedAt,
+    createdAt: submittedAt,
+  });
+  await orm.CvText.create({
+    ...owner,
+    fileId,
+    status: 'readable',
+    text: cv.text,
+    result: { ...extractContactSuggestions(cv.text, fields) },
+    extractorVersion: CV_EXTRACTOR_VERSION,
+    createdAt: submittedAt,
+  });
+  if (requirements) {
+    const { results, ...checked } = checkRequirements(requirements.list, cv.text);
+    await orm.ApplicationRequirementResult.create({
+      ...owner,
+      applicationId,
+      version: requirements.version,
+      results: { ...results },
+      ...checked,
+      checkedAt: submittedAt,
+    });
+  }
+}
+
+/** Stops the run unless the address in this environment variable is on this machine. */
+function requireLocal(variable: 'DATABASE_URL' | 'S3_ENDPOINT') {
+  const host = new URL(process.env[variable] ?? '').hostname;
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) {
+    throw new Error(`Refusing to seed: ${variable} points at "${host}", not this machine.`);
+  }
+}
+
+/**
+ * Puts a CV in the bucket applicants upload to. The API only presigns uploads for a browser
+ * (`StorageService.createUpload`), so the script sends the bytes itself, with the API's settings.
+ * Docs: apps/api/node_modules/@aws-sdk/client-s3/dist-types/commands/PutObjectCommand.d.ts
+ */
+export function cvUploader() {
+  const client = new S3Client({
+    endpoint: process.env['S3_ENDPOINT'],
+    region: process.env['S3_REGION'],
+    forcePathStyle: process.env['S3_FORCE_PATH_STYLE'] !== 'false',
+    credentials: { accessKeyId: process.env['S3_ACCESS_KEY'] ?? '', secretAccessKey: process.env['S3_SECRET_KEY'] ?? '' },
+  });
+  return (key: string, pdf: Buffer) =>
+    client.send(new PutObjectCommand({ Bucket: process.env['S3_BUCKET'], Key: key, Body: pdf, ContentType: CV_PDF_TYPE }));
+}
+
 async function main() {
   const email = process.argv[2]?.trim().toLowerCase();
   if (!email) throw new Error('Usage: pnpm --filter api seed <your account email>');
 
-  const host = new URL(process.env['DATABASE_URL'] ?? '').hostname;
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) {
-    throw new Error(`Refusing to seed: DATABASE_URL points at "${host}", not this machine.`);
-  }
+  requireLocal('DATABASE_URL');
+  requireLocal('S3_ENDPOINT');
 
   const owner = await db.orm.public.User.where({ email }).first();
   if (!owner) throw new Error(`No account for "${email}". Sign up in the app first, then run this again.`);
 
   const jobs = JOBS.map(prepare);
+  checkCoverage(jobs);
+  const uploadCv = cvUploader();
 
   await db.transaction(async (tx) => {
     const { Company, User, Membership, Job, Stage, FormVersion, JobRequirementVersion } = tx.orm.public;
-    const { Candidate, Application, ApplicationEvent, Note, Rating } = tx.orm.public;
+    const { Candidate, Application } = tx.orm.public;
 
     const branding = { name: COMPANY.name, brandColor: COMPANY.brandColor };
     const company = await Company.upsert({
@@ -642,11 +1156,14 @@ async function main() {
         createdById: owner.id,
       });
       if (seed.requirements.length > 0) {
-        await JobRequirementVersion.create({ companyId, jobId: job.id, version: 1, requirements: seed.requirements });
+        await JobRequirementVersion.create({
+          companyId,
+          jobId: job.id,
+          version: 1,
+          requirements: seed.requirements,
+          createdAt: openedAt,
+        });
       }
-
-      const stageNamed = (name: string) => stages.find((stage) => stage.name === name)!;
-      const applied = stageNamed('Applied');
 
       // The API writes this at submit; the seed creates Applications directly.
       if (seed.applicants.length > 0) {
@@ -655,121 +1172,52 @@ async function main() {
       }
 
       for (const applicant of seed.applicants) {
-        const { submittedAt, rejections, flags } = applicant;
-        const rejected = rejections.length > 0;
-        const stage = stageNamed(rejected ? 'Rejected' : (applicant.stage ?? 'Applied'));
-        const contact = { email: applicant.email, phone: applicant.phone };
-
-        const candidate = await Candidate.create({ companyId, name: applicant.name, ...contact, createdAt: submittedAt });
-        const application = await Application.create({
-          id: id(`${seed.slug}/${applicant.name}`),
+        const applicationId = id(`${seed.slug}/${applicant.name}`);
+        await writeApplicant(tx.orm.public, {
           companyId,
           jobId: job.id,
-          candidateId: candidate.id,
-          ...contact,
+          applicationId,
           formVersionId: form.id,
-          stageId: stage.id,
-          status: stage.kind === 'normal' ? 'active' : stage.kind,
-          // Set at submit by the API: true only for the ones a reject rule places here.
-          screeningRejected: rejected,
-          answers: applicant.answers,
-          flags,
-          source: applicant.source ?? null,
-          submittedAt,
+          stages,
+          userIds,
+          applicant,
         });
-
-        // History: each step a few hours after the last, always in the past.
-        const step = Math.min(6 * HOUR, (applicant.daysAgo * DAY) / 12);
-        let at = submittedAt.getTime();
-        const next = () => new Date((at += step));
-        const event = { companyId, applicationId: application.id };
-
-        await ApplicationEvent.create({
-          ...event,
-          type: 'applied',
-          toStageId: applied.id,
-          data: { source: applicant.source ?? null },
-          createdAt: submittedAt,
-        });
-        if (rejected) {
-          await ApplicationEvent.create({
-            ...event,
-            type: 'auto_rejected',
-            fromStageId: applied.id,
-            toStageId: stage.id,
-            data: { rules: rejections.map((rule) => ({ ...rule })) },
-            createdAt: submittedAt,
-          });
-        }
-        if (flags.length > 0) {
-          await ApplicationEvent.create({
-            ...event,
-            type: 'flagged',
-            toStageId: rejected ? stage.id : applied.id,
-            data: { rules: flags },
-            createdAt: submittedAt,
-          });
-        }
-
-        // Walk the pipeline one stage at a time up to where they are now.
-        if (!rejected) {
-          const path =
-            stage.kind === 'rejected'
-              ? [stage]
-              : stages.filter(
-                  (s) => s.position > applied.position && s.position <= stage.position && (s.kind === 'normal' || s === stage),
-                );
-          let from = applied;
-          for (const to of path) {
-            await ApplicationEvent.create({
-              ...event,
-              type: to.kind === 'normal' ? 'stage_changed' : to.kind,
-              fromStageId: from.id,
-              toStageId: to.id,
-              actorId: userIds.recruiter,
-              data: { fromStageName: from.name, toStageName: to.name },
-              createdAt: next(),
-            });
-            from = to;
-          }
-        }
-
-        for (const [rater, overall, criteria = {}] of applicant.ratings ?? []) {
-          const createdAt = next();
-          await Rating.create({ ...event, userId: userIds[rater], overall, criteria, createdAt });
-          await ApplicationEvent.create({
-            ...event,
-            type: 'rated',
-            actorId: userIds[rater],
-            data: { previous: null, current: { overall, criteria }, stage: stage.name },
-            createdAt,
-          });
-        }
-        for (const [rater, body] of applicant.notes ?? []) {
-          const createdAt = next();
-          const note = await Note.create({ ...event, authorId: userIds[rater], body, createdAt });
-          await ApplicationEvent.create({
-            ...event,
-            type: 'note_added',
-            actorId: userIds[rater],
-            data: { noteId: note.id },
-            createdAt,
+        if (applicant.cv) {
+          const fileId = id(`${seed.slug}/${applicant.name}/cv`);
+          const storageKey = buildObjectKey({ companyId, jobId: job.id, fileId });
+          // The ids are the same on every run, so this replaces the last run's object. In the
+          // transaction, so that a bucket that is down leaves the company as it was.
+          await uploadCv(storageKey, applicant.cv.pdf);
+          await writeCv(tx.orm.public, {
+            companyId,
+            jobId: job.id,
+            applicationId,
+            fileId,
+            storageKey,
+            cv: applicant.cv,
+            fields: seed.fields,
+            requirements: seed.requirements.length > 0 ? { version: 1, list: seed.requirements } : null,
+            submittedAt: applicant.submittedAt,
           });
         }
       }
     }
   });
 
-  const applications = jobs.reduce((sum, job) => sum + job.applicants.length, 0);
+  const applicants = jobs.flatMap((job) => job.applicants);
+  const cvs = applicants.filter((applicant) => applicant.cv).length;
   console.log(
-    `Seeded ${COMPANY.name}: ${jobs.length} jobs, ${applications} applications, ` +
+    `Seeded ${COMPANY.name}: ${jobs.length} jobs, ${applicants.length} applications (${cvs} with a CV), ` +
       `${Object.keys(TEAM).length} teammates. Owner: ${email}.\nOpen /dashboard/${COMPANY.slug}`,
   );
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+// Not when top-up-wizardlly-prod.ts imports this file. Docs: https://nodejs.org/api/esm.html#importmetamain
+if (import.meta.main) {
+  main()
+    .then(() => process.exit(0))
+    .catch((error) => {
+      console.error(error);
+      process.exit(1);
+    });
+}

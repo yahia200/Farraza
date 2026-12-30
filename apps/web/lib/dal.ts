@@ -12,6 +12,7 @@ import type {
   HighlightKind,
   LogoSource,
   MatchedCounts,
+  NotRankedReason,
   RatingSummary,
   RatingValues,
   RequirementTotals,
@@ -332,8 +333,12 @@ export interface ApplicationSummary {
   flags: ScreeningFlag[];
   /** A must-have Requirement did not match the CV text, mirroring ApplicationCard.missedMustHave. False with no stored result (including an unreadable or failed CV). */
   missedMustHave: boolean;
+  /** The texts of those must-haves, mirroring ApplicationCard.missedMustHaves. */
+  missedMustHaves: string[];
   /** Where it stands among the Job's active Applications, mirroring ApplicationCard.matchRank. Null for "–": it can't be ranked. */
   matchRank: MatchRank | null;
+  /** Why it can't be ranked, mirroring ApplicationCard.notRankedReason. Null with a rank. */
+  notRankedReason: NotRankedReason | null;
 }
 
 /** Mirrors MatchRank in apps/api/src/pipeline/pipeline.ts: 1 for the best, with what it matched by keyword. */
@@ -394,7 +399,7 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
       name,
       position,
       kind,
-      applications: applications.map(({ id: applicationId, status, submittedAt, candidate, highlights, rating, flags, missedMustHave, matchRank: cardRank }) => ({
+      applications: applications.map(({ id: applicationId, status, submittedAt, candidate, highlights, rating, flags, missedMustHave, missedMustHaves, matchRank: cardRank, notRankedReason }) => ({
         id: applicationId,
         status,
         submittedAt,
@@ -403,11 +408,15 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
         rating: { average: rating.average, count: rating.count },
         flags,
         missedMustHave: missedMustHave === true,
+        // The API of before this field sends none: the marker then has no tooltip.
+        missedMustHaves: missedMustHaves ?? [],
         matchRank: cardRank && {
           rank: cardRank.rank,
           mustHavesMatched: cardRank.mustHavesMatched,
           niceToHavesMatched: cardRank.niceToHavesMatched,
         },
+        // The API of before this field sends none: "–" then has no tooltip.
+        notRankedReason: notRankedReason ?? null,
       })),
     }))
     .sort((a, b) => a.position - b.position);

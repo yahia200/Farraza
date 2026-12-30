@@ -75,7 +75,7 @@ export function RatingCriteriaSection({
   const { saving } = useSettingsSection('rating criteria', { dirty, save, discard: () => setKeys(saved) });
 
   return (
-    <section aria-labelledby={headingId} className="flex max-w-3xl flex-col gap-3">
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="space-y-1">
         <div className="flex items-center gap-1">
           <h2 id={headingId} className="font-heading text-base font-semibold">

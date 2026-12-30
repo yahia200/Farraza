@@ -116,12 +116,17 @@ The rank puts Applications that match the most must-have Requirements by keyword
 | Where | Text |
 |---|---|
 | Rank number | "4/5 must-haves · 2/3 nice-to-haves" |
+| "–", rejected, hired or withdrawn | "Rejected candidates are not ranked." (or "Hired", "Withdrawn") |
+| "–", no CV | "No CV." |
+| "–", CV unreadable or its reading failed | "CV could not be read." |
+| "–", never checked, or against older Requirements | "Not checked against the current requirements.", and for a Member who may run it "Run Re-check in Settings." |
+| "–", a score or the counts are missing | "Ranking isn't available for this CV yet." |
 | Header | "A guide, not a verdict." |
 | Header, a Re-check is needed, Member may run it | "Requirements changed. Run Re-check in Settings." |
 | Header, a Re-check is needed, Member may not | "Requirements changed." |
 
 - In the rank tooltip, a half whose total is 0 is left out. When both are 0, the number has no tooltip.
-- "–" has no tooltip of its own. The header explains the one case a Member can act on.
+- "–" says why in a tooltip of its own, the first reason of the table that applies. The API sends the reason with each card (`notRankedReason`). *Changed on 2026-12-30: at first "–" had no tooltip and only the header explained the one case a Member can act on. The owner wanted the reason on the candidate.*
 - The header tooltip follows the pattern of the Highlighted question columns, because a button can't contain another button. Every tooltip's text is also given to screen readers.
 - The candidate sheet loses the "Topic match" lines, the note under them, and "Scoring…" / "Not scored: …". The keyword lines, "CV could not be read" and the marker stay as they are.
 

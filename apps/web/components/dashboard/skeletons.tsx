@@ -177,6 +177,7 @@ export function CandidatesSkeleton() {
       <div className="flex items-center gap-2" aria-hidden="true">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="size-8" />
+        <Skeleton className="ml-auto h-9 w-36 rounded-3xl" />
       </div>
       <TableSkeleton columns={4} rows={6} />
     </SkeletonGroup>
@@ -186,8 +187,8 @@ export function CandidatesSkeleton() {
 /** Job Settings: the Screening rules heading, one rule card and its buttons, then the rating Criteria. */
 export function JobSettingsSkeleton() {
   return (
-    <SkeletonGroup label="Loading settings" className="flex max-w-3xl flex-col gap-10 xl:max-w-7xl">
-      <div className="grid gap-16 xl:grid-cols-2 xl:items-start">
+    <SkeletonGroup label="Loading settings" className="mx-auto flex w-full max-w-5xl flex-col gap-10 xl:max-w-480">
+      <div className="grid gap-16 xl:grid-cols-2 xl:items-start 2xl:gap-x-24">
         <div className="flex flex-col gap-3" aria-hidden="true">
           <div className="space-y-2">
             <Skeleton className="h-5 w-36" />
@@ -204,12 +205,12 @@ export function JobSettingsSkeleton() {
           <Skeleton className="h-8 w-28" />
         </div>
         <div className="flex flex-col gap-3" aria-hidden="true">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-2">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
               <Skeleton className="h-5 w-32" />
-              <Skeleton className="h-4 w-32" />
+              <Skeleton className="size-5" />
             </div>
-            <Skeleton className="-mt-1 size-8" />
+            <Skeleton className="h-4 w-32" />
           </div>
           <Skeleton className="h-11 w-full rounded-3xl sm:h-9" />
         </div>
