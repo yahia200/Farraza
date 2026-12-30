@@ -11,4 +11,4 @@
 - [ ] ADR-0008's line that says bands leave the API, the backlog's Layer 3 and pagination items, and its item on saying that the rank is a suggestion match what was built
 - [ ] A note at the top of the Layer 3 spec points to this spec
 - [ ] Nothing outside history (`.trail/`, resolved tickets, snapshots) still describes the labels, the cutoffs or "Sort by score" as current
-- [ ] The release order of the spec is written where the owner will look when releasing, with the script's name
+- [ ] The release order of the spec is written where the owner will look when releasing, with the script's name. Correct its step 4: after a rollback, empty all counts first (the statement is in the header of `fill-matched-counts.sql`), then run the script, because an old Re-check leaves wrong counts that are not empty
