@@ -5,7 +5,7 @@ import type { NotScoredReason } from './embedding-match.js';
 import { EmbeddingMatchService } from './embedding-match.service.js';
 import { ReembedRepository } from './reembed.repository.js';
 
-/** What the command embeds once, before touching anything, to learn the configured model. */
+/** What the command embeds once, before touching anything, to see that the embedder answers. */
 export const REEMBED_PROBE_TEXT = 'model probe';
 
 /** Applications per chunk (placeholder, easy to change). */
@@ -76,9 +76,9 @@ export class ReembedService {
     if (!this.embedder) return { outcome: 'disabled' };
     const { dryRun = false, chunkSize = REEMBED_CHUNK_SIZE } = options;
 
-    // The Embedder interface does not expose the configured model, only each result's, so one
-    // cheap call finds it. It also proves the service is reachable before anything is cleared:
-    // an unreachable embedder throws here and nothing has been touched.
+    // One cheap call proves that the service is reachable before anything is cleared: an unreachable
+    // embedder throws here and nothing has been touched. Its result names the configured model, the
+    // same as `Embedder.model`.
     const { model } = await this.embedder.embed([REEMBED_PROBE_TEXT], 'document');
 
     const found = await this.repository.countStale(model, CHUNKER_VERSION);

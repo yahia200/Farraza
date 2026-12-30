@@ -85,4 +85,4 @@ A global `ThrottlerGuard` allows 100 requests/min per route. The three public pa
 
 ## `@repo/shared`
 
-`auth.ts`, `companies.ts`, `jobs.ts` and `applications.ts` hold the request-body schemas. The API validates with them and the web forms reuse them. Rebuild the package after changing them (`pnpm --filter @repo/shared build`), because the API imports its `dist/`.
+`auth.ts`, `companies.ts`, `jobs.ts`, `applications.ts` and `recheck-progress.ts` hold the request-body schemas. The API validates with them and the web forms reuse them. Rebuild the package after changing them (`pnpm --filter @repo/shared build`), because the API imports its `dist/`.
