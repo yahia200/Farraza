@@ -86,6 +86,8 @@ Per-Requirement verdict with an evidence quote and a reason. The only layer that
 
 ### Re-check may stall when nobody is watching
 
+**Settled (2026-12-30):** a Re-check no longer runs in the background. The open page asks for one short batch after the other, and its tooltip says to keep the page open (ADR-0010, `.claude/rules/api/background-work.md`). The text below is how it was.
+
 Not yet confirmed: found by reading the code on 2026-12-25, never reproduced. The API on Cloud Run scales to zero and has no CPU between requests, while a Re-check is queued and worked on after its request returns. So a run may only advance while the Settings tab is polling, even though the tooltip says you can keep working. Scoring at submit has the same shape if Layer 3 is on.
 
 - **First, test it:** on the deployed app, start a Re-check with enough Applications that it does not finish at once, leave the tab for a few minutes, then come back.
