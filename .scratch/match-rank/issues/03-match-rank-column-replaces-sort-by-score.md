@@ -31,7 +31,7 @@
 - "Requirements changed" on a Job with older results. No column on a Job without Requirements.
 - No sideways scrolling of the page at 375px. The sheet with keyword results only.
 
-Not looked at: light theme, the stage filter, hiding the column, the board view.
+Not looked at: light theme, the stage filter, the board view.
 
 **Broken on purpose, 2026-12-30** (after the code review; one break at a time, each undone): 9 breaks, all caught.
 
