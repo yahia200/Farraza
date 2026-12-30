@@ -201,8 +201,8 @@ export class PipelineRepository {
   /**
    * The embedding match of every Application of this Job that has a score row, by Application id, in
    * one query by the company and the Job (the row carries both). Only the status, reason and overall
-   * number are selected: the per-Requirement `scores` are for the detail alone. An Application with
-   * no row (never scored, or no CV) has no entry.
+   * number are selected, never the per-Requirement `scores`. An Application with no row (never
+   * scored, or no CV) has no entry.
    */
   async findMatchScores(companyId: string, jobId: string): Promise<Map<string, MatchScoreSummary>> {
     const rows = await this.matchScores
@@ -306,15 +306,18 @@ export class PipelineRepository {
         .all(),
       this.findFiles(companyId, jobId, applicationId),
       this.requirementResults.where({ companyId, applicationId }).first(),
-      // The chunk and Requirement vectors, and the CV text, are never read here.
-      this.matchScores.where({ companyId, jobId, applicationId }).first(),
+      // The scores, the chunk and Requirement vectors, and the CV text are never read here.
+      this.matchScores
+        .select('requirementsVersion', 'status', 'reason')
+        .where({ companyId, jobId, applicationId })
+        .first(),
     ]);
     const [cvState, requirements] = await Promise.all([
       this.findCvState(
         companyId,
         files.find((file) => file.purpose === 'cv'),
       ),
-      this.findRequirements(companyId, jobId, [check?.version, match?.requirementsVersion]),
+      check ? this.findRequirements(companyId, jobId, check.version) : [],
     ]);
 
     return {
@@ -343,7 +346,7 @@ export class PipelineRepository {
             missedMustHave: check.missedMustHave,
             // CHECKed objects/arrays, written only by the submit from the matcher and a parsed list.
             results: check.results as RequirementMatches,
-            requirements: requirements.get(check.version) ?? [],
+            requirements,
           }
         : null,
       embeddingMatch: match
@@ -351,9 +354,6 @@ export class PipelineRepository {
             version: match.requirementsVersion,
             status: match.status,
             reason: match.reason,
-            // CHECKed to be an object, and written only by `EmbeddingMatchRepository.saveScore`.
-            scores: match.scores as Record<string, number>,
-            requirements: requirements.get(match.requirementsVersion) ?? [],
           }
         : null,
       events: eventRows.map((event) => ({
@@ -393,24 +393,13 @@ export class PipelineRepository {
     return text?.status ?? 'none';
   }
 
-  /**
-   * The Requirements of each of these versions of the Job, by version number, from the immutable
-   * `job_requirement_versions` rows: one query however many numbers, none without any. The stored
-   * Requirement check and the embedding match usually name the same version.
-   */
-  private async findRequirements(
-    companyId: string,
-    jobId: string,
-    versions: readonly (number | undefined)[],
-  ): Promise<Map<number, Requirement[]>> {
-    const wanted = [...new Set(versions.filter((version) => version !== undefined))];
-    if (wanted.length === 0) return new Map();
-    const rows = await this.requirementVersions
-      .select('version', 'requirements')
-      .where({ companyId, jobId })
-      .where((row) => row.version.in(wanted))
-      .all();
-    return new Map(rows.map((row) => [row.version, row.requirements as Requirement[]]));
+  /** The Requirements of this version of the Job, from its immutable row; `[]` if that row is gone. */
+  private async findRequirements(companyId: string, jobId: string, version: number): Promise<Requirement[]> {
+    const row = await this.requirementVersions
+      .select('requirements')
+      .where({ companyId, jobId, version })
+      .first();
+    return (row?.requirements ?? []) as Requirement[];
   }
 
   private get files() {

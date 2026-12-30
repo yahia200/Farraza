@@ -157,7 +157,7 @@ describe('PipelineRepository.findDetail', () => {
   });
 });
 
-describe('PipelineRepository.findDetail: the Requirements', () => {
+describe('PipelineRepository.findDetail: the Requirements and the embedding match', () => {
   const requirement = (text: string) => [
     { id: 'requirement-1', text, tier: 'must_have', keywords: ['sql'] },
   ];
@@ -178,53 +178,60 @@ describe('PipelineRepository.findDetail: the Requirements', () => {
     company_id: 'company-1',
     job_id: 'job-1',
     application_id: 'application-1',
-    status: 'pending',
+    status: 'scored',
     reason: null,
-    requirements_version: 1,
-    model: null,
-    scores: {},
-    score: null,
+    requirements_version: 2,
+    model: 'model-1',
+    scores: { 'requirement-1': 0.7 },
+    score: 0.7,
     created_at: AT,
     updated_at: AT,
   };
-  const withRows = (scoredVersion: number) =>
+  /** An Application checked against version 1 (unless `checked` is false) and scored against version 2. */
+  const withRows = ({ checked }: { checked: boolean }) =>
     recordingDb((sql) => {
       if (sql.includes('FROM "public"."application_requirement_results"'))
-        return [resultRow];
-      if (sql.includes('FROM "public"."application_match_scores"')) {
-        return [{ ...scoreRow, requirements_version: scoredVersion }];
-      }
-      if (sql.includes('FROM "public"."job_requirement_versions"')) {
-        return [
-          { version: 1, requirements: requirement('SQL') },
-          { version: 2, requirements: requirement('Postgres') },
-        ];
-      }
+        return checked ? [resultRow] : [];
+      if (sql.includes('FROM "public"."application_match_scores"'))
+        return [scoreRow];
+      if (sql.includes('FROM "public"."job_requirement_versions"'))
+        return [{ version: 1, requirements: requirement('SQL') }];
       return answer(sql);
     });
 
-  it.each([
-    ['the check and the match share a version', 1, 'SQL'],
-    ['the match was scored against a newer one', 2, 'Postgres'],
-  ])(
-    'reads them in one query when %s',
-    async (_case, scoredVersion, scoredText) => {
-      const db = withRows(scoredVersion);
+  it('reads those of the version the CV was checked against, in one query', async () => {
+    const db = withRows({ checked: true });
 
-      const detail = await findDetail(db);
+    const detail = await findDetail(db);
 
-      expect(detail?.requirementCheck?.requirements[0]?.text).toBe('SQL');
-      expect(detail?.embeddingMatch?.requirements[0]?.text).toBe(scoredText);
-      expect(db.statementsReading('job_requirement_versions')).toBe(1);
-    },
-  );
+    expect(detail?.requirementCheck?.requirements).toEqual(requirement('SQL'));
+    expect(db.statementsReading('job_requirement_versions')).toBe(1);
+  });
 
-  it('does not read them for an Application that was never checked or scored', async () => {
-    const db = recordingDb(answer);
+  it('does not read them for an Application that was scored but never checked', async () => {
+    const db = withRows({ checked: false });
 
-    await findDetail(db);
+    const detail = await findDetail(db);
 
+    expect(detail?.embeddingMatch?.version).toBe(2);
     expect(db.statementsReading('job_requirement_versions')).toBe(0);
+  });
+
+  it('reads only the version and the state of the embedding match, no score', async () => {
+    const db = withRows({ checked: true });
+
+    const detail = await findDetail(db);
+
+    expect(detail?.embeddingMatch).toEqual({
+      version: 2,
+      status: 'scored',
+      reason: null,
+    });
+    expect(db.columnsRead('application_match_scores')).toEqual([
+      'reason',
+      'requirements_version',
+      'status',
+    ]);
   });
 });
 

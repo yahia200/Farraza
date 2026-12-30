@@ -3,6 +3,7 @@ import {
   REQUIREMENT_KEYWORDS_LIMIT,
   REQUIREMENT_KEYWORD_MAX_LENGTH,
   REQUIREMENTS_LIMIT,
+  keywordResultText,
   matchRequirements,
   matchedCounts,
   missedMustHave,
@@ -82,6 +83,16 @@ describe('matchRequirements', () => {
     const results = matchRequirements([req(1, ['Go']), req(2, ['Rust'])], 'Go developer');
     expect(results[id(1)]!.matched).toBe(true);
     expect(results[id(2)]!.matched).toBe(false);
+  });
+});
+
+describe('keywordResultText', () => {
+  it.each([
+    ['the keywords found', { matched: true, terms: ['postgres', 'pg'] }, 'Matched: postgres, pg'],
+    ['a miss', { matched: false, terms: [] }, 'Not matched'],
+    ['a Requirement with no keywords', { matched: null, terms: [] }, 'Not checked'],
+  ])('words %s', (_case, result, text) => {
+    expect(keywordResultText(result)).toBe(text);
   });
 });
 

@@ -65,6 +65,12 @@ export const requirementsSchema = z
 export type RequirementMatch = { matched: boolean | null; terms: string[] };
 export type RequirementMatches = Record<string, RequirementMatch>;
 
+/** One Requirement's keyword result as the candidate sheet shows it, after "Keywords: ". */
+export function keywordResultText({ matched, terms }: RequirementMatch): string {
+  if (matched === null) return 'Not checked';
+  return matched ? `Matched: ${terms.join(', ')}` : 'Not matched';
+}
+
 const isWordChar = (char: string | undefined): boolean =>
   char !== undefined && /[\p{L}\p{N}]/u.test(char);
 

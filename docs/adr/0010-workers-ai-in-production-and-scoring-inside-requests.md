@@ -38,7 +38,7 @@ Considered options:
 ## Consequences
 
 - An Applicant can wait up to 5 seconds longer. The real time on Workers AI has not been measured.
-- A failed score is not retried on its own. The Application reads "Not scored" until someone runs a Re-check.
+- A failed score is not retried on its own. The Application stays not scored until someone runs a Re-check.
 - A Re-check stops when its page is closed, and continues with the next click. A second Member no longer sees a run that someone else started.
 - CV text is sent to a second Cloudflare product. Cloudflare states that it does not train on it, and does not keep it for standard inference. AI Gateway stays off, because its logging and caching can store content. A privacy notice must be live before real Applicants are scored.
 - Vectors made in development and production carry different model ids, so they are never compared.

@@ -21,8 +21,8 @@ export class ReembedRepository {
   // embedded with it; the Requirement vectors were not), so the model comparison alone would miss
   // it. Rows with no model (`cv_unreadable`, `embedder_failed`, `pending`) are not model problems.
   // A `scored` row is also stale when any of its Application's chunk vectors was cut with another
-  // `CHUNKER_VERSION`: the stored scores were made by the old chunking and scoring rule, and the
-  // cutoffs now in force only fit the new one. Scoring replaces the chunk set, so it ends the staleness.
+  // `CHUNKER_VERSION`: the stored scores were made by the old chunking and scoring rule, so they don't
+  // compare with new ones. Scoring replaces the chunk set, so it ends the staleness.
   // The FROM/WHERE block must stay identical in countStale and findStale (see RecheckRepository
   // for why a block is repeated: `db.raw.sql` takes whole queries only).
 
