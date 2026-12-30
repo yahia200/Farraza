@@ -32,10 +32,10 @@ The release also carries the row-reads work, which adds `jobs.last_application_a
 - [ ] **Owner:** before the merge, turn off "Auto-assign Custom Production Domains" (Vercel project, Settings, Environments, Production, Branch Tracking)
 - [ ] **Owner:** merge `staging` into `main` and wait until the new Cloud Run revision serves traffic
 - [ ] **Owner:** promote the waiting web build, then turn the setting back on if wanted. Do it soon after the API is live: the new API has no `GET .../applications/:applicationId/files`, so until then the old web app can't show a Candidate's files
-- [ ] **Owner:** once the old Cloud Run revision serves no traffic, run `apps/api/scripts/backfill-last-application-at.sql` and `apps/api/scripts/backfill-screening-rejected.sql` on the production database. Both are safe to run again. Until then, older Jobs can look quiet on the overview, and older Applications that a Screening rule rejected are missing from New applications
+- [x] ~~Run the two backfills on the production database.~~ Dropped on 30 December 2026: the owner said that production is empty, so there is nothing to fill in, and both scripts were removed
 - [ ] **Owner:** only if production sets `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL`: re-score existing CVs, because `CHUNKER_VERSION` went from 1 to 2. With production's environment and after `pnpm build`, run `pnpm --filter api reembed -- --dry-run` to count them, then `pnpm --filter api reembed` (`apps/api/src/embedding-match/reembed.main.ts`)
 - [ ] After the release: a Move and opening a Candidate work in production
-- [ ] A rollback goes the other way: the web app first, then the API. The columns stay. The old API does not maintain them, so run both backfills again after the next release
+- [ ] A rollback goes the other way: the web app first, then the API. The columns stay. The old API does not maintain them, so Applications that arrive while it runs need both columns filled in after the next release (the removed scripts are in the history of `apps/api/scripts/`)
 
 ## Comments
 

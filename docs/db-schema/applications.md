@@ -48,7 +48,7 @@ A company's own record of a person: what was submitted to that company. It is wr
 - INDEX (`job_id`, `stage_id`) for the pipeline board
 - INDEX (`candidate_id`), INDEX (`job_id`), INDEX (`form_version_id`), INDEX (`stage_id`)
 - INDEX `applications_unseen_idx` (`company_id`, `submitted_at`, `id`, `job_id`, `status`, `screening_rejected`): the overview's Unseen read (§7). It is scanned backwards for newest first, and every column the filter needs from this table is in it, so a count can skip rows without reading them. Leading with `company_id`, it is also the index of that foreign key (`index:` on the relation in `contract.prisma`), in place of a single-column one.
-- `screening_rejected` is written `true` by the submit when a reject Screening rule fired, and `false` by every stage move. A database that had Applications before the column needs `apps/api/scripts/backfill-screening-rejected.sql` run once, after the API that writes the column is deployed (safe to run again).
+- `screening_rejected` is written `true` by the submit when a reject Screening rule fired, and `false` by every stage move.
 - A job with applications cannot be deleted; close it instead. Deleting a candidate removes their applications, which is what a data-erasure request needs.
 
 ### 3.10 `application_events` (model `ApplicationEvent`)
