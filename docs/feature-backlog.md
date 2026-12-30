@@ -105,6 +105,23 @@ Cost idea from the scale and cost session of 2026-11-08. Not decided; to be look
 - **Not verified:** Cloud Tasks and Cloud Scheduler free allowances and prices (from memory), the idle minimum-instance rate, cold-start time, and whether one instance holds the load (never load-tested).
 - **Decide before building:** whether the saving is worth the rework. Start on instance-based and move later is a fair answer.
 
+### Legal pages: privacy, and maybe terms
+
+Moved to later by the owner on 2026-12-30, out of the Workers AI work ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)). **Needed before the first real Applicant is scored in production:** their CV text goes to Cloudflare, and nothing tells them so yet.
+
+- **A first version of `/privacy` exists in Git.** Commit `0262838` built it: the page, the links on the apply form and in the footer, the reserved company address `privacy`, and tests. To bring it back, run `git revert ff14005`, then check every statement against the code again. Ticket: [`.scratch/workers-ai/issues/05-privacy-page.md`](../.scratch/workers-ai/issues/05-privacy-page.md).
+- **Questions for the owner first:**
+  1. How long are Applications, CVs and other files kept? Nothing is deleted automatically today.
+  2. How long are files kept that someone uploaded but never sent? They stay forever too.
+  3. Whom does an Applicant contact about their data: Farraza (which address?), the company, or both?
+  4. Can an Applicant ask for a copy or for deletion, and who does it? The app can't delete an Application.
+  5. Are the production hosts Cloudflare, Neon, Google Cloud and Vercel? That comes from the repo's docs, not from the live accounts.
+  6. Should the page name a legal entity, or the countries where data is stored?
+  7. Should it also cover people with a Farraza account?
+- **Known gap:** the link on the apply form opens a new tab, because the answers exist only in the open form. A browser that ignores new tabs loses them. Showing the text in a panel on the form would avoid that.
+- **Before release:** a legal check of the text, and a check that no company already has the slug `privacy`.
+- **Terms of service:** not written, and not decided whether one is needed.
+
 ## Low priority
 
 ### Screening rules: regex matching on text answers
