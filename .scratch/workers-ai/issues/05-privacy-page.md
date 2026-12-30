@@ -8,10 +8,10 @@ It says what is collected, that the CV is compared automatically with the Job's 
 
 **Status:** ready-for-agent
 
-- [ ] The page is reachable signed out, and works on a phone and in dark mode
-- [ ] `privacy` is in `RESERVED_COMPANY_SLUGS`, and the report says how to check that no company already uses it
-- [ ] The link on the apply form does not lose what the Applicant has filled in
-- [ ] The owner has answered the open questions
-- [ ] The report says that the text still needs a legal check
+- [x] The page is reachable signed out, and works on a phone and in dark mode
+- [x] `privacy` is in `RESERVED_COMPANY_SLUGS`, and the report says how to check that no company already uses it
+- [x] The link on the apply form does not lose what the Applicant has filled in
+- [ ] The owner has answered the open questions. Not yet: they are in the implementer's report, and the page's last section waits for them
+- [x] The report says that the text still needs a legal check
 
 `apps/web/components/Footer.tsx` had uncommitted changes by the owner on 2026-12-30. Build on them, don't replace them.

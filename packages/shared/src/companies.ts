@@ -27,6 +27,7 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'dashboard',
   'forgot-password',
   'onboarding',
+  'privacy',
   'reset-password',
   'settings', // /dashboard/settings
   'sign-in',
