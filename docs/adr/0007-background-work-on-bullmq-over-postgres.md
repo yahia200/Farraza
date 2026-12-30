@@ -1,6 +1,6 @@
 # Background work runs on BullMQ over our own Postgres
 
-Status: accepted (gates run, see "Gate results"; one open question for the owner)
+Status: superseded by [ADR-0010](0010-workers-ai-in-production-and-scoring-inside-requests.md) (2026-12-30). The code described here stays until the tickets in `.scratch/workers-ai/` are built.
 
 Re-checking Applications against a Job's Requirements (candidate matching, Layer 2) is the first work that must outlive a request, and Layers 3 and 4 will need the same. We use `@nestjs/bullmq` with `bullmq`'s PostgreSQL backend (`createPostgresBackend`), running the worker inside the API process and keeping the queue tables in BullMQ's own `bullmq` schema in the existing database. BullMQ creates and migrates that schema itself at boot, so it sits outside the Prisma contract.
 
@@ -28,5 +28,7 @@ Findings that differ from the text above: `@nestjs/bullmq` has no `backendFactor
 BullMQ keeps the result of its first connection for good, so an instance that started while the queue's database was unreachable never queued or ran a job again, and nothing said so. The API now waits at startup until both queues (Re-check and match scoring) and both of their workers are connected, 30 seconds at most, and a failure stops the boot so the host starts a new instance (`apps/api/src/recheck/queue-startup.ts`). The accepted cost: the API does not start while the queue's database is down.
 
 ## Open question for the owner
+
+**Answered: no.** The service uses request-based billing, so the worker stalls between requests. That is why ADR-0010 supersedes this one.
 
 Is the Cloud Run API service set to CPU always allocated (no CPU throttling outside requests)? Not answered; the owner has not been asked yet. Without it a Re-check run only advances while a request is being served, so a run could stall after the request that started it returns. Resolve before relying on a run finishing in the background (spec open item 1).
