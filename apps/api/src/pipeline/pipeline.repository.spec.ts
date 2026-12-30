@@ -235,6 +235,56 @@ describe('PipelineRepository.findDetail: the Requirements and the embedding matc
   });
 });
 
+// What the board reads for the Match rank. The service specs' fakes cannot show which columns are read
+// or how the CV text is filtered.
+describe('PipelineRepository: the board’s results, scores and CV state', () => {
+  const read = async (
+    method: 'findRequirementResults' | 'findMatchScores' | 'findReadableCvIds',
+    rows: Record<string, unknown>[] = [],
+  ) => {
+    const db = recordingDb(() => rows);
+    const found = await new PipelineRepository(db.prisma)[method]('company-1', 'job-1');
+    return { db, found };
+  };
+
+  it('reads each result without its per-Requirement part, and empty counts as null, not 0', async () => {
+    const row = { application_id: 'a', version: 2, missed_must_have: true, must_haves_matched: 0, nice_to_haves_matched: 3 };
+    const { db, found } = await read('findRequirementResults', [
+      row,
+      { ...row, application_id: 'b', must_haves_matched: null, nice_to_haves_matched: null },
+    ]);
+
+    expect(found).toEqual(
+      new Map([
+        ['a', { version: 2, missedMustHave: true, counts: { mustHavesMatched: 0, niceToHavesMatched: 3 } }],
+        ['b', { version: 2, missedMustHave: true, counts: null }],
+      ]),
+    );
+    expect(db.statements).toHaveLength(1);
+    expect(db.columnsRead('application_requirement_results')).not.toContain('results');
+  });
+
+  it('reads the version each score was made against, never the per-Requirement scores', async () => {
+    const { db, found } = await read('findMatchScores', [
+      { application_id: 'a', requirements_version: 2, status: 'scored', reason: null, score: 0.5 },
+    ]);
+
+    expect(found).toEqual(new Map([['a', { version: 2, status: 'scored', reason: null, score: 0.5 }]]));
+    expect(db.statements).toHaveLength(1);
+    expect(db.columnsRead('application_match_scores')).not.toContain('scores');
+  });
+
+  it('finds the readable CVs of the Job in one statement that selects only the Application id', async () => {
+    const { db, found } = await read('findReadableCvIds', [{ id: 'a' }, { id: 'b' }]);
+
+    expect(found).toEqual(new Set(['a', 'b']));
+    expect(db.statements).toHaveLength(1);
+    expect(db.statements[0]?.trim()).toMatch(/^SELECT a\.id AS id\s+FROM applications a\s/);
+    const { values } = db.sent.find(({ sql }) => sql === db.statements[0])!;
+    expect(values).toEqual(['company-1', 'job-1']);
+  });
+});
+
 describe('PipelineRepository.markSeen', () => {
   const markSeen = (db: ReturnType<typeof recordingDb>) =>
     new PipelineRepository(db.prisma).markSeen(

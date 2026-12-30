@@ -15,7 +15,7 @@ import {
 } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
 import type { CallerMembership, Membership } from '../companies/company.js';
-import type { JobWithStages } from '../jobs/job.js';
+import type { JobWithRequirements, JobWithStages } from '../jobs/job.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
 import { ApplicationPolicy } from './application.policy.js';
@@ -25,10 +25,12 @@ import type { SaveRatingDto } from './dto/save-rating.dto.js';
 import { StorageService } from '../storage/storage.service.js';
 import { DOWNLOAD_URL_TTL_SECONDS, viewUrlTtlSeconds } from '../storage/storage.js';
 import { FormsRepository } from '../forms/forms.repository.js';
+import { boardMatchRank, matchRanks } from './match-rank.js';
 import type {
   ApplicationCard,
   ApplicationDetail,
   BoardColumn,
+  BoardMatchRank,
   CardAddOns,
   CvState,
   EmbeddingMatchRow,
@@ -117,13 +119,14 @@ export class PipelineService {
   ) {}
 
   /**
-   * A job's stages, each with its cards, plus the Job's Highlighted questions. Any member may read
+   * A job's stages, each with its cards, plus the Job's Highlighted questions and what its Match ranks
+   * are out of (`matchRank`, null while the Job has no current Requirements). Any member may read
    * it, interviewers included (the membership guard and the job lookup are the access check). Those
    * who can manage Jobs also get the picker's choices; everyone else, and a Job with no published
    * form, gets `null`.
    */
   async board(membership: Membership, jobSlug: string) {
-    const job = await this.jobs.get(membership, jobSlug);
+    const job = await this.jobs.getWithRequirements(membership, jobSlug);
     const canChoose = canManageJobs(membership.role);
     // The latest published form, never the draft. One read serves the choices and the chosen; it is
     // skipped when neither is wanted.
@@ -135,7 +138,7 @@ export class PipelineService {
       .filter((question) => job.highlightedQuestionKeys.includes(question.key))
       .map(highlightedQuestionOf);
     const rows = await this.cardsOf(membership.company.id, job.id, highlightedQuestions);
-    const cards = await this.withMarkers(membership.company.id, job.id, rows);
+    const { cards, matchRank } = await this.withMarkers(membership.company.id, job, rows);
 
     const columns: BoardColumn[] = job.stages.map((stage) => ({
       id: stage.id,
@@ -148,6 +151,7 @@ export class PipelineService {
     return {
       job: { title: job.title, slug: job.slug, status: job.status },
       columns,
+      matchRank,
       highlightedQuestions,
       highlightQuestionChoices: canChoose && published ? highlightable.map(highlightedQuestionOf) : null,
     };
@@ -192,38 +196,54 @@ export class PipelineService {
   }
 
   /**
-   * Adds each card's Average rating, missed must-have marker and embedding match. Three queries for
-   * the whole board, run together, never one per card, and none at all when the Job has no
-   * Applications. The rating is a grouped query by the ids of the cards just read (a Rating has no job
-   * id); a card whose Application has no Rating gets `{ average: null, count: 0 }`. The marker is the
-   * Job's result rows with a missed must-have; a card with no stored result is not marked. The match is
-   * the Job's score rows: a card with none has `matchScore: null` and `matchState: null`, and only a
-   * `scored` row gives a number.
+   * Adds each card's Average rating, missed must-have marker, Match rank and embedding match, and works
+   * out the board's own `matchRank`. Four queries for the whole board, run together, never one per
+   * card, and none at all when the Job has no Applications. The CV query is also skipped for a Job
+   * without current Requirements, which has no ranks. The rating is a grouped query by the ids of the
+   * cards just read (a Rating has no job id); a card whose Application has no Rating gets
+   * `{ average: null, count: 0 }`. The marker is the stored result's missed must-have; a card with no
+   * stored result is not marked. The match is the Job's score rows: a card with none has
+   * `matchScore: null` and `matchState: null`, and only a `scored` row gives a number.
    */
   private async withMarkers(
     companyId: string,
-    jobId: string,
+    job: JobWithRequirements,
     cards: Omit<ApplicationCard, CardAddOns>[],
-  ): Promise<ApplicationCard[]> {
-    if (cards.length === 0) return [];
-    const [summaries, missed, matches] = await Promise.all([
+  ): Promise<{ cards: ApplicationCard[]; matchRank: BoardMatchRank | null }> {
+    const current = { version: job.requirementsVersion, requirements: job.requirements };
+    if (cards.length === 0) return { cards: [], matchRank: boardMatchRank([], current) };
+
+    const [summaries, results, matches, readableCvs] = await Promise.all([
       this.pipeline.findRatingSummaries(
         companyId,
         cards.map((card) => card.id),
       ),
-      this.pipeline.findMissedMustHaveIds(companyId, jobId),
-      this.pipeline.findMatchScores(companyId, jobId),
+      this.pipeline.findRequirementResults(companyId, job.id),
+      this.pipeline.findMatchScores(companyId, job.id),
+      job.requirements.length > 0 ? this.pipeline.findReadableCvIds(companyId, job.id) : new Set<string>(),
     ]);
-    return cards.map((card) => {
-      const match = matches.get(card.id);
-      return {
-        ...card,
-        rating: summaries.get(card.id) ?? { average: null, count: 0 },
-        missedMustHave: missed.has(card.id),
-        matchScore: match?.status === 'scored' ? match.score : null,
-        matchState: match ? matchStateOf(match) : null,
-      };
-    });
+    const rankRows = cards.map(({ id, status }) => ({
+      id,
+      status,
+      hasReadableCv: readableCvs.has(id),
+      result: results.get(id),
+      match: matches.get(id),
+    }));
+    const ranks = matchRanks(rankRows, current);
+    return {
+      cards: cards.map((card) => {
+        const match = matches.get(card.id);
+        return {
+          ...card,
+          rating: summaries.get(card.id) ?? { average: null, count: 0 },
+          missedMustHave: results.get(card.id)?.missedMustHave ?? false,
+          matchRank: ranks.get(card.id) ?? null,
+          matchScore: match?.status === 'scored' ? match.score : null,
+          matchState: match ? matchStateOf(match) : null,
+        };
+      }),
+      matchRank: boardMatchRank(rankRows, current),
+    };
   }
 
   async detail(membership: Membership, jobSlug: string, applicationId: string): Promise<ApplicationDetail> {

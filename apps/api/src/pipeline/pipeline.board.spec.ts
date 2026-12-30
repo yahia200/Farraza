@@ -1,14 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
 import type { AuthorizationService } from '@nestjs/authorization';
-import { parseFormFields, type Answers, type FormFields } from '@repo/shared';
+import { parseFormFields, type Answers, type FormFields, type Requirement } from '@repo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MemberRole, Membership } from '../companies/company.js';
 import type { FormVersion } from '../forms/form.js';
 import type { FormsRepository } from '../forms/forms.repository.js';
-import type { JobWithStages } from '../jobs/job.js';
+import type { JobWithRequirements } from '../jobs/job.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { StorageService } from '../storage/storage.service.js';
-import type { CardRow, CardRowWithAnswers, MatchScoreSummary } from './pipeline.js';
+import type { CardRow, CardRowWithAnswers, MatchScoreSummary, RequirementResultSummary } from './pipeline.js';
 import type { PipelineRepository } from './pipeline.repository.js';
 import { PipelineService } from './pipeline.service.js';
 
@@ -32,8 +32,9 @@ class InMemoryPipelineRepository implements Pick<
   | 'findCardsWithAnswers'
   | 'findFormFields'
   | 'findRatingSummaries'
-  | 'findMissedMustHaveIds'
+  | 'findRequirementResults'
   | 'findMatchScores'
+  | 'findReadableCvIds'
 > {
   private readonly matchScores: (MatchScoreSummary & {
     companyId: string;
@@ -45,10 +46,10 @@ class InMemoryPipelineRepository implements Pick<
 
   seedMatchScore(
     applicationId: string,
-    row: MatchScoreSummary,
+    row: Omit<MatchScoreSummary, 'version'> & { version?: number },
     owner = { companyId: 'company-1', jobId: 'job-1' },
   ): void {
-    this.matchScores.push({ ...owner, applicationId, ...row });
+    this.matchScores.push({ ...owner, applicationId, version: 1, ...row });
   }
 
   /** Mirrors the SQL: the Job's `application_match_scores` rows, by Application id. */
@@ -57,30 +58,61 @@ class InMemoryPipelineRepository implements Pick<
     return new Map(
       this.matchScores
         .filter((r) => r.companyId === companyId && r.jobId === jobId)
-        .map(({ applicationId, status, reason, score }) => [applicationId, { status, reason, score }]),
+        .map(({ applicationId, version, status, reason, score }) => [applicationId, { version, status, reason, score }]),
     );
   }
 
-  private readonly requirementResults: {
+  private readonly requirementResults: (RequirementResultSummary & {
     companyId: string;
     jobId: string;
     applicationId: string;
-    missedMustHave: boolean;
-  }[] = [];
-  /** Per call of `findMissedMustHaveIds`: its length is the query count for the marker. */
-  readonly markerReads: { companyId: string; jobId: string }[] = [];
+  })[] = [];
+  /** Per call of `findRequirementResults`: its length is the query count for the marker and the counts. */
+  readonly resultReads: { companyId: string; jobId: string }[] = [];
 
-  seedResult(applicationId: string, missedMustHave: boolean, owner = { companyId: 'company-1', jobId: 'job-1' }): void {
-    this.requirementResults.push({ ...owner, applicationId, missedMustHave });
+  seedResult(
+    applicationId: string,
+    row: Partial<RequirementResultSummary>,
+    owner = { companyId: 'company-1', jobId: 'job-1' },
+  ): void {
+    this.requirementResults.push({
+      ...owner,
+      applicationId,
+      version: 1,
+      missedMustHave: false,
+      counts: { mustHavesMatched: 0, niceToHavesMatched: 0 },
+      ...row,
+    });
   }
 
-  /** Mirrors the SQL: the Job's result rows with `missed_must_have`, by Application id. */
-  async findMissedMustHaveIds(companyId: string, jobId: string): Promise<Set<string>> {
-    this.markerReads.push({ companyId, jobId });
-    return new Set(
+  /** Mirrors the SQL: the Job's `application_requirement_results` rows, by Application id. */
+  async findRequirementResults(companyId: string, jobId: string): Promise<Map<string, RequirementResultSummary>> {
+    this.resultReads.push({ companyId, jobId });
+    return new Map(
       this.requirementResults
-        .filter((r) => r.companyId === companyId && r.jobId === jobId && r.missedMustHave)
-        .map((r) => r.applicationId),
+        .filter((r) => r.companyId === companyId && r.jobId === jobId)
+        .map(({ applicationId, version, missedMustHave, counts }) => [
+          applicationId,
+          { version, missedMustHave, counts },
+        ]),
+    );
+  }
+
+  private readonly readableCvs: { companyId: string; jobId: string; applicationId: string }[] = [];
+  /** Per call of `findReadableCvIds`: its length is the query count for the CV state. */
+  readonly readableCvReads: { companyId: string; jobId: string }[] = [];
+
+  seedReadableCv(applicationId: string, owner = { companyId: 'company-1', jobId: 'job-1' }): void {
+    this.readableCvs.push({ ...owner, applicationId });
+  }
+
+  /** Mirrors the SQL: the Job's Applications whose CV text is `readable`. */
+  async findReadableCvIds(companyId: string, jobId: string): Promise<Set<string>> {
+    this.readableCvReads.push({ companyId, jobId });
+    return new Set(
+      this.readableCvs
+        .filter((cv) => cv.companyId === companyId && cv.jobId === jobId)
+        .map((cv) => cv.applicationId),
     );
   }
 
@@ -234,9 +266,9 @@ class InMemoryFormsRepository implements Pick<
   }
 }
 
-/** Mirrors JobsService.get: a job is visible only inside its own company, else 404. */
-class FakeJobs implements Pick<PublicApi<JobsService>, 'get'> {
-  readonly engineer: JobWithStages = {
+/** Mirrors JobsService.getWithRequirements: a job is visible only inside its own company, else 404. */
+class FakeJobs implements Pick<PublicApi<JobsService>, 'getWithRequirements'> {
+  readonly engineer: JobWithRequirements = {
     id: 'job-1',
     title: 'Engineer',
     slug: 'engineer',
@@ -249,6 +281,9 @@ class FakeJobs implements Pick<PublicApi<JobsService>, 'get'> {
     highlightedQuestionKeys: [],
     ratingCriteria: [],
     screeningRules: [],
+    // No Requirements were ever saved.
+    requirements: [],
+    requirementsVersion: 0,
     stages: [
       {
         id: 'stage-applied',
@@ -267,7 +302,7 @@ class FakeJobs implements Pick<PublicApi<JobsService>, 'get'> {
     ],
   };
 
-  async get(membership: Membership, jobSlug: string): Promise<JobWithStages> {
+  async getWithRequirements(membership: Membership, jobSlug: string): Promise<JobWithRequirements> {
     if (membership.company.id === 'company-1' && jobSlug === this.engineer.slug)
       return this.engineer;
     throw new NotFoundException();
@@ -722,8 +757,8 @@ describe('the pipeline board', () => {
       repository.seedApplication({ id: 'mona' });
       repository.seedApplication({ id: 'omar' });
       repository.seedApplication({ id: 'lina' });
-      repository.seedResult('mona', true);
-      repository.seedResult('omar', false); // checked, only a nice-to-have missed (or nothing)
+      repository.seedResult('mona', { missedMustHave: true });
+      repository.seedResult('omar', { missedMustHave: false }); // checked, only a nice-to-have missed (or nothing)
       // lina has no result row: unreadable, failed or missing CV, or never checked
 
       const cards = await cardsOf();
@@ -742,23 +777,23 @@ describe('the pipeline board', () => {
       highlight(Q.city);
       await cardsOf();
 
-      expect(repository.markerReads).toHaveLength(2);
+      expect(repository.resultReads).toHaveLength(2);
     });
 
     it('ignores a result of another company or Job, and reaches an interviewer', async () => {
       repository.seedApplication({ id: 'mona' });
-      repository.seedResult('mona', true, { companyId: 'company-2', jobId: 'job-1' });
-      repository.seedResult('mona', true, { companyId: 'company-1', jobId: 'job-9' });
+      repository.seedResult('mona', { missedMustHave: true }, { companyId: 'company-2', jobId: 'job-1' });
+      repository.seedResult('mona', { missedMustHave: true }, { companyId: 'company-1', jobId: 'job-9' });
       expect((await cardsOf('interviewer'))[0]?.missedMustHave).toBe(false);
 
-      repository.seedResult('mona', true);
+      repository.seedResult('mona', { missedMustHave: true });
       expect((await cardsOf('interviewer'))[0]?.missedMustHave).toBe(true);
     });
 
     it('reads nothing for a Job with no Applications', async () => {
       await cardsOf();
 
-      expect(repository.markerReads).toEqual([]);
+      expect(repository.resultReads).toEqual([]);
     });
   });
 
@@ -798,6 +833,7 @@ describe('the pipeline board', () => {
       const [card] = await cardsOf();
 
       expect(Object.keys(card ?? {}).filter((key) => /match|score|band|vector|chunk/i.test(key)).sort()).toEqual([
+        'matchRank',
         'matchScore',
         'matchState',
       ]);
@@ -831,6 +867,274 @@ describe('the pipeline board', () => {
 
       repository.seedMatchScore('mona', scored);
       expect((await cardsOf('interviewer'))[0]?.matchScore).toBe(0.9);
+    });
+  });
+
+  describe('the Match rank', () => {
+    const requirement = (id: string, tier: Requirement['tier'], keywords = [id]): Requirement => ({
+      id,
+      text: `Knows ${id}`,
+      tier,
+      keywords,
+    });
+    const threeMustsTwoNices = [
+      requirement('go', 'must_have'),
+      requirement('sql', 'must_have'),
+      requirement('aws', 'must_have'),
+      requirement('react', 'nice_to_have'),
+      requirement('figma', 'nice_to_have'),
+    ];
+
+    /** Saves the Job's current Requirements. */
+    function requires(requirements: Requirement[], version = 1): void {
+      jobs.engineer.requirements = requirements;
+      jobs.engineer.requirementsVersion = version;
+    }
+
+    /** An active Application with a readable CV that matched this many must-haves and nice-to-haves. */
+    function candidate(
+      id: string,
+      [mustHavesMatched, niceToHavesMatched]: [number, number],
+      score: number | null = null,
+      application: Partial<StoredApplication> = {},
+    ): void {
+      repository.seedApplication({ id, ...application });
+      repository.seedReadableCv(id);
+      repository.seedResult(id, { counts: { mustHavesMatched, niceToHavesMatched } });
+      if (score !== null) repository.seedMatchScore(id, { status: 'scored', reason: null, score });
+    }
+
+    /** Every card's rank number (null for none), by Application id. */
+    async function ranks(role?: MemberRole): Promise<Record<string, number | null>> {
+      return Object.fromEntries((await cardsOf(role)).map((card) => [card.id, card.matchRank?.rank ?? null]));
+    }
+
+    it('puts more must-haves first, whatever the nice-to-haves and the score say, and carries both counts', async () => {
+      requires(threeMustsTwoNices);
+      candidate('two-musts', [2, 2], 0.9);
+      candidate('three-musts', [3, 0], 0.1);
+
+      expect(Object.fromEntries((await cardsOf()).map((card) => [card.id, card.matchRank]))).toEqual({
+        'three-musts': { rank: 1, mustHavesMatched: 3, niceToHavesMatched: 0 },
+        'two-musts': { rank: 2, mustHavesMatched: 2, niceToHavesMatched: 2 },
+      });
+    });
+
+    it('puts more nice-to-haves first among equal must-haves, whatever the score says', async () => {
+      requires(threeMustsTwoNices);
+      candidate('one-nice', [2, 1], 0.9);
+      candidate('two-nices', [2, 2], 0.1);
+
+      await expect(ranks()).resolves.toEqual({ 'two-nices': 1, 'one-nice': 2 });
+    });
+
+    it('breaks a tie by the higher score, with a missing score after every score', async () => {
+      requires(threeMustsTwoNices);
+      candidate('no-score', [2, 1]);
+      candidate('negative', [2, 1], -0.2);
+      candidate('high', [2, 1], 0.7);
+      candidate('low', [2, 1], 0.3);
+      candidate('fewer-musts', [1, 2], 0.9);
+
+      await expect(ranks()).resolves.toEqual({ high: 1, low: 2, negative: 3, 'no-score': 4, 'fewer-musts': 5 });
+    });
+
+    it('gives equal Applications the same rank, and the next one skips', async () => {
+      requires(threeMustsTwoNices);
+      candidate('first', [3, 0], 0.5);
+      candidate('tied-a', [2, 1], 0.5);
+      candidate('tied-b', [2, 1], 0.5);
+      candidate('fourth', [2, 1], 0.4);
+      candidate('unscored-a', [1, 0]);
+      candidate('unscored-b', [1, 0]);
+
+      await expect(ranks()).resolves.toEqual({
+        first: 1,
+        'tied-a': 2,
+        'tied-b': 2,
+        fourth: 4,
+        'unscored-a': 5,
+        'unscored-b': 5,
+      });
+    });
+
+    it('ranks only active Applications, so those below a rejected one move up', async () => {
+      requires(threeMustsTwoNices);
+      candidate('rejected', [3, 2], 0.9, { status: 'rejected' });
+      candidate('hired', [3, 2], 0.9, { status: 'hired', stageId: 'stage-hired' });
+      candidate('withdrawn', [3, 2], 0.9, { status: 'withdrawn' });
+      candidate('best', [2, 0]);
+      candidate('next', [1, 0]);
+
+      await expect(ranks()).resolves.toEqual({ rejected: null, hired: null, withdrawn: null, best: 1, next: 2 });
+    });
+
+    it('ranks over the whole Job, not per Stage', async () => {
+      requires(threeMustsTwoNices);
+      candidate('a', [3, 0], null, { stageId: 'stage-applied' });
+      candidate('b', [2, 0], null, { stageId: 'stage-hired' });
+      candidate('c', [1, 0], null, { stageId: 'stage-applied' });
+
+      await expect(ranks()).resolves.toEqual({ a: 1, b: 2, c: 3 });
+    });
+
+    it('gives no rank without a readable CV, a result, a result of the current Requirements, or its counts', async () => {
+      requires(threeMustsTwoNices, 2);
+      const counts = { mustHavesMatched: 3, niceToHavesMatched: 2 };
+      for (const id of ['unreadable', 'unchecked', 'older', 'not-filled', 'ranked']) {
+        repository.seedApplication({ id });
+        repository.seedMatchScore(id, { version: 2, status: 'scored', reason: null, score: 0.9 });
+        if (id !== 'unreadable') repository.seedReadableCv(id);
+      }
+      repository.seedResult('unreadable', { version: 2, counts });
+      repository.seedResult('older', { version: 1, counts });
+      repository.seedResult('not-filled', { version: 2, counts: null });
+      repository.seedResult('ranked', { version: 2, counts: { mustHavesMatched: 0, niceToHavesMatched: 0 } });
+
+      await expect(ranks()).resolves.toEqual({
+        unreadable: null,
+        unchecked: null,
+        older: null,
+        'not-filled': null,
+        ranked: 1,
+      });
+    });
+
+    it('treats a score of older Requirements, or none yet, as missing', async () => {
+      requires(threeMustsTwoNices, 2);
+      for (const id of ['older-score', 'pending', 'failed', 'low']) {
+        repository.seedApplication({ id });
+        repository.seedReadableCv(id);
+        repository.seedResult(id, { version: 2, counts: { mustHavesMatched: 1, niceToHavesMatched: 0 } });
+      }
+      repository.seedMatchScore('older-score', { version: 1, status: 'scored', reason: null, score: 0.9 });
+      repository.seedMatchScore('pending', { version: 2, status: 'pending', reason: null, score: null });
+      repository.seedMatchScore('failed', {
+        version: 2,
+        status: 'not_scored',
+        reason: 'embedder_failed',
+        score: null,
+      });
+      repository.seedMatchScore('low', { version: 2, status: 'scored', reason: null, score: 0.1 });
+
+      await expect(ranks()).resolves.toEqual({ low: 1, 'older-score': 2, pending: 2, failed: 2 });
+    });
+
+    it('ranks a Job without keywords by score, and leaves out an Application without one', async () => {
+      requires([requirement('go', 'must_have', []), requirement('sql', 'nice_to_have', [])]);
+      candidate('low', [0, 0], 0.2);
+      candidate('high', [0, 0], 0.6);
+      candidate('no-score', [0, 0]);
+
+      const board = await service.board(member('company-1', 'recruiter'), 'engineer');
+
+      expect(board.matchRank).toEqual({ mustHaves: 0, niceToHaves: 0, needsRecheck: false });
+      await expect(ranks()).resolves.toEqual({ high: 1, low: 2, 'no-score': null });
+    });
+
+    describe('what the board says about it', () => {
+      const boardRank = async (role: MemberRole = 'recruiter') =>
+        (await service.board(member('company-1', role), 'engineer')).matchRank;
+
+      it('carries how many must-haves and nice-to-haves have keywords', async () => {
+        requires([...threeMustsTwoNices, requirement('leads', 'must_have', []), requirement('writes', 'nice_to_have', [])]);
+        candidate('mona', [1, 1]);
+
+        await expect(boardRank()).resolves.toEqual({ mustHaves: 3, niceToHaves: 2, needsRecheck: false });
+      });
+
+      it.each([
+        ['has no result', null],
+        ['has a result of older Requirements', { version: 1 }],
+      ])('needs a Re-check when an active Application with a readable CV %s', async (_, result) => {
+        requires(threeMustsTwoNices, 2);
+        repository.seedApplication({ id: 'mona' });
+        repository.seedReadableCv('mona');
+        if (result) repository.seedResult('mona', result);
+
+        expect((await boardRank())?.needsRecheck).toBe(true);
+      });
+
+      it('needs none for an Application that is not active, whose CV is not readable, or whose counts are empty', async () => {
+        requires(threeMustsTwoNices, 2);
+        for (const status of ['rejected', 'hired', 'withdrawn'] as const) {
+          repository.seedApplication({ id: status, status });
+          repository.seedReadableCv(status);
+        }
+        repository.seedApplication({ id: 'no-cv' });
+        repository.seedApplication({ id: 'not-filled' });
+        repository.seedReadableCv('not-filled');
+        repository.seedResult('not-filled', { version: 2, counts: null });
+
+        expect((await boardRank())?.needsRecheck).toBe(false);
+      });
+
+      it('is null, with no rank on any card, when no Requirements were saved or the current list is empty', async () => {
+        for (const version of [0, 1]) {
+          requires([], version);
+          if (version === 1) candidate('mona', [0, 0], 0.9);
+          else repository.seedApplication({ id: 'omar' });
+
+          await expect(boardRank()).resolves.toBeNull();
+          expect(Object.values(await ranks()).every((rank) => rank === null)).toBe(true);
+        }
+        expect(repository.readableCvReads).toEqual([]);
+      });
+    });
+
+    it('ignores the rows of another company or Job', async () => {
+      requires(threeMustsTwoNices);
+      candidate('mine', [1, 0], 0.5);
+      for (const [id, owner] of [
+        ['their-company', { companyId: 'company-2', jobId: 'job-1' }],
+        ['their-job', { companyId: 'company-1', jobId: 'job-9' }],
+      ] as const) {
+        candidate(id, [3, 2], 0.9, owner);
+        // Rows that name my Applications under someone else's company or Job.
+        repository.seedApplication({ id: `cv-${id}` });
+        repository.seedReadableCv(`cv-${id}`, owner);
+        repository.seedApplication({ id: `result-${id}` });
+        repository.seedReadableCv(`result-${id}`);
+        repository.seedResult(`result-${id}`, {}, owner);
+      }
+
+      await expect(ranks()).resolves.toEqual({
+        mine: 1,
+        'cv-their-company': null,
+        'cv-their-job': null,
+        'result-their-company': null,
+        'result-their-job': null,
+      });
+    });
+
+    it('costs the same queries however many cards there are', async () => {
+      requires(threeMustsTwoNices);
+      for (const id of ['a', 'b', 'c']) candidate(id, [1, 1], 0.5);
+
+      await cardsOf();
+
+      const once = [{ companyId: 'company-1', jobId: 'job-1' }];
+      expect(repository.resultReads).toEqual(once);
+      expect(repository.matchScoreReads).toEqual(once);
+      expect(repository.readableCvReads).toEqual(once);
+    });
+
+    it('reads nothing for a Job with no Applications, and still carries the totals', async () => {
+      requires(threeMustsTwoNices);
+
+      const board = await service.board(member('company-1', 'recruiter'), 'engineer');
+
+      expect(board.matchRank).toEqual({ mustHaves: 3, niceToHaves: 2, needsRecheck: false });
+      expect(repository.resultReads).toEqual([]);
+      expect(repository.matchScoreReads).toEqual([]);
+      expect(repository.readableCvReads).toEqual([]);
+    });
+
+    it('reaches an interviewer', async () => {
+      requires(threeMustsTwoNices);
+      candidate('mona', [1, 0]);
+
+      await expect(ranks('interviewer')).resolves.toEqual({ mona: 1 });
     });
   });
 

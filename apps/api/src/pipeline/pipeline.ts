@@ -5,11 +5,13 @@ import type {
   FormFields,
   Highlight,
   HighlightKind,
+  MatchedCounts,
   RatingSummary,
   RatingValues,
   Requirement,
   RequirementMatches,
   RequirementTier,
+  RequirementTotals,
   ScreeningFlag,
 } from '@repo/shared';
 import type { NotScoredReason } from '../embedding-match/embedding-match.js';
@@ -48,6 +50,11 @@ export interface ApplicationCard {
    */
   missedMustHave: boolean;
   /**
+   * Where this Application stands among the Job's active ones (`matchRanks`), or null when it can't be
+   * ranked. A guide for the reviewer: it never rejects, moves or flags anyone.
+   */
+  matchRank: MatchRank | null;
+  /**
    * The embedding match's overall number (Layer 3), for sorting only: the web app never shows it. Null
    * unless the Application is `scored`: no row, scoring and not scored all read null. Per-Requirement
    * scores, vectors and passages never leave the API on a card.
@@ -66,16 +73,36 @@ export type MatchState =
   | { status: 'scored' }
   | { status: 'not_scored'; reason: NotScoredReason };
 
-/** An `application_match_scores` row as the board reads it: status, reason and the overall number only. */
+/** An Application's Match rank, 1 for the best, with how many Requirements it matched by keyword. */
+export type MatchRank = { rank: number } & MatchedCounts;
+
+/** What the board says about its Match ranks as a whole. */
+export type BoardMatchRank = RequirementTotals & {
+  /** An active Application with a readable CV has no keyword result, or one of older Requirements. */
+  needsRecheck: boolean;
+};
+
+/** An `application_requirement_results` row as the board reads it, without the per-Requirement results. */
+export interface RequirementResultSummary {
+  /** The `job_requirement_versions.version` it was checked against. */
+  version: number;
+  missedMustHave: boolean;
+  /** Null: not filled in yet (a row from before the counts were stored), never 0. */
+  counts: MatchedCounts | null;
+}
+
+/** An `application_match_scores` row as the board reads it, without the per-Requirement scores. */
 export interface MatchScoreSummary {
+  /** The `job_requirement_versions.version` it was scored against. */
+  version: number;
   status: 'pending' | 'scored' | 'not_scored';
   reason: NotScoredReason | null;
   /** The overall number; null unless `scored` (a CHECK on the table). */
   score: number | null;
 }
 
-/** The part of a card the service adds from other reads: rating, marker and embedding match. */
-export type CardAddOns = 'rating' | 'missedMustHave' | 'matchScore' | 'matchState';
+/** The part of a card the service adds from other reads: rating, marker, Match rank and embedding match. */
+export type CardAddOns = 'rating' | 'missedMustHave' | 'matchRank' | 'matchScore' | 'matchState';
 
 /** A card as `PipelineRepository` reads it, before the service adds the Highlighted answers, the rating and the markers. */
 export type CardRow = Omit<ApplicationCard, 'highlights' | CardAddOns>;

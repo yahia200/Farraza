@@ -3152,7 +3152,7 @@ describe('ApplicationsService', () => {
       ];
 
       for (const payload of payloads) {
-        expect(keysOf(payload).filter((key) => /score|band|matchState|embedding|vector|chunk|cvText/i.test(key))).toEqual([]);
+        expect(keysOf(payload).filter((key) => /score|band|rank|matchState|embedding|vector|chunk|cvText/i.test(key))).toEqual([]);
       }
     });
   });
