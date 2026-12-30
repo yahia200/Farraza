@@ -2,7 +2,7 @@
 
 Features I want to add to Farraza, ordered by priority within each section. Add new items at the bottom of the section that matches their priority, and move them when priorities change.
 
-Priority levels: **High** (next up), **Medium** (soon), **Low** (nice to have, no rush).
+Priority levels: **High** (next up), **Medium** (soon), **Low** (nice to have, no rush), **Far future** (not for launch, not planned).
 
 ## High priority
 
@@ -60,6 +60,22 @@ Design in the grilling session of 2026-11-08; notes and measurements in [`.scrat
 - Build only if Layer 2 does not rank well enough.
 - **Cutoffs and chunking tested (2026-11-09 and 2026-11-18).** Now strong from 0.50 and weak below 0.42, on 200-character windows scored by the mean of the best two (`packages/shared/src/embedding-match.ts`, `CHUNKER_VERSION` 2). On 38 software-developer CVs and two Jobs (qwen3-embedding:0.6b) that gives balanced accuracy 0.638, against 0.595 for the old chunking with its own best cutoffs (strong 0.47, weak 0.415). The cutoffs only fit this chunking, so change them together, and run the re-embed command after deploying. Evidence: [ticket 12](../.scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md). Limits: one rater (Claude, text layer only), two technical Jobs, the same 38 CVs, and the labels rank topic, not level (students with a topic match come out strong). Per-Requirement cutoffs did not beat one global pair, and the instruction prefix is worth keeping (wording variants are within noise). Retest if the model or the chunking changes, and on more Jobs before trusting the labels widely.
 
+### Say that the match rank is only a suggestion
+
+Added by the owner on 2026-12-30, with the decision to replace the Strong, Related and Weak labels and "Sort by score" with a "Match rank" column in the candidate list (not built yet).
+
+The product has to say that the rank is only a comparison, a suggestion of how close a CV is to the Job's Requirements next to the Job's other candidates. It is not a verdict on the person: someone is always first, even when nobody fits, and it compares topics, not depth of experience.
+
+- **Open:** where to say it. A tooltip on the column header is the minimum; help pages, onboarding and the landing page are other places.
+
+### Check the match rank against real hiring decisions
+
+Added on 2026-12-30: the owner chose to ship the rank without a human check and to measure it later. Until then it has only been compared with marks made by Claude on 38 test CVs.
+
+- Once enough candidates have been moved forward or rejected, check whether those ranked high really do get further, and whether keyword matches first (the score only breaks ties) beats the score alone.
+- Recruiters tend to open the top names first, so the result will flatter the rank a little.
+- **Open:** how many decisions are enough, and whether the rank at the time of the decision has to be stored. It changes as people apply, so it can't be worked out afterwards from today's list.
+
 ### Candidate list pagination
 
 The candidate list returns every Application at once (nothing in `apps/api/src/applications` limits or pages it). With Jobs of up to 500 Applications that will get heavy. Split out of Layer 3 on 2026-11-08.
@@ -75,14 +91,6 @@ Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The gl
 - **Edit limit per tier:** the number of Applications after which a Job's Requirements and other cost-driving settings lock. 100 for every tier for now; the owner expects more tier granularity later, so store the numbers on the Job and not as global constants once tiers exist.
 - **Feature gating:** Layer 2 stays on every tier. Whether Layer 3 is limited to the higher tier is a pricing choice, not a cost one (about $0.02 per 500 candidates hosted); Layer 4 is where cost bites (roughly $7 to $14 for 300 candidates on Sonnet or Opus, `layers.md`). Decide gating in one helper function so changing it is a one-line edit.
 - **Open:** how a Job gets its tier, whether it can be upgraded after the edit limit is hit, and where the tier lives (Job or company). Related: "Duplicate a locked Job as a new Job" in Low priority.
-
-### Candidate matching, Layer 4: LLM scoring
-
-Per-Requirement verdict with an evidence quote and a reason. The only layer that can say a Requirement is actually met, and the only one that costs real money (about $0.001 to $0.05 per candidate).
-
-- Never on every application. Triggers: top N after Layer 3, a chosen stage, or on demand for one candidate.
-- Guardrails: manual by default, cost estimate before a bulk run, monthly caps, results marked stale on Requirement edits, never auto-reject.
-- Build only if reviewers need explanations.
 
 ### Cloud Tasks, if work ever has to outlive a request
 
@@ -154,3 +162,15 @@ Let a recruiter copy a Job whose cost-driving settings are locked, to get a fres
 - **Why it exists:** once a Job reaches its editing limit (the number of Applications after which the Requirements and the Layer 3 and 4 settings can no longer change), a recruiter who got them wrong has no way out. This is that way out. Note the two separate limits: the editing limit (settings lock) and the acceptance limit (200, or 500 on the premium tier; the apply page closes).
 - **What to copy:** title, description, the form's latest published version, stages, Screening rules, Rating criteria, Requirements and the Layer 3 and 4 settings. Do not copy Applications, results or vectors.
 - **Open:** what the copy's slug and status are, whether the original closes automatically, and whether duplicating is allowed on unlocked Jobs too (it probably is).
+
+## Far future (not for launch)
+
+### Candidate matching, Layer 4: LLM scoring
+
+Moved here from Medium by the owner on 2026-12-30: not a launch feature.
+
+Per-Requirement verdict with an evidence quote and a reason. The only layer that can say a Requirement is actually met, and the only one that costs real money (about $0.001 to $0.05 per candidate).
+
+- Never on every application. Triggers: top N after Layer 3, a chosen stage, or on demand for one candidate.
+- Guardrails: manual by default, cost estimate before a bulk run, monthly caps, results marked stale on Requirement edits, never auto-reject.
+- Build only if reviewers need explanations.

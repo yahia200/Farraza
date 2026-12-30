@@ -1,4 +1,4 @@
-Status: draft (design notes, not yet a spec). Layer 1's first slice has shipped as Screening rules (`.scratch/screening-rules/spec.md`, ADR-0005): reject and flag outcomes on a Job, for every type except `file`, `url` and `repeating_group`. Move-to-stage, `repeating_group`, `url` and regex rules are still future. Layer 2 is designed and ticketed (`.scratch/keyword-match/spec.md`, ADR-0007); where this doc differs, the spec wins (Requirement shape and versions, results stored at submit, manual Re-check on BullMQ over Postgres). Layer 3 is designed (`.scratch/candidate-matching/layer3-spec.md`, ADR-0008, measurements in `layer3-embeddings-notes.md`); where this doc differs, that spec wins (Requirements reused with optional keywords, vectors in `real[]`, scores stored per Application, an edit limit that locks the Requirements). Layer 4 is not started.
+Status: draft (design notes, not yet a spec). Layer 1's first slice has shipped as Screening rules (`.scratch/screening-rules/spec.md`, ADR-0005): reject and flag outcomes on a Job, for every type except `file`, `url` and `repeating_group`. Move-to-stage, `repeating_group`, `url` and regex rules are still future. Layer 2 is designed and ticketed (`.scratch/keyword-match/spec.md`, ADR-0007); where this doc differs, the spec wins (Requirement shape and versions, results stored at submit, manual Re-check on BullMQ over Postgres). Layer 3 is designed (`.scratch/candidate-matching/layer3-spec.md`, ADR-0008, measurements in `layer3-embeddings-notes.md`); where this doc differs, that spec wins (Requirements reused with optional keywords, vectors in `real[]`, scores stored per Application, an edit limit that locks the Requirements). Layer 4 is not started and is far future, not a launch feature (owner, 2026-12-30).
 
 # Candidate matching: four layers, cheapest first
 
@@ -193,7 +193,7 @@ Never run it on every Application at submit.
 1. Layer 1 expansion (new rule types, then the flag and move outcomes). No new infrastructure, and the code lives in `@repo/shared` with the existing test seam.
 2. The Requirements list on the Job, then CV text extraction, then Layer 2.
 3. Layer 3, if Layer 2 does not rank well enough.
-4. Layer 4, only if reviewers need explanations, and only behind the triggers above.
+4. Layer 4, in the far future and not for launch (owner, 2026-12-30): only if reviewers need explanations, and only behind the triggers above.
 
 ## Open decisions
 
