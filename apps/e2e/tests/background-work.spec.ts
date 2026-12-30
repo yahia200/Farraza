@@ -66,6 +66,7 @@ test.describe('background work', { tag: '@background' }, () => {
     };
     await page.goto(`${jobPage(job)}/candidates?view=board`);
     await expectOnlyMissing(karim, mona);
+    await expect(card(karim).getByRole('button', { name: `Missing must-have: ${POSTGRES.text}`, exact: true })).toBeVisible();
 
     await saveRequirements(job, [TERRAFORM]);
     await page.getByRole('tab', { name: 'Settings' }).click();
@@ -103,14 +104,15 @@ test.describe('background work', { tag: '@background' }, () => {
     const header = page.getByRole('button', { name: 'Match rank', exact: true });
     const expectRank = (application: Application, rank: string, matched: string) =>
       expect(row(application).getByRole('button', { name: rank, exact: true })).toHaveAccessibleDescription(matched);
-    const expectNotRanked = (application: Application) => expect(row(application)).toContainText('Not ranked');
+    const expectNotRanked = (application: Application, reason: string) =>
+      expect(row(application).getByRole('button', { name: 'Not ranked', exact: true })).toHaveAccessibleDescription(reason);
     const expectOrder = (...applications: Application[]) => expect(page.getByRole('row')).toContainText(applications.map(({ name }) => name));
 
     await page.goto(`${jobPage(job)}/candidates`);
     await expectRank(mona, '1', '2/2 must-haves · 0/1 nice-to-haves');
     await expectRank(karim, '2', '1/2 must-haves · 1/1 nice-to-haves');
     await expectRank(omar, '3', '1/2 must-haves · 0/1 nice-to-haves');
-    await expectNotRanked(hana);
+    await expectNotRanked(hana, 'CV could not be read.');
     await expect(header).toHaveAccessibleDescription('A guide, not a verdict.');
 
     await expectOrder(karim, hana, mona, omar);
@@ -121,7 +123,10 @@ test.describe('background work', { tag: '@background' }, () => {
 
     await saveRequirements(job, [requirement(kubernetes, 'kubernetes'), requirement(TERRAFORM.text, 'terraform', { tier: 'nice_to_have' })]);
     await page.reload();
-    for (const application of [omar, mona, hana, karim]) await expectNotRanked(application);
+    for (const application of [omar, mona, karim]) {
+      await expectNotRanked(application, 'Not checked against the current requirements. Run Re-check in Settings.');
+    }
+    await expectNotRanked(hana, 'CV could not be read.');
     await expect(header).toHaveAccessibleDescription('A guide, not a verdict. Requirements changed. Run Re-check in Settings.');
 
     await page.getByRole('tab', { name: 'Settings' }).click();
@@ -130,7 +135,7 @@ test.describe('background work', { tag: '@background' }, () => {
     await expectRank(karim, '1', '1/1 must-haves · 0/1 nice-to-haves');
     await expectRank(mona, '2', '0/1 must-haves · 1/1 nice-to-haves');
     await expectRank(omar, '3', '0/1 must-haves · 0/1 nice-to-haves');
-    await expectNotRanked(hana);
+    await expectNotRanked(hana, 'CV could not be read.');
     await expect(header).toHaveAccessibleDescription('A guide, not a verdict.');
   });
 

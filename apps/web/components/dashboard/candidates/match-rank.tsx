@@ -1,11 +1,18 @@
 'use client';
 
-import { matchRankHeaderTexts, matchRankText, type RequirementTotals } from '@repo/shared';
+import {
+  matchRankHeaderTexts,
+  matchRankText,
+  notRankedText,
+  type NotRankedReason,
+  type RequirementTotals,
+} from '@repo/shared';
 import type { Column } from '@tanstack/react-table';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { DataTableSortButton } from '@/components/data-table/data-table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { MatchRank } from '@/lib/dal';
+import { cn } from '@/lib/utils';
 import type { CandidateRow, CandidatesTableFeatures } from './data-table-features';
 
 /**
@@ -48,33 +55,55 @@ export function MatchRankHeader({
 }
 
 /**
- * An Application's Match rank in the table: the number, with what it matched in a tooltip that opens on
- * hover and keyboard focus (touch gets none). No tooltip when no Requirement has keywords. Without a
- * rank it shows "–", read out as "Not ranked"; the header explains the one case a Member can act on.
+ * An Application's Match rank in the table: the number, with what it matched in a tooltip, or "–" (read
+ * out as "Not ranked") with why there is none. No tooltip on a number when no Requirement has keywords.
  */
-export function MatchRankLabel({ matchRank, totals }: { matchRank: MatchRank | null; totals: RequirementTotals }) {
-  const id = useId();
-  if (!matchRank) {
+export function MatchRankLabel({
+  matchRank,
+  notRankedReason,
+  totals,
+  canRecheck,
+}: {
+  matchRank: MatchRank | null;
+  notRankedReason: NotRankedReason | null;
+  totals: RequirementTotals;
+  canRecheck: boolean;
+}) {
+  if (matchRank) {
     return (
-      <span className="text-muted-foreground">
-        <span aria-hidden="true">–</span>
-        <span className="sr-only">Not ranked</span>
-      </span>
+      <ExplainedRank text={matchRankText(matchRank, totals)} className="tabular-nums">
+        {matchRank.rank}
+      </ExplainedRank>
     );
   }
+  return (
+    <ExplainedRank
+      text={notRankedReason && notRankedText(notRankedReason, { canRecheck })}
+      className="text-muted-foreground"
+    >
+      <span aria-hidden="true">–</span>
+      <span className="sr-only">Not ranked</span>
+    </ExplainedRank>
+  );
+}
 
-  const text = matchRankText(matchRank, totals);
-  if (text === null) return <span className="tabular-nums">{matchRank.rank}</span>;
+/**
+ * What the column shows, with `text` in a tooltip that opens on hover and keyboard focus (touch gets
+ * none) and is read out as its description. Without a text it is plain text and not a button.
+ */
+function ExplainedRank({ text, className, children }: { text: string | null; className: string; children: ReactNode }) {
+  const id = useId();
+  if (text === null) return <span className={className}>{children}</span>;
 
   return (
     <Tooltip>
       <TooltipTrigger
         aria-describedby={id}
-        // Pressing the number must not dismiss its explanation.
+        // Pressing it must not dismiss its explanation.
         closeOnClick={false}
-        className="rounded-md tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+        className={cn('rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/30', className)}
       >
-        {matchRank.rank}
+        {children}
       </TooltipTrigger>
       <TooltipContent>{text}</TooltipContent>
       <span id={id} className="sr-only">

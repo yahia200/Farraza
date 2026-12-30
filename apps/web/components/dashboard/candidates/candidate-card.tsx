@@ -161,7 +161,7 @@ export function CandidateCard({
       {(card.flags.length > 0 || card.missedMustHave) && (
         <div className="flex flex-wrap gap-1.5 px-3 pb-2">
           <FlagMarker flags={card.flags} />
-          {card.missedMustHave && <MissedMustHaveMarker />}
+          {card.missedMustHave && <MissedMustHaveMarker missed={card.missedMustHaves} />}
         </div>
       )}
       <div className="flex items-center gap-2 px-3 pb-3">

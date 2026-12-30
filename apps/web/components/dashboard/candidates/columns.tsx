@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { compareHighlightSort, highlightSortValue, type HighlightSortValue } from '@repo/shared';
+import { compareHighlightSort, formatHighlight, highlightSortValue, type HighlightSortValue } from '@repo/shared';
 import { createColumnHelper } from '@tanstack/react-table';
 import { DataTableSortButton } from '@/components/data-table/data-table';
 import { LocalDate } from '@/components/local-time';
@@ -23,18 +23,22 @@ const candidateColumn = columnHelper.accessor((row) => row.candidate.name, {
   header: ({ column }) => <DataTableSortButton column={column}>Candidate</DataTableSortButton>,
   sortFn: 'text',
   cell: ({ row, table }) => (
-    <div className="flex min-w-0 flex-col">
-      {/* Opens the detail sheet: the candidate's own route, shown over this table. */}
-      <Link
-        href={candidatesHref(table.options.meta!.basePath, { view: 'table', application: row.original.id })}
-        scroll={false}
-        className="truncate font-medium underline-offset-4 hover:underline"
-      >
-        {row.original.candidate.name}
-      </Link>
-      <span className="truncate text-xs text-muted-foreground">{row.original.candidate.email}</span>
-      <FlagMarker flags={row.original.flags} className="mt-1" />
-      {row.original.missedMustHave && <MissedMustHaveMarker className="mt-1" />}
+    <div className="flex items-center gap-3">
+      <div className="flex flex-col">
+        {/* Opens the detail sheet: the candidate's own route, shown over this table. */}
+        <Link
+          href={candidatesHref(table.options.meta!.basePath, { view: 'table', application: row.original.id })}
+          scroll={false}
+          className="font-medium underline-offset-4 hover:underline"
+        >
+          {row.original.candidate.name}
+        </Link>
+        <span className="text-xs text-muted-foreground">{row.original.candidate.email}</span>
+      </div>
+      <div className="flex">
+        <FlagMarker flags={row.original.flags} iconOnly />
+        {row.original.missedMustHave && <MissedMustHaveMarker missed={row.original.missedMustHaves} iconOnly />}
+      </div>
     </div>
   ),
 });
@@ -53,7 +57,14 @@ function matchRankColumn(board: BoardMatchRank, canRecheck: boolean) {
     sortFn: 'basic',
     sortUndefined: 'last',
     enableColumnFilter: false,
-    cell: ({ row }) => <MatchRankLabel matchRank={row.original.matchRank} totals={board} />,
+    cell: ({ row }) => (
+      <MatchRankLabel
+        matchRank={row.original.matchRank}
+        notRankedReason={row.original.notRankedReason}
+        totals={board}
+        canRecheck={canRecheck}
+      />
+    ),
     meta: { className: 'w-px whitespace-nowrap' },
   });
 }
@@ -108,8 +119,22 @@ const appliedColumn = columnHelper.accessor('submittedAt', {
   meta: { className: 'w-px whitespace-nowrap' },
 });
 
-/** How wide a Highlighted question's header and answers may get before they are cut with "…". */
-const HIGHLIGHT_WIDTH = 'max-w-48';
+/** The most a Highlighted question's header and its answers take, however wide the screen is. */
+const HIGHLIGHT_HEADER_MAX = 'max-w-80';
+const HIGHLIGHT_ANSWER_MAX = 'max-w-96';
+
+/**
+ * One line of text that is cut with "…" and lets its column follow the screen. A table sizes a column
+ * between its content's smallest and largest width; `truncate` makes both the full text, so such a
+ * column can't shrink. A line that may break anywhere, clamped to one, can: down to 7rem, or to about
+ * the text itself when that is shorter (`ch` is the width of a "0").
+ */
+function fluidText(text: string, maxWidth: string) {
+  return {
+    className: `line-clamp-1 text-left break-all whitespace-normal ${maxWidth}`,
+    style: { minWidth: `min(7rem, ${text.length}ch)` },
+  };
+}
 
 /**
  * One column for a Highlighted question: the Question's latest text as the
@@ -139,19 +164,21 @@ function highlightColumn({ key, label, kind }: HighlightedQuestion) {
             reader users get the full text from the span, which is only visually
             cut. Base UI disables tooltips on touch.
           */}
-          <TooltipTrigger render={<span />} className={`block ${HIGHLIGHT_WIDTH} truncate`}>
+          <TooltipTrigger render={<span />} {...fluidText(label, HIGHLIGHT_HEADER_MAX)}>
             {label}
           </TooltipTrigger>
           <TooltipContent>{label}</TooltipContent>
         </Tooltip>
       </DataTableSortButton>
     ),
-    cell: ({ row }) => (
-      <HighlightAnswer
-        answer={row.original.highlights[key] ?? null}
-        className={`block ${HIGHLIGHT_WIDTH} truncate`}
-      />
-    ),
+    cell: ({ row }) => {
+      const answer = row.original.highlights[key] ?? null;
+      return (
+        <span {...fluidText(answer ? formatHighlight(answer) : '—', HIGHLIGHT_ANSWER_MAX)}>
+          <HighlightAnswer answer={answer} />
+        </span>
+      );
+    },
   });
 }
 
