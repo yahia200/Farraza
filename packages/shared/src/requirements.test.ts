@@ -3,6 +3,7 @@ import {
   REQUIREMENT_KEYWORDS_LIMIT,
   REQUIREMENT_KEYWORD_MAX_LENGTH,
   REQUIREMENTS_LIMIT,
+  checkRequirements,
   keywordResultText,
   matchRequirements,
   matchedCounts,
@@ -183,6 +184,30 @@ describe('requirementTotals', () => {
 
   it('is 0 and 0 for an empty list', () => {
     expect(requirementTotals([])).toEqual({ mustHaves: 0, niceToHaves: 0 });
+  });
+});
+
+describe('checkRequirements', () => {
+  it('gives the result of each Requirement, the marker and the counts of one CV text', () => {
+    const list = [
+      req(1, ['Go'], 'must_have'),
+      req(2, ['Rust'], 'must_have'),
+      req(3, [], 'must_have'),
+      req(4, ['Docker'], 'nice_to_have'),
+      req(5, ['Kafka'], 'nice_to_have'),
+    ];
+    expect(checkRequirements(list, 'Go, Docker and Kafka')).toEqual({
+      results: {
+        [id(1)]: { matched: true, terms: ['Go'] },
+        [id(2)]: { matched: false, terms: [] },
+        [id(3)]: { matched: null, terms: [] },
+        [id(4)]: { matched: true, terms: ['Docker'] },
+        [id(5)]: { matched: true, terms: ['Kafka'] },
+      },
+      missedMustHave: true,
+      mustHavesMatched: 1,
+      niceToHavesMatched: 2,
+    });
   });
 });
 

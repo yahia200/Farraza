@@ -1,9 +1,9 @@
 import { CHUNKER_VERSION, type Requirement } from '@repo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EmbedderError, type EmbedKind, type Embedder, type EmbedResult } from '../embedding/embedder.js';
+import type { CurrentRequirements } from '../jobs/job.js';
 import type {
   ChunkVector,
-  CurrentRequirements,
   CvTextRow,
   MatchScoreInput,
   RequirementVector,

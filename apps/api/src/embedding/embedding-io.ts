@@ -8,8 +8,9 @@ import { EmbedderError, type EmbedKind } from './embedder.js';
 
 /**
  * The texts to send: without the blank ones, and with REQUIREMENT_QUERY_INSTRUCTION in
- * front of Requirement sentences (kind `query`) only. The cutoffs were tuned with that
- * exact prefix, so it goes on the text itself and never into a provider's own field.
+ * front of Requirement sentences (kind `query`) only. The scoring was tested with that exact
+ * prefix (`embedding-match.ts` in @repo/shared), so it goes on the text itself and never into a
+ * provider's own field.
  */
 export function toInput(texts: string[], kind: EmbedKind): string[] {
   return texts

@@ -169,3 +169,16 @@ export function matchedCounts(
   );
   return { mustHavesMatched: mustHaves, niceToHavesMatched: niceToHaves };
 }
+
+/** What one CV text gives against one list of Requirements, as stored with the Application. */
+export type RequirementResult = { results: RequirementMatches; missedMustHave: boolean } & MatchedCounts;
+
+/** The whole result to store. The submit and the Re-check both write what this returns, so they agree. */
+export function checkRequirements(requirements: readonly Requirement[], cvText: string): RequirementResult {
+  const results = matchRequirements(requirements, cvText);
+  return {
+    results,
+    missedMustHave: missedMustHave(requirements, results),
+    ...matchedCounts(requirements, results),
+  };
+}

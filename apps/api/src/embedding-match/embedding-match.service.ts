@@ -55,7 +55,7 @@ export class EmbeddingMatchService {
     const current = run?.requirements ?? (await this.repository.findCurrentRequirements(companyId, jobId));
     if (!current || current.requirements.length === 0) {
       // The Requirements were emptied after the submit wrote its `pending` row. There is nothing to
-      // score against, so drop the row ("no row = no state"), or the card reads "Scoring..." for
+      // score against, so drop the row ("no row = no state"), or its state stays "scoring" for
       // ever. Only a `pending` row goes: a scored or not-scored row keeps its history.
       await this.repository.deletePendingScore(companyId, jobId, applicationId);
       return { outcome: 'no_requirements' };

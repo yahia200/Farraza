@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StageKind } from '../jobs/job.js';
+import { RecheckRepository } from '../recheck/recheck.repository.js';
 import { recordingDb } from '../testing/recording-db.js';
 import { PipelineRepository } from './pipeline.repository.js';
 
@@ -206,6 +207,9 @@ describe('PipelineRepository.findDetail: the Requirements and the embedding matc
 
     expect(detail?.requirementCheck?.requirements).toEqual(requirement('SQL'));
     expect(db.statementsReading('job_requirement_versions')).toBe(1);
+    const [sql] = db.statements.filter((statement) => statement.includes('FROM "public"."job_requirement_versions"'));
+    // 1 is the version it was checked against, 2 the one it was scored against.
+    expect(db.filterOf(sql!)).toContain('"version" = 1');
   });
 
   it('does not read them for an Application that was scored but never checked', async () => {
@@ -282,6 +286,22 @@ describe('PipelineRepository: the board’s results, scores and CV state', () =>
     expect(db.statements[0]?.trim()).toMatch(/^SELECT a\.id AS id\s+FROM applications a\s/);
     const { values } = db.sent.find(({ sql }) => sql === db.statements[0])!;
     expect(values).toEqual(['company-1', 'job-1']);
+  });
+
+  // Otherwise the header could ask for a Re-check that finds nothing to do, or stay silent about one.
+  it('means by "readable CV" what Re-check means by it', async () => {
+    const cvJoins = (db: ReturnType<typeof recordingDb>) =>
+      db.statements[0]!.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('JOIN '));
+    const recheck = recordingDb();
+    await new RecheckRepository(recheck.prisma).countNeeding('company-1', 'job-1', 1);
+    const { db } = await read('findReadableCvIds');
+
+    const readableCv = [
+      "JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded'",
+      "JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable'",
+    ];
+    expect(cvJoins(db)).toEqual(readableCv);
+    expect(cvJoins(recheck)).toEqual(readableCv);
   });
 });
 

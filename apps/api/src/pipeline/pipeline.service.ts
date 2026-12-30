@@ -15,7 +15,7 @@ import {
 } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
 import type { CallerMembership, Membership } from '../companies/company.js';
-import type { JobWithRequirements, JobWithStages } from '../jobs/job.js';
+import { currentRequirementsOf, type JobWithRequirements, type JobWithStages } from '../jobs/job.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
 import { ApplicationPolicy } from './application.policy.js';
@@ -137,7 +137,7 @@ export class PipelineService {
       .filter((question) => job.highlightedQuestionKeys.includes(question.key))
       .map(highlightedQuestionOf);
     const rows = await this.cardsOf(membership.company.id, job.id, highlightedQuestions);
-    const { cards, matchRank } = await this.withMarkers(membership.company.id, job, rows);
+    const { cards, matchRank } = await this.cardsAndMatchRank(membership.company.id, job, rows);
 
     const columns: BoardColumn[] = job.stages.map((stage) => ({
       id: stage.id,
@@ -203,12 +203,12 @@ export class PipelineService {
    * `{ average: null, count: 0 }`. The marker is the stored result's missed must-have; a card with no
    * stored result is not marked. The scores only break ties in the rank.
    */
-  private async withMarkers(
+  private async cardsAndMatchRank(
     companyId: string,
     job: JobWithRequirements,
     cards: Omit<ApplicationCard, CardAddOns>[],
   ): Promise<{ cards: ApplicationCard[]; matchRank: BoardMatchRank | null }> {
-    const current = { version: job.requirementsVersion, requirements: job.requirements };
+    const current = currentRequirementsOf(job);
     if (cards.length === 0) return { cards: [], matchRank: boardMatchRank([], current) };
 
     const [summaries, results, matches, readableCvs] = await Promise.all([

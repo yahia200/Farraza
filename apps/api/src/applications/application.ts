@@ -5,9 +5,8 @@ import type {
   CvTextStatus,
   FilePurpose,
   FormFields,
-  MatchedCounts,
   Requirement,
-  RequirementMatches,
+  RequirementResult,
   ScreeningFlag,
   ScreeningOutcome,
   ScreeningRule,
@@ -116,10 +115,8 @@ export interface NewCvText {
  * service from the job's current version and a readable CV text; the version says which Requirements
  * it was checked against. Never returned by a public route.
  */
-export interface NewRequirementResult extends MatchedCounts {
+export interface NewRequirementResult extends RequirementResult {
   version: number;
-  results: RequirementMatches;
-  missedMustHave: boolean;
 }
 
 /**

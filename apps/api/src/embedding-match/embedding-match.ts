@@ -1,4 +1,4 @@
-import type { Requirement } from '@repo/shared';
+import type { CurrentRequirements } from '../jobs/job.js';
 
 // Domain types for Layer 3 scoring (docs/db-schema.md §3.25 to §3.27). The repository maps its
 // rows to these; the service never sees an ORM row.
@@ -35,11 +35,6 @@ export interface CvTextRow {
   text: string;
   /** A `cv_texts` row is never updated, so a changed CV is a newer row. */
   createdAt: Date;
-}
-
-export interface CurrentRequirements {
-  version: number;
-  requirements: Requirement[];
 }
 
 /** What `saveScore` is given: the one `application_match_scores` row of an Application. */

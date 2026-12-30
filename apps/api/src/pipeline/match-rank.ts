@@ -1,4 +1,5 @@
-import { requirementTotals, type MatchedCounts, type Requirement } from '@repo/shared';
+import { requirementTotals, type MatchedCounts } from '@repo/shared';
+import type { CurrentRequirements } from '../jobs/job.js';
 import type { ApplicationStatus, BoardMatchRank, MatchRank, MatchScoreSummary, RequirementResultSummary } from './pipeline.js';
 
 /** What the ranking reads of one Application of the Job. */
@@ -11,12 +12,6 @@ export interface RankRow {
   result: RequirementResultSummary | undefined;
   /** Its stored embedding match, of whatever Requirements version. */
   match: MatchScoreSummary | undefined;
-}
-
-/** The Job's current Requirements. */
-export interface CurrentRequirements {
-  version: number;
-  requirements: readonly Requirement[];
 }
 
 type Rankable = { id: string; counts: MatchedCounts; score: number | null };

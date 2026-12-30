@@ -7,9 +7,9 @@ import {
   type Embedder,
   type EmbedResult,
 } from '../embedding/embedder.js';
+import type { CurrentRequirements } from '../jobs/job.js';
 import type {
   ChunkVector,
-  CurrentRequirements,
   CvTextRow,
   MatchScoreInput,
   RequirementVector,

@@ -18,10 +18,8 @@ import {
   checkAttachmentFile,
   checkCvFile,
   fileFormatPhrase,
+  checkRequirements,
   evaluateScreeningRules,
-  matchedCounts,
-  matchRequirements,
-  missedMustHave,
   isMediaContentType,
   matchAllowedType,
   maxFileSizeMb,
@@ -345,13 +343,7 @@ export class ApplicationsService {
   private checkRequirements(found: OpenJob, cvText: NewCvText | null): NewRequirementResult | null {
     if (!found.requirements || cvText?.status !== 'readable') return null;
     const { version, list } = found.requirements;
-    const results = matchRequirements(list, cvText.text);
-    return {
-      version,
-      results,
-      missedMustHave: missedMustHave(list, results),
-      ...matchedCounts(list, results),
-    };
+    return { version, ...checkRequirements(list, cvText.text) };
   }
 
   /**

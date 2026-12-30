@@ -63,6 +63,17 @@ export interface JobWithRequirements extends JobWithStages {
   requirementsVersion: number;
 }
 
+/** One version of a Job's Requirements as it is worked with: the number and the list. */
+export interface CurrentRequirements {
+  version: number;
+  requirements: Requirement[];
+}
+
+/** The current Requirements of a Job already read (version `0` with `[]` before the first save). */
+export function currentRequirementsOf(job: JobWithRequirements): CurrentRequirements {
+  return { version: job.requirementsVersion, requirements: job.requirements };
+}
+
 /**
  * The Job as the manager-facing `GET .../jobs/:jobSlug` returns it: the Job with its stages and
  * current Requirements, plus whether the Requirements are locked by the Edit limit (the Job holds

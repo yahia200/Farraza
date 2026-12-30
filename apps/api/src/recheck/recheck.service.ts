@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuthorizationService } from '@nestjs/authorization';
 import {
-  matchedCounts,
-  matchRequirements,
-  missedMustHave,
+  checkRequirements,
   type RecheckBatchAnswer,
   type RecheckBatchInput,
   type RecheckCount,
@@ -11,14 +9,13 @@ import {
 import type { Membership } from '../companies/company.js';
 import type { ScoringRun } from '../embedding-match/embedding-match.js';
 import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
-import type { JobWithRequirements } from '../jobs/job.js';
+import { currentRequirementsOf, type CurrentRequirements } from '../jobs/job.js';
 import { JobPolicy } from '../jobs/job.policy.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
 import { RECHECK_BATCH_MS, RECHECK_CHUNK_SIZE, RECHECK_SCORING_MS } from './recheck.constants.js';
 import {
   RecheckRepository,
-  type CurrentRequirements,
   type RecheckCandidate,
   type ScoredRecheckCandidate,
 } from './recheck.repository.js';
@@ -39,7 +36,7 @@ export class RecheckService {
    */
   async count(membership: Membership, jobSlug: string): Promise<RecheckCount> {
     const job = await this.jobs.getWithRequirements(membership, jobSlug);
-    return this.countNow(membership.company.id, job.id, currentOf(job));
+    return this.countNow(membership.company.id, job.id, currentRequirementsOf(job));
   }
 
   /**
@@ -65,7 +62,7 @@ export class RecheckService {
     const job = await this.jobs.getWithRequirements(membership, jobSlug);
     const companyId = membership.company.id;
     const jobId = job.id;
-    let current = currentOf(job);
+    let current = currentRequirementsOf(job);
     // The cursor of another version says nothing: everything before it is behind again.
     let after = input.version === current.version ? input.after : null;
     let processed = 0;
@@ -112,15 +109,12 @@ export class RecheckService {
     const needsScore = scored !== null && scored.needsScore && !this.embeddingMatch.paused;
 
     if (needsKeywords) {
-      const results = matchRequirements(requirements, text);
       await this.repository.saveResult({
         companyId,
         jobId,
         applicationId,
         version,
-        results,
-        missedMustHave: missedMustHave(requirements, results),
-        ...matchedCounts(requirements, results),
+        ...checkRequirements(requirements, text),
       });
     }
     // The scoring service stores the outcome (a score, or a "not scored" reason). An error that is
@@ -166,9 +160,4 @@ export class RecheckService {
       paused: this.hasLayer3(current) && this.embeddingMatch.paused,
     };
   }
-}
-
-/** The Job's current Requirements as `JobsService.getWithRequirements` read them (version 0: none saved). */
-function currentOf(job: JobWithRequirements): CurrentRequirements {
-  return { version: job.requirementsVersion, requirements: job.requirements };
 }
