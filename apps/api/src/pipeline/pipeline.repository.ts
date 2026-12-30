@@ -202,7 +202,7 @@ export class PipelineRepository {
    * The embedding match of every Application of this Job that has a score row, by Application id, in
    * one query by the company and the Job (the row carries both). Only the status, reason and overall
    * number are selected: the per-Requirement `scores` are for the detail alone. An Application with
-   * no row (never queued, or no CV) has no entry.
+   * no row (never scored, or no CV) has no entry.
    */
   async findMatchScores(companyId: string, jobId: string): Promise<Map<string, MatchScoreSummary>> {
     const rows = await this.matchScores

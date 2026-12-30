@@ -16,7 +16,7 @@ import { ReembedService } from './reembed.service.js';
  *   pnpm --filter api reembed                # re-embed
  *
  * It needs the same environment as the API (`.env`, validated by `validateEnv`) and nothing else:
- * its module leaves out HTTP, BullMQ and the Re-check worker, so running it starts no queue.
+ * its module has no HTTP server and no feature but scoring.
  * Never started by the API or a schedule. See `ReembedService` for the rules (idempotent, chunked,
  * safe to rerun).
  */

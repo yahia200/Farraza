@@ -1,9 +1,5 @@
 /** Requirement results and match scores on real Postgres: made during a submit, and by a Re-check. The embedder is the fake one. */
 import type { Page } from '@playwright/test';
-import { once } from 'node:events';
-import { type AddressInfo, createServer } from 'node:net';
-import { apiServer, startServer, type RunningServer } from '../setup/servers.ts';
-import { apiEnv } from '../setup/settings.ts';
 import { expect, test } from '../support/browser.ts';
 import { apply, createCompany, createJob, requirement, saveRequirements, type Application, type Job } from '../support/data.ts';
 import { startOutage } from '../support/embedder.ts';
@@ -35,16 +31,6 @@ async function recheck(page: Page, due: number): Promise<void> {
   await expect(recheckButton(page, due)).toBeEnabled();
   await recheckButton(page, due).click();
   await expect(page.getByText('Re-check finished')).toBeVisible();
-}
-
-/** A port that nothing listens on. */
-async function closedPort(): Promise<number> {
-  const server = createServer().listen(0);
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  await once(server, 'close');
-  return port;
 }
 
 test.describe('background work', { tag: '@background' }, () => {
@@ -187,21 +173,5 @@ test.describe('background work', { tag: '@background' }, () => {
     const afterRecheck = await openRequirements(page, job, omar);
     await expect(afterRecheck.getByText(/^Topic match: (Strong|Related|Weak)$/)).toBeVisible();
     await expect(afterRecheck.getByText('Not scored')).toHaveCount(0);
-  });
-
-  test('an API that cannot reach its queue ends with an error instead of starting', async () => {
-    // Longer than startServer waits, so that it has always stopped the process before the test ends.
-    test.setTimeout(90_000);
-    const queueUrl = new URL(apiEnv.QUEUE_DATABASE_URL!);
-    queueUrl.port = String(await closedPort());
-    const api = apiServer({ PORT: String(await closedPort()), QUEUE_DATABASE_URL: queueUrl.href }, 'api-without-queue');
-
-    let started: RunningServer | undefined;
-    try {
-      const starting = startServer(api).then((server) => (started = server));
-      await expect(starting).rejects.toThrow(/ended with exit code 1\n[^]*Error: The API cannot start: the .+ did not connect \(ECONNREFUSED\)/);
-    } finally {
-      await started?.stop();
-    }
   });
 });

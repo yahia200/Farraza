@@ -164,7 +164,7 @@ export class EmbeddingMatchService {
 
   /**
    * The stored vectors of every Requirement of the version. Missing ones are embedded as queries
-   * in one call and written insert-or-ignore, then everything is read back: if another worker
+   * in one call and written insert-or-ignore, then everything is read back: if another run
    * stored the same Requirement first, its row is the one used, so both runs score against the
    * same vectors and neither fails.
    */

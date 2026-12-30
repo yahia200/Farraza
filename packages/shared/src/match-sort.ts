@@ -17,7 +17,7 @@ export type MatchSortable = {
 
 /**
  * What "Sort by score" orders an Application by: its overall number, or `undefined` when it has none
- * to give (still scoring, could not be scored, never queued, or a `scored` row with no number).
+ * to give (still scoring, could not be scored, never tried, or a `scored` row with no number).
  */
 export function matchSortValue(row: MatchSortable): number | undefined {
   if (row.matchState?.status !== 'scored') return undefined;

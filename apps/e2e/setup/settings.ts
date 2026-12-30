@@ -14,7 +14,6 @@ export const EMBEDDER_URL = 'http://localhost:3103';
 export const WEB_API_URL = PROXY_URL;
 
 export const DATABASE = 'farraza_e2e';
-export const QUEUE_DATABASE = 'farraza_e2e_queue';
 
 /** RustFS, with the local credentials in docker-compose.yml. */
 export const STORAGE = {
@@ -37,14 +36,13 @@ export const INTERNAL_API_SECRET = 'e2e-only-internal-secret';
 /**
  * Every variable of apps/api/src/config/env.schema.ts, the optional ones too, except the Cloudflare ones:
  * the API refuses those beside the provider `ollama`, whose format the stand-in speaks. A required one that is left
- * out stops the API, but an optional one quietly changes the setup: without `QUEUE_DATABASE_URL`, the
- * queue uses `DATABASE_URL`.
+ * out stops the API, but an optional one quietly changes the setup: without `EMBEDDING_PROVIDER`,
+ * Layer 3 is off.
  */
 export const apiEnv: Record<string, string> = {
   NODE_ENV: 'production',
   PORT: new URL(API_URL).port,
   DATABASE_URL: dbUrl(DATABASE),
-  QUEUE_DATABASE_URL: dbUrl(QUEUE_DATABASE),
   APP_URL: WEB_URL,
   INTERNAL_API_SECRET,
   S3_BUCKET: STORAGE.bucket,
@@ -67,10 +65,10 @@ export const apiEnv: Record<string, string> = {
 export const webEnv: Record<string, string> = { API_URL: WEB_API_URL, INTERNAL_API_SECRET };
 
 export function assertSettingsAreSafe(): void {
-  for (const name of [DATABASE, QUEUE_DATABASE, STORAGE.bucket, STORAGE.publicBucket]) assertE2eName(name);
+  for (const name of [DATABASE, STORAGE.bucket, STORAGE.publicBucket]) assertE2eName(name);
   const addresses = [
     WEB_URL, API_URL, PROXY_URL, WEB_API_URL, EMBEDDER_URL, MAILPIT_URL, SMTP_URL, STORAGE.endpoint,
-    apiEnv.DATABASE_URL!, apiEnv.QUEUE_DATABASE_URL!,
+    apiEnv.DATABASE_URL!,
   ];
   for (const address of addresses) assertLocalhost(address);
 }

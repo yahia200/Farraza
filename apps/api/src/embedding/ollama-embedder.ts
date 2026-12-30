@@ -24,7 +24,7 @@ export interface OllamaEmbedderOptions {
   fetch?: typeof fetch;
   /**
    * Upper bound for one request, body included, so a hung Ollama cannot stall
-   * a worker. Default 60 s: a cold model load plus a CV's chunks took a few
+   * its caller. Default 60 s: a cold model load plus a CV's chunks took a few
    * seconds when measured (layer3-embeddings-notes.md, "Speed").
    */
   timeoutMs?: number;

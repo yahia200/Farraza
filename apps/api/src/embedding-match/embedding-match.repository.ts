@@ -55,8 +55,8 @@ export class EmbeddingMatchRepository {
   }
 
   /**
-   * Insert-or-ignore on UNIQUE (job_id, version, requirement_id): a row another worker wrote first
-   * is kept and this one is skipped, so two workers embedding the same Requirement never fail.
+   * Insert-or-ignore on UNIQUE (job_id, version, requirement_id): a row another run wrote first
+   * is kept and this one is skipped, so two runs embedding the same Requirement never fail.
    * `onConflict: 'skip'` is documented on `createAndCount` in `@prisma/orm-family-sql`'s
    * `orm-client.d.mts` (`CreateConflictOptions`).
    */

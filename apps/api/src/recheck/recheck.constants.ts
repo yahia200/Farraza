@@ -1,6 +1,3 @@
-/** Nothing is queued on it any more: only the health check and `QueueStartup` still use it. */
-export const RECHECK_QUEUE = 'recheck';
-
 /**
  * After this long, one Re-check request starts no new Application. Next.js runs a browser's Server
  * Actions one at a time (apps/web/node_modules/next/dist/docs/app/guides/server-actions.md, "Sequential

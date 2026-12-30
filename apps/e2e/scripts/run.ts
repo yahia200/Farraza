@@ -24,7 +24,7 @@ import { OLD_COMPANY_VARIABLE } from '../setup/old-company.ts';
 import { isPortInUse, waitUntil } from '../setup/ports.ts';
 import { keepCopy, prepareUpgradedDatabase, recordRelease, releaseStatus } from '../setup/release.ts';
 import { RUN_PID_VARIABLE } from '../setup/run-lifetime.ts';
-import { API_URL, assertSettingsAreSafe, DATABASE, EMBEDDER_URL, PROXY_URL, QUEUE_DATABASE, WEB_URL, webEnv } from '../setup/settings.ts';
+import { API_URL, assertSettingsAreSafe, DATABASE, EMBEDDER_URL, PROXY_URL, WEB_URL, webEnv } from '../setup/settings.ts';
 import { sharedFolder } from '../setup/shared-folder.ts';
 
 const E2E_DIR = join(ROOT, 'apps/e2e');
@@ -104,7 +104,6 @@ async function main(): Promise<number> {
   const stopContainers = await step('Containers', startMissingContainers);
   try {
     const oldCompanyFile = await step('Databases', async () => {
-      await recreateEmptyDatabase(QUEUE_DATABASE);
       if (release) return prepareUpgradedDatabase(DATABASE);
       await recreateEmptyDatabase(DATABASE);
       await applyContract(DATABASE);
