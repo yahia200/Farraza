@@ -122,8 +122,8 @@ export class RecheckRepository {
    * findNeedingWithScores. An Application is counted once however many steps it needs.
    *
    * Needs the scoring step: no score row, one computed for an older Requirements version, one
-   * still `pending` after `PENDING_STALE_MINUTES` (the submit-time job gave up without writing a
-   * result, e.g. its last attempt hit a database error; a younger one is still being worked on),
+   * still `pending` after `PENDING_STALE_MINUTES` (its submit ended without writing a result, e.g. the
+   * API stopped or the database failed; a younger one is still being scored by its submit),
    * or one that ended `embedder_failed`. A `model_changed` row is left alone on
    * purpose: only the re-embed command (ticket 11) clears it, and retrying it here would end the
    * same way. An unreadable CV is not selected at all (the `cv_texts` join).

@@ -32,8 +32,8 @@ import {
   type FieldError,
   type ScreeningFlag,
 } from '@repo/shared';
-import { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
 import type { ScoreTarget } from '../embedding-match/embedding-match.js';
+import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import { SNIFF_BYTES, sniffFileType } from '../storage/file-sniff.js';
 import { StorageService } from '../storage/storage.service.js';
 import {
@@ -56,7 +56,7 @@ export class ApplicationsService {
   constructor(
     private readonly applications: ApplicationsRepository,
     private readonly storage: StorageService,
-    private readonly matchScoring: MatchScoringQueue,
+    private readonly embeddingMatch: EmbeddingMatchService,
   ) {}
 
   /**
@@ -269,10 +269,11 @@ export class ApplicationsService {
       throw fileConflict(wanted.find((file) => file.id === result.fileId));
     }
 
-    // After the commit, so a job never sees an Application that does not exist yet. A pending row
-    // means a job is owed; an unreadable CV was already written as not scored and needs none.
+    // After the commit: a slow or failed embedder must not hold or undo the save. Before the answer:
+    // the API only gets CPU while it handles a request (ADR-0010). A pending row means a score is
+    // owed; an unreadable CV was already written as not scored and needs none.
     if (result.status === 'created' && matchScore?.status === 'pending') {
-      await this.enqueueScoring({
+      await this.scoreInTime({
         companyId: found.company.id,
         jobId: found.job.id,
         applicationId: result.applicationId,
@@ -282,16 +283,39 @@ export class ApplicationsService {
   }
 
   /**
-   * Queues the Application's scoring job. A refusal is logged and swallowed: the Application is
-   * saved and the applicant must not see an error for a background step (ADR-0007). The row stays
-   * `pending`; the Re-check second stage (ticket 11) finds such rows.
+   * Scores the new Application, and waits for it no longer than `SCORING_LIMIT_MS`. Never throws:
+   * the Application is saved, and the applicant must not see an error for a side feature.
+   *
+   * The embedder is cut off a little earlier, which leaves time to write "not scored" before the
+   * answer. Nothing cuts off a database call, so with a slow database the answer goes out first and
+   * the scoring ends by itself afterwards, if the API still gets CPU. If not, the row stays
+   * `pending`, and a Re-check takes it after `PENDING_STALE_MINUTES`.
    */
-  private async enqueueScoring(target: ScoreTarget): Promise<void> {
+  private async scoreInTime(target: ScoreTarget): Promise<void> {
+    const scoring = this.scoreOrFail(target, AbortSignal.timeout(EMBEDDER_LIMIT_MS));
+    if (!(await settlesWithin(scoring, SCORING_LIMIT_MS))) {
+      this.logger.warn(
+        `Scoring application ${target.applicationId} took over ${SCORING_LIMIT_MS} ms: answered without waiting for it`,
+      );
+    }
+  }
+
+  /**
+   * Ends the Application's `pending` row with a score or, whatever went wrong, as "not scored". That
+   * second write is conditional (`failPending`), so one that comes late leaves a Re-check's score alone.
+   */
+  private async scoreOrFail(target: ScoreTarget, signal: AbortSignal): Promise<void> {
     try {
-      await this.matchScoring.enqueue(target);
+      const { outcome } = await this.embeddingMatch.score(target, { signal, keepRowOnEmbedderFailure: true });
+      if (outcome !== 'embedder_failed') return;
+    } catch (error) {
+      this.logger.error(`Scoring failed for application ${target.applicationId}: ${messageOf(error)}`);
+    }
+    try {
+      await this.embeddingMatch.failPending(target);
     } catch (error) {
       this.logger.error(
-        `Could not queue scoring for application ${target.applicationId}: ${error instanceof Error ? error.message : String(error)}`,
+        `Could not mark application ${target.applicationId} as not scored: ${messageOf(error)}`,
       );
     }
   }
@@ -300,10 +324,10 @@ export class ApplicationsService {
    * The Layer 3 score row to write with the Application (spec "Database"): none when Layer 3 is off,
    * when the Job has no Requirements to score against (checked before the CV, like
    * `EmbeddingMatchService.score`), or when there is no CV; `not_scored` at once for a CV that is not
-   * `readable`; otherwise `pending`, with the job queued after the commit.
+   * `readable`; otherwise `pending`, scored after the commit.
    */
   private initialMatchScore(found: OpenJob, cvText: NewCvText | null): NewMatchScore | null {
-    if (!this.matchScoring.enabled) return null;
+    if (!this.embeddingMatch.enabled) return null;
     if (!found.requirements || found.requirements.list.length === 0 || !cvText) return null;
     const requirementsVersion = found.requirements.version;
     return cvText.status === 'readable'
@@ -474,7 +498,7 @@ export class ApplicationsService {
       await this.storage.deleteObject(row.storageKey);
     } catch (error) {
       this.logger.warn(
-        `Could not delete refused upload ${row.storageKey}: ${error instanceof Error ? error.message : String(error)}`,
+        `Could not delete refused upload ${row.storageKey}: ${messageOf(error)}`,
       );
       return;
     }
@@ -489,6 +513,29 @@ const NOT_THE_CLAIMED_TYPE_CV =
 
 /** How long all the bucket reads of one submit's file check may take together, in milliseconds. */
 const FILE_READS_LIMIT_MS = 30_000;
+
+/** How long an applicant waits for scoring in all, in milliseconds (ADR-0010). */
+const SCORING_LIMIT_MS = 5_000;
+
+/** When the embedder is cut off. The rest of the 5 seconds is for writing "not scored". */
+const EMBEDDER_LIMIT_MS = 4_500;
+
+/** Waits for `work`, which must not reject, for at most `ms`. False when it was not done by then. */
+async function settlesWithin(work: Promise<void>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  try {
+    return await Promise.race([work.then(() => true), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 /** The allowed type a file turned out to be, or why it is refused and what its bytes looked like. */
 type FileOutcome = { mimeType: string } | { message: string; found?: string | null };

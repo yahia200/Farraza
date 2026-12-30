@@ -1,4 +1,4 @@
-/** Requirement results and match scores on real Postgres: after a submit, and by a Re-check. The embedder is the fake one. */
+/** Requirement results and match scores on real Postgres: made during a submit, and by a Re-check. The embedder is the fake one. */
 import type { Page } from '@playwright/test';
 import { once } from 'node:events';
 import { type AddressInfo, createServer } from 'node:net';
@@ -16,14 +16,12 @@ const TERRAFORM_CV = 'Platform engineer. Has set up servers with Terraform for f
 /** All the browser reads from a scan. */
 const SCANNED_CV = 'Page 1';
 
-/** All tests that run at the same time share one queue, so a score can wait for its turn. */
-const QUEUED = { timeout: 20_000 };
-
 const detail = (job: Job, application: Application) => job.company.owner.api.ok('GET', `${job.path}/applications/${application.id}`);
 const recheckButton = (page: Page, due: number) => page.getByRole('button', { name: `Re-check ${due}`, exact: true });
 
-async function waitForScore(job: Job, application: Application): Promise<void> {
-  await expect.poll(async () => (await detail(job, application)).embeddingMatch.state, QUEUED).toEqual({ status: 'scored' });
+/** No waiting: an Application is scored before its submit is answered. */
+async function expectScored(job: Job, application: Application): Promise<void> {
+  expect((await detail(job, application)).embeddingMatch.state).toEqual({ status: 'scored' });
 }
 
 /** Opens the Candidate's sheet anew and returns its Requirements. */
@@ -50,13 +48,13 @@ async function closedPort(): Promise<number> {
 }
 
 test.describe('background work', { tag: '@background' }, () => {
-  test('a submit gets its Requirement result at once and its match score shortly after', async ({ newVisitor }) => {
+  test('a submit has its Requirement result and its match score as soon as it is answered', async ({ newVisitor }) => {
     const acme = await createCompany();
     const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
     const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
 
     expect((await detail(job, mona)).requirementCheck).toMatchObject({ results: [{ text: POSTGRES.text, matched: true }] });
-    await waitForScore(job, mona);
+    await expectScored(job, mona);
 
     const { page } = await newVisitor(acme.owner);
     const requirements = await openRequirements(page, job, mona);
@@ -69,8 +67,8 @@ test.describe('background work', { tag: '@background' }, () => {
     const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
     const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
     const karim = await apply(job, { name: 'Karim Nabil', cvText: TERRAFORM_CV });
-    await waitForScore(job, mona);
-    await waitForScore(job, karim);
+    await expectScored(job, mona);
+    await expectScored(job, karim);
 
     const { page } = await newVisitor(acme.recruiter);
     const card = ({ name }: Application) => page.getByRole('region', { name: 'Applied', exact: true }).getByRole('listitem').filter({ hasText: name });
@@ -100,7 +98,7 @@ test.describe('background work', { tag: '@background' }, () => {
     const acme = await createCompany();
     const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
     const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
-    await waitForScore(job, mona);
+    await expectScored(job, mona);
 
     const { page, address } = await newVisitor(acme.owner);
     const card = page.getByRole('region', { name: 'Applied', exact: true }).getByRole('listitem').filter({ hasText: mona.name });
@@ -126,7 +124,7 @@ test.describe('background work', { tag: '@background' }, () => {
     const acme = await createCompany();
     const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
     const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
-    await waitForScore(job, mona);
+    await expectScored(job, mona);
     await saveRequirements(job, [TERRAFORM]);
 
     const { page, address } = await newVisitor(acme.owner);
@@ -152,7 +150,7 @@ test.describe('background work', { tag: '@background' }, () => {
     const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
     const hana = await apply(job, { name: 'Hana Samir', cvText: SCANNED_CV });
     const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
-    await waitForScore(job, mona);
+    await expectScored(job, mona);
     await saveRequirements(job, [TERRAFORM]);
 
     const { page } = await newVisitor(acme.owner);
@@ -170,25 +168,21 @@ test.describe('background work', { tag: '@background' }, () => {
     const outage = await startOutage();
     const omar = await apply(job, { name: 'Omar Saleh', cvText: `${outage.word} ${POSTGRES_CV}` });
     const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
-    await waitForScore(job, mona);
+    await expectScored(job, mona);
 
     const { page } = await newVisitor(acme.owner);
     const afterSubmit = await openRequirements(page, job, omar);
-    await expect(afterSubmit.getByText('Scoring…')).toBeVisible();
+    await expect(afterSubmit.getByText('Not scored: the scoring service failed.')).toBeVisible();
     await expect(afterSubmit.getByText('Keywords: Matched: postgresql')).toBeVisible();
     await expect(afterSubmit.getByText('Topic match:')).toHaveCount(0);
 
-    // The queue tries a new Application for 2.5 minutes before it gives up. A Re-check tries once, and
-    // takes this one now because the Requirements changed.
-    await saveRequirements(job, [TERRAFORM]);
+    // A Re-check during the outage tries it once more, and ends.
     await page.goto(`${jobPage(job)}/settings`);
-    await recheck(page, 2);
+    await recheck(page, 1);
     await expect((await openRequirements(page, job, omar)).getByText('Not scored: the scoring service failed.')).toBeVisible();
 
-    // The outage ends only once the page has counted this one, or the queue's next try could score it first.
-    await page.goto(`${jobPage(job)}/settings`);
-    await expect(recheckButton(page, 1)).toBeEnabled();
     await outage.end();
+    await page.goto(`${jobPage(job)}/settings`);
     await recheck(page, 1);
     const afterRecheck = await openRequirements(page, job, omar);
     await expect(afterRecheck.getByText(/^Topic match: (Strong|Related|Weak)$/)).toBeVisible();

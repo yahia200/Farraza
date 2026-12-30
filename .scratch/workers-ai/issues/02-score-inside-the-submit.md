@@ -8,11 +8,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] Tests: a submit with a working embedder stores `scored`; a failing, slow or paused one stores `not_scored / embedder_failed`; the Applicant gets the same answer in every case
-- [ ] Test: a database error while scoring is logged and does not fail the submit
-- [ ] Test: the 5 seconds cover the whole scoring, not each call
-- [ ] A duplicate or refused submit never calls the embedder
-- [ ] A `pending` row counts as abandoned after 1 minute
-- [ ] The first submit after a cold Ollama start in development may be "not scored"; this is written in the guide
-- [ ] The end-to-end tests that wait for a queued score are updated, including the one about an embedder that fails
-- [ ] `.claude/rules/api/embedding-match.md` describes the new flow
+- [x] Tests: a submit with a working embedder stores `scored`; a failing, slow or paused one stores `not_scored / embedder_failed`; the Applicant gets the same answer in every case
+- [x] Test: a database error while scoring is logged and does not fail the submit
+- [x] Test: the 5 seconds cover the whole scoring, not each call
+- [x] A duplicate or refused submit never calls the embedder
+- [x] A `pending` row counts as abandoned after 1 minute
+- [x] The first submit after a cold Ollama start in development may be "not scored"; this is written in the guide
+- [x] The end-to-end tests that wait for a queued score are updated, including the one about an embedder that fails (type-checked and linted, not run: `pnpm e2e` only runs before a push to `main`)
+- [x] `.claude/rules/api/embedding-match.md` describes the new flow

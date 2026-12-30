@@ -94,8 +94,11 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     this.scores.set(input.applicationId, structuredClone(input));
   }
 
-  /** This store only holds scored and not-scored rows, so there is never a pending one to delete. */
+  /** This store only holds scored and not-scored rows, so there is never a pending one to delete or end. */
   async deletePendingScore() {
+    return 0;
+  }
+  async failPendingScore() {
     return 0;
   }
 

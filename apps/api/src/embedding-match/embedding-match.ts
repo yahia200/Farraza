@@ -77,8 +77,8 @@ export type ScoreOutcome =
   | { outcome: 'scored'; overall: number }
   | { outcome: 'not_scored'; reason: NotScoredReason }
   /**
-   * The embedder failed and the caller said the run will be retried (`retryable`): nothing was
-   * written, so a `pending` row stays `pending` instead of flickering to `not_scored` and back.
+   * The embedder failed and the caller asked to handle that itself (`keepRowOnEmbedderFailure`):
+   * nothing was written, so the Application's row is as it was.
    */
   | { outcome: 'embedder_failed' };
 
@@ -98,9 +98,15 @@ export interface ScoreOptions {
   /** The Application's CV text, when the caller has already read it. */
   cv?: CvTextRow;
   /**
-   * True when the caller will run the scoring again if the embedder fails (a queue attempt that is
-   * not the last). The failure is then returned as `embedder_failed` without writing a row. False
-   * (the default) writes `not_scored / embedder_failed` at once.
+   * True when the caller handles a failure of the embedder itself: it is then returned as
+   * `embedder_failed` without writing a row. The submit ends its own `pending` row
+   * (`EmbeddingMatchService.failPending`), and the re-embed command keeps the earlier score. False
+   * (the default) writes `not_scored / embedder_failed` at once, over any row.
    */
-  retryable?: boolean;
+  keepRowOnEmbedderFailure?: boolean;
+  /**
+   * Ends the embedder calls when it fires, as a failure of the embedder; one signal covers them all.
+   * It does not cut off the database reads and writes around them.
+   */
+  signal?: AbortSignal;
 }

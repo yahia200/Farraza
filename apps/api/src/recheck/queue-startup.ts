@@ -1,8 +1,6 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import { MatchScoringProcessor } from '../embedding-match/match-scoring.processor.js';
-import { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
 import { RECHECK_QUEUE } from './recheck.constants.js';
 
 /**
@@ -19,25 +17,16 @@ export const QUEUE_STARTUP_TIMEOUT_MS = 30_000;
  * node_modules/bullmq/dist/esm/postgres/postgres-connection.js), so an instance that missed it
  * would never queue or run a job again, silently. The host starts a new instance instead.
  *
- * `onApplicationBootstrap` is the hook because @nestjs/bullmq creates the workers in
- * `onModuleInit`, and `app.listen()` runs every bootstrap hook before it opens the port.
- * It waits on the instances the API works with, Layer 3 on or off. The health check's Re-check
- * queue is a separate connection, which the startup probe asks itself.
+ * `app.listen()` runs every bootstrap hook before it opens the port. Nothing is queued any more
+ * (ADR-0010): this goes when BullMQ does. The health check's Re-check queue is a separate
+ * connection, which the startup probe asks itself.
  */
 @Injectable()
 export class QueueStartup implements OnApplicationBootstrap {
-  constructor(
-    @InjectQueue(RECHECK_QUEUE) private readonly recheckQueue: Queue,
-    private readonly matchScoringQueue: MatchScoringQueue,
-    private readonly matchScoringProcessor: MatchScoringProcessor,
-  ) {}
+  constructor(@InjectQueue(RECHECK_QUEUE) private readonly recheckQueue: Queue) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    await Promise.all([
-      connected('Re-check queue', this.recheckQueue.waitUntilReady()),
-      connected('match scoring queue', this.matchScoringQueue.waitUntilReady()),
-      connected('match scoring worker', this.matchScoringProcessor.worker.waitUntilReady()),
-    ]);
+    await connected('Re-check queue', this.recheckQueue.waitUntilReady());
   }
 }
 

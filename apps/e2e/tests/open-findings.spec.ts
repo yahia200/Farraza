@@ -177,8 +177,7 @@ test.describe('open findings', { tag: '@findings' }, () => {
     const matches = () =>
       Promise.all(applications.map(async ({ id }: Application) => (await api.ok('GET', `${job.path}/applications/${id}`)).embeddingMatch));
     const states = async () => (await matches()).map(({ state }) => state);
-    // The queue is shared with the tests that run at the same time.
-    await expect.poll(states, { timeout: 20_000 }).toEqual([{ status: 'scored' }, { status: 'scored' }]);
+    expect(await states()).toEqual([{ status: 'scored' }, { status: 'scored' }]);
 
     // The CVs have their vectors already. Only the changed Requirements are sent to the embedder again.
     const outage = await startOutage();

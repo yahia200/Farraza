@@ -79,7 +79,7 @@ Production gets its vectors from Cloudflare Workers AI. An Application is scored
 
 - Logs hold the status, Cloudflare's error code and message, the duration and the number of texts. Never CV text, a request body or the token.
 - AI Gateway is not used.
-- A `/privacy` page is linked from the apply form and the footer.
+- A `/privacy` page is linked from the apply form and the footer. Moved to later on 2026-12-30: `docs/feature-backlog.md`, "Legal pages".
 
 ## Testing
 

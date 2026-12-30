@@ -123,10 +123,9 @@ export class ReembedService {
           model,
         );
 
-        // `retryable`: this command is the retry. If the embedder dies, `score` must leave the
-        // Application's previous result alone instead of overwriting it with "embedder failed", so
-        // a rerun still finds it stale (the same option the queue uses between attempts).
-        const outcome = await this.scoring.score(target, { retryable: true });
+        // If the embedder dies, `score` must leave the Application's previous result alone instead
+        // of overwriting it with "embedder failed", so a rerun still finds it stale.
+        const outcome = await this.scoring.score(target, { keepRowOnEmbedderFailure: true });
         report.touched += 1;
         if (outcome.outcome === 'scored') report.scored += 1;
         else if (outcome.outcome === 'embedder_failed') {
@@ -136,7 +135,7 @@ export class ReembedService {
           // Every further call would be refused, after the old vectors were deleted.
           if (report.pausedUntil) return report;
         } else if (outcome.outcome === 'not_scored') {
-          // Cannot be `embedder_failed` while `retryable` is set; the guard keeps the type honest.
+          // Cannot be `embedder_failed` while `keepRowOnEmbedderFailure` is set; the guard keeps the type honest.
           if (outcome.reason === 'embedder_failed') report.failed += 1;
           else report.notScored[outcome.reason] += 1;
         } else {

@@ -12,10 +12,9 @@ export const RECHECK_BATCH_MS = 2_000;
 export const RECHECK_CHUNK_SIZE = 10;
 
 /**
- * How old a `pending` score row must be before Re-check scores it (placeholder). Submit-time
- * scoring (`MatchScoringQueue`) keeps its row `pending` for up to five tries over about 2.5 minutes,
- * plus up to a minute per try for a slow embedder, so a row still pending after 15 minutes was
- * abandoned (the worker's last attempt failed with a database error, or the API restarted and
- * lost the job). Younger rows are left alone so Re-check does not race a job that is still working.
+ * How old a `pending` score row must be before Re-check scores it. A submit scores its Application
+ * within seconds, before it answers (`ApplicationsService.submit`), so a row still pending after a
+ * minute was abandoned: the API stopped, or the database failed. A younger one is left alone, so
+ * Re-check does not race the submit.
  */
-export const PENDING_STALE_MINUTES = 15;
+export const PENDING_STALE_MINUTES = 1;
