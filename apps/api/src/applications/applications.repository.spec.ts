@@ -2,6 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { recordingDb } from '../testing/recording-db.js';
+import type { NewApplication } from './application.js';
 import { ApplicationsRepository } from './applications.repository.js';
 
 // There is no database in unit specs (see vitest.config.ts), so this does not run SQL. The first
@@ -42,7 +43,7 @@ describe('ApplicationsRepository.findOpenJob', () => {
   });
 });
 
-describe("ApplicationsRepository.submit: the job's last application date", () => {
+describe('ApplicationsRepository.submit', () => {
   const ID = 'a1111111-1111-4111-8111-111111111111';
   const SUBMITTED_AT = '2026-03-10 09:00:00+00';
 
@@ -54,12 +55,10 @@ describe("ApplicationsRepository.submit: the job's last application date", () =>
     return [Object.fromEntries(columns.map((column) => [column, known[column] ?? null]))];
   }
 
-  // The insert of the Application holds FOR KEY SHARE on the Job row. A SELECT ... FOR UPDATE after
-  // it would deadlock two applicants of one job; a plain UPDATE of these columns does not.
-  it('is one conditional UPDATE that locks nothing first', async () => {
+  /** Submits one Application and returns what was sent to the database. */
+  async function submit(change: Partial<NewApplication>) {
     const db = recordingDb(rowFor);
     const config = { getOrThrow: () => 'https://logos.example.com' } as unknown as ConfigService;
-
     await new ApplicationsRepository(db.prisma, config).submit({
       companyId: ID,
       jobId: ID,
@@ -74,10 +73,43 @@ describe("ApplicationsRepository.submit: the job's last application date", () =>
       cvText: null,
       requirementResult: null,
       matchScore: null,
-      refreshLastApplicationAt: true,
+      refreshLastApplicationAt: false,
       source: null,
       events: [{ type: 'applied', fromStageId: null, toStageId: ID, data: { source: null } }],
+      ...change,
     });
+    return db;
+  }
+
+  it('writes the matched counts in the same insert as the keyword result', async () => {
+    const db = await submit({
+      requirementResult: {
+        version: 3,
+        results: {},
+        missedMustHave: true,
+        mustHavesMatched: 2,
+        niceToHavesMatched: 5,
+      },
+    });
+
+    const inserts = db.sent.filter(({ sql }) => sql.includes('"application_requirement_results"'));
+    expect(inserts).toHaveLength(1);
+    const { sql, values } = inserts[0]!;
+    const [, columns, parameters] = /^INSERT INTO \S+ \(([^)]*)\) VALUES \(([^)]*)\)/.exec(sql)!;
+    const names = columns!.split(', ').map((column) => column.replaceAll('"', ''));
+    const written = parameters!.split(', ').map((p) => (p.startsWith('$') ? values[parseInt(p.slice(1), 10) - 1] : p));
+    expect(Object.fromEntries(names.map((name, i) => [name, written[i]]))).toMatchObject({
+      version: 3,
+      missed_must_have: true,
+      must_haves_matched: 2,
+      nice_to_haves_matched: 5,
+    });
+  });
+
+  // The insert of the Application holds FOR KEY SHARE on the Job row. A SELECT ... FOR UPDATE after
+  // it would deadlock two applicants of one job; a plain UPDATE of these columns does not.
+  it("moves the job's last application date with one conditional UPDATE that locks nothing first", async () => {
+    const db = await submit({ refreshLastApplicationAt: true });
 
     const onJobs = db.sent.filter(({ sql }) => sql.includes('"public"."jobs"'));
     expect(onJobs).toHaveLength(1);

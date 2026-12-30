@@ -297,7 +297,8 @@ export type SaveRequirementsResult = ActionFailure<never> & {
  * to check against, so the body is validated here with `saveRequirementsSchema` (the API's own schema)
  * and its messages are shown on the Requirement they are about. An unchanged list creates no version
  * (the API answers the stored list and version). Returns failures rather than throwing. Revalidates the
- * Settings page, which re-reads the job. Applicants never see Requirements, so the public job is left alone.
+ * Settings page, which re-reads the job, and the candidates page: a new version empties its Match ranks
+ * until a Re-check. Applicants never see Requirements, so the public job is left alone.
  */
 export async function saveRequirements(
   companySlug: string,
@@ -320,8 +321,10 @@ export async function saveRequirements(
   }
   if (!response.ok) {
     if (response.status === 409) {
-      // Someone saved at the same moment: show the newer list.
+      // Someone saved at the same moment, or the Edit limit was reached: show the newer list, and the
+      // ranks that a colleague's save has just emptied.
       revalidatePath(settingsPath);
+      revalidatePath(CANDIDATES_ROUTE, 'layout');
     }
     return failureFromResponse(response, [], {
       ...NO_PERMISSION,
@@ -332,6 +335,7 @@ export async function saveRequirements(
 
   const saved = (await response.json()) as { requirements: Requirement[]; version: number };
   revalidatePath(settingsPath);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { requirements: saved.requirements, version: saved.version };
 }
 

@@ -3,6 +3,7 @@ import { AuthorizationError, AuthorizationModule, AuthorizationService } from '@
 import { Test } from '@nestjs/testing';
 import {
   missedMustHave,
+  type MatchedCounts,
   type RecheckBatchAnswer,
   type RecheckBatchInput,
   type Requirement,
@@ -34,7 +35,8 @@ interface FakeApplication {
   text: string;
   /** False when the CV `files` row is still `pending` (no finished upload). */
   cvUploaded: boolean;
-  result: { version: number; missedMustHave: boolean; results: RequirementMatches } | null;
+  /** Without the counts: a row from before they were stored. */
+  result: ({ version: number; missedMustHave: boolean; results: RequirementMatches } & Partial<MatchedCounts>) | null;
   /** The Layer 3 row (`application_match_scores`), or null when the Application has none. */
   score: {
     version: number;
@@ -178,6 +180,8 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     version: number;
     results: RequirementMatches;
     missedMustHave: boolean;
+    mustHavesMatched: number;
+    niceToHavesMatched: number;
   }) {
     const app = this.applications.find((a) => a.id === input.applicationId)!;
     // As the real write: a result of a newer version stays.
@@ -186,6 +190,8 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
       version: input.version,
       results: input.results,
       missedMustHave: input.missedMustHave,
+      mustHavesMatched: input.mustHavesMatched,
+      niceToHavesMatched: input.niceToHavesMatched,
     };
     this.saves += 1;
     this.afterSave?.(this.saves);
@@ -417,6 +423,27 @@ describe('RecheckService', () => {
       expect(repo.resultOf('a1')!.results['postgres']).toEqual({ matched: null, terms: [] });
       // Only the must-have that has keywords can be missed.
       expect(repo.resultOf('a2')).toMatchObject({ version, missedMustHave: true });
+    });
+
+    it('writes how many must-haves and nice-to-haves matched, without the keyword-less ones', async () => {
+      const v1 = repo.seedVersion(job.id, [go]);
+      // An Application checked before the counts were stored, and against older Requirements.
+      const old = { version: v1, missedMustHave: true, results: {} };
+      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'Go, Docker and Kafka', result: old });
+      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'Go and Rust' });
+      const version = repo.seedVersion(job.id, [
+        go,
+        rust,
+        req('postgres', 'must_have', []),
+        req('docker', 'nice_to_have', ['docker']),
+        req('kafka', 'nice_to_have', ['kafka']),
+        req('teaching', 'nice_to_have', []),
+      ]);
+
+      await runToTheEnd();
+
+      expect(repo.resultOf('a1')).toMatchObject({ version, mustHavesMatched: 1, niceToHavesMatched: 2 });
+      expect(repo.resultOf('a2')).toMatchObject({ version, mustHavesMatched: 2, niceToHavesMatched: 0 });
     });
 
     it('never raises the marker for a Job whose only must-have has no keywords', async () => {

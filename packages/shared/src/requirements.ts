@@ -65,6 +65,12 @@ export const requirementsSchema = z
 export type RequirementMatch = { matched: boolean | null; terms: string[] };
 export type RequirementMatches = Record<string, RequirementMatch>;
 
+/** One Requirement's keyword result as the candidate sheet shows it, after "Keywords: ". */
+export function keywordResultText({ matched, terms }: RequirementMatch): string {
+  if (matched === null) return 'Not checked';
+  return matched ? `Matched: ${terms.join(', ')}` : 'Not matched';
+}
+
 const isWordChar = (char: string | undefined): boolean =>
   char !== undefined && /[\p{L}\p{N}]/u.test(char);
 
@@ -132,4 +138,47 @@ export function missedMustHave(
       requirement.keywords.length > 0 &&
       !matches[requirement.id]?.matched,
   );
+}
+
+/** How many Requirements of each tier matched by keyword, as stored with a result. */
+export type MatchedCounts = { mustHavesMatched: number; niceToHavesMatched: number };
+/** How many Requirements of each tier can match by keyword: the most a `MatchedCounts` can hold. */
+export type RequirementTotals = { mustHaves: number; niceToHaves: number };
+
+const countTier = (requirements: readonly Requirement[], tier: RequirementTier): number =>
+  requirements.filter((requirement) => requirement.tier === tier && requirement.keywords.length > 0).length;
+
+/** How many must-haves and nice-to-haves have keywords. One with only its sentence is in neither. */
+export function requirementTotals(requirements: readonly Requirement[]): RequirementTotals {
+  return {
+    mustHaves: countTier(requirements, 'must_have'),
+    niceToHaves: countTier(requirements, 'nice_to_have'),
+  };
+}
+
+/**
+ * How many must-haves and nice-to-haves matched. As in `missedMustHave`, a Requirement with keywords
+ * but no result did not match, and one with no keywords is "not checked" and not counted.
+ */
+export function matchedCounts(
+  requirements: readonly Requirement[],
+  matches: RequirementMatches,
+): MatchedCounts {
+  const { mustHaves, niceToHaves } = requirementTotals(
+    requirements.filter((requirement) => matches[requirement.id]?.matched),
+  );
+  return { mustHavesMatched: mustHaves, niceToHavesMatched: niceToHaves };
+}
+
+/** What one CV text gives against one list of Requirements, as stored with the Application. */
+export type RequirementResult = { results: RequirementMatches; missedMustHave: boolean } & MatchedCounts;
+
+/** The whole result to store. The submit and the Re-check both write what this returns, so they agree. */
+export function checkRequirements(requirements: readonly Requirement[], cvText: string): RequirementResult {
+  const results = matchRequirements(requirements, cvText);
+  return {
+    results,
+    missedMustHave: missedMustHave(requirements, results),
+    ...matchedCounts(requirements, results),
+  };
 }

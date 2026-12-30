@@ -85,7 +85,9 @@ What it suggests:
 
 Do not generalize from one invented set. Re-test on real CVs (Evaluation plan).
 
-## URGENT: cutoff testing (added 2026-11-08)
+## Cutoff testing (added 2026-11-08; closed)
+
+Done in `.scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md`. The labels and their cutoffs were removed on 2026-12-30 (`.scratch/match-rank/spec.md`), so this is history.
 
 The strong and weak cutoffs (strong at 0.65 and above, weak below 0.50, with 0.50 to 0.65 as "related but unsure") come from two small runs on invented text. Relevant chunks scored 0.65 to 0.73 and unrelated ones 0.28 to 0.40, but related-technology and beginner-level chunks landed in between, and the 0.6b model's spread may differ on real CVs. Before the labels ship:
 

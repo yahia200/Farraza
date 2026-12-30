@@ -2660,6 +2660,8 @@ describe('ApplicationsService', () => {
             [sqlId]: { matched: false, terms: [] },
           },
           missedMustHave: false,
+          mustHavesMatched: 1,
+          niceToHavesMatched: 0,
         },
       ]);
     });
@@ -2676,6 +2678,29 @@ describe('ApplicationsService', () => {
       expect(repository.requirementResults).toMatchObject([{ version: 1, missedMustHave: true }]);
     });
 
+    it('stores how many must-haves and nice-to-haves matched, without the keyword-less ones', async () => {
+      const more = (n: number, tier: Requirement['tier'], keywords: string[]): Requirement => ({
+        id: `6f1b7f0e-3c53-4d6e-9a53-0c7e2f6a1b0${n}`,
+        text: `Requirement ${n}`,
+        tier,
+        keywords,
+      });
+      const list = [
+        goRequirement,
+        more(1, 'must_have', ['Rust']),
+        more(2, 'must_have', []),
+        more(3, 'nice_to_have', ['Backend engineer']),
+        more(4, 'nice_to_have', ['production']),
+        more(5, 'nice_to_have', []),
+        sqlRequirement,
+      ];
+      repository.seedJob({ slug: 'backend', cvMode: 'optional', requirements: { version: 1, list } });
+
+      await submitCv({ text: cvWithGo, status: 'readable' });
+
+      expect(repository.requirementResults).toMatchObject([{ mustHavesMatched: 1, niceToHavesMatched: 2 }]);
+    });
+
     it('stores "not checked" for a keyword-less Requirement and never marks it missed', async () => {
       const sentenceOnly: Requirement = { id: sqlId, text: 'Knows Postgres', tier: 'must_have', keywords: [] };
       repository.seedJob({ slug: 'backend', cvMode: 'optional', requirements: { version: 1, list: [sentenceOnly] } });
@@ -2683,7 +2708,13 @@ describe('ApplicationsService', () => {
       await expect(submitCv({ text: cvWithGo, status: 'readable' })).resolves.toEqual({ received: true });
 
       expect(repository.requirementResults).toEqual([
-        { version: 1, results: { [sqlId]: { matched: null, terms: [] } }, missedMustHave: false },
+        {
+          version: 1,
+          results: { [sqlId]: { matched: null, terms: [] } },
+          missedMustHave: false,
+          mustHavesMatched: 0,
+          niceToHavesMatched: 0,
+        },
       ]);
     });
 
@@ -2692,7 +2723,9 @@ describe('ApplicationsService', () => {
 
       await submitCv({ text: cvWithGo, status: 'readable' });
 
-      expect(repository.requirementResults).toEqual([{ version: 2, results: {}, missedMustHave: false }]);
+      expect(repository.requirementResults).toEqual([
+        { version: 2, results: {}, missedMustHave: false, mustHavesMatched: 0, niceToHavesMatched: 0 },
+      ]);
     });
 
     it('returns no Requirements, results or marker from the public job payload', async () => {
@@ -2705,7 +2738,7 @@ describe('ApplicationsService', () => {
 
       const body = JSON.stringify(await service.getPublicJob('acme', 'backend'));
 
-      expect(body).not.toMatch(/requirement|missedMustHave|keywords|results/i);
+      expect(body).not.toMatch(/requirement|mustHave|niceToHave|keywords|results/i);
       expect(body).not.toContain(goRequirement.text);
     });
 
@@ -3070,17 +3103,30 @@ describe('ApplicationsService', () => {
           : [];
 
     it('carries no requirement field in the apply page, the listing, the branding or the submit answer', async () => {
-      repository.seedJob({ slug: 'backend', cvMode: 'optional' });
+      repository.seedJob({
+        slug: 'backend',
+        cvMode: 'optional',
+        requirements: {
+          version: 1,
+          list: [
+            { id: '6f1b7f0e-3c53-4d6e-9a53-0c7e2f6a1a01', text: 'Writes Go', tier: 'must_have', keywords: ['Go'] },
+          ],
+        },
+      });
+      const cvFileId = await uploadCv(samplePdf());
+      const cvText = { text: 'Writes services in Go. '.repeat(10), status: 'readable' as const };
 
       const payloads = [
+        await service.submit('acme', 'backend', applicant({ cvFileId, cvText })),
         await service.getPublicJob('acme', 'backend'),
         await service.listCompanyJobs('acme'),
         await service.getCompanyBranding('acme'),
-        await service.submit('acme', 'backend', applicant()),
       ];
 
+      // There was a result with its counts to leak.
+      expect(repository.requirementResults).toMatchObject([{ mustHavesMatched: 1, niceToHavesMatched: 0 }]);
       for (const payload of payloads) {
-        expect(keysOf(payload).filter((key) => /requirement|keyword|missedMustHave|mustHave/i.test(key))).toEqual([]);
+        expect(keysOf(payload).filter((key) => /requirement|keyword|mustHave|niceToHave/i.test(key))).toEqual([]);
       }
     });
   });
@@ -3106,7 +3152,7 @@ describe('ApplicationsService', () => {
       ];
 
       for (const payload of payloads) {
-        expect(keysOf(payload).filter((key) => /score|band|matchState|embedding|vector|chunk|cvText/i.test(key))).toEqual([]);
+        expect(keysOf(payload).filter((key) => /score|band|rank|matchState|embedding|vector|chunk|cvText/i.test(key))).toEqual([]);
       }
     });
   });

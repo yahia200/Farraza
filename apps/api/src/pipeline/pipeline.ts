@@ -5,12 +5,13 @@ import type {
   FormFields,
   Highlight,
   HighlightKind,
-  MatchBand,
+  MatchedCounts,
   RatingSummary,
   RatingValues,
   Requirement,
   RequirementMatches,
   RequirementTier,
+  RequirementTotals,
   ScreeningFlag,
 } from '@repo/shared';
 import type { NotScoredReason } from '../embedding-match/embedding-match.js';
@@ -49,13 +50,10 @@ export interface ApplicationCard {
    */
   missedMustHave: boolean;
   /**
-   * The embedding match's overall number (Layer 3), for sorting only: the web app never shows it. Null
-   * unless the Application is `scored`: no row, scoring and not scored all read null. Per-Requirement
-   * scores, vectors and passages never leave the API on a card.
+   * Where this Application stands among the Job's active ones (`matchRanks`), or null when it can't be
+   * ranked. A guide for the reviewer: it never rejects, moves or flags anyone.
    */
-  matchScore: number | null;
-  /** The embedding match's state, or null when the Application has no score row. */
-  matchState: MatchState | null;
+  matchRank: MatchRank | null;
 }
 
 /**
@@ -67,16 +65,38 @@ export type MatchState =
   | { status: 'scored' }
   | { status: 'not_scored'; reason: NotScoredReason };
 
-/** An `application_match_scores` row as the board reads it: status, reason and the overall number only. */
+/** An Application's Match rank, 1 for the best, with how many Requirements it matched by keyword. */
+export type MatchRank = { rank: number } & MatchedCounts;
+
+/** What the board says about its Match ranks as a whole. */
+export type BoardMatchRank = RequirementTotals & {
+  /** An active Application with a readable CV has no keyword result, or one of older Requirements. */
+  needsRecheck: boolean;
+};
+
+/** An `application_requirement_results` row as the board reads it, without the per-Requirement results. */
+export interface RequirementResultSummary {
+  /** The `job_requirement_versions.version` it was checked against. */
+  version: number;
+  missedMustHave: boolean;
+  /** Null: not filled in yet (a row from before the counts were stored), never 0. */
+  counts: MatchedCounts | null;
+}
+
+/**
+ * An `application_match_scores` row as the board reads it, without the per-Requirement scores. It only
+ * breaks ties in the Match rank and never leaves the API.
+ */
 export interface MatchScoreSummary {
+  /** The `job_requirement_versions.version` it was scored against. */
+  version: number;
   status: 'pending' | 'scored' | 'not_scored';
-  reason: NotScoredReason | null;
   /** The overall number; null unless `scored` (a CHECK on the table). */
   score: number | null;
 }
 
-/** The part of a card the service adds from other reads: rating, marker and embedding match. */
-export type CardAddOns = 'rating' | 'missedMustHave' | 'matchScore' | 'matchState';
+/** The part of a card the service adds from other reads: rating, marker and Match rank. */
+export type CardAddOns = 'rating' | 'missedMustHave' | 'matchRank';
 
 /** A card as `PipelineRepository` reads it, before the service adds the Highlighted answers, the rating and the markers. */
 export type CardRow = Omit<ApplicationCard, 'highlights' | CardAddOns>;
@@ -144,9 +164,9 @@ export interface ApplicationDetail {
   /** The stored Requirement check, or null when there is none (never checked, or CV not `readable`). */
   requirementCheck: RequirementCheck | null;
   /**
-   * The embedding match: its state and a band per Requirement of the version it was scored against, or
-   * null when the Application has no score row. Bands are worked out on read; no raw score, vector,
-   * passage or CV text is ever in it.
+   * The embedding match: its state and the version it was scored against, or null when the Application
+   * has no score row. No score, vector, passage or CV text is ever in it. Nothing on screen shows it:
+   * the end-to-end tests read it to know that scoring worked.
    */
   embeddingMatch: EmbeddingMatchView | null;
   /** Every Member's Rating of this Application, oldest first. */
@@ -196,35 +216,17 @@ export interface RequirementCheckRow {
   requirements: Requirement[];
 }
 
-/** One Requirement with its band for this Application. Text and tier come from the scored version. */
-export interface RequirementBandView {
-  id: string;
-  text: string;
-  tier: RequirementTier;
-  /** Null when there is no band to show: not `scored`, or no stored score for this Requirement. */
-  band: MatchBand | null;
-}
-
 export interface EmbeddingMatchView {
   /** The `job_requirement_versions.version` the Application was scored against. */
   version: number;
   state: MatchState;
-  /** One entry per Requirement of that version, in its order. */
-  requirements: RequirementBandView[];
 }
 
-/**
- * The Application's score row as `PipelineRepository` reads it, beside the Requirements of the version
- * it names. `scores` (Requirement id to its best dot product) stays inside the API: the service turns
- * it into bands.
- */
+/** The Application's score row as the detail reads it: the version and the status, without its scores. */
 export interface EmbeddingMatchRow {
   version: number;
   status: 'pending' | 'scored' | 'not_scored';
   reason: NotScoredReason | null;
-  scores: Record<string, number>;
-  /** The Requirements of `version` (looked up by Job and version); `[]` if the version row is gone. */
-  requirements: Requirement[];
 }
 
 /**

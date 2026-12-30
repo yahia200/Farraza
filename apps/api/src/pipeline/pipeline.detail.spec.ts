@@ -505,22 +505,7 @@ describe('PipelineService.detail: Requirement results and the CV state', () => {
 });
 
 describe('PipelineService.detail: the embedding match', () => {
-  const pgId = '44444444-4444-4444-8444-444444444444';
-  const reactId = '55555555-5555-4555-8555-555555555555';
-  const goId = '66666666-6666-4666-8666-666666666666';
-  const requirements = [
-    { id: pgId, text: 'Knows Postgres', tier: 'must_have' as const, keywords: [] },
-    { id: reactId, text: 'Knows React', tier: 'nice_to_have' as const, keywords: ['React'] },
-    { id: goId, text: 'Writes Go', tier: 'nice_to_have' as const, keywords: [] },
-  ];
-  const scored: EmbeddingMatchRow = {
-    version: 4,
-    status: 'scored',
-    reason: null,
-    // 0.5 and above is strong, below 0.42 is weak, between is related (bandOf in @repo/shared).
-    scores: { [pgId]: 0.7, [reactId]: 0.44, [goId]: 0.3 },
-    requirements,
-  };
+  const scored: EmbeddingMatchRow = { version: 4, status: 'scored', reason: null };
   let repository: InMemoryPipelineRepository;
   let service: PipelineService;
 
@@ -543,44 +528,10 @@ describe('PipelineService.detail: the embedding match', () => {
 
   const detail = (role: MemberRole = 'recruiter') => service.detail(member('company-1', role), 'engineer', 'app-1');
 
-  it("gives a band per Requirement of the version it was scored against, with that version's text and tier, and the state", async () => {
-    repository.seedApplication({ id: 'app-1', embeddingMatch: scored });
-
-    const result = await detail();
-
-    expect(result.embeddingMatch).toEqual({
-      version: 4,
-      state: { status: 'scored' },
-      requirements: [
-        { id: pgId, text: 'Knows Postgres', tier: 'must_have', band: 'strong' },
-        { id: reactId, text: 'Knows React', tier: 'nice_to_have', band: 'related' },
-        { id: goId, text: 'Writes Go', tier: 'nice_to_have', band: 'weak' },
-      ],
-    });
-  });
-
-  it('computes the band on read, at the boundaries', async () => {
-    repository.seedApplication({
-      id: 'app-1',
-      embeddingMatch: { ...scored, scores: { [pgId]: 0.5, [reactId]: 0.42, [goId]: 0.4199 } },
-    });
-
-    const result = await detail();
-
-    expect(result.embeddingMatch?.requirements.map((r) => r.band)).toEqual(['strong', 'related', 'weak']);
-  });
-
-  it('never carries a raw per-Requirement score, a vector, a chunk or CV text', async () => {
+  it('gives only the version it was scored against and the state', async () => {
     repository.seedApplication({ id: 'app-1', cvState: 'readable', embeddingMatch: scored });
 
-    const result = await detail();
-
-    expect(Object.keys(result.embeddingMatch ?? {}).sort()).toEqual(['requirements', 'state', 'version']);
-    for (const requirement of result.embeddingMatch?.requirements ?? []) {
-      expect(Object.keys(requirement).sort()).toEqual(['band', 'id', 'text', 'tier']);
-    }
-    // The stored numbers appear nowhere in what the match adds to the payload.
-    expect(JSON.stringify(result.embeddingMatch)).not.toMatch(/0\.7|0\.44|0\.3\b/);
+    expect((await detail()).embeddingMatch).toEqual({ version: 4, state: { status: 'scored' } });
   });
 
   it('is null for an Application with no score row', async () => {
@@ -589,44 +540,20 @@ describe('PipelineService.detail: the embedding match', () => {
     expect((await detail()).embeddingMatch).toBeNull();
   });
 
-  it('shows "scoring" for a pending row, with no band yet', async () => {
-    repository.seedApplication({
-      id: 'app-1',
-      embeddingMatch: { version: 4, status: 'pending', reason: null, scores: {}, requirements },
-    });
+  it('shows "scoring" for a pending row', async () => {
+    repository.seedApplication({ id: 'app-1', embeddingMatch: { version: 4, status: 'pending', reason: null } });
 
-    const result = await detail();
-
-    expect(result.embeddingMatch?.state).toEqual({ status: 'scoring' });
-    expect(result.embeddingMatch?.requirements.map((r) => r.band)).toEqual([null, null, null]);
+    expect((await detail()).embeddingMatch).toEqual({ version: 4, state: { status: 'scoring' } });
   });
 
   it.each(['cv_unreadable', 'embedder_failed', 'model_changed'] as const)(
-    'shows not scored with the reason %s, and no band',
+    'shows not scored with the reason %s',
     async (reason) => {
-      repository.seedApplication({
-        id: 'app-1',
-        embeddingMatch: { version: 4, status: 'not_scored', reason, scores: {}, requirements },
-      });
+      repository.seedApplication({ id: 'app-1', embeddingMatch: { version: 4, status: 'not_scored', reason } });
 
-      const result = await detail();
-
-      expect(result.embeddingMatch?.state).toEqual({ status: 'not_scored', reason });
-      expect(result.embeddingMatch?.requirements.map((r) => r.band)).toEqual([null, null, null]);
+      expect((await detail()).embeddingMatch).toEqual({ version: 4, state: { status: 'not_scored', reason } });
     },
   );
-
-  it('gives a Requirement with no stored score no band rather than dropping it', async () => {
-    repository.seedApplication({ id: 'app-1', embeddingMatch: { ...scored, scores: { [pgId]: 0.9 } } });
-
-    const result = await detail();
-
-    expect(result.embeddingMatch?.requirements.map((r) => [r.id, r.band])).toEqual([
-      [pgId, 'strong'],
-      [reactId, null],
-      [goId, null],
-    ]);
-  });
 
   it('reaches an interviewer', async () => {
     repository.seedApplication({ id: 'app-1', embeddingMatch: scored });

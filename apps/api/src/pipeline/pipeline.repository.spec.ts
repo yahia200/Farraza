@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StageKind } from '../jobs/job.js';
+import { RecheckRepository } from '../recheck/recheck.repository.js';
 import { recordingDb } from '../testing/recording-db.js';
 import { PipelineRepository } from './pipeline.repository.js';
 
@@ -157,7 +158,7 @@ describe('PipelineRepository.findDetail', () => {
   });
 });
 
-describe('PipelineRepository.findDetail: the Requirements', () => {
+describe('PipelineRepository.findDetail: the Requirements and the embedding match', () => {
   const requirement = (text: string) => [
     { id: 'requirement-1', text, tier: 'must_have', keywords: ['sql'] },
   ];
@@ -169,6 +170,8 @@ describe('PipelineRepository.findDetail: the Requirements', () => {
     version: 1,
     results: {},
     missed_must_have: true,
+    must_haves_matched: 0,
+    nice_to_haves_matched: 0,
     checked_at: AT,
   };
   const scoreRow = {
@@ -176,53 +179,129 @@ describe('PipelineRepository.findDetail: the Requirements', () => {
     company_id: 'company-1',
     job_id: 'job-1',
     application_id: 'application-1',
-    status: 'pending',
+    status: 'scored',
     reason: null,
-    requirements_version: 1,
-    model: null,
-    scores: {},
-    score: null,
+    requirements_version: 2,
+    model: 'model-1',
+    scores: { 'requirement-1': 0.7 },
+    score: 0.7,
     created_at: AT,
     updated_at: AT,
   };
-  const withRows = (scoredVersion: number) =>
+  /** An Application checked against version 1 (unless `checked` is false) and scored against version 2. */
+  const withRows = ({ checked }: { checked: boolean }) =>
     recordingDb((sql) => {
       if (sql.includes('FROM "public"."application_requirement_results"'))
-        return [resultRow];
-      if (sql.includes('FROM "public"."application_match_scores"')) {
-        return [{ ...scoreRow, requirements_version: scoredVersion }];
-      }
-      if (sql.includes('FROM "public"."job_requirement_versions"')) {
-        return [
-          { version: 1, requirements: requirement('SQL') },
-          { version: 2, requirements: requirement('Postgres') },
-        ];
-      }
+        return checked ? [resultRow] : [];
+      if (sql.includes('FROM "public"."application_match_scores"'))
+        return [scoreRow];
+      if (sql.includes('FROM "public"."job_requirement_versions"'))
+        return [{ version: 1, requirements: requirement('SQL') }];
       return answer(sql);
     });
 
-  it.each([
-    ['the check and the match share a version', 1, 'SQL'],
-    ['the match was scored against a newer one', 2, 'Postgres'],
-  ])(
-    'reads them in one query when %s',
-    async (_case, scoredVersion, scoredText) => {
-      const db = withRows(scoredVersion);
+  it('reads those of the version the CV was checked against, in one query', async () => {
+    const db = withRows({ checked: true });
 
-      const detail = await findDetail(db);
+    const detail = await findDetail(db);
 
-      expect(detail?.requirementCheck?.requirements[0]?.text).toBe('SQL');
-      expect(detail?.embeddingMatch?.requirements[0]?.text).toBe(scoredText);
-      expect(db.statementsReading('job_requirement_versions')).toBe(1);
-    },
-  );
+    expect(detail?.requirementCheck?.requirements).toEqual(requirement('SQL'));
+    expect(db.statementsReading('job_requirement_versions')).toBe(1);
+    const [sql] = db.statements.filter((statement) => statement.includes('FROM "public"."job_requirement_versions"'));
+    // 1 is the version it was checked against, 2 the one it was scored against.
+    expect(db.filterOf(sql!)).toContain('"version" = 1');
+  });
 
-  it('does not read them for an Application that was never checked or scored', async () => {
-    const db = recordingDb(answer);
+  it('does not read them for an Application that was scored but never checked', async () => {
+    const db = withRows({ checked: false });
 
-    await findDetail(db);
+    const detail = await findDetail(db);
 
+    expect(detail?.embeddingMatch?.version).toBe(2);
     expect(db.statementsReading('job_requirement_versions')).toBe(0);
+  });
+
+  it('reads only the version and the state of the embedding match, no score', async () => {
+    const db = withRows({ checked: true });
+
+    const detail = await findDetail(db);
+
+    expect(detail?.embeddingMatch).toEqual({
+      version: 2,
+      status: 'scored',
+      reason: null,
+    });
+    expect(db.columnsRead('application_match_scores')).toEqual([
+      'reason',
+      'requirements_version',
+      'status',
+    ]);
+  });
+});
+
+// What the board reads for the Match rank. The service specs' fakes cannot show which columns are read
+// or how the CV text is filtered.
+describe('PipelineRepository: the board’s results, scores and CV state', () => {
+  const read = async (
+    method: 'findRequirementResults' | 'findMatchScores' | 'findReadableCvIds',
+    rows: Record<string, unknown>[] = [],
+  ) => {
+    const db = recordingDb(() => rows);
+    const found = await new PipelineRepository(db.prisma)[method]('company-1', 'job-1');
+    return { db, found };
+  };
+
+  it('reads each result without its per-Requirement part, and empty counts as null, not 0', async () => {
+    const row = { application_id: 'a', version: 2, missed_must_have: true, must_haves_matched: 0, nice_to_haves_matched: 3 };
+    const { db, found } = await read('findRequirementResults', [
+      row,
+      { ...row, application_id: 'b', must_haves_matched: null, nice_to_haves_matched: null },
+    ]);
+
+    expect(found).toEqual(
+      new Map([
+        ['a', { version: 2, missedMustHave: true, counts: { mustHavesMatched: 0, niceToHavesMatched: 3 } }],
+        ['b', { version: 2, missedMustHave: true, counts: null }],
+      ]),
+    );
+    expect(db.statements).toHaveLength(1);
+    expect(db.columnsRead('application_requirement_results')).not.toContain('results');
+  });
+
+  it('reads the version each score was made against, never the per-Requirement scores', async () => {
+    const { db, found } = await read('findMatchScores', [
+      { application_id: 'a', requirements_version: 2, status: 'scored', score: 0.5 },
+    ]);
+
+    expect(found).toEqual(new Map([['a', { version: 2, status: 'scored', score: 0.5 }]]));
+    expect(db.statements).toHaveLength(1);
+    expect(db.columnsRead('application_match_scores')).not.toContain('scores');
+  });
+
+  it('finds the readable CVs of the Job in one statement that selects only the Application id', async () => {
+    const { db, found } = await read('findReadableCvIds', [{ id: 'a' }, { id: 'b' }]);
+
+    expect(found).toEqual(new Set(['a', 'b']));
+    expect(db.statements).toHaveLength(1);
+    expect(db.statements[0]?.trim()).toMatch(/^SELECT a\.id AS id\s+FROM applications a\s/);
+    const { values } = db.sent.find(({ sql }) => sql === db.statements[0])!;
+    expect(values).toEqual(['company-1', 'job-1']);
+  });
+
+  // Otherwise the header could ask for a Re-check that finds nothing to do, or stay silent about one.
+  it('means by "readable CV" what Re-check means by it', async () => {
+    const cvJoins = (db: ReturnType<typeof recordingDb>) =>
+      db.statements[0]!.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('JOIN '));
+    const recheck = recordingDb();
+    await new RecheckRepository(recheck.prisma).countNeeding('company-1', 'job-1', 1);
+    const { db } = await read('findReadableCvIds');
+
+    const readableCv = [
+      "JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded'",
+      "JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable'",
+    ];
+    expect(cvJoins(db)).toEqual(readableCv);
+    expect(cvJoins(recheck)).toEqual(readableCv);
   });
 });
 

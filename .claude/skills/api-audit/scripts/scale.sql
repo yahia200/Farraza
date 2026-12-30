@@ -154,10 +154,15 @@ SELECT company_id, id, 1,
                 'tier', CASE WHEN r <= 2 THEN 'must_have' ELSE 'nice_to_have' END, 'keywords', jsonb_build_array('kw' || r)))
         FROM generate_series(1, 5) r), now() - interval '400 days'
 FROM job WHERE status <> 'draft';
-INSERT INTO application_requirement_results (company_id, job_id, application_id, version, results, missed_must_have, checked_at)
+-- Everything matches, except the first must-have for one Application in four.
+INSERT INTO application_requirement_results (company_id, job_id, application_id, version, results, missed_must_have,
+                                             must_haves_matched, nice_to_haves_matched, checked_at)
 SELECT company_id, job_id, id, 1,
-       (SELECT jsonb_object_agg(pg_temp.uid('req' || job_id || r), '{"matched": true, "terms": ["kw"]}'::jsonb)
-        FROM generate_series(1, 5) r), roll % 4 = 0, submitted_at
+       (SELECT jsonb_object_agg(pg_temp.uid('req' || job_id || r),
+                CASE WHEN r = 1 AND roll % 4 = 0 THEN '{"matched": false, "terms": []}'::jsonb
+                     ELSE '{"matched": true, "terms": ["kw"]}'::jsonb END)
+        FROM generate_series(1, 5) r),
+       roll % 4 = 0, CASE WHEN roll % 4 = 0 THEN 1 ELSE 2 END, 3, submitted_at
 FROM app WHERE has_cv;
 INSERT INTO application_match_scores (company_id, job_id, application_id, status, requirements_version, model, scores, score, updated_at)
 SELECT company_id, job_id, id, 'scored', 1, 'scale-model',

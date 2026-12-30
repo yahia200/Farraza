@@ -33,7 +33,7 @@ The document an applicant submits with an Application through the form's dedicat
 _Avoid_: Resume
 
 **CV text**:
-The plain text read out of a CV. A CV whose text cannot be read, such as a scanned page, is marked unreadable, which is different from a CV that says nothing about something. CV text and anything read from it stay out of sight: Members never see them, only scores, rankings or flags worked out from them.
+The plain text read out of a CV. A CV whose text cannot be read, such as a scanned page, is marked unreadable, which is different from a CV that says nothing about something. CV text and anything read from it stay out of sight: Members never see them, only rankings or flags worked out from them.
 _Avoid_: Parsed CV, extracted data
 
 **Autofill**:
@@ -115,6 +115,10 @@ _Avoid_: Auto-reject rule (the old name, from when reject was the only outcome),
 **Requirement**:
 Something a manager says a Candidate should have, written for a Job in plain words, such as "Has run Postgres in production", and marked must-have or nice-to-have. Each Requirement may list the keywords and synonyms that count as evidence of it in a CV; one with no keywords is "not checked" by keyword match (neither found nor missing) and is only looked at by the embedding match. A Requirement is checked against the CV text only, never the form answers (that is a Screening rule's job), and it only advises: a must-have the CV does not mention is flagged for a reviewer, and nothing is ever rejected or moved because of a Requirement. A CV whose text cannot be read never counts as missing a Requirement.
 _Avoid_: Criterion (a Criterion is a Rating dimension), Skill, Screening rule (a Screening rule checks a form answer and can reject)
+
+**Match rank**:
+An Application's place among a Job's active Applications, 1 for the closest match to the Job's Requirements. More must-have Requirements matched by keyword comes first, then more nice-to-haves, and how close the CV text is only breaks ties; equal Applications share a rank. It moves as others apply or leave the running, and it is a guide: someone is always first, even when nobody fits, and it never rejects, moves or flags anyone. An Application that can't be ranked, such as one whose CV can't be read or that was last checked against older Requirements, shows "–", which is not a low rank. After a change of the Requirements, a Re-check brings the ranks back; past the Edit limit the Requirements can no longer change.
+_Avoid_: Score, rating (a Rating is given by a Member), grade
 
 **Quiet job**:
 An open Job that has received no Application for 14 days, counted only once it has been open that long, so a newly opened Job is never quiet.

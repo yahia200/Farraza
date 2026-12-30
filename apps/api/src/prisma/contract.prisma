@@ -424,6 +424,9 @@ model ApplicationRequirementResult {
   results        Jsonb
   /// True when a must-have Requirement did not match (`missedMustHave` in @repo/shared), stored so lists and boards need not re-derive it.
   missedMustHave Boolean           @map("missed_must_have")
+  /// How many must-have and how many nice-to-have Requirements matched (`matchedCounts` in @repo/shared), written with `results`. Both null: a row from before the columns, not filled in yet (scripts/fill-matched-counts.sql). Null is never 0.
+  mustHavesMatched   Int?          @map("must_haves_matched")
+  niceToHavesMatched Int?          @map("nice_to_haves_matched")
   checkedAt      TimestamptzJsDate @default(now()) @map("checked_at")
 
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -432,6 +435,7 @@ model ApplicationRequirementResult {
 
   @@check(expression: sql`version > 0`, name: "application_requirement_results_version_positive")
   @@check(expression: sql`jsonb_typeof(results) = 'object'`, name: "application_requirement_results_results_object")
+  @@check(expression: sql`(must_haves_matched IS NULL) = (nice_to_haves_matched IS NULL) AND must_haves_matched >= 0 AND nice_to_haves_matched >= 0`, name: "application_requirement_results_matched_counts")
   @@index([companyId])
   @@index([jobId, version])
   @@map("application_requirement_results")

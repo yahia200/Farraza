@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { HighlightedQuestion, JobStage, PipelineColumn } from '@/lib/dal';
+import type { BoardMatchRank, HighlightedQuestion, JobStage, PipelineColumn } from '@/lib/dal';
 import { candidatesPath } from './candidates-href';
 import { CandidatesTable } from './candidates-table';
 import type { CandidateRow } from './data-table-features';
@@ -16,18 +16,20 @@ export function CandidatesViews({
   columns,
   highlightedQuestions,
   stages,
-  requirementCount,
+  matchRank,
   companySlug,
   jobSlug,
   canMove,
+  canRecheck,
 }: {
   columns: PipelineColumn[];
   highlightedQuestions: HighlightedQuestion[];
   stages: JobStage[];
-  requirementCount: number;
+  matchRank: BoardMatchRank | null;
   companySlug: string;
   jobSlug: string;
   canMove: boolean;
+  canRecheck: boolean;
 }) {
   const view = useCandidatesView();
   const basePath = candidatesPath(companySlug, jobSlug);
@@ -51,7 +53,8 @@ export function CandidatesViews({
       data={rows}
       stages={stages}
       highlightedQuestions={highlightedQuestions}
-      requirementCount={requirementCount}
+      matchRank={matchRank}
+      canRecheck={canRecheck}
       meta={{ basePath }}
     />
   );

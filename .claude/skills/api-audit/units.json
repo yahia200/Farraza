@@ -26,7 +26,7 @@
       "files": [
         "apps/api/src/pipeline/**", "apps/web/app/actions/applications.ts", "apps/web/components/dashboard/candidates/**",
         "apps/web/app/(dashboard)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/**", "apps/web/app/(viewer)/**",
-        "packages/shared/src/{pipeline,ratings,rating-criteria,highlights,highlight-display,match-sort}.ts"
+        "packages/shared/src/{pipeline,ratings,rating-criteria,highlights,highlight-display,match-rank-display}.ts"
       ]
     },
     {
@@ -48,7 +48,7 @@
       "files": [
         "apps/api/src/{recheck,embedding,embedding-match}/**",
         "apps/web/components/dashboard/jobs/settings/{recheck-control,requirements-editor}.tsx",
-        "packages/shared/src/{requirements,requirement-editor,requirement-edit-limit,recheck-progress,embedding-match,embedding-match-display}.ts"
+        "packages/shared/src/{requirements,requirement-editor,requirement-edit-limit,recheck-progress,embedding-match}.ts"
       ]
     },
     {

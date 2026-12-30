@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Requirement } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
+import type { CurrentRequirements } from '../jobs/job.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ChunkVector,
-  CurrentRequirements,
   CvTextRow,
   MatchScoreInput,
   RequirementVector,

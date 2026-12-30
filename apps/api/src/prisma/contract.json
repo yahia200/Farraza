@@ -1023,6 +1023,20 @@
                   "kind": "scalar"
                 }
               },
+              "mustHavesMatched": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "niceToHavesMatched": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "results": {
                 "nullable": false,
                 "type": {
@@ -1107,6 +1121,12 @@
                 },
                 "missedMustHave": {
                   "column": "missed_must_have"
+                },
+                "mustHavesMatched": {
+                  "column": "must_haves_matched"
+                },
+                "niceToHavesMatched": {
+                  "column": "nice_to_haves_matched"
                 },
                 "results": {
                   "column": "results"
@@ -4238,6 +4258,11 @@
             "application_requirement_results": {
               "checks": [
                 {
+                  "expression": "(must_haves_matched IS NULL) = (nice_to_haves_matched IS NULL) AND must_haves_matched >= 0 AND nice_to_haves_matched >= 0",
+                  "name": "application_requirement_results_matched_counts_4e86d076",
+                  "prefix": "application_requirement_results_matched_counts"
+                },
+                {
                   "expression": "jsonb_typeof(results) = 'object'",
                   "name": "application_requirement_results_results_object_e01ff703",
                   "prefix": "application_requirement_results_results_object"
@@ -4286,6 +4311,16 @@
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
                   "nullable": false
+                },
+                "must_haves_matched": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "nice_to_haves_matched": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
                 },
                 "results": {
                   "codecId": "pg/jsonb@1",
@@ -7755,7 +7790,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "960284d80ed1cd11a8d95e659947e216bf106f2e7f46800196bf107dcd56fb55"
+    "storageHash": "9e196ed49676353fc5b5b64d106b58e28dad587fdd6b926119561eaa9a677e11"
   },
   "execution": {
     "executionHash": "e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf",

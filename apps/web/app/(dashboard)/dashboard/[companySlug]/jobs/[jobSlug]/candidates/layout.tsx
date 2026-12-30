@@ -1,4 +1,4 @@
-import { canMoveApplications } from '@repo/shared';
+import { canManageJobs, canMoveApplications } from '@repo/shared';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { CandidateSheet } from '@/components/dashboard/candidates/candidate-sheet';
@@ -51,7 +51,10 @@ export default function CandidatesLayout({
 
 async function Candidates({ company, job }: { company: MyCompany; job: LoadedJob }) {
   // One fetch of the board feeds both views and the picker.
-  const { columns, highlightedQuestions, highlightQuestionChoices } = await getPipelineBoard(company.slug, job.slug);
+  const { columns, highlightedQuestions, highlightQuestionChoices, matchRank } = await getPipelineBoard(
+    company.slug,
+    job.slug,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -70,10 +73,11 @@ async function Candidates({ company, job }: { company: MyCompany; job: LoadedJob
         columns={columns}
         highlightedQuestions={highlightedQuestions}
         stages={job.stages}
-        requirementCount={job.requirements.length}
+        matchRank={matchRank}
         companySlug={company.slug}
         jobSlug={job.slug}
         canMove={canMoveApplications(company.role)}
+        canRecheck={canManageJobs(company.role)}
       />
     </div>
   );

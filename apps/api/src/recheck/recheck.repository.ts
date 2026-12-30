@@ -1,13 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { Requirement, RequirementMatches } from '@repo/shared';
+import type { Requirement, RequirementResult } from '@repo/shared';
 import { bindInt4, bindUuid, START_OF_IDS } from '../common/sql-params.js';
+import type { CurrentRequirements } from '../jobs/job.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PENDING_STALE_MINUTES } from './recheck.constants.js';
-
-export interface CurrentRequirements {
-  version: number;
-  requirements: Requirement[];
-}
 
 export interface RecheckCandidate {
   applicationId: string;
@@ -53,7 +49,11 @@ export class RecheckRepository {
     return row ? { version: row.version, requirements: row.requirements as Requirement[] } : null;
   }
 
-  /** How many Applications after `after` (null: all) still need a Re-check. */
+  /**
+   * How many Applications after `after` (null: all) still need a Re-check. The joins to `files` and
+   * `cv_texts` are what "readable CV" means, and the board uses the same two to say that a Re-check is
+   * needed (`PipelineRepository.findReadableCvIds`): change both together.
+   */
   async countNeeding(
     companyId: string,
     jobId: string,
@@ -220,20 +220,22 @@ export class RecheckRepository {
    * `EmbeddingMatchRepository.saveScore`. `checkedAt` is set here because the column default only
    * applies to inserts.
    */
-  async saveResult(input: {
-    companyId: string;
-    jobId: string;
-    applicationId: string;
-    version: number;
-    results: RequirementMatches;
-    missedMustHave: boolean;
-  }): Promise<void> {
+  async saveResult(
+    input: {
+      companyId: string;
+      jobId: string;
+      applicationId: string;
+      version: number;
+    } & RequirementResult,
+  ): Promise<void> {
     const { companyId, jobId, applicationId, version } = input;
     const values = {
       version,
       // A spread: RequirementMatches is a Record of interfaces-by-shape, not yet a JsonValue.
       results: { ...input.results },
       missedMustHave: input.missedMustHave,
+      mustHavesMatched: input.mustHavesMatched,
+      niceToHavesMatched: input.niceToHavesMatched,
     };
     const { ApplicationRequirementResult } = this.prisma.db.orm.public;
     const inserted = await ApplicationRequirementResult.createAndCount(

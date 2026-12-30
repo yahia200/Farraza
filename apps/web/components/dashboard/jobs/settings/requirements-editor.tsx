@@ -375,8 +375,8 @@ function RequirementCard({
               <legend className="mb-1.5 text-sm font-medium text-muted-foreground">Keywords (optional)</legend>
               {requirement.keywords.length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  No keywords: keyword match skips this requirement, so it is never marked missing. Only the match
-                  score (when it is available) looks at it.
+                  No keywords: keyword match skips this requirement, so it is never marked missing. In the match
+                  rank it can only break ties, unless no requirement has keywords.
                 </p>
               )}
               {requirement.keywords.length > 0 && (

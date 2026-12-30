@@ -2,11 +2,10 @@
  * Layer 3 (embedding match) scoring maths (.scratch/candidate-matching/layer3-spec.md "Shared",
  * ADR-0008). Pure and server-or-browser safe: no model, no database, no network.
  *
- * The chunk size, the number of chunks averaged, the cutoffs and the query wording were tested on
+ * The chunk size, the number of chunks averaged and the query wording were tested on
  * real CVs (2026-11-09 and 2026-11-18: 38 CVs, two Jobs, qwen3-embedding:0.6b, one rater; the evidence
  * is in .scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md). The weights are still
- * placeholders. Cutoffs do not carry over between embedding models, instruction wordings or chunking:
- * re-test after changing any of them, and change the cutoffs and the chunking together.
+ * placeholders. Re-test after changing the embedding model, the instruction wording or the chunking.
  */
 
 /** Characters per token. No tokenizer runs here, so windows are measured in characters. */
@@ -24,22 +23,31 @@ export const CHUNK_SIZE_CHARS = CHUNK_SIZE_TOKENS * CHARS_PER_TOKEN;
 /** Overlap in characters (24). */
 export const CHUNK_OVERLAP_CHARS = CHUNK_OVERLAP_TOKENS * CHARS_PER_TOKEN;
 /**
+ * How much of a CV is scored, in characters from its start; the rest is not embedded. Set so that
+ * 5,000 CVs of this length fit Cloudflare's free 10,000 neurons a day (ADR-0010): 2 neurons a CV is
+ * 1,860 tokens at 1,075 neurons per million, and 34 windows of about 54 tokens (the mean of 38 real
+ * English CVs, 2026-12-30) are 1,840. Denser text costs more: the densest of them had 82 a window.
+ * Prices: https://developers.cloudflare.com/workers-ai/platform/pricing/. Keyword matching still
+ * reads the whole stored text (`CV_TEXT_CAP`).
+ */
+export const SCORED_CV_CHARS = 6_000;
+/**
  * Stored beside every chunk vector. Bump it whenever `chunkCvText` would cut the same text
- * differently (size, overlap, blank rule) OR the way `scoreApplication` combines chunk scores changes,
+ * differently (size, overlap, blank rule, `SCORED_CV_CHARS`) OR the way `scoreApplication` combines chunk scores changes,
  * so stored scores made the old way can be told apart (the re-embed command re-scores them). Version 1
  * was 1600-character windows scored by the best chunk; 2 is 200-character windows scored by the mean
- * of the best two.
+ * of the best two; 3 is the same over the first `SCORED_CV_CHARS` only.
  */
-export const CHUNKER_VERSION = 2;
+export const CHUNKER_VERSION = 3;
 
 /**
- * Cuts CV text into fixed-size overlapping windows and drops blank ones. The index of a chunk in the
+ * Cuts the first `SCORED_CV_CHARS` of a CV text into fixed-size overlapping windows and drops blank ones. The index of a chunk in the
  * result is its chunk index. Windows are counted in code points, so a character made of two UTF-16
  * units is never split across a window edge. Section-aware chunking is later, and only if the
  * evaluation shows fixed windows score badly.
  */
 export function chunkCvText(text: string): string[] {
-  const points = Array.from(text);
+  const points = Array.from(text).slice(0, SCORED_CV_CHARS);
   const step = CHUNK_SIZE_CHARS - CHUNK_OVERLAP_CHARS;
   const chunks: string[] = [];
   for (let start = 0; start < points.length; start += step) {
@@ -62,23 +70,6 @@ export const NICE_TO_HAVE_WEIGHT = 0.1;
  * named in passing) no longer decides a Requirement alone; with fewer chunks than this, all are used.
  */
 export const SCORE_TOP_CHUNKS = 2;
-
-/**
- * A score at or above this is `strong`. With the chunking above (`CHUNKER_VERSION` 2), tested on 38
- * CVs x two Jobs (532 cells) with qwen3-embedding:0.6b (2026-11-18): every cutoff pair within 0.01 of
- * the best had its strong minimum between 0.495 and 0.50. Retest if the model, the chunking or the
- * instruction changes.
- */
-export const SCORE_STRONG_MIN = 0.5;
-/**
- * A score below this is `weak`. Same test: the best weak maximum was 0.41 to 0.44. With the window
- * placement shipped (24 characters of overlap) 0.42 and 0.5 give balanced accuracy 0.638 on both Jobs
- * together (0.680 front-end, 0.583 back-end); other overlaps from 0 to 50 gave 0.62 to 0.66, so
- * where the windows start moves it by about 0.02. The old chunking with its own best cutoffs scored
- * 0.595. These two only fit this chunking: on 1600-character windows scored by the best chunk they do
- * worse than the old pair.
- */
-export const SCORE_WEAK_MAX = 0.42;
 
 /**
  * Put before a Requirement's text when it is embedded as a query (documents get none). Provisional
@@ -134,7 +125,7 @@ function meanOfBest(values: readonly number[], count: number): number {
  *
  * Refuses, with a reason and never a number, when the vectors it would compare differ in model or
  * length, when a listed Requirement has no vector, or when the CV has no chunks (a best-of-nothing
- * must not read as a low score). Nothing is stored here: a band is `bandOf` of a score.
+ * must not read as a low score). Nothing is stored here.
  */
 export function scoreApplication(
   requirementVectors: Readonly<Record<string, EmbeddedVector>>,
@@ -175,16 +166,4 @@ export function scoreApplication(
     totalWeight += weight;
   });
   return { ok: true, overall: weighted / totalWeight, requirements: scores };
-}
-
-export type MatchBand = "strong" | "related" | "weak";
-
-/**
- * The label for one Requirement's score. Nothing about a band or a threshold is stored: change the
- * constants and every read changes with them.
- */
-export function bandOf(score: number): MatchBand {
-  if (score >= SCORE_STRONG_MIN) return "strong";
-  if (score < SCORE_WEAK_MAX) return "weak";
-  return "related";
 }

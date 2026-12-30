@@ -10,6 +10,8 @@ Two decisions, taken together because the second decides whether the first ever 
 
 Production calls `@cf/qwen/qwen3-embedding-0.6b` over Cloudflare's REST API, through a new implementation of the `Embedder` interface. Development stays on Ollama with `qwen3-embedding:0.6b`. It is the same model, so the Strong and Weak cutoffs carry over, subject to a check: the two hosts may run it at different precision.
 
+Since later on 2026-12-30 there are no cutoffs any more: the score only breaks ties in the Match rank (`.scratch/match-rank/spec.md`). The cutoffs named here are reasons of that moment; the choice stands.
+
 Considered options:
 
 - **`@cf/baai/bge-m3`** — rejected: the same price, but another model, so the cutoffs would need tuning again.
@@ -38,7 +40,7 @@ Considered options:
 ## Consequences
 
 - An Applicant can wait up to 5 seconds longer. The real time on Workers AI has not been measured.
-- A failed score is not retried on its own. The Application reads "Not scored" until someone runs a Re-check.
+- A failed score is not retried on its own. The Application stays not scored until someone runs a Re-check.
 - A Re-check stops when its page is closed, and continues with the next click. A second Member no longer sees a run that someone else started.
 - CV text is sent to a second Cloudflare product. Cloudflare states that it does not train on it, and does not keep it for standard inference. AI Gateway stays off, because its logging and caching can store content. A privacy notice must be live before real Applicants are scored.
 - Vectors made in development and production carry different model ids, so they are never compared.

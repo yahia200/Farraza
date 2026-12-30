@@ -1,23 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  compareHighlightSort,
-  compareMatchSort,
-  highlightSortValue,
-  matchSortValue,
-  type HighlightSortValue,
-} from '@repo/shared';
+import { compareHighlightSort, highlightSortValue, type HighlightSortValue } from '@repo/shared';
 import { createColumnHelper } from '@tanstack/react-table';
 import { DataTableSortButton } from '@/components/data-table/data-table';
 import { LocalDate } from '@/components/local-time';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { HighlightedQuestion } from '@/lib/dal';
+import type { BoardMatchRank, HighlightedQuestion } from '@/lib/dal';
 import { AverageRatingLabel } from './average-rating-label';
 import { candidatesHref } from './candidates-href';
 import { ContactActions } from './contact-actions';
 import type { CandidateRow, CandidatesTableFeatures } from './data-table-features';
 import { FlagMarker } from './flag-marker';
+import { MatchRankHeader, MatchRankLabel } from './match-rank';
 import { MissedMustHaveMarker } from './missed-must-have-marker';
 import { HighlightAnswer } from './highlight-answer';
 
@@ -44,6 +39,25 @@ const candidateColumn = columnHelper.accessor((row) => row.candidate.name, {
   ),
 });
 
+/**
+ * The Match rank: 1 for the best, "–" for an Application that can't be ranked. The API works the ranks
+ * out over the whole Job, so the stage filter doesn't change a number. The sort button starts
+ * ascending, which is best first, and "–" stays last in both directions, as in the Rating column.
+ */
+function matchRankColumn(board: BoardMatchRank, canRecheck: boolean) {
+  return columnHelper.accessor((row) => row.matchRank?.rank, {
+    id: 'matchRank',
+    header: ({ column }) => (
+      <MatchRankHeader column={column} needsRecheck={board.needsRecheck} canRecheck={canRecheck} />
+    ),
+    sortFn: 'basic',
+    sortUndefined: 'last',
+    enableColumnFilter: false,
+    cell: ({ row }) => <MatchRankLabel matchRank={row.original.matchRank} totals={board} />,
+    meta: { className: 'w-px whitespace-nowrap' },
+  });
+}
+
 const ratingColumn = columnHelper.accessor(
   // `undefined`, not `null`, for "no ratings": `sortUndefined` only looks for `undefined`
   // (table-core 9.2.8, createSortedRowModel.js), so these rows stay last in both directions.
@@ -58,28 +72,6 @@ const ratingColumn = columnHelper.accessor(
     meta: { className: 'w-px whitespace-nowrap' },
   },
 );
-
-/** The id of the hidden column "Sort by score" sorts by; shared with candidates-table.tsx. */
-export const MATCH_SCORE_COLUMN_ID = 'matchScore';
-
-/**
- * The embedding match's overall number, as a sort key only: the table hides it
- * (`initialState.columnVisibility`), so it has no header and shows no cell. It is
- * not a user-clickable sort, so "Sort by score" (candidates-table.tsx) is the
- * only thing that sets it, as `{ id: 'matchScore', desc: false }`. The column's
- * own order is "best first" (`compareMatchSort`: highest score first, no score
- * last, equal scores a tie), so no `sortUndefined` and no `desc`. A tie falls
- * through to the next sort entry, the Applied date (table-core 9.2.8,
- * createSortedRowModel.js: `compareRows` moves on at `sortInt === 0`, then
- * falls back to the row's original index).
- */
-const matchScoreColumn = columnHelper.accessor((row) => matchSortValue(row), {
-  id: MATCH_SCORE_COLUMN_ID,
-  enableColumnFilter: false,
-  enableHiding: false,
-  sortFn: (rowA, rowB, columnId) =>
-    compareMatchSort(rowA.getValue<number | undefined>(columnId), rowB.getValue<number | undefined>(columnId)),
-});
 
 const contactColumn = columnHelper.display({
   id: 'contact',
@@ -164,21 +156,29 @@ function highlightColumn({ key, label, kind }: HighlightedQuestion) {
 }
 
 /**
- * The table's columns: Candidate, then one per Highlighted question (in form
- * order, as the API sends them), then Rating, Stage, Applied and the Contact actions. The set
- * varies per Job, so it is built from `highlightedQuestions`; the caller
+ * The table's columns: Candidate, the Match rank (when the Job has Requirements), then one per
+ * Highlighted question (in form order, as the API sends them), then Rating, Stage, Applied and the
+ * Contact actions. The set varies per Job, so it is built from what the board says; the caller
  * memoizes it, because TanStack Table expects `columns` to stay the same
  * array between renders (table-core 9.2.8 `skills/core/SKILL.md`, "Essential
  * constraints").
  */
-export function candidateColumns(highlightedQuestions: HighlightedQuestion[]) {
+export function candidateColumns({
+  highlightedQuestions,
+  matchRank,
+  canRecheck,
+}: {
+  highlightedQuestions: HighlightedQuestion[];
+  matchRank: BoardMatchRank | null;
+  canRecheck: boolean;
+}) {
   return columnHelper.columns([
     candidateColumn,
+    ...(matchRank ? [matchRankColumn(matchRank, canRecheck)] : []),
     ...highlightedQuestions.map(highlightColumn),
     ratingColumn,
     stageColumn,
     appliedColumn,
     contactColumn,
-    matchScoreColumn,
   ]);
 }
