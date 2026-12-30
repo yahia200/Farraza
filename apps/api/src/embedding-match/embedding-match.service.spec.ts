@@ -21,8 +21,8 @@ import { EmbeddingMatchService } from './embedding-match.service.js';
 // Same pattern as recheck.service.spec.ts: the real service, the repository replaced by an
 // in-memory fake that keeps the two database rules the service relies on (UNIQUE keys, and
 // insert-or-ignore for Requirement vectors), and a fake Embedder with hand-picked 3-dimensional
-// vectors so every expected number below is worked out by hand. The SQL and the real columns
-// are covered by a manual run against Postgres, not by a spec.
+// vectors so every expected number below is worked out by hand. The conditions of the writes are
+// covered by embedding-match.repository.spec.ts, the real columns by the end-to-end tests.
 
 type PublicApi<T> = { [K in keyof T]: T[K] };
 
@@ -126,8 +126,12 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
       .map(({ applicationId: _a, ...row }) => structuredClone(row));
   }
 
-  /** One row per Application (UNIQUE application_id): a later save replaces the earlier one. */
+  /** One row per Application: a later save replaces the earlier one, unless that one is better. */
   async saveScore(input: MatchScoreInput) {
+    const row = this.scores.get(input.applicationId);
+    const embedderFailed = input.status === 'not_scored' && input.reason === 'embedder_failed';
+    if (row && row.requirementsVersion > input.requirementsVersion) return;
+    if (row?.status === 'scored' && row.requirementsVersion === input.requirementsVersion && embedderFailed) return;
     this.pending.delete(input.applicationId);
     this.scores.set(input.applicationId, structuredClone(input));
   }
@@ -342,6 +346,14 @@ describe('EmbeddingMatchService.score', () => {
     });
     // The stored Requirement vectors are left alone: replacing them is a deliberate re-embed.
     expect(repository.requirementVectors.every((r) => r.model === 'fake-model')).toBe(true);
+  });
+
+  it('says whether the embedder is paused, and is never paused without one', () => {
+    expect(service.paused).toBe(false);
+    embedder.pausedUntil = new Date('2026-12-31T00:00:00Z');
+    expect(service.paused).toBe(true);
+    const off = new EmbeddingMatchService(repository as unknown as EmbeddingMatchRepository, null);
+    expect(off.paused).toBe(false);
   });
 
   it('writes nothing for a Job with no Requirements, or an empty current list', async () => {

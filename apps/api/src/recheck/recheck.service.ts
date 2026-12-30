@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AuthorizationService } from '@nestjs/authorization';
 import {
   matchRequirements,
@@ -8,7 +8,6 @@ import {
   type RecheckCount,
 } from '@repo/shared';
 import type { Membership } from '../companies/company.js';
-import { EMBEDDER, type Embedder } from '../embedding/embedder.js';
 import type { ScoringRun } from '../embedding-match/embedding-match.js';
 import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import type { JobWithRequirements } from '../jobs/job.js';
@@ -31,8 +30,6 @@ export class RecheckService {
     private readonly authorization: AuthorizationService,
     /** The Layer 3 step; `enabled` is false when no embedder is configured. */
     private readonly embeddingMatch: EmbeddingMatchService,
-    /** Asked only whether it is paused. */
-    @Inject(EMBEDDER) private readonly embedder: Embedder | null,
   ) {}
 
   /**
@@ -52,8 +49,9 @@ export class RecheckService {
    * after `RECHECK_BATCH_MS`, but always does at least one. The cursor means each Application is tried
    * once per run and version, which ends a run while the embedder is down: an Application that ended
    * "embedder failed" still needs scoring. An edit of the Requirements makes the run start over, so it
-   * ends with everything on the latest version. Two runs at once only do the same work twice, because
-   * results are upserts, and a run that was cut off leaves its rest for the next one.
+   * ends with everything on the latest version. Two runs at once do some of the work twice, and no
+   * write replaces a better one of the other run (`saveResult`, `EmbeddingMatchRepository.saveScore`).
+   * A run that was cut off leaves its rest for the next one.
    */
   async batch(
     user: User,
@@ -110,7 +108,7 @@ export class RecheckService {
     const scored = 'needsScore' in candidate ? candidate : null;
     const needsKeywords = scored?.needsKeywords ?? true;
     // Asked per Application, because a pause can start in the middle of a batch.
-    const needsScore = scored !== null && scored.needsScore && !this.isPaused();
+    const needsScore = scored !== null && scored.needsScore && !this.embeddingMatch.paused;
 
     if (needsKeywords) {
       const results = matchRequirements(requirements, text);
@@ -123,21 +121,19 @@ export class RecheckService {
         missedMustHave: missedMustHave(requirements, results),
       });
     }
-    // The outcome is already stored by the scoring service (a score, or a "not scored" reason); an
-    // error that is not the embedder's (the database) fails the request. The selection joins
-    // `cv_texts` on `readable`, so the CV text is already in hand.
+    // The scoring service stores the outcome (a score, or a "not scored" reason). An error that is
+    // not the embedder's (the database) fails the request. The selection joins `cv_texts` on
+    // `readable`, so the CV text is already in hand.
     if (needsScore) {
       await this.embeddingMatch.score(
         { companyId, jobId, applicationId },
-        { run, cv: { status: 'readable', text, createdAt: scored.cvCreatedAt } },
+        {
+          run,
+          cv: { status: 'readable', text, createdAt: scored.cvCreatedAt },
+        },
       );
     }
     return needsKeywords || needsScore;
-  }
-
-  /** The embedder's daily limit is used up. */
-  private isPaused(): boolean {
-    return Boolean(this.embedder?.pausedUntil);
   }
 
   /** There is an embedder configured and something to score against. */
@@ -146,7 +142,7 @@ export class RecheckService {
   }
 
   private scoresToo(current: CurrentRequirements): boolean {
-    return this.hasLayer3(current) && !this.isPaused();
+    return this.hasLayer3(current) && !this.embeddingMatch.paused;
   }
 
   /** What a run would work through from `after`: the keyword step alone, or with the Layer 3 step. */
@@ -164,7 +160,7 @@ export class RecheckService {
   private async countNow(companyId: string, jobId: string, current: CurrentRequirements): Promise<RecheckCount> {
     return {
       count: await this.countNeeding(companyId, jobId, current, null),
-      paused: this.hasLayer3(current) && this.isPaused(),
+      paused: this.hasLayer3(current) && this.embeddingMatch.paused,
     };
   }
 }

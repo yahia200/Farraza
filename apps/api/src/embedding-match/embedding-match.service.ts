@@ -23,8 +23,9 @@ import { EmbeddingMatchRepository } from './embedding-match.repository.js';
  * Scores one Application against its Job's current Requirements (Layer 3, ADR-0008,
  * `.scratch/candidate-matching/layer3-spec.md` "Scoring flow"). Nothing here retries: a caller (the
  * submit, Re-check, the re-embed command) calls `score` and decides what to do with the outcome.
- * Idempotent: scoring the same Application again replaces its row and its chunk
- * vectors, and Requirement vectors are only ever embedded when missing.
+ * Idempotent, and safe to run twice at once: scoring the same Application again replaces its row
+ * (unless that one is better, `EmbeddingMatchRepository.saveScore`) and its chunk vectors, and
+ * Requirement vectors are only ever embedded when missing.
  */
 @Injectable()
 export class EmbeddingMatchService {
@@ -39,6 +40,11 @@ export class EmbeddingMatchService {
   /** False when Layer 3 is off: `score` then does nothing, and callers should not look for work. */
   get enabled(): boolean {
     return this.embedder !== null;
+  }
+
+  /** The embedder's daily limit is used up, so a `score` that needs it can only fail. */
+  get paused(): boolean {
+    return Boolean(this.embedder?.pausedUntil);
   }
 
   async score(target: ScoreTarget, options: ScoreOptions = {}): Promise<ScoreOutcome> {

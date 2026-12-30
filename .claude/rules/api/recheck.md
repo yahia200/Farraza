@@ -16,15 +16,16 @@ Routes under `companies/:companySlug/jobs/:jobSlug/recheck` (`RecheckController`
 
 One batch (`RecheckService.batch`):
 
-- It takes the Applications still behind the Job's current version in id order from the cursor `after` (raw SQL in `RecheckRepository`, because the contract has no Application back-relations to File/CvText), `RECHECK_CHUNK_SIZE` (10) at a time, and upserts their results.
+- It takes the Applications still behind the Job's current version in id order from the cursor `after` (raw SQL in `RecheckRepository`, because the contract has no Application back-relations to File/CvText), `RECHECK_CHUNK_SIZE` (10) at a time, and writes their results.
 - It starts no new Application after `RECHECK_BATCH_MS` (2 s), but always does at least one. The Application under way is finished, so with a slow embedder a request takes longer than that.
 - The cursor counts only for its own version. After an edit the walk starts over, also when the edit landed during the batch, so a run ends with everything on the latest version.
 - Each Application is tried once per run and version. That is what ends a run while the embedder is down: `embedder_failed` still needs scoring.
-- Finished Applications leave the selection, so a run that was cut off is continued by the next one. Two runs at once do some work twice and do no harm: results are upserts.
+- Finished Applications leave the selection, so a run that was cut off is continued by the next one.
+- Two runs at once (two Members, two tabs), or a run beside a Requirements edit or a submit, do some work twice and do no harm. The writes carry the conditions: a result or score of a newer Requirements version is never replaced, nor a score by an embedder failure on the same version (`RecheckRepository.saveResult`, `EmbeddingMatchRepository.saveScore`), and of two runs that embed one CV the second keeps the first one's vectors (`replaceChunkVectors`). A skipped write still counts as processed and moves the cursor, and the counts read the row that stayed.
 - An Application that falls behind below the cursor mid-run (one moved out of Rejected, say) is left for the next Re-check. The final count shows it.
 
-**Paused** (`Embedder.pausedUntil`, the daily limit): only the keyword step is counted and done, and no score is tried. It is asked per Application, because a pause can start mid-batch. `paused` is true only when Layer 3 is on and the Job has Requirements. It is known in memory by the instance that was refused, so another instance learns it from its own first refused call.
+**Paused** (`EmbeddingMatchService.paused`, the embedder's daily limit): only the keyword step is counted and done, and no score is tried. It is asked per Application, because a pause can start mid-batch. `paused` is true only when Layer 3 is on and the Job has Requirements. It is known in memory by the instance that was refused, so another instance learns it from its own first refused call.
 
-Specs: `recheck.service.spec.ts` (fake repository); the SQL is covered by the end-to-end tests (`background-work.spec.ts`, `races.spec.ts`).
+Specs: `recheck.service.spec.ts` (fake repository) and `recheck.repository.spec.ts` (the condition of the write); the other SQL is covered by the end-to-end tests (`background-work.spec.ts`, `races.spec.ts`).
 
 **For a manual run.** A CV under 100 characters is `unreadable`, so test CVs need a few lines. The public submit is throttled at 5 per 10 minutes per visitor, so more than five Applications have to wait or need an API restart (the counts are in memory). The candidate pages are cached (`use cache: private`), so the web app drops that cache when a run ends (`refreshCandidates`, `web/job-settings.md`).

@@ -15,7 +15,6 @@ import { JobPolicy } from '../jobs/job.policy.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
 import type { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
-import type { Embedder } from '../embedding/embedder.js';
 import type { ScoreOptions, ScoreOutcome, ScoreTarget } from '../embedding-match/embedding-match.js';
 import type { RecheckRepository } from './recheck.repository.js';
 import { PENDING_STALE_MINUTES } from './recheck.constants.js';
@@ -181,6 +180,8 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     missedMustHave: boolean;
   }) {
     const app = this.applications.find((a) => a.id === input.applicationId)!;
+    // As the real write: a result of a newer version stays.
+    if (app.result && app.result.version > input.version) return;
     app.result = {
       version: input.version,
       results: input.results,
@@ -199,13 +200,13 @@ const BATCH_MS = 2_000;
  * (`scored` when the embedder is up, `not_scored / embedder_failed` when it is down or paused) so
  * the Application leaves, or stays in, the Re-check selection as it would in the database.
  */
-class FakeEmbeddingMatch implements Pick<EmbeddingMatchService, 'enabled' | 'score'> {
+class FakeEmbeddingMatch implements Pick<EmbeddingMatchService, 'enabled' | 'paused' | 'score'> {
   /** Layer 3 is off unless a spec turns it on: the older specs describe Re-check as it was. */
   enabled = false;
   embedderUp = true;
   /** How long one scoring takes, on the fake clock. */
   takesMs = 0;
-  readonly embedder = { model: 'fake', pausedUntil: null as Date | null };
+  paused = false;
   /** Test setup: the embedder refuses the n-th call (1-based) because its daily limit is used up. */
   pauseOnCall: number | null = null;
   readonly scored: string[] = [];
@@ -222,18 +223,21 @@ class FakeEmbeddingMatch implements Pick<EmbeddingMatchService, 'enabled' | 'sco
     this.calls += 1;
     vi.advanceTimersByTime(this.takesMs);
     if (this.throwOnCall === this.calls) throw new Error('killed');
-    if (this.pauseOnCall === this.calls) this.embedder.pausedUntil = new Date('2026-12-31T00:00:00Z');
+    if (this.pauseOnCall === this.calls) this.paused = true;
     const app = this.repo.applications.find((a) => a.id === target.applicationId)!;
     // As the real service: the run's version when it is given one.
     const version =
       options.run?.requirements.version ??
       (await this.repo.findCurrentVersion(target.companyId, target.jobId))!;
     this.scored.push(target.applicationId);
-    if (!this.embedderUp || this.embedder.pausedUntil) {
-      app.score = { version, status: 'not_scored', reason: 'embedder_failed' };
+    // As the real write: a row of a newer version stays, and a score of this one when the embedder failed.
+    const stays = app.score && app.score.version > version;
+    if (!this.embedderUp || this.paused) {
+      const scoredAlready = app.score?.status === 'scored' && app.score.version === version;
+      if (!stays && !scoredAlready) app.score = { version, status: 'not_scored', reason: 'embedder_failed' };
       return { outcome: 'not_scored', reason: 'embedder_failed' };
     }
-    app.score = { version, status: 'scored' };
+    if (!stays) app.score = { version, status: 'scored' };
     return { outcome: 'scored', overall: 0.5 };
   }
 }
@@ -318,11 +322,11 @@ describe('RecheckService', () => {
       repo as unknown as RecheckRepository,
       moduleRef.get(AuthorizationService),
       embeddingMatch as unknown as EmbeddingMatchService,
-      embeddingMatch.embedder as unknown as Embedder,
     );
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -562,6 +566,40 @@ describe('RecheckService', () => {
       expect(embeddingMatch.scored).toEqual(['a1', 'a2']);
     });
 
+    it('leaves what another run wrote on a newer version meanwhile, and does not do it again', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2']);
+      repo.afterEachSave((saves) => {
+        if (saves !== 1) return;
+        const version = repo.seedVersion(job.id, [rust]);
+        const a2 = repo.applications[1]!;
+        a2.result = { version, missedMustHave: false, results: {} };
+        a2.score = { version, status: 'scored' };
+      });
+
+      // a2 was already read as behind, so this run still tries it on version 1.
+      expect(await batch()).toEqual({ done: false, processed: 2, after: null, version: 2, left: 1 });
+      expect(await batch({ after: null, version: 2 })).toEqual({ done: true, processed: 1, count: 0, paused: false });
+
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2', 'a1']);
+      for (const app of repo.applications) {
+        expect(app.result).toMatchObject({ version: 2 });
+        expect(app.score).toEqual({ version: 2, status: 'scored' });
+      }
+    });
+
+    it('does not count an Application that another run scored while the embedder failed for this one', async () => {
+      const version = repo.seedVersion(job.id, [go]);
+      seedMany(['a1']);
+      embeddingMatch.embedderUp = false;
+      repo.afterEachSave(() => {
+        repo.applications[0]!.score = { version, status: 'scored' };
+      });
+
+      expect(await batch()).toEqual({ done: true, processed: 1, count: 0, paused: false });
+      expect(repo.applications[0]!.score).toEqual({ version, status: 'scored' });
+    });
+
     it('reads the Requirements list only with the Job, and shares one scoring run in a batch', async () => {
       repo.seedVersion(job.id, [go]);
       for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: `${id} Go` });
@@ -679,7 +717,7 @@ describe('RecheckService', () => {
       const v1 = repo.seedVersion(job.id, []);
       seedMany(['a1'], { result: { version: v1, missedMustHave: false, results: {} } });
       // Nor is it paused: a day without a limit would change nothing here.
-      embeddingMatch.embedder.pausedUntil = new Date('2026-12-31T00:00:00Z');
+      embeddingMatch.paused = true;
 
       expect(await service.count(owner, slug)).toEqual({ count: 0, paused: false });
       expect(await batch()).toEqual({ done: true, processed: 0, count: 0, paused: false });
@@ -698,8 +736,6 @@ describe('RecheckService', () => {
   });
 
   describe('while scoring is paused', () => {
-    const until = new Date('2026-12-31T00:00:00Z');
-
     beforeEach(() => {
       embeddingMatch.enabled = true;
     });
@@ -708,7 +744,7 @@ describe('RecheckService', () => {
       const v1 = repo.seedVersion(job.id, [go]);
       seedMany(['a1', 'a2']);
       seedMany(['score-only'], { result: { version: v1, missedMustHave: false, results: {} } });
-      embeddingMatch.embedder.pausedUntil = until;
+      embeddingMatch.paused = true;
 
       expect(await service.count(owner, slug)).toEqual({ count: 2, paused: true });
       expect(await batch()).toEqual({ done: true, processed: 2, count: 0, paused: true });
@@ -735,10 +771,10 @@ describe('RecheckService', () => {
     it('scores what was skipped once the pause is over', async () => {
       repo.seedVersion(job.id, [go]);
       seedMany(['a1', 'a2']);
-      embeddingMatch.embedder.pausedUntil = until;
+      embeddingMatch.paused = true;
       await runToTheEnd();
 
-      embeddingMatch.embedder.pausedUntil = null;
+      embeddingMatch.paused = false;
 
       expect(await service.count(owner, slug)).toEqual({ count: 2, paused: false });
       expect(await batch()).toEqual({ done: true, processed: 2, count: 0, paused: false });
