@@ -463,22 +463,6 @@ export interface RequirementCheckView {
   results: { id: string; text: string; tier: 'must_have' | 'nice_to_have'; matched: boolean | null; terms: string[] }[];
 }
 
-/**
- * Mirrors EmbeddingMatchView in apps/api/src/pipeline/pipeline.ts. A band only, never a raw score;
- * `band` is null when the state is not `scored` (or that Requirement has no stored score).
- */
-export interface EmbeddingMatchDetailView {
-  /** The Requirements version this Application was scored against. */
-  version: number;
-  state: MatchStateView;
-  requirements: {
-    id: string;
-    text: string;
-    tier: 'must_have' | 'nice_to_have';
-    band: 'strong' | 'related' | 'weak' | null;
-  }[];
-}
-
 /** Mirrors ApplicationDetail in apps/api/src/pipeline/pipeline.ts (dates as ISO strings). */
 export interface ApplicationDetailView {
   id: string;
@@ -506,8 +490,6 @@ export interface ApplicationDetailView {
   cvState: CvState;
   /** The stored Requirement check, or null (never checked, or the CV was not `readable`), mirroring ApplicationDetail.requirementCheck. */
   requirementCheck: RequirementCheckView | null;
-  /** The embedding match's state and a band per Requirement, or null with no score row, mirroring ApplicationDetail.embeddingMatch. */
-  embeddingMatch: EmbeddingMatchDetailView | null;
   /** The application's history and its notes, oldest first; `buildActivityTimeline` joins them. */
   events: ActivityEvent[];
   notes: ActivityNote[];
@@ -595,18 +577,6 @@ export async function readApplication(
             tier,
             matched,
             terms,
-          })),
-        }
-      : null,
-    embeddingMatch: detail.embeddingMatch
-      ? {
-          version: detail.embeddingMatch.version,
-          state: detail.embeddingMatch.state,
-          requirements: detail.embeddingMatch.requirements.map(({ id, text, tier, band }) => ({
-            id,
-            text,
-            tier,
-            band,
           })),
         }
       : null,

@@ -7,11 +7,8 @@ import {
   CHUNK_SIZE_TOKENS,
   NICE_TO_HAVE_WEIGHT,
   REQUIREMENT_QUERY_INSTRUCTION,
-  SCORE_STRONG_MIN,
   SCORED_CV_CHARS,
   SCORE_TOP_CHUNKS,
-  SCORE_WEAK_MAX,
-  bandOf,
   chunkCvText,
   scoreApplication,
   type EmbeddedVector,
@@ -204,8 +201,6 @@ describe("scoreApplication", () => {
 describe("placeholder constants", () => {
   it("are the values the spec names", () => {
     expect(NICE_TO_HAVE_WEIGHT).toBe(0.1);
-    expect(SCORE_STRONG_MIN).toBe(0.5);
-    expect(SCORE_WEAK_MAX).toBe(0.42);
     expect(SCORE_TOP_CHUNKS).toBe(2);
     expect(CHUNKER_VERSION).toBe(3);
     expect(REQUIREMENT_QUERY_INSTRUCTION).toBe(
@@ -214,27 +209,9 @@ describe("placeholder constants", () => {
   });
 });
 
-describe("bandOf", () => {
-  it.each([
-    [0.5, "strong"],
-    [0.5000001, "strong"],
-    [0.9, "strong"],
-    [1, "strong"],
-    [0.4999999, "related"],
-    [0.45, "related"],
-    [0.42, "related"],
-    [0.4199999, "weak"],
-    [0.3, "weak"],
-    [0, "weak"],
-    [-0.2, "weak"],
-  ] as const)("puts %s in %s", (score, band) => {
-    expect(bandOf(score)).toBe(band);
-  });
-});
-
 /**
  * Layer 3 (embedding match) scoring maths (.scratch/candidate-matching/layer3-spec.md "Shared",
- * ticket 02). Seams: chunkCvText, scoreApplication, bandOf. No model, no database.
+ * ticket 02). Seams: chunkCvText, scoreApplication. No model, no database.
  */
 
 describe("chunkCvText", () => {

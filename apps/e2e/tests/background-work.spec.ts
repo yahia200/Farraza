@@ -15,6 +15,8 @@ const SCANNED_CV = 'Page 1';
 const detail = (job: Job, application: Application) => job.company.owner.api.ok('GET', `${job.path}/applications/${application.id}`);
 const recheckButton = (page: Page, due: number) => page.getByRole('button', { name: `Re-check ${due}`, exact: true });
 
+const NOT_SCORED = { status: 'not_scored', reason: 'embedder_failed' };
+
 /** No waiting: an Application is scored before its submit is answered. */
 async function expectScored(job: Job, application: Application): Promise<void> {
   expect((await detail(job, application)).embeddingMatch.state).toEqual({ status: 'scored' });
@@ -45,7 +47,6 @@ test.describe('background work', { tag: '@background' }, () => {
     const { page } = await newVisitor(acme.owner);
     const requirements = await openRequirements(page, job, mona);
     await expect(requirements.getByText('Keywords: Matched: postgresql')).toBeVisible();
-    await expect(requirements.getByText(/^Topic match: (Strong|Related|Weak)$/)).toBeVisible();
   });
 
   test('after a change of the Requirements, a Re-check updates the board without a reload', async ({ newVisitor }) => {
@@ -75,8 +76,12 @@ test.describe('background work', { tag: '@background' }, () => {
     await page.getByRole('tab', { name: 'Board' }).click();
     await expectOnlyMissing(mona, karim);
     for (const application of [mona, karim]) {
-      const { embeddingMatch } = await detail(job, application);
-      expect(embeddingMatch).toMatchObject({ state: { status: 'scored' }, requirements: [{ text: TERRAFORM.text }] });
+      const { requirementCheck, embeddingMatch } = await detail(job, application);
+      expect(requirementCheck).toMatchObject({ results: [{ text: TERRAFORM.text }] });
+      expect(embeddingMatch, 'scored against the changed Requirements').toEqual({
+        version: requirementCheck.version,
+        state: { status: 'scored' },
+      });
     }
   });
 
@@ -148,7 +153,7 @@ test.describe('background work', { tag: '@background' }, () => {
     await expect((await openRequirements(page, job, hana)).getByText('CV could not be read.')).toBeVisible();
   });
 
-  test('an Application the embedder fails for is still submitted, says so, and is scored by a later Re-check', async ({ newVisitor }) => {
+  test('an Application the embedder fails for is still submitted, and is scored by a later Re-check', async ({ newVisitor }) => {
     const acme = await createCompany();
     const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
     const outage = await startOutage();
@@ -157,21 +162,17 @@ test.describe('background work', { tag: '@background' }, () => {
     await expectScored(job, mona);
 
     const { page } = await newVisitor(acme.owner);
-    const afterSubmit = await openRequirements(page, job, omar);
-    await expect(afterSubmit.getByText('Not scored: the scoring service failed.')).toBeVisible();
-    await expect(afterSubmit.getByText('Keywords: Matched: postgresql')).toBeVisible();
-    await expect(afterSubmit.getByText('Topic match:')).toHaveCount(0);
+    expect((await detail(job, omar)).embeddingMatch.state).toEqual(NOT_SCORED);
+    await expect((await openRequirements(page, job, omar)).getByText('Keywords: Matched: postgresql')).toBeVisible();
 
     // A Re-check during the outage tries it once more, and ends.
     await page.goto(`${jobPage(job)}/settings`);
     await recheck(page, 1);
-    await expect((await openRequirements(page, job, omar)).getByText('Not scored: the scoring service failed.')).toBeVisible();
+    expect((await detail(job, omar)).embeddingMatch.state).toEqual(NOT_SCORED);
 
     await outage.end();
     await page.goto(`${jobPage(job)}/settings`);
     await recheck(page, 1);
-    const afterRecheck = await openRequirements(page, job, omar);
-    await expect(afterRecheck.getByText(/^Topic match: (Strong|Related|Weak)$/)).toBeVisible();
-    await expect(afterRecheck.getByText('Not scored')).toHaveCount(0);
+    await expectScored(job, omar);
   });
 });

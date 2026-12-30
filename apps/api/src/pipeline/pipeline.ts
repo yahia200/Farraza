@@ -5,7 +5,6 @@ import type {
   FormFields,
   Highlight,
   HighlightKind,
-  MatchBand,
   RatingSummary,
   RatingValues,
   Requirement,
@@ -144,9 +143,9 @@ export interface ApplicationDetail {
   /** The stored Requirement check, or null when there is none (never checked, or CV not `readable`). */
   requirementCheck: RequirementCheck | null;
   /**
-   * The embedding match: its state and a band per Requirement of the version it was scored against, or
-   * null when the Application has no score row. Bands are worked out on read; no raw score, vector,
-   * passage or CV text is ever in it.
+   * The embedding match: its state and the version it was scored against, or null when the Application
+   * has no score row. No score, vector, passage or CV text is ever in it. Nothing on screen shows it:
+   * the end-to-end tests read it to know that scoring worked.
    */
   embeddingMatch: EmbeddingMatchView | null;
   /** Every Member's Rating of this Application, oldest first. */
@@ -196,35 +195,17 @@ export interface RequirementCheckRow {
   requirements: Requirement[];
 }
 
-/** One Requirement with its band for this Application. Text and tier come from the scored version. */
-export interface RequirementBandView {
-  id: string;
-  text: string;
-  tier: RequirementTier;
-  /** Null when there is no band to show: not `scored`, or no stored score for this Requirement. */
-  band: MatchBand | null;
-}
-
 export interface EmbeddingMatchView {
   /** The `job_requirement_versions.version` the Application was scored against. */
   version: number;
   state: MatchState;
-  /** One entry per Requirement of that version, in its order. */
-  requirements: RequirementBandView[];
 }
 
-/**
- * The Application's score row as `PipelineRepository` reads it, beside the Requirements of the version
- * it names. `scores` (Requirement id to its best dot product) stays inside the API: the service turns
- * it into bands.
- */
+/** The Application's score row as the detail reads it: the version and the status, without its scores. */
 export interface EmbeddingMatchRow {
   version: number;
   status: 'pending' | 'scored' | 'not_scored';
   reason: NotScoredReason | null;
-  scores: Record<string, number>;
-  /** The Requirements of `version` (looked up by Job and version); `[]` if the version row is gone. */
-  requirements: Requirement[];
 }
 
 /**

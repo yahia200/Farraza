@@ -48,7 +48,7 @@
       "files": [
         "apps/api/src/{recheck,embedding,embedding-match}/**",
         "apps/web/components/dashboard/jobs/settings/{recheck-control,requirements-editor}.tsx",
-        "packages/shared/src/{requirements,requirement-editor,requirement-edit-limit,recheck-progress,embedding-match,embedding-match-display}.ts"
+        "packages/shared/src/{requirements,requirement-editor,requirement-edit-limit,recheck-progress,embedding-match}.ts"
       ]
     },
     {

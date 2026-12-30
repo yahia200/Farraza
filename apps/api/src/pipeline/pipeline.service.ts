@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { AuthorizationService } from '@nestjs/authorization';
 import {
   FORMER_MEMBER_NAME,
-  bandOf,
   canManageJobs,
   checkRatingCriteria,
   highlightableQuestions,
@@ -103,27 +102,8 @@ function matchStateOf(row: Pick<MatchScoreSummary, 'status' | 'reason'>): MatchS
   return { status: 'not_scored', reason: row.reason };
 }
 
-/**
- * The embedding match the sheet shows: each Requirement of the version the Application was scored
- * against, with that version's text and tier and its band. The band is worked out here from the stored
- * score (`bandOf`, no threshold is stored) and the score itself is dropped, so it never leaves the API.
- * Only a `scored` row has bands; a Requirement with no stored score has none.
- */
 function embeddingMatchOf(row: EmbeddingMatchRow | null): EmbeddingMatchView | null {
-  if (!row) return null;
-  return {
-    version: row.version,
-    state: matchStateOf(row),
-    requirements: row.requirements.map((requirement) => {
-      const score = row.status === 'scored' ? row.scores[requirement.id] : undefined;
-      return {
-        id: requirement.id,
-        text: requirement.text,
-        tier: requirement.tier,
-        band: score === undefined ? null : bandOf(score),
-      };
-    }),
-  };
+  return row && { version: row.version, state: matchStateOf(row) };
 }
 
 @Injectable()
