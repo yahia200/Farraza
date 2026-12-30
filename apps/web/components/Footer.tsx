@@ -52,14 +52,6 @@ function Footer() {
                     Dashboard
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    href="/privacy"
-                    className={cn(buttonVariants({ variant: "link" }))}
-                  >
-                    Privacy
-                  </Link>
-                </li>
               </ul>
             </div>
             <div>

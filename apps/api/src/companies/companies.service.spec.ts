@@ -47,14 +47,8 @@ class InMemoryCompaniesRepository implements PublicApi<CompaniesRepository> {
     return row ? this.toCompany(row) : null;
   }
 
-  async createWithOwner({ name, slug }: Parameters<CompaniesRepository['createWithOwner']>[0]): Promise<Company> {
-    if (await this.slugExists(slug)) {
-      // What Postgres answers for the UNIQUE slug.
-      throw Object.assign(new Error('duplicate key'), { sqlState: '23505' });
-    }
-    const row = { id: `company-${this.rows.length + 1}`, name, slug, logoUrl: null, logoUploadedAt: null, brandColor: null };
-    this.rows.push(row);
-    return this.toCompany(row);
+  async createWithOwner(): Promise<Company> {
+    throw new Error('not used here');
   }
 
   async findAllForUser(): Promise<CompanyWithRole[]> {
@@ -136,13 +130,6 @@ async function membershipAs(role: MemberRole): Promise<Membership> {
 
 const current = async () => service.findBySlug('acme');
 const key = `${COMPANY_ID}/logo`;
-
-describe('create', () => {
-  it("gives a company the address of its name, unless that address is the web app's own page", async () => {
-    expect((await service.create(user.id, { name: 'Private Parks' })).slug).toBe('private-parks');
-    expect((await service.create(user.id, { name: 'Privacy' })).slug).toMatch(/^privacy-[0-9a-f]{4}$/);
-  });
-});
 
 describe('uploadLogo', () => {
   it.each([

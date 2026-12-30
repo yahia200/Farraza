@@ -22,4 +22,4 @@
 - [ ] The stored vector length is written down here (1024 is expected from Ollama, but Cloudflare does not state it)
 - [ ] A Re-check finishes with the page open
 - [ ] The labels look right on CVs you know. If they don't, compare the two hosts on the synthetic set in `.scratch/embedding-eval/` before changing a cutoff. Suggested bars: the same text at least 0.99 similar, and at most 2% of labels changed
-- [ ] The privacy page (ticket 05) is live and legally checked before the first real Applicant
+- [ ] The privacy page (ticket 05, moved to the backlog: "Legal pages") is live and legally checked before the first real Applicant

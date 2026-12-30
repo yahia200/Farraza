@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
 import {
   Controller,
   useForm,
@@ -578,18 +577,6 @@ export function ApplyForm({
             </QuestionnaireSubmit>
           </QuestionnaireActions>
         </Questionnaire>
-        {/* A new tab, because the answers live only on this page. Outside the questionnaire, so its
-        letter and arrow-key shortcuts don't act while the link has focus. */}
-        <p className="mt-4 text-xs text-muted-foreground">
-          <Link
-            href="/privacy"
-            target="_blank"
-            className="underline underline-offset-4 transition-colors hover:text-foreground"
-          >
-            How your data is used
-            <span className="sr-only"> (opens in a new tab)</span>
-          </Link>
-        </p>
       </CardContent>
     </Card>
   );

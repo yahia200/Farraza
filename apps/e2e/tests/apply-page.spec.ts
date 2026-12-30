@@ -524,23 +524,6 @@ test.describe('apply page', { tag: '@apply' }, () => {
     await expect(sheet.getByRole('definition').filter({ hasText: 'March 1, 2027' })).toBeVisible();
   });
 
-  test('reading how the data is used opens a new tab, and keeps what was filled in', async ({ page }) => {
-    const job = await createJob(await createCompany());
-    const applicant = newApplicant();
-    await openApplyForm(page, job);
-    await fillContact(page, applicant);
-
-    const opened = page.waitForEvent('popup');
-    await page.getByRole('link', { name: 'How your data is used' }).click();
-    const privacy = await opened;
-    await expect(privacy.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
-    await privacy.close();
-
-    await expect(page.getByRole('textbox', { name: "What's your phone number?" })).toHaveValue(applicant.phone);
-    await send(page);
-    await expectSent(page, job);
-  });
-
   test('the sixth try from one visitor is refused with "Too many attempts"', async ({ page, visitorAddress, faults }) => {
     const job = await createJob(await createCompany());
     // Already applied, so every try before the limit gives that answer.
