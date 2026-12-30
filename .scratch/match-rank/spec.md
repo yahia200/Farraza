@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved (all 5 tickets in `issues/` resolved; the release steps in ticket 05 are open and the owner's)
 
 # Match rank
 
