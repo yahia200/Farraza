@@ -5,7 +5,7 @@ import type { NotScoredReason } from './embedding-match.js';
 import { EmbeddingMatchService } from './embedding-match.service.js';
 import { ReembedRepository } from './reembed.repository.js';
 
-/** What the command embeds once, before touching anything, to learn the configured model. */
+/** What the command embeds once, before touching anything, to see that the embedder answers. */
 export const REEMBED_PROBE_TEXT = 'model probe';
 
 /** Applications per chunk (placeholder, easy to change). */
@@ -27,7 +27,7 @@ export type ReembedReport =
       dryRun: boolean;
       /** Applications on another model, "model changed", or scored with an older chunker, when the run began. */
       found: number;
-      /** Applications scored again (0 in a dry run). `scored + sum(notScored) + failed + unchanged`. */
+      /** Applications tried (0 in a dry run). `scored + sum(notScored) + failed + unchanged`. */
       touched: number;
       scored: number;
       /** Never `embedder_failed`: see `failed`. */
@@ -39,6 +39,11 @@ export type ReembedReport =
       failed: number;
       /** Scoring wrote nothing (no CV left, or the Job has no Requirements any more): still stale. */
       unchanged: number;
+      /**
+       * Set when the embedder's daily limit ended the run early: until when it makes no calls.
+       * The Applications that were not touched are still stale, so a later run does them.
+       */
+      pausedUntil: Date | null;
       requirementVectorsCleared: number;
       chunkVectorsCleared: number;
     };
@@ -71,9 +76,9 @@ export class ReembedService {
     if (!this.embedder) return { outcome: 'disabled' };
     const { dryRun = false, chunkSize = REEMBED_CHUNK_SIZE } = options;
 
-    // The Embedder interface does not expose the configured model, only each result's, so one
-    // cheap call finds it. It also proves the service is reachable before anything is cleared:
-    // an unreachable embedder throws here and nothing has been touched.
+    // One cheap call proves that the service is reachable before anything is cleared: an unreachable
+    // embedder throws here and nothing has been touched. Its result names the configured model, the
+    // same as `Embedder.model`.
     const { model } = await this.embedder.embed([REEMBED_PROBE_TEXT], 'document');
 
     const found = await this.repository.countStale(model, CHUNKER_VERSION);
@@ -87,6 +92,7 @@ export class ReembedService {
       notScored: { cv_unreadable: 0, model_changed: 0 },
       failed: 0,
       unchanged: 0,
+      pausedUntil: null as Date | null,
       requirementVectorsCleared: 0,
       chunkVectorsCleared: 0,
     };
@@ -117,17 +123,19 @@ export class ReembedService {
           model,
         );
 
-        // `retryable`: this command is the retry. If the embedder dies, `score` must leave the
-        // Application's previous result alone instead of overwriting it with "embedder failed", so
-        // a rerun still finds it stale (the same option the queue uses between attempts).
-        const outcome = await this.scoring.score(target, { retryable: true });
+        // If the embedder dies, `score` must leave the Application's previous result alone instead
+        // of overwriting it with "embedder failed", so a rerun still finds it stale.
+        const outcome = await this.scoring.score(target, { keepRowOnEmbedderFailure: true });
         report.touched += 1;
         if (outcome.outcome === 'scored') report.scored += 1;
         else if (outcome.outcome === 'embedder_failed') {
           report.failed += 1;
           this.logger.warn(`Application ${applicationId} was not re-scored (the embedder failed)`);
+          report.pausedUntil = this.embedder.pausedUntil;
+          // Every further call would be refused, after the old vectors were deleted.
+          if (report.pausedUntil) return report;
         } else if (outcome.outcome === 'not_scored') {
-          // Cannot be `embedder_failed` while `retryable` is set; the guard keeps the type honest.
+          // Cannot be `embedder_failed` while `keepRowOnEmbedderFailure` is set; the guard keeps the type honest.
           if (outcome.reason === 'embedder_failed') report.failed += 1;
           else report.notScored[outcome.reason] += 1;
         } else {

@@ -40,7 +40,7 @@ node .claude/skills/api-audit/scripts/measure.mjs <run folder>/baseline.json [<p
 
 This rebuilds `farraza_scale` (50k Applications, `company-1` with 10k of them) and records what every GET route costs. Save the printed table as `<run folder>/baseline.md`. With a previous run, a route whose rows, statements or buffers grew is a candidate finding before anyone reads code: `git log` between the two commits says what caused it.
 
-What the numbers leave out: write routes, background jobs, object storage, network time, Neon and Cloud Run. `ms` is local, so compare it only with another local run.
+What the numbers leave out: write routes, object storage, network time, Neon and Cloud Run. `ms` is local, so compare it only with another local run.
 
 If the database cannot be started, carry on, say so at the top of the report, and label nothing "Measured".
 

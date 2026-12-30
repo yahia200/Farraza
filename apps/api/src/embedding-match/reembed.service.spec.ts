@@ -94,8 +94,11 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     this.scores.set(input.applicationId, structuredClone(input));
   }
 
-  /** This store only holds scored and not-scored rows, so there is never a pending one to delete. */
+  /** This store only holds scored and not-scored rows, so there is never a pending one to delete or end. */
   async deletePendingScore() {
+    return 0;
+  }
+  async failPendingScore() {
     return 0;
   }
 
@@ -182,22 +185,27 @@ const QUERY_VECTORS: Record<string, number[]> = {
 class FakeEmbedder implements Embedder {
   readonly calls: { texts: string[]; kind: EmbedKind }[] = [];
   model = 'old-model';
+  pausedUntil: Date | null = null;
   /** When set, `embed` of a text that is not the probe throws it. */
   failDocuments: Error | null = null;
   /** When set, every call throws it, the probe included. */
   down: Error | null = null;
   /** When set, the CV (document) embeds from this one on (1-based, counted from when it was set) throw it. */
-  failFromDocument: { call: number; error: Error } | null = null;
+  failFromDocument: { call: number; error: Error; pausedUntil?: Date } | null = null;
   private documentCalls = 0;
 
   async embed(texts: string[], kind: EmbedKind): Promise<EmbedResult> {
     this.calls.push({ texts: [...texts], kind });
+    if (this.pausedUntil) throw new EmbedderError('paused');
     if (this.down) throw this.down;
     const isProbe = texts.length === 1 && texts[0] === REEMBED_PROBE_TEXT;
     if (this.failDocuments && !isProbe) throw this.failDocuments;
     if (kind === 'document' && !isProbe && this.failFromDocument) {
       this.documentCalls += 1;
-      if (this.documentCalls >= this.failFromDocument.call) throw this.failFromDocument.error;
+      if (this.documentCalls >= this.failFromDocument.call) {
+        this.pausedUntil = this.failFromDocument.pausedUntil ?? null;
+        throw this.failFromDocument.error;
+      }
     }
     const vectors = texts.map((text) =>
       kind === 'query' ? (QUERY_VECTORS[text] ?? [0, 1, 0]) : text.includes('postgres') ? [0.8, 0.6, 0] : [0, 0, 1],
@@ -425,6 +433,27 @@ describe('ReembedService.run', () => {
     embedder.failFromDocument = null;
     expect(await service.run()).toMatchObject({ found: 2, touched: 2, scored: 2, failed: 0 });
     expect(await service.run()).toMatchObject({ found: 0 });
+  });
+
+  it('stops at the daily limit, touching nothing after it, and a later run does the rest', async () => {
+    store.seedVersion(JOB, [postgres]);
+    for (const id of ['a1', 'a2', 'a3', 'a4']) {
+      store.seedApplication(id, JOB, { status: 'readable', text: POSTGRES_CV });
+    }
+    await scoreAll(['a1', 'a2', 'a3', 'a4']);
+    embedder.model = 'new-model';
+    const pausedUntil = new Date('2026-12-31T00:00:00Z');
+    embedder.failFromDocument = { call: 2, error: new EmbedderError('daily limit'), pausedUntil };
+
+    const report = await service.run();
+
+    expect(report).toMatchObject({ found: 4, touched: 2, scored: 1, failed: 1, pausedUntil });
+    for (const id of ['a3', 'a4']) expect(store.chunkModels(id)).toEqual(['old-model']);
+    for (const id of ['a2', 'a3', 'a4']) expect(store.scores.get(id)).toMatchObject({ model: 'old-model' });
+
+    embedder.failFromDocument = null;
+    embedder.pausedUntil = null;
+    expect(await service.run()).toMatchObject({ found: 3, touched: 3, scored: 3, failed: 0, pausedUntil: null });
   });
 
   it('refuses to start, touching nothing, when the embedder cannot be reached', async () => {

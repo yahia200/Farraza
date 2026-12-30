@@ -9,9 +9,11 @@ import {
   saveHighlightedQuestionsSchema,
   saveRatingCriteriaSchema,
   saveRequirementsSchema,
-  parseRecheckStatus,
-  type RecheckPoll,
-  type RecheckStatus,
+  parseRecheckBatchAnswer,
+  parseRecheckCount,
+  type RecheckBatchInput,
+  type RecheckBatchResult,
+  type RecheckCount,
   groupRequirementErrors,
   requirementErrorsFromIssues,
   type Requirement,
@@ -333,53 +335,52 @@ export async function saveRequirements(
   return { requirements: saved.requirements, version: saved.version };
 }
 
-export type StartRecheckResult = ActionFailure<never> & { status?: RecheckStatus };
-
 const recheckPath = (companySlug: string, jobSlug: string) => `${jobsPath(companySlug, jobSlug)}/recheck`;
 
-/**
- * Starts a Re-check (POST .../jobs/:jobSlug/recheck, 202 with the status). The API makes this a no-op
- * while a run is waiting or active and queues nothing at a count of zero, so a repeat call is harmless.
- * Needs the permission that saves Requirements (interviewers get 403). No page revalidation here: the run
- * is not finished yet. The control calls `refreshCandidates` when polling sees it end.
- */
-export async function startRecheck(companySlug: string, jobSlug: string): Promise<StartRecheckResult> {
-  const response = await apiFetch(recheckPath(companySlug, jobSlug), { method: 'POST' });
+/** Why a Re-check request failed. 401 goes to the sign-in page instead. */
+async function recheckFailure(response: Response): Promise<{ ok: false; message: string }> {
   if (response.status === 401) {
     redirect('/sign-in');
   }
-  if (!response.ok) {
-    return failureFromResponse(response, [], {
-      ...NO_PERMISSION,
-      404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
-    });
-  }
-  const status = parseRecheckStatus(await response.json());
-  return status ? { status } : { formError: GENERIC_FAILURE_MESSAGE };
+  const { formError } = await failureFromResponse(response, [], {
+    ...NO_PERMISSION,
+    404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
+  });
+  return { ok: false, message: formError ?? GENERIC_FAILURE_MESSAGE };
+}
+
+export type RecheckCountResult = { ok: true; count: RecheckCount } | { ok: false; message: string };
+
+/** What a Re-check would work on now, and whether scoring is paused (GET .../jobs/:jobSlug/recheck). */
+export async function getRecheckCount(companySlug: string, jobSlug: string): Promise<RecheckCountResult> {
+  const response = await apiFetch(recheckPath(companySlug, jobSlug));
+  if (!response.ok) return recheckFailure(response);
+  const count = parseRecheckCount(await response.json());
+  return count ? { ok: true, count } : { ok: false, message: GENERIC_FAILURE_MESSAGE };
 }
 
 /**
- * The Re-check's progress (GET .../jobs/:jobSlug/recheck/status), polled by the Settings tab through this
- * action because the browser never calls the API. Failures come back as `{ ok: false, message }`, which
- * ends the polling (`nextPoll` in @repo/shared).
+ * Does one batch of a Re-check (POST .../jobs/:jobSlug/recheck), about 2 seconds of work. The Settings
+ * tab calls it again with the answer's `after` and `version` until a batch says that the run is done
+ * (`afterBatch` in @repo/shared). No revalidation here, because it would render the page again after every
+ * batch: the control calls `refreshCandidates` when the run ends.
  */
-export async function getRecheckStatus(companySlug: string, jobSlug: string): Promise<RecheckPoll> {
-  const response = await apiFetch(`${recheckPath(companySlug, jobSlug)}/status`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    const failure = await failureFromResponse(response, [], {
-      404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
-    });
-    return { ok: false, message: failure.formError ?? GENERIC_FAILURE_MESSAGE };
-  }
-  const status = parseRecheckStatus(await response.json());
-  return status ? { ok: true, status } : { ok: false, message: GENERIC_FAILURE_MESSAGE };
+export async function runRecheckBatch(
+  companySlug: string,
+  jobSlug: string,
+  input: RecheckBatchInput,
+): Promise<RecheckBatchResult> {
+  const response = await apiFetch(recheckPath(companySlug, jobSlug), {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) return recheckFailure(response);
+  const answer = parseRecheckBatchAnswer(await response.json());
+  return answer ? { ok: true, answer } : { ok: false, message: GENERIC_FAILURE_MESSAGE };
 }
 
 /**
- * Called by the Re-check control when a run has finished: the board, table and sheet read the stored
+ * Called by the Re-check control when a run has ended, early or not: the board, table and sheet read the stored
  * results through `use cache: private` DAL functions (lib/dal.ts), which nothing else invalidates, so
  * without this they kept showing the pre-run markers (found in the ticket 09 browser pass). Also after
  * saves in the sheet over the overview (`RefreshOutdatedBoard`). Revalidates the Candidates layout only; it reads nothing and changes nothing.

@@ -9,7 +9,7 @@ vi.mock('../../../scripts/local-db.mjs', async (original) => ({ ...(await origin
 describe('makeJobOlder', () => {
   beforeEach(() => vi.mocked(psql).mockReset());
 
-  it.each(['hiring', 'postgres', 'farraza_e2e_queue', 'farraza_e2e_copy', ''])('refuses the database "%s"', (database) => {
+  it.each(['hiring', 'postgres', 'farraza_e2e_copy', ''])('refuses the database "%s"', (database) => {
     expect(() => makeJobOlder({ id: randomUUID() }, { days: 14 }, database)).toThrow(/only changes farraza_e2e/);
     expect(psql).not.toHaveBeenCalled();
   });

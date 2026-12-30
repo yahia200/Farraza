@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assertE2eName, assertLocalhost } from './guard.ts';
 
 describe('the setup only touches E2E data on this computer', () => {
-  it.each(['farraza_e2e', 'farraza_e2e_queue', 'farraza-e2e-bucket'])('accepts %s', (name) => {
+  it.each(['farraza_e2e', 'farraza_e2e_copy', 'farraza-e2e-bucket'])('accepts %s', (name) => {
     expect(() => assertE2eName(name)).not.toThrow();
   });
 

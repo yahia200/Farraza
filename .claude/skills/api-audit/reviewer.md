@@ -12,7 +12,7 @@ You review one unit of the codebase as it stands: one user flow, from the page d
 
 ## How to review
 
-Follow the flow, not the file list. For each page, server action, route and background job in your unit, trace what one use of it does: requests to the API, then statements to the database, then calls to storage or the embedder. Write a number for each hop, with its `file:line`. Then read whatever files the traces did not reach.
+Follow the flow, not the file list. For each page, server action and route in your unit, trace what one use of it does: requests to the API, then statements to the database, then calls to storage or the embedder. Write a number for each hop, with its `file:line`. Then read whatever files the traces did not reach.
 
 Ask of every hop:
 
@@ -25,9 +25,9 @@ Ask of every hop:
 
 **Reliability**
 - Two people, or a double click, at the same moment: is every read-then-write either conditional or in a transaction?
-- It fails halfway: what is left behind in the database, the bucket or the queue, and does a retry do it twice?
+- It fails halfway: what is left behind in the database or the bucket, and does a retry do it twice?
 - The dependency is slow or down (Postgres, storage, embedder, mail): is there a timeout, and what does the user see?
-- The API runs on Cloud Run, scales to zero and has no CPU between requests. What happens to timers, queued jobs, and anything kept in memory?
+- The API runs on Cloud Run, scales to zero and has no CPU between requests. What happens to timers, work left running after the answer, and anything kept in memory?
 - Does anything collect rows or files that nobody ever deletes?
 
 Prove what you can. Run read-only SQL, or `EXPLAIN (ANALYZE, BUFFERS)`, on the audit database; try an index or a rewrite inside `BEGIN; ... ROLLBACK;`:
@@ -44,7 +44,7 @@ Read an installed library's types or docs before you claim how it behaves (`docs
 # <unit>
 
 ## Flows
-| Page, action, route or job | API requests | Statements | Other calls | Notes (file:line) |
+| Page, action or route | API requests | Statements | Other calls | Notes (file:line) |
 
 ## Candidates
 ### <short title>

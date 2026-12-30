@@ -17,7 +17,6 @@ import { API_DIR, DB, container, dbUrl, psql, run } from './lib.mjs';
 const [out, previousPath] = process.argv.slice(2);
 if (!out) throw new Error('Usage: node measure.mjs <out.json> [previous.json]');
 const PORT = 3151;
-const QUEUE_DB = `${DB}_queue`; // BullMQ polls all the time, so it gets a database that isn't logged.
 const SECRET = 'audit-only-internal-secret';
 const PASSWORD = 'audit-only-password-1'; // For two users of the scratch database, deleted on each run.
 const ROLES = ['owner', 'interviewer'];
@@ -41,17 +40,16 @@ const fill = (route) => route.replace(/:(\w+)/g, (match, name) => params[name] ?
 psql(DB, `DELETE FROM users WHERE email LIKE 'audit-%@scale.example'; VACUUM users, sessions, memberships;`);
 
 // --- The API, with settings of its own so no .env value is needed (dotenv never overrides them) --
-if (psql('postgres', `SELECT 1 FROM pg_database WHERE datname = '${QUEUE_DB}'`) === '') psql('postgres', `CREATE DATABASE ${QUEUE_DB}`);
 const url = `http://localhost:${PORT}`;
 const api = spawn(process.execPath, ['dist/main.js'], {
   cwd: API_DIR,
   stdio: ['ignore', 'pipe', 'pipe'],
   env: {
-    ...process.env, NODE_ENV: 'development', PORT, DATABASE_URL: dbUrl(DB), QUEUE_DATABASE_URL: dbUrl(QUEUE_DB),
+    ...process.env, NODE_ENV: 'development', PORT, DATABASE_URL: dbUrl(DB),
     APP_URL: 'http://localhost:3000', INTERNAL_API_SECRET: SECRET, SMTP_URL: 'smtp://127.0.0.1:9',
     S3_BUCKET: 'audit', S3_ENDPOINT: 'http://127.0.0.1:9', S3_REGION: 'auto', S3_ACCESS_KEY: 'audit', S3_SECRET_KEY: 'audit',
     S3_PUBLIC_BUCKET: 'audit', S3_PUBLIC_URL: 'http://127.0.0.1:9', GOOGLE_CLIENT_ID: 'audit', GOOGLE_CLIENT_SECRET: 'audit',
-    EMBEDDING_BASE_URL: 'http://127.0.0.1:9', EMBEDDING_MODEL: 'scale-model',
+    EMBEDDING_PROVIDER: 'ollama', EMBEDDING_BASE_URL: 'http://127.0.0.1:9', EMBEDDING_MODEL: 'scale-model',
   },
 });
 let apiLog = '';

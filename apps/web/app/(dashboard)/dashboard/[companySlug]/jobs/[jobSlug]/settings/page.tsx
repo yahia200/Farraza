@@ -81,9 +81,9 @@ async function Settings({ company, job }: { company: MyCompany; job: LoadedJob }
         <div className="flex flex-col gap-16">
           <section aria-labelledby="requirements-title" className="flex flex-col gap-3">
             <RecheckControl
-              key={`recheck-${job.requirementsVersion}`}
               companySlug={company.slug}
               jobSlug={job.slug}
+              requirementsVersion={job.requirementsVersion}
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-1">

@@ -327,7 +327,7 @@ export class ApplicationsRepository {
 
         // Layer 3 (docs/db-schema.md §3.27): the pending or not-scored row. Written here, not by the
         // embedding-match repository, because it must share this transaction. Scoring later replaces it
-        // (`EmbeddingMatchRepository.saveScore` upserts on UNIQUE (application_id)).
+        // (`EmbeddingMatchRepository.saveScore`, one row by UNIQUE (application_id)).
         if (input.matchScore) {
           await tx.orm.public.ApplicationMatchScore.create({
             companyId: input.companyId,

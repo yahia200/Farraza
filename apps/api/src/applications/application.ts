@@ -123,8 +123,8 @@ export interface NewRequirementResult {
 
 /**
  * The match-score row written with the Application (`docs/db-schema.md` §3.27, Layer 3). `pending`
- * means a scoring job will be queued after the commit; `not_scored` is final at once because the CV
- * could not be read, so no job is queued. The version is the Job's current Requirements version.
+ * means it is scored after the commit, before the submit is answered; `not_scored` is final at once
+ * because the CV could not be read. The version is the Job's current Requirements version.
  * Never returned by a public route.
  */
 export type NewMatchScore =

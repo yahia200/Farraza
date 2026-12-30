@@ -26,7 +26,7 @@ What to know about them:
   - `@apply`: the apply form: every question type, required answers, CV upload and autofill.
   - `@public-pages`: a change shows at once on the cached Company page and apply page.
   - `@lists`: New applications, Unseen, Waiting for your rating, what the board and its counts show.
-  - `@background`: Requirement results, match scores, Re-check, the queue.
+  - `@background`: Requirement results, match scores, Re-check.
   - `@roles`: what each role may do, by route and on screen.
   - `@separation`: signed-out visitors and other Companies get nothing, on every route.
   - `@limits`: the rate limits, for each visitor.

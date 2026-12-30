@@ -53,7 +53,7 @@ If the test shows that the app is wrong, the expected result stays: report the f
 - Opening a Candidate in the browser marks the Application as seen for that Member (`GLOSSARY.md`, "Unseen"). Reading it through the API doesn't.
 - Applying twice is detected by email **and** by phone number. `submission({ name })` gives new ones.
 - A `cvText` under 100 characters gives a CV that can't be read.
-- After a failed embed, "Scoring…" stays for about 150 seconds while the queue tries again. A Re-check after a change of the Requirements takes the Application at once.
+- An Application is scored before its submit is answered, so read its score without waiting. If the embedder fails, it is "Not scored" at once and stays so until a Re-check.
 - Cached public reads carry no visitor: match them by `company` in a fault rule.
 - `ApiClient` goes straight to the API, past the fault proxy.
 - Signing in as someone else within 0.3 seconds of a sign-out hits a known app fault (A-65 in `.scratch/api-audit/ledger.md`). Type at a person's pace there.

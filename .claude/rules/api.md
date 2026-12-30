@@ -15,7 +15,7 @@ Loaded when you work in `apps/api` or `packages/shared`. The shared facts and co
 |---|---|
 | The schema, a query, a repository | `.claude/rules/api/database.md` |
 | Email verification, password reset, Google sign-in, sessions, mail | `.claude/rules/api/auth.md` |
-| The background queue, or Re-check | `.claude/rules/api/background-work.md` |
+| Re-check | `.claude/rules/api/recheck.md` |
 | Embedding match (Layer 3) and re-embedding | `.claude/rules/api/embedding-match.md` |
 | The company overview | `.claude/rules/api/overview.md` |
 | Companies and the logo | `.claude/rules/api/companies.md` |
@@ -28,7 +28,7 @@ Loaded when you work in `apps/api` or `packages/shared`. The shared facts and co
 
 Each feature folder (`companies`, `jobs`, `forms`, `applications`, `pipeline`, `users`, `auth`, `overview`, and the Layer 3 folders `embedding` and `embedding-match`) follows the same layering:
 
-- **Controller**: routing and param/DTO binding only. (`embedding/` and `embedding-match/` have none: they are services, a repository and a queue worker with no route of their own, covered in `api/embedding-match.md`. `embedding/` is the `Embedder` seam, its Ollama implementation and `EmbeddingModule`, which provides the `EMBEDDER` token, `null` when Layer 3 is off; `embedding-match/` is Layer 3 scoring, its `match-scoring` queue and the re-embed command.)
+- **Controller**: routing and param/DTO binding only. (`embedding/` and `embedding-match/` have none: they are services and a repository with no route of their own, covered in `api/embedding-match.md`. `embedding/` is the `Embedder` seam, its Ollama and Cloudflare implementations and `EmbeddingModule`, which provides the `EMBEDDER` token, `null` when Layer 3 is off; `embedding-match/` is Layer 3 scoring and the re-embed command.)
 - **Service**: business rules, authorization checks, and mapping outcomes to HTTP exceptions.
 - **Repository**: the only layer that touches `PrismaService` (exception: the `@nestjs/authentication` stores in `auth/`, see `api/auth.md`). It maps rows through local `toX()` functions into plain domain types and never returns raw ORM rows.
 - **`<feature>.ts`** (such as `company.ts`, `job.ts`, `pipeline.ts`): the domain interfaces and constants. For example, `DEFAULT_STAGES` lives in `jobs/job.ts`, and the `STATUS_FOR_STAGE`/`EVENT_FOR_STAGE` maps live in `pipeline/pipeline.ts`.
@@ -51,9 +51,9 @@ A service spec on a fake repository cannot fail on a wrong query. Where the SQL 
 | Pure logic in `packages/shared` | `*.test.ts` beside it |
 | A business rule, a policy's roles, an error's status and text, a body's validation | Service spec on the fake repository |
 | Which SQL is sent | `*.repository.spec.ts` |
-| It is only right if Postgres, the guards, the queue, storage or email do their part | **E2E test** (`apps/e2e`, `e2e` skill) |
+| It is only right if Postgres, the guards, storage or email do their part | **E2E test** (`apps/e2e`, `e2e` skill) |
 
-The last row in practice: a filter that decides who sees or counts what, a conditional write or unique index that settles two calls at once, a new role rule on a route, a rate limit, a background job, an email link. Write the spec too when there is a rule to test: it is faster and names the broken rule.
+The last row in practice: a filter that decides who sees or counts what, a conditional write or unique index that settles two calls at once, a new role rule on a route, a rate limit, an email link. Write the spec too when there is a rule to test: it is faster and names the broken rule.
 
 For a new or changed **route**, run `@separation` and `@roles`: they read every controller, so they call it without being told. They fail until a route that changes something has its allowed roles (`tests/roles.spec.ts`), until a public route or a company route without an id of its own is in the lists of `tests/company-separation.spec.ts`, and until its body is in `support/valid-bodies.ts`.
 
@@ -85,4 +85,4 @@ A global `ThrottlerGuard` allows 100 requests/min per route. The three public pa
 
 ## `@repo/shared`
 
-`auth.ts`, `companies.ts`, `jobs.ts` and `applications.ts` hold the request-body schemas. The API validates with them and the web forms reuse them. Rebuild the package after changing them (`pnpm --filter @repo/shared build`), because the API imports its `dist/`.
+`auth.ts`, `companies.ts`, `jobs.ts`, `applications.ts` and `recheck-progress.ts` hold the request-body schemas. The API validates with them and the web forms reuse them. Rebuild the package after changing them (`pnpm --filter @repo/shared build`), because the API imports its `dist/`.

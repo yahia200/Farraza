@@ -1,6 +1,7 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
+import { CloudflareEmbedder } from './cloudflare-embedder.js';
 import { EMBEDDER, type Embedder } from './embedder.js';
 import { EmbeddingModule } from './embedding.module.js';
 import { OllamaEmbedder } from './ollama-embedder.js';
@@ -22,17 +23,24 @@ describe('EmbeddingModule', () => {
     expect(await embedderFor({})).toBeNull();
   });
 
-  it('provides null when only one variable is set (env.schema.ts refuses that earlier, at boot)', async () => {
-    expect(await embedderFor({ EMBEDDING_BASE_URL: 'http://localhost:11434' })).toBeNull();
-    expect(await embedderFor({ EMBEDDING_MODEL: 'qwen3-embedding:0.6b' })).toBeNull();
-  });
-
-  it('provides the Ollama embedder when both variables are set', async () => {
+  it('provides the Ollama embedder', async () => {
     const embedder = await embedderFor({
+      EMBEDDING_PROVIDER: 'ollama',
       EMBEDDING_BASE_URL: 'http://localhost:11434',
       EMBEDDING_MODEL: 'qwen3-embedding:0.6b',
     });
 
     expect(embedder).toBeInstanceOf(OllamaEmbedder);
+  });
+
+  it('provides the Cloudflare embedder', async () => {
+    const embedder = await embedderFor({
+      EMBEDDING_PROVIDER: 'cloudflare',
+      EMBEDDING_MODEL: '@cf/qwen/qwen3-embedding-0.6b',
+      CLOUDFLARE_ACCOUNT_ID: 'test-account',
+      CLOUDFLARE_API_TOKEN: 'test-token',
+    });
+
+    expect(embedder).toBeInstanceOf(CloudflareEmbedder);
   });
 });
