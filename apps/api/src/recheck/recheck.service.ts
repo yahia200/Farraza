@@ -14,7 +14,7 @@ import type { JobWithRequirements } from '../jobs/job.js';
 import { JobPolicy } from '../jobs/job.policy.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
-import { RECHECK_BATCH_MS, RECHECK_CHUNK_SIZE } from './recheck.constants.js';
+import { RECHECK_BATCH_MS, RECHECK_CHUNK_SIZE, RECHECK_SCORING_MS } from './recheck.constants.js';
 import {
   RecheckRepository,
   type CurrentRequirements,
@@ -130,6 +130,7 @@ export class RecheckService {
         {
           run,
           cv: { status: 'readable', text, createdAt: scored.cvCreatedAt },
+          signal: AbortSignal.timeout(RECHECK_SCORING_MS),
         },
       );
     }

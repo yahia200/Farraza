@@ -600,6 +600,23 @@ describe('RecheckService', () => {
       expect(repo.applications[0]!.score).toEqual({ version, status: 'scored' });
     });
 
+    it('gives the scoring of each Application 5 seconds of its own', async () => {
+      const limits: { ms: number; signal: AbortSignal }[] = [];
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        const { signal } = new AbortController();
+        limits.push({ ms, signal });
+        return signal;
+      });
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2']);
+
+      await batch();
+
+      expect(limits.map(({ ms }) => ms)).toEqual([5_000, 5_000]);
+      expect(embeddingMatch.given[0]!.signal).toBe(limits[0]!.signal);
+      expect(embeddingMatch.given[1]!.signal).toBe(limits[1]!.signal);
+    });
+
     it('reads the Requirements list only with the Job, and shares one scoring run in a batch', async () => {
       repo.seedVersion(job.id, [go]);
       for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: `${id} Go` });

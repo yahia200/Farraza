@@ -5,6 +5,12 @@
  */
 export const RECHECK_BATCH_MS = 2_000;
 
+/**
+ * How long the embedder may take for one Application, all its calls together. With `RECHECK_BATCH_MS`,
+ * it bounds one request at about 7 seconds plus the time of the database.
+ */
+export const RECHECK_SCORING_MS = 5_000;
+
 /** Applications read at a time, with their CV text. Few, because a batch that scores gets through few. */
 export const RECHECK_CHUNK_SIZE = 10;
 

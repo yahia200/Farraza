@@ -17,7 +17,8 @@ Routes under `companies/:companySlug/jobs/:jobSlug/recheck` (`RecheckController`
 One batch (`RecheckService.batch`):
 
 - It takes the Applications still behind the Job's current version in id order from the cursor `after` (raw SQL in `RecheckRepository`, because the contract has no Application back-relations to File/CvText), `RECHECK_CHUNK_SIZE` (10) at a time, and writes their results.
-- It starts no new Application after `RECHECK_BATCH_MS` (2 s), but always does at least one. The Application under way is finished, so with a slow embedder a request takes longer than that.
+- It starts no new Application after `RECHECK_BATCH_MS` (2 s), but always does at least one. The Application under way is finished.
+- The embedder gets at most 5 s per Application, all its calls together (`RECHECK_SCORING_MS`, one abort signal); then that one ends `embedder_failed`. So with a hanging embedder one request takes at most about 7 s plus its database calls, which nothing cuts off, and a Save on the same page waits as long.
 - The cursor counts only for its own version. After an edit the walk starts over, also when the edit landed during the batch, so a run ends with everything on the latest version.
 - Each Application is tried once per run and version. That is what ends a run while the embedder is down: `embedder_failed` still needs scoring.
 - Finished Applications leave the selection, so a run that was cut off is continued by the next one.
