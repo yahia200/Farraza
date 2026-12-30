@@ -2,7 +2,6 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { cacheLife } from "next/cache";
-import LogoName from "@/components/logo-name";
 /**
  * Site footer for the marketing pages. It renders outside <main>, so the
  * browser exposes it as the page's `contentinfo` landmark. Its <nav> has a
@@ -11,15 +10,14 @@ import LogoName from "@/components/logo-name";
 function Footer() {
   return (
     <footer className="p-4">
-      <div className="relative overflow-hidden flex flex-col items-center justify-between p-8 md:pt-12 md:pb-[13vw] bg-primary-950 dark:bg-brand-accent text-primary-foreground dark:text-background rounded-4xl">
+      <div className="relative overflow-hidden flex flex-col items-center justify-between p-8 md:p-12 md:pb-[13vw] bg-primary-950 dark:bg-brand-accent text-primary-foreground dark:text-background rounded-4xl">
         <div className="flex flex-col gap-8 w-full max-w-400 md:flex-row md:justify-between">
           <div className="flex flex-col gap-2 h-full">
             <Link
               href="/"
-              className="flex items-center gap-2 font-medium text-lg"
+              className="text-2xl font-bold hover:text-brand-accent dark:hover:text-primary transition-colors tracking-tight w-fit"
             >
-              {/* Decorative: the brand name next to it is the link text. */}
-              <LogoName className="h-5 fill-white dark:fill-background" />
+              Farraza
             </Link>
             <p>The applicant tracking system for small teams.</p>
             <p className="text-sm text-background/70 hidden md:block">
