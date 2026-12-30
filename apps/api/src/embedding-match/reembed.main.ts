@@ -42,7 +42,7 @@ async function main() {
   try {
     const report = await app.get(ReembedService).run({ dryRun });
     if (report.outcome === 'disabled') {
-      console.log('Layer 3 is off (EMBEDDING_BASE_URL and EMBEDDING_MODEL are not set). Nothing to do.');
+      console.log('Layer 3 is off (EMBEDDING_PROVIDER is not set). Nothing to do.');
       return;
     }
     const { notScored } = report;
@@ -54,7 +54,13 @@ async function main() {
         `Cleared: ${report.requirementVectorsCleared} Requirement vectors, ${report.chunkVectorsCleared} CV chunk vectors`,
       ].join('\n'),
     );
-    if (report.failed > 0) {
+    if (report.pausedUntil) {
+      const left = report.found - report.touched + report.failed;
+      console.log(
+        `Stopped: the embedder's daily limit is used up. ${left} Applications are left, with their earlier result. Run this command again after ${report.pausedUntil.toISOString()}.`,
+      );
+      process.exitCode = 1;
+    } else if (report.failed > 0) {
       console.log('Some Applications failed because the embedder did. Their earlier result was kept: run this command again.');
     }
   } finally {

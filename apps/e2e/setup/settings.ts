@@ -35,7 +35,8 @@ export const MAILPIT_URL = 'http://localhost:8025';
 export const INTERNAL_API_SECRET = 'e2e-only-internal-secret';
 
 /**
- * Every variable of apps/api/src/config/env.schema.ts, the optional ones too. A required one that is left
+ * Every variable of apps/api/src/config/env.schema.ts, the optional ones too, except the Cloudflare ones:
+ * the API refuses those beside the provider `ollama`, whose format the stand-in speaks. A required one that is left
  * out stops the API, but an optional one quietly changes the setup: without `QUEUE_DATABASE_URL`, the
  * queue uses `DATABASE_URL`.
  */
@@ -58,6 +59,7 @@ export const apiEnv: Record<string, string> = {
   GOOGLE_CLIENT_SECRET: 'e2e',
   SMTP_URL,
   MAIL_FROM: 'Farraza E2E <accounts@farraza-e2e.test>',
+  EMBEDDING_PROVIDER: 'ollama',
   EMBEDDING_BASE_URL: EMBEDDER_URL,
   EMBEDDING_MODEL: 'e2e-embedder',
 };

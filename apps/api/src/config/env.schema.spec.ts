@@ -79,7 +79,30 @@ describe('validateEnv', () => {
   });
 
   describe('embedding service (Layer 3)', () => {
-    it('boots with both variables unset, in production too', () => {
+    const ollama = {
+      EMBEDDING_PROVIDER: 'ollama',
+      EMBEDDING_MODEL: 'qwen3-embedding:0.6b',
+      EMBEDDING_BASE_URL: 'http://localhost:11434',
+    };
+    const cloudflare = {
+      EMBEDDING_PROVIDER: 'cloudflare',
+      EMBEDDING_MODEL: '@cf/qwen/qwen3-embedding-0.6b',
+      CLOUDFLARE_ACCOUNT_ID: 'test-account',
+      CLOUDFLARE_API_TOKEN: 'test-token',
+    };
+    /** The variables the boot error names, one per problem line. */
+    const refused = (embedding: Record<string, string>): string[] => {
+      try {
+        validateEnv({ ...valid(), ...embedding });
+      } catch (error) {
+        return [...(error as Error).message.matchAll(/^  - (\w+): /gm)].map((match) => match[1]!);
+      }
+      return [];
+    };
+    const without = (env: Record<string, string>, name: string) =>
+      Object.fromEntries(Object.entries(env).filter(([key]) => key !== name));
+
+    it('is off with nothing set, in production too', () => {
       const env = validateEnv({
         ...valid(),
         NODE_ENV: 'production',
@@ -87,60 +110,78 @@ describe('validateEnv', () => {
         S3_PUBLIC_URL: 'https://logos.example.com',
       });
 
-      expect(env.EMBEDDING_BASE_URL).toBeUndefined();
-      expect(env.EMBEDDING_MODEL).toBeUndefined();
+      expect(env.EMBEDDING_PROVIDER).toBeUndefined();
     });
 
-    it('accepts both together', () => {
-      const env = validateEnv({
-        ...valid(),
-        EMBEDDING_BASE_URL: 'http://localhost:11434',
-        EMBEDDING_MODEL: 'qwen3-embedding:0.6b',
-      });
-
-      expect(env.EMBEDDING_BASE_URL).toBe('http://localhost:11434');
-      expect(env.EMBEDDING_MODEL).toBe('qwen3-embedding:0.6b');
+    it.each([
+      ['ollama', ollama],
+      ['cloudflare', cloudflare],
+    ])('starts with the complete set of %s', (_name, set) => {
+      expect(validateEnv({ ...valid(), ...set })).toMatchObject(set);
     });
 
-    it('refuses one without the other, naming the missing one', () => {
-      expect(() =>
-        validateEnv({ ...valid(), EMBEDDING_BASE_URL: 'http://localhost:11434' }),
-      ).toThrow(/EMBEDDING_MODEL/);
-      expect(() =>
-        validateEnv({ ...valid(), EMBEDDING_MODEL: 'qwen3-embedding:0.6b' }),
-      ).toThrow(/EMBEDDING_BASE_URL/);
+    it.each([
+      ['ollama', 'EMBEDDING_MODEL', ollama],
+      ['ollama', 'EMBEDDING_BASE_URL', ollama],
+      ['cloudflare', 'EMBEDDING_MODEL', cloudflare],
+      ['cloudflare', 'CLOUDFLARE_ACCOUNT_ID', cloudflare],
+      ['cloudflare', 'CLOUDFLARE_API_TOKEN', cloudflare],
+    ])('refuses %s without %s', (_provider, name, set) => {
+      expect(refused(without(set, name))).toEqual([name]);
     });
 
-    it('refuses empty or blank values (a "VAR=" line in .env) instead of treating them as unset', () => {
-      expect(() =>
-        validateEnv({ ...valid(), EMBEDDING_BASE_URL: '', EMBEDDING_MODEL: 'm' }),
-      ).toThrow(/EMBEDDING_BASE_URL/);
-      expect(() =>
-        validateEnv({ ...valid(), EMBEDDING_BASE_URL: 'http://localhost:11434', EMBEDDING_MODEL: '' }),
-      ).toThrow(/EMBEDDING_MODEL/);
-      expect(() =>
-        validateEnv({ ...valid(), EMBEDDING_BASE_URL: 'http://localhost:11434', EMBEDDING_MODEL: '   ' }),
-      ).toThrow(/EMBEDDING_MODEL/);
+    it('names everything a provider misses at once', () => {
+      expect(refused({ EMBEDDING_PROVIDER: 'cloudflare' })).toEqual([
+        'EMBEDDING_MODEL',
+        'CLOUDFLARE_ACCOUNT_ID',
+        'CLOUDFLARE_API_TOKEN',
+      ]);
     });
 
-    it('refuses a base URL with another scheme', () => {
-      expect(() =>
-        validateEnv({
-          ...valid(),
-          EMBEDDING_BASE_URL: 'ftp://localhost:11434',
-          EMBEDDING_MODEL: 'm',
-        }),
-      ).toThrow(/EMBEDDING_BASE_URL/);
+    it.each([
+      ['EMBEDDING_BASE_URL', cloudflare, 'http://localhost:11434'],
+      ['CLOUDFLARE_ACCOUNT_ID', ollama, 'test-account'],
+      ['CLOUDFLARE_API_TOKEN', ollama, 'test-token'],
+    ])('refuses %s beside the other provider', (name, set, value) => {
+      expect(refused({ ...set, [name]: value })).toEqual([name]);
     });
 
-    it('refuses a base URL that is not http(s)', () => {
-      expect(() =>
-        validateEnv({
-          ...valid(),
-          EMBEDDING_BASE_URL: 'localhost:11434',
-          EMBEDDING_MODEL: 'm',
-        }),
-      ).toThrow(/EMBEDDING_BASE_URL/);
+    it.each([
+      ['EMBEDDING_MODEL', 'm'],
+      ['EMBEDDING_BASE_URL', 'http://localhost:11434'],
+      ['CLOUDFLARE_ACCOUNT_ID', 'test-account'],
+      ['CLOUDFLARE_API_TOKEN', 'test-token'],
+    ])('refuses %s without a provider, and says to set one', (name, value) => {
+      expect(refused({ [name]: value })).toEqual([name]);
+      expect(() => validateEnv({ ...valid(), [name]: value })).toThrow(/EMBEDDING_PROVIDER/);
+    });
+
+    it('refuses an unknown provider', () => {
+      expect(refused({ ...ollama, EMBEDDING_PROVIDER: 'openai' })).toEqual(['EMBEDDING_PROVIDER']);
+    });
+
+    it.each([
+      ['EMBEDDING_PROVIDER', ollama],
+      ['EMBEDDING_MODEL', ollama],
+      ['EMBEDDING_BASE_URL', ollama],
+      ['CLOUDFLARE_ACCOUNT_ID', cloudflare],
+      ['CLOUDFLARE_API_TOKEN', cloudflare],
+    ])('refuses an empty or blank %s (a "VAR=" line in .env) instead of treating it as unset', (name, set) => {
+      expect(refused({ ...set, [name]: '' })).toEqual([name]);
+      expect(refused({ ...set, [name]: '   ' })).toEqual([name]);
+    });
+
+    it.each(['ftp://localhost:11434', 'localhost:11434'])('refuses the base URL %s, which is not http(s)', (url) => {
+      expect(refused({ ...ollama, EMBEDDING_BASE_URL: url })).toEqual(['EMBEDDING_BASE_URL']);
+    });
+
+    it('drops the line break a pasted token ends with, and refuses one inside it without showing it', () => {
+      expect(validateEnv({ ...valid(), ...cloudflare, CLOUDFLARE_API_TOKEN: 'test-token\n' }).CLOUDFLARE_API_TOKEN).toBe(
+        'test-token',
+      );
+      const split = { ...cloudflare, CLOUDFLARE_API_TOKEN: 'first-half\nsecond-half' };
+      expect(refused(split)).toEqual(['CLOUDFLARE_API_TOKEN']);
+      expect(() => validateEnv({ ...valid(), ...split })).not.toThrow(/first-half|second-half/);
     });
   });
 

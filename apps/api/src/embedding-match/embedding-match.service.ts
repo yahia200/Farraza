@@ -32,7 +32,7 @@ export class EmbeddingMatchService {
 
   constructor(
     private readonly repository: EmbeddingMatchRepository,
-    /** Null when Layer 3 is off (`EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` unset). */
+    /** Null when Layer 3 is off (`EMBEDDING_PROVIDER` unset). */
     @Inject(EMBEDDER) private readonly embedder: Embedder | null,
   ) {}
 

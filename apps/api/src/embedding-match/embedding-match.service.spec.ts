@@ -155,6 +155,7 @@ const PAINTING_CHUNK = [0, 0, 1];
 class FakeEmbedder implements Embedder {
   readonly calls: { texts: string[]; kind: EmbedKind }[] = [];
   model = 'fake-model';
+  pausedUntil: Date | null = null;
   failWith: Error | null = null;
   /** The length the model now produces: 3, or longer (padded with zeros, so no score changes). */
   dimensions = 3;

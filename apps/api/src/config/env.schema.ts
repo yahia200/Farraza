@@ -10,6 +10,20 @@ import { z } from 'zod';
 const httpUrl = () => z.url({ protocol: /^https?$/ });
 
 /*
+ * The providers that need each embedding variable. For any other provider, and
+ * without one, the variable has to be unset.
+ */
+const EMBEDDING_RULES: [
+  'EMBEDDING_MODEL' | 'EMBEDDING_BASE_URL' | 'CLOUDFLARE_ACCOUNT_ID' | 'CLOUDFLARE_API_TOKEN',
+  ('ollama' | 'cloudflare')[],
+][] = [
+  ['EMBEDDING_MODEL', ['ollama', 'cloudflare']],
+  ['EMBEDDING_BASE_URL', ['ollama']],
+  ['CLOUDFLARE_ACCOUNT_ID', ['cloudflare']],
+  ['CLOUDFLARE_API_TOKEN', ['cloudflare']],
+];
+
+/*
  * Boot-time validation of the API's environment (docs/environment.md).
  * Wired into `ConfigModule.forRoot({ validate })` in app.module.ts, so a
  * missing or malformed variable stops the app at startup, not at first use.
@@ -60,17 +74,35 @@ export const envSchema = z.object({
   SMTP_URL: z.url().optional(),
   MAIL_FROM: z.string().min(1).default('Farraza <accounts@farraza.app>'),
 
-  // Embedding service for Layer 3 (candidate matching; ADR-0008). Both unset
-  // means Layer 3 is off: nothing is queued or shown, and the API still boots,
-  // production included. Setting only one is refused below, because a half
-  // configuration would silently turn the layer off.
-  EMBEDDING_BASE_URL: httpUrl().optional(),
+  // Embedding service for Layer 3 (candidate matching; ADR-0008, ADR-0010). No
+  // provider means Layer 3 is off: nothing is scored or shown, and the API still
+  // boots, production included. EMBEDDING_RULES below refuses an incomplete set,
+  // which would otherwise turn the layer off without anyone noticing.
+  EMBEDDING_PROVIDER: z.enum(['ollama', 'cloudflare']).optional(),
   EMBEDDING_MODEL: z.string().trim().min(1).optional(),
+  EMBEDDING_BASE_URL: httpUrl().optional(),
+  CLOUDFLARE_ACCOUNT_ID: z.string().trim().min(1).optional(),
+  // Sent as an HTTP header, where a line break is invalid (and `fetch` would put
+  // the whole value in its error message).
+  CLOUDFLARE_API_TOKEN: z.string().trim().min(1).regex(/^\S*$/, 'must not contain spaces or line breaks').optional(),
 })
-  // Docs: `refine` with `path`, as for SMTP_URL below.
-  .refine((env) => (env.EMBEDDING_BASE_URL === undefined) === (env.EMBEDDING_MODEL === undefined), {
-    path: ['EMBEDDING_BASE_URL'],
-    message: 'EMBEDDING_BASE_URL and EMBEDDING_MODEL must be set together (both unset turns Layer 3 off)',
+  // One issue per wrong variable, so the boot error names each. Docs: `superRefine`
+  // in node_modules/zod/v4/classic/schemas.d.ts, `$RefinementCtx.addIssue` in
+  // node_modules/zod/v4/core/api.d.ts.
+  .superRefine((env, ctx) => {
+    const provider = env.EMBEDDING_PROVIDER;
+    for (const [name, providers] of EMBEDDING_RULES) {
+      const isSet = env[name] !== undefined;
+      const isNeeded = provider !== undefined && providers.includes(provider);
+      if (isSet === isNeeded) continue;
+      let message = `${name} is required when EMBEDDING_PROVIDER is "${provider}"`;
+      if (isSet) {
+        message = provider
+          ? `${name} must not be set when EMBEDDING_PROVIDER is "${provider}"`
+          : `${name} is set but EMBEDDING_PROVIDER is not: set it to "ollama" or "cloudflare", or unset both`;
+      }
+      ctx.addIssue({ code: 'custom', path: [name], message });
+    }
   })
   // In production a missing SMTP_URL would silently log verification and reset
   // links instead of sending them. `refine` with `path` reports the issue on

@@ -68,6 +68,7 @@ class InMemoryRepository implements PublicApi<EmbeddingMatchRepository> {
 /** Embeds everything as the same vector, so a CV always scores 1; can be told to be down. */
 class FakeEmbedder implements Embedder {
   readonly model = 'fake-model';
+  readonly pausedUntil = null;
   down = false;
   calls = 0;
   async embed(texts: string[], _kind: EmbedKind): Promise<EmbedResult> {

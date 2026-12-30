@@ -27,7 +27,7 @@ export type ReembedReport =
       dryRun: boolean;
       /** Applications on another model, "model changed", or scored with an older chunker, when the run began. */
       found: number;
-      /** Applications scored again (0 in a dry run). `scored + sum(notScored) + failed + unchanged`. */
+      /** Applications tried (0 in a dry run). `scored + sum(notScored) + failed + unchanged`. */
       touched: number;
       scored: number;
       /** Never `embedder_failed`: see `failed`. */
@@ -39,6 +39,11 @@ export type ReembedReport =
       failed: number;
       /** Scoring wrote nothing (no CV left, or the Job has no Requirements any more): still stale. */
       unchanged: number;
+      /**
+       * Set when the embedder's daily limit ended the run early: until when it makes no calls.
+       * The Applications that were not touched are still stale, so a later run does them.
+       */
+      pausedUntil: Date | null;
       requirementVectorsCleared: number;
       chunkVectorsCleared: number;
     };
@@ -87,6 +92,7 @@ export class ReembedService {
       notScored: { cv_unreadable: 0, model_changed: 0 },
       failed: 0,
       unchanged: 0,
+      pausedUntil: null as Date | null,
       requirementVectorsCleared: 0,
       chunkVectorsCleared: 0,
     };
@@ -126,6 +132,9 @@ export class ReembedService {
         else if (outcome.outcome === 'embedder_failed') {
           report.failed += 1;
           this.logger.warn(`Application ${applicationId} was not re-scored (the embedder failed)`);
+          report.pausedUntil = this.embedder.pausedUntil;
+          // Every further call would be refused, after the old vectors were deleted.
+          if (report.pausedUntil) return report;
         } else if (outcome.outcome === 'not_scored') {
           // Cannot be `embedder_failed` while `retryable` is set; the guard keeps the type honest.
           if (outcome.reason === 'embedder_failed') report.failed += 1;

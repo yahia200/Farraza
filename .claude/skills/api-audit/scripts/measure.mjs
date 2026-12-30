@@ -51,7 +51,7 @@ const api = spawn(process.execPath, ['dist/main.js'], {
     APP_URL: 'http://localhost:3000', INTERNAL_API_SECRET: SECRET, SMTP_URL: 'smtp://127.0.0.1:9',
     S3_BUCKET: 'audit', S3_ENDPOINT: 'http://127.0.0.1:9', S3_REGION: 'auto', S3_ACCESS_KEY: 'audit', S3_SECRET_KEY: 'audit',
     S3_PUBLIC_BUCKET: 'audit', S3_PUBLIC_URL: 'http://127.0.0.1:9', GOOGLE_CLIENT_ID: 'audit', GOOGLE_CLIENT_SECRET: 'audit',
-    EMBEDDING_BASE_URL: 'http://127.0.0.1:9', EMBEDDING_MODEL: 'scale-model',
+    EMBEDDING_PROVIDER: 'ollama', EMBEDDING_BASE_URL: 'http://127.0.0.1:9', EMBEDDING_MODEL: 'scale-model',
   },
 });
 let apiLog = '';
