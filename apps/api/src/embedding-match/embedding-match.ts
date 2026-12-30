@@ -42,7 +42,7 @@ export interface CurrentRequirements {
   requirements: Requirement[];
 }
 
-/** What `saveScore` writes: the one `application_match_scores` row of an Application. */
+/** What `saveScore` is given: the one `application_match_scores` row of an Application. */
 export type MatchScoreInput = {
   companyId: string;
   jobId: string;
@@ -66,7 +66,10 @@ export interface ScoreTarget {
   applicationId: string;
 }
 
-/** What `EmbeddingMatchService.score` did. Only `scored` and `not_scored` write a score row. */
+/**
+ * What `EmbeddingMatchService.score` found. Only `scored` and `not_scored` write a score row, and
+ * that write leaves a better row of another run alone (`EmbeddingMatchRepository.saveScore`).
+ */
 export type ScoreOutcome =
   /** `EMBEDDER` is null: Layer 3 is off, nothing was read or written. */
   | { outcome: 'disabled' }
@@ -101,7 +104,7 @@ export interface ScoreOptions {
    * True when the caller handles a failure of the embedder itself: it is then returned as
    * `embedder_failed` without writing a row. The submit ends its own `pending` row
    * (`EmbeddingMatchService.failPending`), and the re-embed command keeps the earlier score. False
-   * (the default) writes `not_scored / embedder_failed` at once, over any row.
+   * (the default) writes `not_scored / embedder_failed` at once.
    */
   keepRowOnEmbedderFailure?: boolean;
   /**

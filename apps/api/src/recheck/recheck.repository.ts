@@ -214,9 +214,11 @@ export class RecheckRepository {
   }
 
   /**
-   * Writes the Application's result, replacing any earlier one. An upsert on the UNIQUE
-   * (application_id), so a retried chunk or a racing submit leaves one row; `checkedAt` is
-   * refreshed on the update branch because the column default only applies to inserts.
+   * Writes the Application's one result (UNIQUE (application_id)), over an earlier one unless that one
+   * is of a newer Requirements version: a run on the older version can still be writing after an edit.
+   * An insert-or-ignore and then a conditional UPDATE, for the reasons at
+   * `EmbeddingMatchRepository.saveScore`. `checkedAt` is set here because the column default only
+   * applies to inserts.
    */
   async saveResult(input: {
     companyId: string;
@@ -226,21 +228,21 @@ export class RecheckRepository {
     results: RequirementMatches;
     missedMustHave: boolean;
   }): Promise<void> {
+    const { companyId, jobId, applicationId, version } = input;
     const values = {
-      version: input.version,
+      version,
       // A spread: RequirementMatches is a Record of interfaces-by-shape, not yet a JsonValue.
       results: { ...input.results },
       missedMustHave: input.missedMustHave,
     };
-    await this.prisma.db.orm.public.ApplicationRequirementResult.upsert({
-      create: {
-        companyId: input.companyId,
-        jobId: input.jobId,
-        applicationId: input.applicationId,
-        ...values,
-      },
-      update: { ...values, checkedAt: new Date() },
-      conflictOn: ['applicationId'],
-    });
+    const { ApplicationRequirementResult } = this.prisma.db.orm.public;
+    const inserted = await ApplicationRequirementResult.createAndCount(
+      [{ companyId, jobId, applicationId, ...values }],
+      { onConflict: 'skip', conflictOn: ['applicationId'] },
+    );
+    if (inserted > 0) return;
+    await ApplicationRequirementResult.where({ companyId, jobId, applicationId })
+      .where((row) => row.version.lte(version))
+      .updateAndCount({ ...values, checkedAt: new Date() });
   }
 }

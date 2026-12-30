@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { or } from '@prisma/orm-postgres/orm-client';
 import type { Requirement } from '@repo/shared';
+import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ChunkVector,
@@ -73,19 +75,28 @@ export class EmbeddingMatchRepository {
     );
   }
 
-  /** Replaces the Application's whole set of chunk vectors, in one transaction. */
+  /**
+   * Replaces the Application's whole set of chunk vectors, in one transaction. When another run
+   * stored its set between the delete and the insert, UNIQUE (application_id, chunk_index) refuses
+   * this one and the other's stays: both cut the same CV with the same model. Should the model
+   * differ (the re-embed command beside an older API), the next scoring sees that and embeds again.
+   */
   async replaceChunkVectors(
     companyId: string,
     jobId: string,
     applicationId: string,
     rows: ChunkVector[],
   ): Promise<void> {
-    await this.prisma.db.transaction(async (tx) => {
-      const { CvChunkEmbedding } = tx.orm.public;
-      await CvChunkEmbedding.where({ companyId, jobId, applicationId }).deleteAndCount();
-      if (rows.length === 0) return;
-      await CvChunkEmbedding.createAndCount(rows.map((row) => ({ companyId, jobId, applicationId, ...row })));
-    });
+    try {
+      await this.prisma.db.transaction(async (tx) => {
+        const { CvChunkEmbedding } = tx.orm.public;
+        await CvChunkEmbedding.where({ companyId, jobId, applicationId }).deleteAndCount();
+        if (rows.length === 0) return;
+        await CvChunkEmbedding.createAndCount(rows.map((row) => ({ companyId, jobId, applicationId, ...row })));
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
   }
 
   /** The Application's stored chunk vectors in chunk order; empty when it was never embedded. */
@@ -131,9 +142,14 @@ export class EmbeddingMatchRepository {
   }
 
   /**
-   * Writes the Application's one score row, replacing any earlier one: an upsert on UNIQUE
-   * (application_id), so a second run or a racing one leaves one row. `updatedAt` is refreshed
-   * on the update branch because the column default only applies to inserts.
+   * Writes the Application's one score row (UNIQUE (application_id)), over an earlier one unless that
+   * one is better: a row of a newer Requirements version stays, and so does a score of the same
+   * version when this is a failure of the embedder. Runs overlap, so the UPDATE carries the condition.
+   *
+   * An insert-or-ignore and then an UPDATE, because the ORM's `upsert` takes no condition for its
+   * update (`orm-client.d.mts` of `@prisma/orm-family-sql`). The insert goes first: after it there is
+   * a row, so nobody can insert a better one unseen. `updatedAt` is set here because the column
+   * default only applies to inserts.
    */
   async saveScore(input: MatchScoreInput): Promise<void> {
     const { companyId, jobId, applicationId, requirementsVersion } = input;
@@ -154,10 +170,20 @@ export class EmbeddingMatchRepository {
             scores: {},
             score: null,
           };
-    await this.prisma.db.orm.public.ApplicationMatchScore.upsert({
-      create: { companyId, jobId, applicationId, requirementsVersion, ...values },
-      update: { requirementsVersion, ...values, updatedAt: new Date() },
-      conflictOn: ['applicationId'],
-    });
+    const { ApplicationMatchScore } = this.prisma.db.orm.public;
+    const inserted = await ApplicationMatchScore.createAndCount(
+      [{ companyId, jobId, applicationId, requirementsVersion, ...values }],
+      { onConflict: 'skip', conflictOn: ['applicationId'] },
+    );
+    if (inserted > 0) return;
+    const embedderFailed = input.status === 'not_scored' && input.reason === 'embedder_failed';
+    await ApplicationMatchScore.where({ companyId, jobId, applicationId })
+      .where((row) => row.requirementsVersion.lte(requirementsVersion))
+      .with(
+        (rows) =>
+          embedderFailed &&
+          rows.where((row) => or(row.status.neq('scored'), row.requirementsVersion.lt(requirementsVersion))),
+      )
+      .updateAndCount({ requirementsVersion, ...values, updatedAt: new Date() });
   }
 }

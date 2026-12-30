@@ -59,6 +59,17 @@ export function recordingDb(answer: (sql: string) => Row[] = () => []) {
         return match ? [values[Number(match[1]) - 1]] : [];
       });
     },
+    /** The WHERE of `statement` with each value in its place, without the table names. */
+    filterOf(statement: string): string {
+      const { values } = sent.find(({ sql }) => sql === statement)!;
+      return statement
+        .slice(statement.indexOf(' WHERE ') + ' WHERE '.length)
+        .replace(/("\w+"\.)+(?="\w+")/g, '')
+        .replace(/\$(\d+)(::\w+)?/g, (_, index) => {
+          const value = values[Number(index) - 1];
+          return typeof value === 'string' ? `'${value}'` : String(value);
+        });
+    },
     /** The columns of `table` that any statement reads back, sorted. Filters and joins don't count. */
     columnsRead(table: string): string[] {
       // A table the query already names gets an alias (`jobs_2`), and an EXISTS reads `AS "_exists"`.
