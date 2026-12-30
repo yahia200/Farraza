@@ -8,6 +8,7 @@ import {
   NICE_TO_HAVE_WEIGHT,
   REQUIREMENT_QUERY_INSTRUCTION,
   SCORE_STRONG_MIN,
+  SCORED_CV_CHARS,
   SCORE_TOP_CHUNKS,
   SCORE_WEAK_MAX,
   bandOf,
@@ -206,7 +207,7 @@ describe("placeholder constants", () => {
     expect(SCORE_STRONG_MIN).toBe(0.5);
     expect(SCORE_WEAK_MAX).toBe(0.42);
     expect(SCORE_TOP_CHUNKS).toBe(2);
-    expect(CHUNKER_VERSION).toBe(2);
+    expect(CHUNKER_VERSION).toBe(3);
     expect(REQUIREMENT_QUERY_INSTRUCTION).toBe(
       "Instruct: Given a job requirement, retrieve resume passages that satisfy it\nQuery:",
     );
@@ -289,6 +290,19 @@ describe("chunkCvText", () => {
     expect(chunks).toHaveLength(2);
     expect(chunks[0]!.startsWith("a")).toBe(true);
     expect(chunks[1]!.endsWith("bbbbb")).toBe(true);
+  });
+
+  it("reads only the first SCORED_CV_CHARS of a long CV, which is 34 windows", () => {
+    expect(SCORED_CV_CHARS).toBe(6_000);
+    const kept = "a".repeat(SCORED_CV_CHARS);
+    const chunks = chunkCvText(kept + "TAIL".repeat(1_000));
+    expect(chunks).toHaveLength(34);
+    expect(chunks).toEqual(chunkCvText(kept));
+  });
+
+  it("counts the limit in characters, so an emoji at the end of it is kept whole", () => {
+    const chunks = chunkCvText("a".repeat(SCORED_CV_CHARS - 1) + "😀" + "TAIL");
+    expect(chunks.at(-1)!.endsWith("a😀")).toBe(true);
   });
 
   it("never splits a character made of two UTF-16 units across a window edge", () => {

@@ -24,22 +24,31 @@ export const CHUNK_SIZE_CHARS = CHUNK_SIZE_TOKENS * CHARS_PER_TOKEN;
 /** Overlap in characters (24). */
 export const CHUNK_OVERLAP_CHARS = CHUNK_OVERLAP_TOKENS * CHARS_PER_TOKEN;
 /**
+ * How much of a CV is scored, in characters from its start; the rest is not embedded. Set so that
+ * 5,000 CVs of this length fit Cloudflare's free 10,000 neurons a day (ADR-0010): 2 neurons a CV is
+ * 1,860 tokens at 1,075 neurons per million, and 34 windows of about 54 tokens (the mean of 38 real
+ * English CVs, 2026-12-30) are 1,840. Denser text costs more: the densest of them had 82 a window.
+ * Prices: https://developers.cloudflare.com/workers-ai/platform/pricing/. Keyword matching still
+ * reads the whole stored text (`CV_TEXT_CAP`).
+ */
+export const SCORED_CV_CHARS = 6_000;
+/**
  * Stored beside every chunk vector. Bump it whenever `chunkCvText` would cut the same text
- * differently (size, overlap, blank rule) OR the way `scoreApplication` combines chunk scores changes,
+ * differently (size, overlap, blank rule, `SCORED_CV_CHARS`) OR the way `scoreApplication` combines chunk scores changes,
  * so stored scores made the old way can be told apart (the re-embed command re-scores them). Version 1
  * was 1600-character windows scored by the best chunk; 2 is 200-character windows scored by the mean
- * of the best two.
+ * of the best two; 3 is the same over the first `SCORED_CV_CHARS` only.
  */
-export const CHUNKER_VERSION = 2;
+export const CHUNKER_VERSION = 3;
 
 /**
- * Cuts CV text into fixed-size overlapping windows and drops blank ones. The index of a chunk in the
+ * Cuts the first `SCORED_CV_CHARS` of a CV text into fixed-size overlapping windows and drops blank ones. The index of a chunk in the
  * result is its chunk index. Windows are counted in code points, so a character made of two UTF-16
  * units is never split across a window edge. Section-aware chunking is later, and only if the
  * evaluation shows fixed windows score badly.
  */
 export function chunkCvText(text: string): string[] {
-  const points = Array.from(text);
+  const points = Array.from(text).slice(0, SCORED_CV_CHARS);
   const step = CHUNK_SIZE_CHARS - CHUNK_OVERLAP_CHARS;
   const chunks: string[] = [];
   for (let start = 0; start < points.length; start += step) {
@@ -64,7 +73,7 @@ export const NICE_TO_HAVE_WEIGHT = 0.1;
 export const SCORE_TOP_CHUNKS = 2;
 
 /**
- * A score at or above this is `strong`. With the chunking above (`CHUNKER_VERSION` 2), tested on 38
+ * A score at or above this is `strong`. With this window size (`CHUNKER_VERSION` 2, whole CVs), tested on 38
  * CVs x two Jobs (532 cells) with qwen3-embedding:0.6b (2026-11-18): every cutoff pair within 0.01 of
  * the best had its strong minimum between 0.495 and 0.50. Retest if the model, the chunking or the
  * instruction changes.
