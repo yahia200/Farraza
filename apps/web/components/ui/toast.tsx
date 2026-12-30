@@ -23,6 +23,9 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       data-slot="toast-viewport"
       className={cn(
         "pointer-events-none fixed inset-x-4 bottom-4 z-60 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+        // Bottom left while something with `data-toasts-left` is open: a toast over a button stays there
+        // for as long as the mouse is on it, because hovering stops its timer.
+        "[body:has([data-toasts-left])_&]:sm:right-auto [body:has([data-toasts-left])_&]:sm:left-4",
         className
       )}
       {...props}

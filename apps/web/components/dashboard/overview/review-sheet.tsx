@@ -80,7 +80,8 @@ export function ReviewSheet({ children }: { children: ReactNode }) {
         if (!isOpen && open) close();
       }}
     >
-      <SheetContent className="w-full gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg">
+      {/* data-toasts-left (components/ui/toast.tsx): bottom right, a toast would cover Next and Finish. */}
+      <SheetContent data-toasts-left className="w-full gap-0 sm:max-w-lg data-[side=right]:sm:max-w-lg">
         {caughtUp ? (
           <CaughtUp count={count} />
         ) : (
