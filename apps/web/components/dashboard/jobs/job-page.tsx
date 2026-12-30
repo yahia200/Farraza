@@ -9,7 +9,8 @@ export type { LoadedJob };
  * Like CompanyPage, for /dashboard/[companySlug]/jobs/[jobSlug]/…: awaits the
  * params inside <Suspense> (01-getting-started/08-caching.md) and loads the
  * company (membership check) and the job. Either missing gives the 404 page.
- * Both reads are 'use cache: private', so the layout and page share them.
+ * Both come from 'use cache: private' reads (getCompany() from the company
+ * list), so the layout and page share them.
  */
 export function JobPage({
   params,

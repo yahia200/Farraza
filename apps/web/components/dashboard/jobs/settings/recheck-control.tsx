@@ -1,10 +1,10 @@
 'use client';
 
-import { nextPoll, recheckButton, type RecheckPoll, type RecheckStatus } from '@repo/shared';
+import { afterBatch, recheckButton, startRun, type RecheckBatchResult, type RecheckState } from '@repo/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { RefreshCwIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
-import { getRecheckCount, getRecheckStatus, refreshCandidates, startRecheck } from '@/app/actions/jobs';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { getRecheckCount, refreshCandidates, runRecheckBatch, type RecheckCountResult } from '@/app/actions/jobs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -12,185 +12,138 @@ import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-/** How long to wait after a status answer before asking again. Requests never overlap (see `tick`). */
-const POLL_INTERVAL_MS = 1500;
-const IDLE: RecheckStatus = { state: 'idle', lastRun: null };
-const CONNECTION_MESSAGE = 'Check your connection and try again.';
+const NO_CONNECTION = { ok: false, message: 'Check your connection and try again.' } as const;
 
 /**
- * The Re-check control at the right end of the Requirements heading (spec: .scratch/keyword-match/spec.md,
- * "Web"; ticket 08). `children` is that heading; the progress bar and errors go under the whole row. The
- * button is an icon only; its tooltip holds the name, what it does, and why it is disabled. Idle it is
- * named "Re-check N" (N from the count route; disabled at 0). While a run is active it is named
- * "Re-checking… processed / total", is disabled, shows a spinner and a progress bar, polled from the status
- * route through Server Actions (the browser never calls the API). The button name and state come from
- * `recheckButton`, the polling decision from `nextPoll` (`@repo/shared`, `recheck-progress.ts`, tested).
+ * A break between two batches. Next.js shows what a Server Action changed only when no other one is waiting
+ * (`node_modules/next/dist/client/components/app-router-instance.js`), so without it a Save on this page would
+ * look unfinished until the whole run is over.
+ */
+const BREAK_MS = 300;
+
+/** One stay on the page: from when it is shown until it is left or hidden. */
+interface Visit {
+  left: boolean;
+  running: boolean;
+  /** A run failed and may have stored results that the candidate pages don't show yet. */
+  outdated: boolean;
+}
+
+/**
+ * Drops the cached board, table and sheet, which never revalidate otherwise, so that new results show. It also
+ * renders the page on screen again.
+ */
+function showNewResults() {
+  void refreshCandidates().catch(() => {});
+}
+
+/**
+ * The Re-check control at the right end of the Requirements heading. `children` is that heading; the
+ * progress bar and errors go under the whole row. The button is an icon only: its tooltip holds the name,
+ * what it does, and why it is disabled (`recheckButton` in `@repo/shared`, `recheck-progress.ts`, tested).
  *
- * Polling is one self-scheduling `setTimeout` per tick (never `setInterval`, so a slow answer can't pile
- * up requests). It ends when the run is idle, when the status route fails (the message is shown with a
- * "Check again" button, so a failure can never loop), and on unmount (the effect's cleanup, which also
- * covers leaving the page). A run already going when the page loads (or when a save remounts the editor)
- * is picked up by the mount check. `total` can grow during a run when an edit lands; it is shown as given.
+ * The page itself drives a run (ADR-0010): `start` asks for one batch after the other through a Server
+ * Action, and `afterBatch` says whether to ask again. So a run ends when the page is left, and the next
+ * click continues with what is left. A failed request ends it too, with the message and "Check again".
+ *
+ * Saving the Requirements during a run doesn't end it: the API starts over on the new version. That is why
+ * the page passes `requirementsVersion` instead of using it as this control's `key`.
  */
 export function RecheckControl({
   companySlug,
   jobSlug,
+  requirementsVersion,
   children,
 }: {
   companySlug: string;
   jobSlug: string;
+  requirementsVersion: number;
   children: React.ReactNode;
 }) {
-  const [count, setCount] = useState<number | null>(null);
-  const [status, setStatus] = useState<RecheckStatus>(IDLE);
-  const [polling, setPolling] = useState(false);
+  const [state, setState] = useState<RecheckState>(null);
   const [error, setError] = useState<string | undefined>();
-  const [starting, startTransition] = useTransition();
   const reduceMotion = useReducedMotion();
   const helpId = useId();
-  // Cleared on unmount so a late answer never sets state on a gone component.
-  const mounted = useRef(true);
+  const visit = useRef<Visit | null>(null);
 
-  const readStatus = useCallback(async (): Promise<RecheckPoll> => {
-    try {
-      return await getRecheckStatus(companySlug, jobSlug);
-    } catch {
-      return { ok: false, message: CONNECTION_MESSAGE };
+  const readCount = useCallback(async () => {
+    const mine = visit.current;
+    // A run in progress ends with a new count of its own.
+    if (!mine || mine.running) return;
+    const result = await getRecheckCount(companySlug, jobSlug).catch((): RecheckCountResult => NO_CONNECTION);
+    if (mine.left || mine.running) return;
+    setState(result.ok ? { state: 'idle', ...result.count } : null);
+    setError(result.ok ? undefined : result.message);
+    if (result.ok && mine.outdated) {
+      mine.outdated = false;
+      showNewResults();
     }
   }, [companySlug, jobSlug]);
 
-  const refreshCount = useCallback(async () => {
-    try {
-      const result = await getRecheckCount(companySlug, jobSlug);
-      if (!mounted.current) return;
-      if (result.count !== undefined) {
-        setCount(result.count);
-      } else {
-        setError(result.formError ?? CONNECTION_MESSAGE);
-      }
-    } catch {
-      if (mounted.current) setError(CONNECTION_MESSAGE);
-    }
-  }, [companySlug, jobSlug]);
-
-  /** One status read outside the loop: picks up a run already going, or settles after an error. */
-  const check = useCallback(async () => {
-    const poll = await readStatus();
-    if (!mounted.current) return;
-    const next = nextPoll(poll);
-    if (next.error) {
-      setError(next.error);
-      return;
-    }
-    setError(undefined);
-    if (next.status) setStatus(next.status);
-    setPolling(next.keepPolling);
-  }, [readStatus]);
-
+  // Next.js keeps a page that was left mounted but hidden, and runs its Effects again on return
+  // (docs/app/guides/preserving-ui-state.md), so this ends a run in both cases.
   useEffect(() => {
-    mounted.current = true;
-    // The first reads: the count, and a run that is already going. State is set in the answers' callbacks,
-    // never synchronously here (react-hooks/set-state-in-effect).
-    getRecheckCount(companySlug, jobSlug).then(
-      (result) => {
-        if (!mounted.current) return;
-        if (result.count !== undefined) setCount(result.count);
-        else setError(result.formError ?? CONNECTION_MESSAGE);
-      },
-      () => {
-        if (mounted.current) setError(CONNECTION_MESSAGE);
-      },
-    );
-    readStatus().then((poll) => {
-      if (!mounted.current) return;
-      const next = nextPoll(poll);
-      if (next.error) {
-        setError(next.error);
-        return;
-      }
-      if (next.status) setStatus(next.status);
-      setPolling(next.keepPolling);
-    });
+    const mine: Visit = { left: false, running: false, outdated: false };
+    visit.current = mine;
     return () => {
-      mounted.current = false;
+      mine.left = true;
+      if (mine.outdated) showNewResults();
     };
-  }, [companySlug, jobSlug, readStatus]);
+  }, []);
 
+  // After the Effect above, which makes the visit this one reads.
   useEffect(() => {
-    if (!polling) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    void readCount();
+  }, [readCount, requirementsVersion]);
 
-    async function tick() {
-      const poll = await readStatus();
-      if (cancelled) return;
-      const next = nextPoll(poll);
-      if (next.status) setStatus(next.status);
-      if (next.error) {
-        // Stop: an error from the status route must not turn into a retry loop.
-        setError(next.error);
-        setPolling(false);
-        return;
-      }
-      if (!next.keepPolling) {
-        setPolling(false);
-        const lastRun = next.status?.state === 'idle' ? next.status.lastRun : null;
-        if (lastRun?.failed) {
-          toast.add({
-            type: 'error',
-            title: 'Re-check stopped early',
-            description: `${lastRun.processed} candidates were checked before it failed. Try again.`,
-          });
-        } else {
-          toast.add({ type: 'success', title: 'Re-check finished' });
-        }
-        // The old count is stale now; `null` keeps the button disabled until the fresh one arrives (seen in the
-        // ticket 09 browser pass: it was enabled for ~50 ms, showing the pre-run number, a double-click window).
-        setCount(null);
-        void refreshCount();
-        // Drops the cached board, table and sheet so the new markers show (they never revalidate otherwise).
-        void refreshCandidates(companySlug, jobSlug).catch(() => {});
-        return;
-      }
-      timer = setTimeout(tick, POLL_INTERVAL_MS);
-    }
-
-    timer = setTimeout(tick, POLL_INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [polling, readStatus, refreshCount, companySlug, jobSlug]);
-
-  const button = recheckButton({ count, status, starting });
-
-  function start() {
-    // A click does nothing while a run is active or the request is already in flight.
-    if (button.disabled) return;
-    startTransition(async () => {
-      let result: Awaited<ReturnType<typeof startRecheck>>;
-      try {
-        result = await startRecheck(companySlug, jobSlug);
-      } catch {
-        result = { formError: CONNECTION_MESSAGE };
-      }
-      if (!mounted.current) return;
-      if (!result.status) {
-        toast.add({ type: 'error', title: "Couldn't start the re-check", description: result.formError });
-        return;
-      }
+  // Reset as the page is hidden, so that it doesn't come back with the progress of a run that ended.
+  useLayoutEffect(
+    () => () => {
+      setState(null);
       setError(undefined);
-      setStatus(result.status);
-      // Always poll once: the first answer decides, so a run that is queued but not yet reported
-      // (or one that finished at once) settles through the same path as any other.
-      setPolling(true);
-    });
-  }
+    },
+    [],
+  );
 
-  const help = button.running
-    ? 'Checking candidates against the saved requirements. You can keep working.'
-    : 'Brings candidates not yet checked against the saved requirements up to date.';
-  const reason = !button.running && count === 0 ? 'No candidates are waiting to be checked.' : undefined;
+  const button = recheckButton(state);
+
+  async function start() {
+    const mine = visit.current;
+    if (!mine || mine.running || state?.state !== 'idle' || button.disabled) return;
+    mine.running = true;
+    setError(undefined);
+    let run = startRun(state);
+    setState(run);
+    for (;;) {
+      const { after, version } = run;
+      const result = await runRecheckBatch(companySlug, jobSlug, { after, version }).catch(
+        (): RecheckBatchResult => NO_CONNECTION,
+      );
+      if (mine.left) break;
+      const step = afterBatch(run, result);
+      setState(step.state);
+      if (step.next === 'ask') {
+        run = step.state;
+        await new Promise((resolve) => setTimeout(resolve, BREAK_MS));
+        if (mine.left) break;
+        continue;
+      }
+      if (step.next === 'failed') {
+        // Not refreshed now: while the API is down, that would replace this page, and any unsaved edit on
+        // it, with the error page. "Check again" does it, or leaving.
+        setError(step.error);
+        mine.running = false;
+        mine.outdated = true;
+        return;
+      }
+      if (step.next === 'finished') toast.add({ type: 'success', title: 'Re-check finished' });
+      break;
+    }
+    mine.running = false;
+    mine.outdated = false;
+    // After leaving too: the batch that was under way has stored its results by now.
+    showNewResults();
+  }
 
   const iconMotion = reduceMotion
     ? {}
@@ -221,37 +174,37 @@ export function RecheckControl({
                 variant="outline"
                 size="icon-sm"
                 disabled={button.disabled}
-                onClick={start}
+                onClick={() => void start()}
                 aria-label={button.label}
                 aria-describedby={helpId}
               >
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     // The icon swaps only between idle and running.
-                    key={starting || button.running ? 'running' : 'idle'}
+                    key={button.running ? 'running' : 'idle'}
                     {...iconMotion}
                     className="flex"
                   >
-                    {starting || button.running ? <Spinner /> : <RefreshCwIcon />}
+                    {button.running ? <Spinner /> : <RefreshCwIcon />}
                   </motion.span>
                 </AnimatePresence>
               </Button>
             </TooltipTrigger>
             <TooltipContent className="flex-col items-start gap-0.5">
               <span className="font-medium tabular-nums">{button.label}</span>
-              <span>{help}</span>
-              {reason && <span>{reason}</span>}
+              <span>{button.help}</span>
+              {button.reason && <span>{button.reason}</span>}
             </TooltipContent>
             <span id={helpId} className="sr-only">
-              {help} {reason}
+              {button.help} {button.reason}
             </span>
           </Tooltip>
         </div>
       </div>
-      {button.running && status.state === 'running' && (
+      {state?.state === 'running' && (
         <Progress
-          value={status.processed}
-          max={Math.max(status.total, 1)}
+          value={state.processed}
+          max={Math.max(state.total, 1)}
           aria-label="Re-check progress"
         />
       )}
@@ -259,7 +212,7 @@ export function RecheckControl({
         <Alert variant="destructive" role="alert">
           <AlertDescription className="flex flex-wrap items-center gap-2">
             {error}
-            <Button variant="ghost" size="sm" onClick={() => void check()}>
+            <Button variant="ghost" size="sm" onClick={() => void readCount()}>
               Check again
             </Button>
           </AlertDescription>

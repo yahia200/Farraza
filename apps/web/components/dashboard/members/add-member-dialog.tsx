@@ -1,11 +1,12 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { UserPlusIcon } from 'lucide-react';
 import { addMemberSchema, type AddMemberInput, type AssignableRole } from '@repo/shared';
-import { addMember } from '@/app/actions/members';
+import { addMember, type AddMemberResult } from '@/app/actions/members';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -52,7 +53,14 @@ export function AddMemberDialog({ companySlug, roles }: { companySlug: string; r
 
   async function onSubmit(values: AddMemberInput) {
     setFormError(undefined);
-    const result = await addMember(companySlug, values);
+    let result: AddMemberResult;
+    try {
+      result = await addMember(companySlug, values);
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      result = { formError: "We couldn't add the member. Check your connection and try again." };
+    }
     if (result.added) {
       onOpenChange(false);
       toast.add({ type: 'success', title: 'Member added', description: `${result.added.name} can now access this company.` });

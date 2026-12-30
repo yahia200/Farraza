@@ -1,0 +1,62 @@
+{
+  "field": "marketing",
+  "cvs": [
+    {
+      "id": "marketing-cv1",
+      "level": "junior",
+      "chunks": [
+        { "id": "marketing-cv1-01", "kind": "generic", "text": "NADIA OKAFOR | Digital Marketing Assistant | Lagos, Nigeria | +00 000 000 0000 PROFILE Recent graduate with a passion for people, storytelling and brands that" },
+        { "id": "marketing-cv1-02", "kind": "adjacent", "text": "want to be heard. Eager to learn the craft of social media and content in a busy agency. EXPERIENCE 06/2024 - Present | Social Media Assistant | Brightleaf Studio, Lagos • Schedule posts across Instagram, TikTok" },
+        { "id": "marketing-cv1-03", "kind": "evidence", "text": "and LinkedIn using Buffer • Grew the studio's Instagram following from 2,100 to 6,400 in eight months • Pull weekly reach and engagement numbers from Meta Business Suite into a simple report for the account lead" },
+        { "id": "marketing-cv1-04", "kind": "adjacent", "text": "• Helped set up a small Meta Ads test (budget N50,000) under a senior media buyer; learned audience targeting basics 01/2024 - 05/2024 | Marketing Intern | Kora Foods • Researched competitor pages and hashtags" },
+        { "id": "marketing-cv1-05", "kind": "evidence", "text": "• Wrote two email newsletters in Mailchimp for 3,000 subscribers, 31% open rate • Drafted 20 captions and shop product descriptions • Designed story templates in Canva EDUCATION 2020 - 2024 BSc Mass Communication, University of Lagos" },
+        { "id": "marketing-cv1-06", "kind": "adjacent", "text": "Second Class Upper. Final-year project: audience perception of Nigerian fintech brands on social media. Relevant modules: Advertising, Public Relations, Consumer Behaviour, Research Methods CERTIFICATIONS" },
+        { "id": "marketing-cv1-07", "kind": "trap", "text": "Google Digital Garage: Fundamentals of Digital Marketing (2023) • HubSpot Content Marketing (in progress) • Google Analytics 4 - I have not used it on real accounts yet, I am keen to learn it" },
+        { "id": "marketing-cv1-08", "kind": "generic", "text": "PERSONAL Hard-working team player and quick learner, always open to feedback. LANGUAGES English (fluent), Yoruba (native), French (basic) INTERESTS Afrobeats, thrift fashion, weekend hiking with friends" },
+        { "id": "marketing-cv1-09", "kind": "trap", "text": "VOLUNTEER Treasurer, university drama society: managed a N200,000 budget for the annual play and sold tickets at the campus gate. Available to start immediately. References on request." }
+      ]
+    },
+    {
+      "id": "marketing-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "marketing-cv2-01", "kind": "evidence", "text": "MARCOS TEIXEIRA — Performance Marketing Specialist | Porto, Portugal | +00 000 000 0000 SUMMARY Performance marketer with 5 years running paid search and paid social for e-commerce and SaaS. I like clean tracking and campaigns that" },
+        { "id": "marketing-cv2-02", "kind": "evidence", "text": "pay for themselves. 03/2021 - Present | Performance Marketing Specialist | Lumo Home (e-commerce, 120 staff) • Manage EUR 45k monthly spend across Google Ads (Search, Shopping, PMax) and Meta Ads • Cut blended CAC by 22% in" },
+        { "id": "marketing-cv2-03", "kind": "evidence", "text": "the first year • Built GA4 dashboards in Looker Studio for weekly reporting to the CMO; set up conversion events and server-side tagging in Google Tag Manager • Run A/B tests on landing pages with VWO" },
+        { "id": "marketing-cv2-04", "kind": "evidence", "text": "• Wrote ad copy and subject lines for 40+ campaigns; Klaviyo flows (welcome, abandoned cart) lifted email revenue 18% 09/2019 - 02/2021 | SEO & Content Executive | Vento Travel • On-page SEO, keyword research with" },
+        { "id": "marketing-cv2-05", "kind": "adjacent", "text": "Ahrefs and Semrush, link outreach, monthly blog calendar of 12 posts • Organic traffic +64% in 14 months • Briefed and edited freelance writers; managed publishing in WordPress" },
+        { "id": "marketing-cv2-06", "kind": "evidence", "text": "EDUCATION 2016 - 2019 Licenciatura em Marketing e Comunicação (BA Marketing and Communication), Universidade do Minho CERTIFICATIONS Google Ads Search Certification (2023) • Meta Certified Digital Marketing Associate" },
+        { "id": "marketing-cv2-07", "kind": "trap", "text": "Currently learning HubSpot and Salesforce Marketing Cloud, no hands-on experience yet. Not a designer: I rely on the creative team for visuals. B2B marketing automation is an area I want to grow into. LANGUAGES" },
+        { "id": "marketing-cv2-08", "kind": "generic", "text": "Portuguese (native), English (C1), Spanish (B2) INTERESTS Trail running, amateur photography, board games. Open to hybrid or remote work, happy to relocate within the EU. Notice period one month." }
+      ]
+    },
+    {
+      "id": "marketing-cv3",
+      "level": "senior",
+      "chunks": [
+        { "id": "marketing-cv3-01", "kind": "generic", "text": "PRIYA RAMASWAMY | Head of Brand & Content | Bengaluru, India | +00 000 000 0000 PROFILE Senior marketer and copywriter with 12 years in B2C and fintech, equally at home writing a tagline or defending a plan to the board. Known for" },
+        { "id": "marketing-cv3-02", "kind": "evidence", "text": "voice work that makes a brand sound like one person. EXPERIENCE 2019 - Present Head of Brand & Content, Paisabee (fintech, Series C) • Lead a team of 9 writers, designers and social managers • Own the annual marketing budget of" },
+        { "id": "marketing-cv3-03", "kind": "evidence", "text": "Rs 6 crore across paid, email, content and events • Rewrote the onboarding email series and app-store listing; activation rose 27% • Wrote the 'Money, minus the mess' campaign: TV script, 40 social posts, landing page copy" },
+        { "id": "marketing-cv3-04", "kind": "evidence", "text": "• Present quarterly results to the CEO and board; align product, sales and compliance on launch messaging • Set up GA4 and Mixpanel reporting with the data team; weekly funnel reviews" },
+        { "id": "marketing-cv3-05", "kind": "evidence", "text": "2013 - 2019 Senior Copywriter then Content Manager, Kaleido & Co. agency • Wrote for retail, FMCG and telecom clients: print, radio, OOH, digital • Managed paid search for four retail clients (Google Ads, ~Rs 80 lakh a year)" },
+        { "id": "marketing-cv3-06", "kind": "adjacent", "text": "2010 - 2013 Copywriter, Sutra Advertising • Taglines, brochures, press ads and radio spots for local retail; wrote my first brand voice guideline • Freelance SEO articles for travel sites in the evenings" },
+        { "id": "marketing-cv3-07", "kind": "evidence", "text": "EDUCATION PGDM Marketing, Institute of Management Studies, Lucknow (2012) • MA English Literature, University of Delhi (2010) CERTIFICATIONS Google Analytics Individual Qualification • HubSpot Inbound Marketing" },
+        { "id": "marketing-cv3-08", "kind": "generic", "text": "LANGUAGES English, Hindi, Tamil, Kannada INTERESTS Classical music, short-story writing, long walks with the dog. Speaker at two content-marketing summits. Available with 60 days notice. References available." }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "marketing-r1", "tier": "must_have", "text": "At least 3 years of experience running paid social and search advertising campaigns" },
+    { "id": "marketing-r2", "tier": "must_have", "text": "Bachelor's degree in marketing, communications or a related field" },
+    { "id": "marketing-r3", "tier": "must_have", "text": "Hands-on experience with web analytics platforms to track and report campaign results" },
+    { "id": "marketing-r4", "tier": "nice_to_have", "text": "Skilled at writing persuasive copy for emails, landing pages and ads" },
+    { "id": "marketing-r5", "tier": "nice_to_have", "text": "Strong stakeholder communication and collaboration skills in a cross-functional team" }
+  ],
+  "groundTruth": [
+    { "requirementId": "marketing-r1", "strong": ["marketing-cv2-01"], "related": ["marketing-cv2-02", "marketing-cv3-05", "marketing-cv1-04", "marketing-cv1-03", "marketing-cv2-03"] },
+    { "requirementId": "marketing-r2", "strong": ["marketing-cv1-05", "marketing-cv2-06", "marketing-cv3-07"], "related": ["marketing-cv1-06", "marketing-cv1-07"] },
+    { "requirementId": "marketing-r3", "strong": ["marketing-cv2-03", "marketing-cv3-04"], "related": ["marketing-cv1-03", "marketing-cv1-07", "marketing-cv3-07", "marketing-cv2-02"] },
+    { "requirementId": "marketing-r4", "strong": ["marketing-cv1-05", "marketing-cv2-04", "marketing-cv3-03"], "related": ["marketing-cv3-02", "marketing-cv3-05", "marketing-cv3-06", "marketing-cv2-05"] },
+    { "requirementId": "marketing-r5", "strong": ["marketing-cv3-04"], "related": ["marketing-cv3-02", "marketing-cv2-03", "marketing-cv2-05", "marketing-cv1-03"] }
+  ]
+}

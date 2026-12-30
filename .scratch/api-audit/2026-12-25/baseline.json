@@ -1,0 +1,1681 @@
+{
+ "commit": "9b6fb48",
+ "measuredAt": "2026-12-25T10:06:25.249Z",
+ "notMeasured": [
+  {
+   "route": "/auth/oidc/:provider/login",
+   "why": "no value for a parameter"
+  },
+  {
+   "route": "/auth/oidc/:provider/callback",
+   "why": "no value for a parameter"
+  }
+ ],
+ "results": [
+  {
+   "route": "/users/me",
+   "role": "owner",
+   "ms": 4,
+   "bytes": 124,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.034,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    }
+   ],
+   "statements": 1,
+   "rows": 2,
+   "indexEntries": 0,
+   "buffers": 4,
+   "dbMs": 0
+  },
+  {
+   "route": "/users/me",
+   "role": "interviewer",
+   "ms": 2,
+   "bytes": 136,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.026,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    }
+   ],
+   "statements": 1,
+   "rows": 3,
+   "indexEntries": 0,
+   "buffers": 4,
+   "dbMs": 0
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/recheck",
+   "role": "owner",
+   "ms": 8,
+   "bytes": 11,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.023,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.021,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.041,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.013,
+     "sql": "SELECT \"job_requirement_versions\".\"company_id\" AS \"company_id\", \"job_requirement_versions\".\"created_at\" AS \"created_at\", \"job_requirement_versions\".\"id\" AS \"id\", \"job_requirement_versions\".\"job_id\" AS \"job_id\", \"job_requirement_versions\".\"requirements\" AS \"requirements\", \"job_requirement_versions\".\"version\" AS \"version\" FROM \"public\".\"job_requirement_versions\" WHERE \"job_requirement_versions\".\"job_id\" = $1::uuid ORDER BY \"job_requirement_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 734,
+     "indexEntries": 0,
+     "buffers": 1406,
+     "ms": 0.876,
+     "sql": " SELECT count(*)::int AS n FROM applications a JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded' JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable' LEFT JOIN application_requirement_results r ON r.application_id = a.id LEFT JOIN application_match_scores m ON m.application_id = a.id WHERE a.company_id = $1::uuid AND a.job_id = $2::uuid AND a.status <> 'rejected' AND ( r.id IS NULL OR r.version < $3 OR m.id IS NULL OR m.requirements_version < $4 OR (m.status = 'pending' AND m.updated_at < now() - $5::int * interval '1 minute') OR (m.status = 'not_scored' AND m.reason = 'embedder_failed') ) ",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '1', $4 = '1', $5 = '15'"
+    }
+   ],
+   "statements": 5,
+   "rows": 746,
+   "indexEntries": 6,
+   "buffers": 1424,
+   "dbMs": 1
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/recheck",
+   "role": "interviewer",
+   "ms": 7,
+   "bytes": 11,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.018,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.018,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.037,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.011,
+     "sql": "SELECT \"job_requirement_versions\".\"company_id\" AS \"company_id\", \"job_requirement_versions\".\"created_at\" AS \"created_at\", \"job_requirement_versions\".\"id\" AS \"id\", \"job_requirement_versions\".\"job_id\" AS \"job_id\", \"job_requirement_versions\".\"requirements\" AS \"requirements\", \"job_requirement_versions\".\"version\" AS \"version\" FROM \"public\".\"job_requirement_versions\" WHERE \"job_requirement_versions\".\"job_id\" = $1::uuid ORDER BY \"job_requirement_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 734,
+     "indexEntries": 0,
+     "buffers": 1406,
+     "ms": 0.631,
+     "sql": " SELECT count(*)::int AS n FROM applications a JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded' JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable' LEFT JOIN application_requirement_results r ON r.application_id = a.id LEFT JOIN application_match_scores m ON m.application_id = a.id WHERE a.company_id = $1::uuid AND a.job_id = $2::uuid AND a.status <> 'rejected' AND ( r.id IS NULL OR r.version < $3 OR m.id IS NULL OR m.requirements_version < $4 OR (m.status = 'pending' AND m.updated_at < now() - $5::int * interval '1 minute') OR (m.status = 'not_scored' AND m.reason = 'embedder_failed') ) ",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '1', $4 = '1', $5 = '15'"
+    }
+   ],
+   "statements": 5,
+   "rows": 747,
+   "indexEntries": 6,
+   "buffers": 1424,
+   "dbMs": 0.7
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/recheck/status",
+   "role": "owner",
+   "ms": 8,
+   "bytes": 41,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.019,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.021,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.036,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.012,
+     "sql": "SELECT \"job_requirement_versions\".\"company_id\" AS \"company_id\", \"job_requirement_versions\".\"created_at\" AS \"created_at\", \"job_requirement_versions\".\"id\" AS \"id\", \"job_requirement_versions\".\"job_id\" AS \"job_id\", \"job_requirement_versions\".\"requirements\" AS \"requirements\", \"job_requirement_versions\".\"version\" AS \"version\" FROM \"public\".\"job_requirement_versions\" WHERE (\"job_requirement_versions\".\"company_id\" = $1::uuid AND \"job_requirement_versions\".\"job_id\" = $2::uuid) ORDER BY \"job_requirement_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 734,
+     "indexEntries": 0,
+     "buffers": 1406,
+     "ms": 0.593,
+     "sql": " SELECT count(*)::int AS n FROM applications a JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded' JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable' LEFT JOIN application_requirement_results r ON r.application_id = a.id LEFT JOIN application_match_scores m ON m.application_id = a.id WHERE a.company_id = $1::uuid AND a.job_id = $2::uuid AND a.status <> 'rejected' AND ( r.id IS NULL OR r.version < $3 OR m.id IS NULL OR m.requirements_version < $4 OR (m.status = 'pending' AND m.updated_at < now() - $5::int * interval '1 minute') OR (m.status = 'not_scored' AND m.reason = 'embedder_failed') ) ",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '1', $4 = '1', $5 = '15'"
+    }
+   ],
+   "statements": 5,
+   "rows": 746,
+   "indexEntries": 6,
+   "buffers": 1424,
+   "dbMs": 0.7
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/recheck/status",
+   "role": "interviewer",
+   "ms": 9,
+   "bytes": 41,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.02,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.019,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.035,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.011,
+     "sql": "SELECT \"job_requirement_versions\".\"company_id\" AS \"company_id\", \"job_requirement_versions\".\"created_at\" AS \"created_at\", \"job_requirement_versions\".\"id\" AS \"id\", \"job_requirement_versions\".\"job_id\" AS \"job_id\", \"job_requirement_versions\".\"requirements\" AS \"requirements\", \"job_requirement_versions\".\"version\" AS \"version\" FROM \"public\".\"job_requirement_versions\" WHERE (\"job_requirement_versions\".\"company_id\" = $1::uuid AND \"job_requirement_versions\".\"job_id\" = $2::uuid) ORDER BY \"job_requirement_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 734,
+     "indexEntries": 0,
+     "buffers": 1406,
+     "ms": 1.072,
+     "sql": " SELECT count(*)::int AS n FROM applications a JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded' JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable' LEFT JOIN application_requirement_results r ON r.application_id = a.id LEFT JOIN application_match_scores m ON m.application_id = a.id WHERE a.company_id = $1::uuid AND a.job_id = $2::uuid AND a.status <> 'rejected' AND ( r.id IS NULL OR r.version < $3 OR m.id IS NULL OR m.requirements_version < $4 OR (m.status = 'pending' AND m.updated_at < now() - $5::int * interval '1 minute') OR (m.status = 'not_scored' AND m.reason = 'embedder_failed') ) ",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '1', $4 = '1', $5 = '15'"
+    }
+   ],
+   "statements": 5,
+   "rows": 747,
+   "indexEntries": 6,
+   "buffers": 1424,
+   "dbMs": 1.2
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications",
+   "role": "owner",
+   "ms": 66,
+   "bytes": 164336,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.028,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.025,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.043,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.022,
+     "sql": "SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE (\"form_versions\".\"job_id\" = $1::uuid AND \"form_versions\".\"published_at\" IS NOT NULL) ORDER BY \"form_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 624,
+     "indexEntries": 0,
+     "buffers": 1502,
+     "ms": 6.167,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\", \"applications\".\"stage_id\" AS \"stage_id\", \"applications\".\"status\" AS \"status\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"email\" AS \"email\", \"applications\".\"phone\" AS \"phone\", \"applications\".\"flags\" AS \"flags\", \"applications\".\"form_version_id\" AS \"form_version_id\", \"applications\".\"answers\" AS \"answers\", (SELECT coalesce(json_agg(json_build_object('company_id', \"candidate__rows\".\"company_id\", 'created_at', CAST(\"candidate__rows\".\"created_at\" AS text), 'email', \"candidate__rows\".\"email\", 'id', \"candidate__rows\".\"id\", 'name', \"candidate__rows\".\"name\", 'phone', \"candidate__rows\".\"phone\", 'updated_at', CAST(\"candidate__rows\".\"updated_at\" AS text))), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"company_id\" AS \"company_id\", \"candidates\".\"created_at\" AS \"created_at\", \"candidates\".\"email\" AS \"email\", \"candidates\".\"id\" AS \"id\", \"candidates\".\"name\" AS \"name\", \"candidates\".\"phone\" AS \"phone\", \"candidates\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"job_id\" = $2::uuid) ORDER BY \"applications\".\"submitted_at\" DESC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.015,
+     "sql": "SELECT \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"fields\" AS \"fields\" FROM \"public\".\"form_versions\" WHERE ((\"form_versions\".\"company_id\" = $1::uuid AND \"form_versions\".\"job_id\" = $2::uuid) AND \"form_versions\".\"id\" IN ($3::uuid))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '9f641407-5fd1-4756-882c-44dd4cac2b90'"
+    },
+    {
+     "rows": 243,
+     "indexEntries": 8222,
+     "buffers": 28,
+     "ms": 0.202,
+     "sql": "SELECT \"application_requirement_results\".\"application_id\" AS \"application_id\" FROM \"public\".\"application_requirement_results\" WHERE (\"application_requirement_results\".\"company_id\" = $1::uuid AND \"application_requirement_results\".\"job_id\" = $2::uuid AND \"application_requirement_results\".\"missed_must_have\" = $3)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = 't'"
+    },
+    {
+     "rows": 243,
+     "indexEntries": 8222,
+     "buffers": 23,
+     "ms": 0.252,
+     "sql": "SELECT \"application_match_scores\".\"application_id\" AS \"application_id\", \"application_match_scores\".\"status\" AS \"status\", \"application_match_scores\".\"reason\" AS \"reason\", \"application_match_scores\".\"score\" AS \"score\" FROM \"public\".\"application_match_scores\" WHERE (\"application_match_scores\".\"company_id\" = $1::uuid AND \"application_match_scores\".\"job_id\" = $2::uuid)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 73,
+     "indexEntries": 73,
+     "buffers": 125,
+     "ms": 0.273,
+     "sql": "SELECT \"ratings\".\"application_id\" AS \"application_id\", COUNT(*) AS \"count\", CAST(AVG(\"ratings\".\"overall\") AS float8) AS \"average\" FROM \"public\".\"ratings\" WHERE (\"ratings\".\"company_id\" = $1::uuid AND \"ratings\".\"application_id\" IN ($2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid, $16::uuid, $17::uuid, $18::uuid, $19::uuid, $20::uuid, $21::uuid, $22::uuid, $23::uuid, $24::uuid, $25::uuid, $26::uuid, $27::uuid, $28::uuid, $29::uuid, $30::uuid, $31::uuid, $32::uuid, $33::uuid, $34::uuid, $35::uuid, $36::uuid, $37::uuid, $38::uuid, $39::uuid, $40::uuid, $41::uuid, $42::uuid, $43::uuid, $44::uuid, $45::uuid, $46::uuid, $47::uuid, $48::uuid, $49::uuid, $50::uuid, $51::uuid, $52::uuid, $53::uuid, $54::uuid, $55::uuid, $56::uuid, $57::uuid, $58::uuid, $59::uuid, $60::uuid, $61::uuid, $62::uuid, $63::uuid, $64::uuid, $65::uuid, $66::uuid, $67::uuid, $68::uuid, $69::uuid, $70::uuid, $71::uuid, $72::uuid, $73::uuid, $74::uuid, $75::uuid, $76::uuid, $77::uuid, $78::uuid, $79::uuid, $80::uuid, $81::uuid, $82::uuid, $83::uuid, $84::uuid, $85::uuid, $86::uuid, $87::uuid, $88::uuid, $89::uuid, $90::uuid, $91::uuid, $92::uuid, $93::uuid, $94::uuid, $95::uuid, $96::uuid, $97::uuid, $98::uuid, $99::uuid, $100::uuid, $101::uuid, $102::uuid, $103::uuid, $104::uuid, $105::uuid, $106::uuid, $107::uuid, $108::uuid, $109::uuid, $110::uuid, $111::uuid, $112::uuid, $113::uuid, $114::uuid, $115::uuid, $116::uuid, $117::uuid, $118::uuid, $119::uuid, $120::uuid, $121::uuid, $122::uuid, $123::uuid, $124::uuid, $125::uuid, $126::uuid, $127::uuid, $128::uuid, $129::uuid, $130::uuid, $131::uuid, $132::uuid, $133::uuid, $134::uuid, $135::uuid, $136::uuid, $137::uuid, $138::uuid, $139::uuid, $140::uuid, $141::uuid, $142::uuid, $143::uuid, $144::uuid, $145::uuid, $146::uuid, $147::uuid, $148::uuid, $149::uuid, $150::uuid, $151::uuid, $152::uuid, $153::uuid, $154::uuid, $155::uuid, $156::uuid, $157::uuid, $158::uuid, $159::uuid, $160::uuid, $161::uuid, $162::uuid, $163::uuid, $164::uuid, $165::uuid, $166::uuid, $167::uuid, $168::uuid, $169::uuid, $170::uuid, $171::uuid, $172::uuid, $173::uuid, $174::uuid, $175::uuid, $176::uuid, $177::uuid, $178::uuid, $179::uuid, $180::uuid, $181::uuid, $182::uuid, $183::uuid, $184::uuid, $185::uuid, $186::uuid, $187::uuid, $188::uuid, $189::uuid, $190::uuid, $191::uuid, $192::uuid, $193::uuid, $194::uuid, $195::uuid, $196::uuid, $197::uuid, $198::uuid, $199::uuid, $200::uuid, $201::uuid, $202::uuid, $203::uuid, $204::uuid, $205::uuid, $206::uuid, $207::uuid, $208::uuid, $209::uuid, $210::uuid, $211::uuid, $212::uuid, $213::uuid, $214::uuid, $215::uuid, $216::uuid, $217::uuid, $218::uuid, $219::uuid, $220::uuid, $221::uuid, $222::uuid, $223::uuid, $224::uuid, $225::uuid, $226::uuid, $227::uuid, $228::uuid, $229::uuid, $230::uuid, $231::uuid, $232::uuid, $233::uuid, $234::uuid, $235::uuid, $236::uuid, $237::uuid, $238::uuid, $239::uuid, $240::uuid, $241::uuid, $242::uuid, $243::uuid, $244::uuid, $245::uuid, $246::uuid, $247::uuid, $248::uuid, $249::uuid, $250::uuid, $251::uuid, $252::uuid, $253::uuid, $254::uuid, $255::uuid, $256::uuid, $257::uuid, $258::uuid, $259::uuid, $260::uuid, $261::uuid, $262::uuid, $263::uuid, $264::uuid, $265::uuid, $266::uuid, $267::uuid, $268::uuid, $269::uuid, $270::uuid, $271::uuid, $272::uuid, $273::uuid, $274::uuid, $275::uuid, $276::uuid, $277::uuid, $278::uuid, $279::uuid, $280::uuid, $281::uuid, $282::uuid, $283::uuid, $284::uuid, $285::uuid, $286::uuid, $287::uuid, $288::uuid, $289::uuid, $290::uuid, $291::uuid, $292::uuid, $293::uuid, $294::uuid, $295::uuid, $296::uuid, $297::uuid, $298::uuid, $299::uuid, $300::uuid, $301::uuid, $302::uuid, $303::uuid, $304::uuid, $305::uuid, $306::uuid, $307::uuid, $308::uuid, $309::uuid, $310::uuid, $311::uuid, $312::uuid, $313::uuid)) GROUP BY \"ratings\".\"application_id\"",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'fe573d84-fae1-4b82-872a-90fdea9a9198', $3 = '915273ac-ca06-49f3-82ba-be11800a1901', $4 = '7f133c42-594c-494e-88b6-921269e575db', $5 = '2a4fa90d-ad84-44fd-8e8d-c11d3ba6b660', $6 = 'f5f8810d-7253-41d3-8bfc-cc71720c5104', $7 = '9a561d7f-7d48-4be9-832e-"
+    }
+   ],
+   "statements": 9,
+   "rows": 1196,
+   "indexEntries": 16523,
+   "buffers": 1699,
+   "dbMs": 7
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications",
+   "role": "interviewer",
+   "ms": 63,
+   "bytes": 163984,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.028,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.024,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.042,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.016,
+     "sql": "SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE (\"form_versions\".\"job_id\" = $1::uuid AND \"form_versions\".\"published_at\" IS NOT NULL) ORDER BY \"form_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 624,
+     "indexEntries": 0,
+     "buffers": 1502,
+     "ms": 4.861,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\", \"applications\".\"stage_id\" AS \"stage_id\", \"applications\".\"status\" AS \"status\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"email\" AS \"email\", \"applications\".\"phone\" AS \"phone\", \"applications\".\"flags\" AS \"flags\", \"applications\".\"form_version_id\" AS \"form_version_id\", \"applications\".\"answers\" AS \"answers\", (SELECT coalesce(json_agg(json_build_object('company_id', \"candidate__rows\".\"company_id\", 'created_at', CAST(\"candidate__rows\".\"created_at\" AS text), 'email', \"candidate__rows\".\"email\", 'id', \"candidate__rows\".\"id\", 'name', \"candidate__rows\".\"name\", 'phone', \"candidate__rows\".\"phone\", 'updated_at', CAST(\"candidate__rows\".\"updated_at\" AS text))), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"company_id\" AS \"company_id\", \"candidates\".\"created_at\" AS \"created_at\", \"candidates\".\"email\" AS \"email\", \"candidates\".\"id\" AS \"id\", \"candidates\".\"name\" AS \"name\", \"candidates\".\"phone\" AS \"phone\", \"candidates\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"job_id\" = $2::uuid) ORDER BY \"applications\".\"submitted_at\" DESC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.014,
+     "sql": "SELECT \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"fields\" AS \"fields\" FROM \"public\".\"form_versions\" WHERE ((\"form_versions\".\"company_id\" = $1::uuid AND \"form_versions\".\"job_id\" = $2::uuid) AND \"form_versions\".\"id\" IN ($3::uuid))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '9f641407-5fd1-4756-882c-44dd4cac2b90'"
+    },
+    {
+     "rows": 243,
+     "indexEntries": 8222,
+     "buffers": 28,
+     "ms": 0.182,
+     "sql": "SELECT \"application_requirement_results\".\"application_id\" AS \"application_id\" FROM \"public\".\"application_requirement_results\" WHERE (\"application_requirement_results\".\"company_id\" = $1::uuid AND \"application_requirement_results\".\"job_id\" = $2::uuid AND \"application_requirement_results\".\"missed_must_have\" = $3)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = 't'"
+    },
+    {
+     "rows": 243,
+     "indexEntries": 8222,
+     "buffers": 23,
+     "ms": 0.222,
+     "sql": "SELECT \"application_match_scores\".\"application_id\" AS \"application_id\", \"application_match_scores\".\"status\" AS \"status\", \"application_match_scores\".\"reason\" AS \"reason\", \"application_match_scores\".\"score\" AS \"score\" FROM \"public\".\"application_match_scores\" WHERE (\"application_match_scores\".\"company_id\" = $1::uuid AND \"application_match_scores\".\"job_id\" = $2::uuid)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 73,
+     "indexEntries": 73,
+     "buffers": 125,
+     "ms": 0.287,
+     "sql": "SELECT \"ratings\".\"application_id\" AS \"application_id\", COUNT(*) AS \"count\", CAST(AVG(\"ratings\".\"overall\") AS float8) AS \"average\" FROM \"public\".\"ratings\" WHERE (\"ratings\".\"company_id\" = $1::uuid AND \"ratings\".\"application_id\" IN ($2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid, $16::uuid, $17::uuid, $18::uuid, $19::uuid, $20::uuid, $21::uuid, $22::uuid, $23::uuid, $24::uuid, $25::uuid, $26::uuid, $27::uuid, $28::uuid, $29::uuid, $30::uuid, $31::uuid, $32::uuid, $33::uuid, $34::uuid, $35::uuid, $36::uuid, $37::uuid, $38::uuid, $39::uuid, $40::uuid, $41::uuid, $42::uuid, $43::uuid, $44::uuid, $45::uuid, $46::uuid, $47::uuid, $48::uuid, $49::uuid, $50::uuid, $51::uuid, $52::uuid, $53::uuid, $54::uuid, $55::uuid, $56::uuid, $57::uuid, $58::uuid, $59::uuid, $60::uuid, $61::uuid, $62::uuid, $63::uuid, $64::uuid, $65::uuid, $66::uuid, $67::uuid, $68::uuid, $69::uuid, $70::uuid, $71::uuid, $72::uuid, $73::uuid, $74::uuid, $75::uuid, $76::uuid, $77::uuid, $78::uuid, $79::uuid, $80::uuid, $81::uuid, $82::uuid, $83::uuid, $84::uuid, $85::uuid, $86::uuid, $87::uuid, $88::uuid, $89::uuid, $90::uuid, $91::uuid, $92::uuid, $93::uuid, $94::uuid, $95::uuid, $96::uuid, $97::uuid, $98::uuid, $99::uuid, $100::uuid, $101::uuid, $102::uuid, $103::uuid, $104::uuid, $105::uuid, $106::uuid, $107::uuid, $108::uuid, $109::uuid, $110::uuid, $111::uuid, $112::uuid, $113::uuid, $114::uuid, $115::uuid, $116::uuid, $117::uuid, $118::uuid, $119::uuid, $120::uuid, $121::uuid, $122::uuid, $123::uuid, $124::uuid, $125::uuid, $126::uuid, $127::uuid, $128::uuid, $129::uuid, $130::uuid, $131::uuid, $132::uuid, $133::uuid, $134::uuid, $135::uuid, $136::uuid, $137::uuid, $138::uuid, $139::uuid, $140::uuid, $141::uuid, $142::uuid, $143::uuid, $144::uuid, $145::uuid, $146::uuid, $147::uuid, $148::uuid, $149::uuid, $150::uuid, $151::uuid, $152::uuid, $153::uuid, $154::uuid, $155::uuid, $156::uuid, $157::uuid, $158::uuid, $159::uuid, $160::uuid, $161::uuid, $162::uuid, $163::uuid, $164::uuid, $165::uuid, $166::uuid, $167::uuid, $168::uuid, $169::uuid, $170::uuid, $171::uuid, $172::uuid, $173::uuid, $174::uuid, $175::uuid, $176::uuid, $177::uuid, $178::uuid, $179::uuid, $180::uuid, $181::uuid, $182::uuid, $183::uuid, $184::uuid, $185::uuid, $186::uuid, $187::uuid, $188::uuid, $189::uuid, $190::uuid, $191::uuid, $192::uuid, $193::uuid, $194::uuid, $195::uuid, $196::uuid, $197::uuid, $198::uuid, $199::uuid, $200::uuid, $201::uuid, $202::uuid, $203::uuid, $204::uuid, $205::uuid, $206::uuid, $207::uuid, $208::uuid, $209::uuid, $210::uuid, $211::uuid, $212::uuid, $213::uuid, $214::uuid, $215::uuid, $216::uuid, $217::uuid, $218::uuid, $219::uuid, $220::uuid, $221::uuid, $222::uuid, $223::uuid, $224::uuid, $225::uuid, $226::uuid, $227::uuid, $228::uuid, $229::uuid, $230::uuid, $231::uuid, $232::uuid, $233::uuid, $234::uuid, $235::uuid, $236::uuid, $237::uuid, $238::uuid, $239::uuid, $240::uuid, $241::uuid, $242::uuid, $243::uuid, $244::uuid, $245::uuid, $246::uuid, $247::uuid, $248::uuid, $249::uuid, $250::uuid, $251::uuid, $252::uuid, $253::uuid, $254::uuid, $255::uuid, $256::uuid, $257::uuid, $258::uuid, $259::uuid, $260::uuid, $261::uuid, $262::uuid, $263::uuid, $264::uuid, $265::uuid, $266::uuid, $267::uuid, $268::uuid, $269::uuid, $270::uuid, $271::uuid, $272::uuid, $273::uuid, $274::uuid, $275::uuid, $276::uuid, $277::uuid, $278::uuid, $279::uuid, $280::uuid, $281::uuid, $282::uuid, $283::uuid, $284::uuid, $285::uuid, $286::uuid, $287::uuid, $288::uuid, $289::uuid, $290::uuid, $291::uuid, $292::uuid, $293::uuid, $294::uuid, $295::uuid, $296::uuid, $297::uuid, $298::uuid, $299::uuid, $300::uuid, $301::uuid, $302::uuid, $303::uuid, $304::uuid, $305::uuid, $306::uuid, $307::uuid, $308::uuid, $309::uuid, $310::uuid, $311::uuid, $312::uuid, $313::uuid)) GROUP BY \"ratings\".\"application_id\"",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'fe573d84-fae1-4b82-872a-90fdea9a9198', $3 = '915273ac-ca06-49f3-82ba-be11800a1901', $4 = '7f133c42-594c-494e-88b6-921269e575db', $5 = '2a4fa90d-ad84-44fd-8e8d-c11d3ba6b660', $6 = 'f5f8810d-7253-41d3-8bfc-cc71720c5104', $7 = '9a561d7f-7d48-4be9-832e-"
+    }
+   ],
+   "statements": 9,
+   "rows": 1197,
+   "indexEntries": 16523,
+   "buffers": 1699,
+   "dbMs": 5.7
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications/:applicationId",
+   "role": "owner",
+   "ms": 12,
+   "bytes": 4178,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.06,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.025,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.061,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 4,
+     "indexEntries": 0,
+     "buffers": 12,
+     "ms": 0.119,
+     "sql": "SELECT \"applications\".\"answers\" AS \"answers\", \"applications\".\"candidate_id\" AS \"candidate_id\", \"applications\".\"company_id\" AS \"company_id\", \"applications\".\"email\" AS \"email\", \"applications\".\"flags\" AS \"flags\", \"applications\".\"form_version_id\" AS \"form_version_id\", \"applications\".\"id\" AS \"id\", \"applications\".\"job_id\" AS \"job_id\", \"applications\".\"phone\" AS \"phone\", \"applications\".\"rejection_notified_at\" AS \"rejection_notified_at\", \"applications\".\"screening_rejected\" AS \"screening_rejected\", \"applications\".\"source\" AS \"source\", \"applications\".\"stage_id\" AS \"stage_id\", \"applications\".\"status\" AS \"status\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"candidate__rows\".\"id\", 'name', \"candidate__rows\".\"name\")), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"id\" AS \"id\", \"candidates\".\"name\" AS \"name\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\", (SELECT coalesce(json_agg(json_build_object('company_id', \"formVersion__rows\".\"company_id\", 'created_at', CAST(\"formVersion__rows\".\"created_at\" AS text), 'created_by', \"formVersion__rows\".\"created_by\", 'cv_mode', \"formVersion__rows\".\"cv_mode\", 'fields', CAST(\"formVersion__rows\".\"fields\" AS text), 'id', \"formVersion__rows\".\"id\", 'job_id', \"formVersion__rows\".\"job_id\", 'published_at', CAST(\"formVersion__rows\".\"published_at\" AS text), 'updated_at', CAST(\"formVersion__rows\".\"updated_at\" AS text), 'version', \"formVersion__rows\".\"version\")), json_build_array()) AS \"formVersion\" FROM (SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE \"form_versions\".\"id\" = \"applications\".\"form_version_id\") AS \"formVersion__rows\") AS \"formVersion\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stage__rows\".\"company_id\", 'created_at', CAST(\"stage__rows\".\"created_at\" AS text), 'id', \"stage__rows\".\"id\", 'job_id', \"stage__rows\".\"job_id\", 'kind', \"stage__rows\".\"kind\", 'name', \"stage__rows\".\"name\", 'position', \"stage__rows\".\"position\", 'public_label', \"stage__rows\".\"public_label\", 'updated_at', CAST(\"stage__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stage\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"id\" = \"applications\".\"stage_id\") AS \"stage__rows\") AS \"stage\" FROM \"public\".\"applications\" WHERE (\"applications\".\"id\" = $1::uuid AND \"applications\".\"company_id\" = $2::uuid AND \"applications\".\"job_id\" = $3::uuid) LIMIT 1",
+     "params": "$1 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $2 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $3 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 1,
+     "buffers": 4,
+     "ms": 0.025,
+     "sql": "SELECT \"application_events\".\"actor_id\" AS \"actor_id\", \"application_events\".\"application_id\" AS \"application_id\", \"application_events\".\"company_id\" AS \"company_id\", \"application_events\".\"created_at\" AS \"created_at\", \"application_events\".\"data\" AS \"data\", \"application_events\".\"from_stage_id\" AS \"from_stage_id\", \"application_events\".\"id\" AS \"id\", \"application_events\".\"to_stage_id\" AS \"to_stage_id\", \"application_events\".\"type\" AS \"type\" FROM \"public\".\"application_events\" WHERE \"application_events\".\"application_id\" = $1::uuid ORDER BY \"application_events\".\"created_at\" ASC",
+     "params": "$1 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.072,
+     "sql": "SELECT \"application_requirement_results\".\"application_id\" AS \"application_id\", \"application_requirement_results\".\"checked_at\" AS \"checked_at\", \"application_requirement_results\".\"company_id\" AS \"company_id\", \"application_requirement_results\".\"id\" AS \"id\", \"application_requirement_results\".\"job_id\" AS \"job_id\", \"application_requirement_results\".\"missed_must_have\" AS \"missed_must_have\", \"application_requirement_results\".\"results\" AS \"results\", \"application_requirement_results\".\"version\" AS \"version\" FROM \"public\".\"application_requirement_results\" WHERE (\"application_requirement_results\".\"company_id\" = $1::uuid AND \"application_requirement_results\".\"application_id\" = $2::uuid) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 6,
+     "ms": 0.022,
+     "sql": "SELECT \"files\".\"application_id\" AS \"application_id\", \"files\".\"company_id\" AS \"company_id\", \"files\".\"created_at\" AS \"created_at\", \"files\".\"duration_seconds\" AS \"duration_seconds\", \"files\".\"field_key\" AS \"field_key\", \"files\".\"id\" AS \"id\", \"files\".\"job_id\" AS \"job_id\", \"files\".\"mime_type\" AS \"mime_type\", \"files\".\"original_name\" AS \"original_name\", \"files\".\"purpose\" AS \"purpose\", \"files\".\"size_bytes\" AS \"size_bytes\", \"files\".\"status\" AS \"status\", \"files\".\"storage_key\" AS \"storage_key\", \"files\".\"uploaded_at\" AS \"uploaded_at\" FROM \"public\".\"files\" WHERE (\"files\".\"company_id\" = $1::uuid AND \"files\".\"job_id\" = $2::uuid AND \"files\".\"application_id\" = $3::uuid AND \"files\".\"status\" = $4) ORDER BY \"files\".\"created_at\" ASC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $4 = 'uploaded'"
+    },
+    {
+     "rows": 0,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.022,
+     "sql": "SELECT \"ratings\".\"application_id\" AS \"application_id\", \"ratings\".\"company_id\" AS \"company_id\", \"ratings\".\"created_at\" AS \"created_at\", \"ratings\".\"criteria\" AS \"criteria\", \"ratings\".\"id\" AS \"id\", \"ratings\".\"overall\" AS \"overall\", \"ratings\".\"updated_at\" AS \"updated_at\", \"ratings\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"ratings\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"ratings\" WHERE (\"ratings\".\"company_id\" = $1::uuid AND \"ratings\".\"application_id\" = $2::uuid) ORDER BY \"ratings\".\"created_at\" ASC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.019,
+     "sql": "SELECT \"application_match_scores\".\"application_id\" AS \"application_id\", \"application_match_scores\".\"company_id\" AS \"company_id\", \"application_match_scores\".\"id\" AS \"id\", \"application_match_scores\".\"job_id\" AS \"job_id\", \"application_match_scores\".\"model\" AS \"model\", \"application_match_scores\".\"reason\" AS \"reason\", \"application_match_scores\".\"requirements_version\" AS \"requirements_version\", \"application_match_scores\".\"score\" AS \"score\", \"application_match_scores\".\"scores\" AS \"scores\", \"application_match_scores\".\"status\" AS \"status\", \"application_match_scores\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"application_match_scores\" WHERE (\"application_match_scores\".\"company_id\" = $1::uuid AND \"application_match_scores\".\"job_id\" = $2::uuid AND \"application_match_scores\".\"application_id\" = $3::uuid) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 0,
+     "indexEntries": 0,
+     "buffers": 2,
+     "ms": 0.01,
+     "sql": "SELECT \"notes\".\"application_id\" AS \"application_id\", \"notes\".\"author_id\" AS \"author_id\", \"notes\".\"body\" AS \"body\", \"notes\".\"company_id\" AS \"company_id\", \"notes\".\"created_at\" AS \"created_at\", \"notes\".\"id\" AS \"id\", \"notes\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('name', \"author__rows\".\"name\")), json_build_array()) AS \"author\" FROM (SELECT \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"notes\".\"author_id\") AS \"author__rows\") AS \"author\" FROM \"public\".\"notes\" WHERE \"notes\".\"application_id\" = $1::uuid ORDER BY \"notes\".\"created_at\" ASC",
+     "params": "$1 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.012,
+     "sql": "SELECT \"job_requirement_versions\".\"version\" AS \"version\", \"job_requirement_versions\".\"requirements\" AS \"requirements\" FROM \"public\".\"job_requirement_versions\" WHERE ((\"job_requirement_versions\".\"company_id\" = $1::uuid AND \"job_requirement_versions\".\"job_id\" = $2::uuid) AND \"job_requirement_versions\".\"version\" IN ($3))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.01,
+     "sql": "SELECT \"cv_texts\".\"status\" AS \"status\" FROM \"public\".\"cv_texts\" WHERE (\"cv_texts\".\"company_id\" = $1::uuid AND \"cv_texts\".\"file_id\" = $2::uuid) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'c332701a-4b72-4b2f-8e7b-00d376e8f180'"
+    }
+   ],
+   "statements": 12,
+   "rows": 21,
+   "indexEntries": 7,
+   "buffers": 56,
+   "dbMs": 0.5
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications/:applicationId",
+   "role": "interviewer",
+   "ms": 10,
+   "bytes": 4178,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.03,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.02,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.067,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 4,
+     "indexEntries": 0,
+     "buffers": 12,
+     "ms": 0.062,
+     "sql": "SELECT \"applications\".\"answers\" AS \"answers\", \"applications\".\"candidate_id\" AS \"candidate_id\", \"applications\".\"company_id\" AS \"company_id\", \"applications\".\"email\" AS \"email\", \"applications\".\"flags\" AS \"flags\", \"applications\".\"form_version_id\" AS \"form_version_id\", \"applications\".\"id\" AS \"id\", \"applications\".\"job_id\" AS \"job_id\", \"applications\".\"phone\" AS \"phone\", \"applications\".\"rejection_notified_at\" AS \"rejection_notified_at\", \"applications\".\"screening_rejected\" AS \"screening_rejected\", \"applications\".\"source\" AS \"source\", \"applications\".\"stage_id\" AS \"stage_id\", \"applications\".\"status\" AS \"status\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"candidate__rows\".\"id\", 'name', \"candidate__rows\".\"name\")), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"id\" AS \"id\", \"candidates\".\"name\" AS \"name\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\", (SELECT coalesce(json_agg(json_build_object('company_id', \"formVersion__rows\".\"company_id\", 'created_at', CAST(\"formVersion__rows\".\"created_at\" AS text), 'created_by', \"formVersion__rows\".\"created_by\", 'cv_mode', \"formVersion__rows\".\"cv_mode\", 'fields', CAST(\"formVersion__rows\".\"fields\" AS text), 'id', \"formVersion__rows\".\"id\", 'job_id', \"formVersion__rows\".\"job_id\", 'published_at', CAST(\"formVersion__rows\".\"published_at\" AS text), 'updated_at', CAST(\"formVersion__rows\".\"updated_at\" AS text), 'version', \"formVersion__rows\".\"version\")), json_build_array()) AS \"formVersion\" FROM (SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE \"form_versions\".\"id\" = \"applications\".\"form_version_id\") AS \"formVersion__rows\") AS \"formVersion\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stage__rows\".\"company_id\", 'created_at', CAST(\"stage__rows\".\"created_at\" AS text), 'id', \"stage__rows\".\"id\", 'job_id', \"stage__rows\".\"job_id\", 'kind', \"stage__rows\".\"kind\", 'name', \"stage__rows\".\"name\", 'position', \"stage__rows\".\"position\", 'public_label', \"stage__rows\".\"public_label\", 'updated_at', CAST(\"stage__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stage\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"id\" = \"applications\".\"stage_id\") AS \"stage__rows\") AS \"stage\" FROM \"public\".\"applications\" WHERE (\"applications\".\"id\" = $1::uuid AND \"applications\".\"company_id\" = $2::uuid AND \"applications\".\"job_id\" = $3::uuid) LIMIT 1",
+     "params": "$1 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $2 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $3 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.022,
+     "sql": "SELECT \"application_requirement_results\".\"application_id\" AS \"application_id\", \"application_requirement_results\".\"checked_at\" AS \"checked_at\", \"application_requirement_results\".\"company_id\" AS \"company_id\", \"application_requirement_results\".\"id\" AS \"id\", \"application_requirement_results\".\"job_id\" AS \"job_id\", \"application_requirement_results\".\"missed_must_have\" AS \"missed_must_have\", \"application_requirement_results\".\"results\" AS \"results\", \"application_requirement_results\".\"version\" AS \"version\" FROM \"public\".\"application_requirement_results\" WHERE (\"application_requirement_results\".\"company_id\" = $1::uuid AND \"application_requirement_results\".\"application_id\" = $2::uuid) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 1,
+     "buffers": 7,
+     "ms": 0.021,
+     "sql": "SELECT \"application_events\".\"actor_id\" AS \"actor_id\", \"application_events\".\"application_id\" AS \"application_id\", \"application_events\".\"company_id\" AS \"company_id\", \"application_events\".\"created_at\" AS \"created_at\", \"application_events\".\"data\" AS \"data\", \"application_events\".\"from_stage_id\" AS \"from_stage_id\", \"application_events\".\"id\" AS \"id\", \"application_events\".\"to_stage_id\" AS \"to_stage_id\", \"application_events\".\"type\" AS \"type\" FROM \"public\".\"application_events\" WHERE \"application_events\".\"application_id\" = $1::uuid ORDER BY \"application_events\".\"created_at\" ASC",
+     "params": "$1 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.021,
+     "sql": "SELECT \"application_match_scores\".\"application_id\" AS \"application_id\", \"application_match_scores\".\"company_id\" AS \"company_id\", \"application_match_scores\".\"id\" AS \"id\", \"application_match_scores\".\"job_id\" AS \"job_id\", \"application_match_scores\".\"model\" AS \"model\", \"application_match_scores\".\"reason\" AS \"reason\", \"application_match_scores\".\"requirements_version\" AS \"requirements_version\", \"application_match_scores\".\"score\" AS \"score\", \"application_match_scores\".\"scores\" AS \"scores\", \"application_match_scores\".\"status\" AS \"status\", \"application_match_scores\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"application_match_scores\" WHERE (\"application_match_scores\".\"company_id\" = $1::uuid AND \"application_match_scores\".\"job_id\" = $2::uuid AND \"application_match_scores\".\"application_id\" = $3::uuid) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.025,
+     "sql": "SELECT \"files\".\"application_id\" AS \"application_id\", \"files\".\"company_id\" AS \"company_id\", \"files\".\"created_at\" AS \"created_at\", \"files\".\"duration_seconds\" AS \"duration_seconds\", \"files\".\"field_key\" AS \"field_key\", \"files\".\"id\" AS \"id\", \"files\".\"job_id\" AS \"job_id\", \"files\".\"mime_type\" AS \"mime_type\", \"files\".\"original_name\" AS \"original_name\", \"files\".\"purpose\" AS \"purpose\", \"files\".\"size_bytes\" AS \"size_bytes\", \"files\".\"status\" AS \"status\", \"files\".\"storage_key\" AS \"storage_key\", \"files\".\"uploaded_at\" AS \"uploaded_at\" FROM \"public\".\"files\" WHERE (\"files\".\"company_id\" = $1::uuid AND \"files\".\"job_id\" = $2::uuid AND \"files\".\"application_id\" = $3::uuid AND \"files\".\"status\" = $4) ORDER BY \"files\".\"created_at\" ASC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $4 = 'uploaded'"
+    },
+    {
+     "rows": 0,
+     "indexEntries": 0,
+     "buffers": 2,
+     "ms": 0.017,
+     "sql": "SELECT \"ratings\".\"application_id\" AS \"application_id\", \"ratings\".\"company_id\" AS \"company_id\", \"ratings\".\"created_at\" AS \"created_at\", \"ratings\".\"criteria\" AS \"criteria\", \"ratings\".\"id\" AS \"id\", \"ratings\".\"overall\" AS \"overall\", \"ratings\".\"updated_at\" AS \"updated_at\", \"ratings\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"ratings\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"ratings\" WHERE (\"ratings\".\"company_id\" = $1::uuid AND \"ratings\".\"application_id\" = $2::uuid) ORDER BY \"ratings\".\"created_at\" ASC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 0,
+     "indexEntries": 0,
+     "buffers": 2,
+     "ms": 0.007,
+     "sql": "SELECT \"notes\".\"application_id\" AS \"application_id\", \"notes\".\"author_id\" AS \"author_id\", \"notes\".\"body\" AS \"body\", \"notes\".\"company_id\" AS \"company_id\", \"notes\".\"created_at\" AS \"created_at\", \"notes\".\"id\" AS \"id\", \"notes\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('name', \"author__rows\".\"name\")), json_build_array()) AS \"author\" FROM (SELECT \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"notes\".\"author_id\") AS \"author__rows\") AS \"author\" FROM \"public\".\"notes\" WHERE \"notes\".\"application_id\" = $1::uuid ORDER BY \"notes\".\"created_at\" ASC",
+     "params": "$1 = '02f7596c-87f3-4b24-81e5-7177bc616d4b'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.01,
+     "sql": "SELECT \"cv_texts\".\"status\" AS \"status\" FROM \"public\".\"cv_texts\" WHERE (\"cv_texts\".\"company_id\" = $1::uuid AND \"cv_texts\".\"file_id\" = $2::uuid) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'c332701a-4b72-4b2f-8e7b-00d376e8f180'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.014,
+     "sql": "SELECT \"job_requirement_versions\".\"version\" AS \"version\", \"job_requirement_versions\".\"requirements\" AS \"requirements\" FROM \"public\".\"job_requirement_versions\" WHERE ((\"job_requirement_versions\".\"company_id\" = $1::uuid AND \"job_requirement_versions\".\"job_id\" = $2::uuid) AND \"job_requirement_versions\".\"version\" IN ($3))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $3 = '1'"
+    }
+   ],
+   "statements": 12,
+   "rows": 22,
+   "indexEntries": 7,
+   "buffers": 53,
+   "dbMs": 0.3
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications/:applicationId/files/:fileId/download",
+   "role": "owner",
+   "ms": 5,
+   "bytes": 503,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.019,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.019,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.036,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.01,
+     "sql": "SELECT \"files\".\"application_id\" AS \"application_id\", \"files\".\"company_id\" AS \"company_id\", \"files\".\"created_at\" AS \"created_at\", \"files\".\"duration_seconds\" AS \"duration_seconds\", \"files\".\"field_key\" AS \"field_key\", \"files\".\"id\" AS \"id\", \"files\".\"job_id\" AS \"job_id\", \"files\".\"mime_type\" AS \"mime_type\", \"files\".\"original_name\" AS \"original_name\", \"files\".\"purpose\" AS \"purpose\", \"files\".\"size_bytes\" AS \"size_bytes\", \"files\".\"status\" AS \"status\", \"files\".\"storage_key\" AS \"storage_key\", \"files\".\"uploaded_at\" AS \"uploaded_at\" FROM \"public\".\"files\" WHERE (\"files\".\"id\" = $1::uuid AND \"files\".\"company_id\" = $2::uuid AND \"files\".\"job_id\" = $3::uuid AND \"files\".\"application_id\" = $4::uuid AND \"files\".\"status\" = $5) LIMIT 1",
+     "params": "$1 = 'c332701a-4b72-4b2f-8e7b-00d376e8f180', $2 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $3 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $4 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $5 = 'uploaded'"
+    }
+   ],
+   "statements": 4,
+   "rows": 12,
+   "indexEntries": 6,
+   "buffers": 18,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications/:applicationId/files/:fileId/download",
+   "role": "interviewer",
+   "ms": 5,
+   "bytes": 503,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.033,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.017,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.034,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.009,
+     "sql": "SELECT \"files\".\"application_id\" AS \"application_id\", \"files\".\"company_id\" AS \"company_id\", \"files\".\"created_at\" AS \"created_at\", \"files\".\"duration_seconds\" AS \"duration_seconds\", \"files\".\"field_key\" AS \"field_key\", \"files\".\"id\" AS \"id\", \"files\".\"job_id\" AS \"job_id\", \"files\".\"mime_type\" AS \"mime_type\", \"files\".\"original_name\" AS \"original_name\", \"files\".\"purpose\" AS \"purpose\", \"files\".\"size_bytes\" AS \"size_bytes\", \"files\".\"status\" AS \"status\", \"files\".\"storage_key\" AS \"storage_key\", \"files\".\"uploaded_at\" AS \"uploaded_at\" FROM \"public\".\"files\" WHERE (\"files\".\"id\" = $1::uuid AND \"files\".\"company_id\" = $2::uuid AND \"files\".\"job_id\" = $3::uuid AND \"files\".\"application_id\" = $4::uuid AND \"files\".\"status\" = $5) LIMIT 1",
+     "params": "$1 = 'c332701a-4b72-4b2f-8e7b-00d376e8f180', $2 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $3 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $4 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $5 = 'uploaded'"
+    }
+   ],
+   "statements": 4,
+   "rows": 13,
+   "indexEntries": 6,
+   "buffers": 18,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications/:applicationId/files/:fileId/view",
+   "role": "owner",
+   "ms": 5,
+   "bytes": 539,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.018,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.018,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.054,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.009,
+     "sql": "SELECT \"files\".\"application_id\" AS \"application_id\", \"files\".\"company_id\" AS \"company_id\", \"files\".\"created_at\" AS \"created_at\", \"files\".\"duration_seconds\" AS \"duration_seconds\", \"files\".\"field_key\" AS \"field_key\", \"files\".\"id\" AS \"id\", \"files\".\"job_id\" AS \"job_id\", \"files\".\"mime_type\" AS \"mime_type\", \"files\".\"original_name\" AS \"original_name\", \"files\".\"purpose\" AS \"purpose\", \"files\".\"size_bytes\" AS \"size_bytes\", \"files\".\"status\" AS \"status\", \"files\".\"storage_key\" AS \"storage_key\", \"files\".\"uploaded_at\" AS \"uploaded_at\" FROM \"public\".\"files\" WHERE (\"files\".\"id\" = $1::uuid AND \"files\".\"company_id\" = $2::uuid AND \"files\".\"job_id\" = $3::uuid AND \"files\".\"application_id\" = $4::uuid AND \"files\".\"status\" = $5) LIMIT 1",
+     "params": "$1 = 'c332701a-4b72-4b2f-8e7b-00d376e8f180', $2 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $3 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $4 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $5 = 'uploaded'"
+    }
+   ],
+   "statements": 4,
+   "rows": 12,
+   "indexEntries": 6,
+   "buffers": 18,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/applications/:applicationId/files/:fileId/view",
+   "role": "interviewer",
+   "ms": 5,
+   "bytes": 539,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.018,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.017,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.034,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.009,
+     "sql": "SELECT \"files\".\"application_id\" AS \"application_id\", \"files\".\"company_id\" AS \"company_id\", \"files\".\"created_at\" AS \"created_at\", \"files\".\"duration_seconds\" AS \"duration_seconds\", \"files\".\"field_key\" AS \"field_key\", \"files\".\"id\" AS \"id\", \"files\".\"job_id\" AS \"job_id\", \"files\".\"mime_type\" AS \"mime_type\", \"files\".\"original_name\" AS \"original_name\", \"files\".\"purpose\" AS \"purpose\", \"files\".\"size_bytes\" AS \"size_bytes\", \"files\".\"status\" AS \"status\", \"files\".\"storage_key\" AS \"storage_key\", \"files\".\"uploaded_at\" AS \"uploaded_at\" FROM \"public\".\"files\" WHERE (\"files\".\"id\" = $1::uuid AND \"files\".\"company_id\" = $2::uuid AND \"files\".\"job_id\" = $3::uuid AND \"files\".\"application_id\" = $4::uuid AND \"files\".\"status\" = $5) LIMIT 1",
+     "params": "$1 = 'c332701a-4b72-4b2f-8e7b-00d376e8f180', $2 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $3 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a', $4 = '02f7596c-87f3-4b24-81e5-7177bc616d4b', $5 = 'uploaded'"
+    }
+   ],
+   "statements": 4,
+   "rows": 13,
+   "indexEntries": 6,
+   "buffers": 18,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/companies/:companySlug/overview",
+   "role": "owner",
+   "ms": 8,
+   "bytes": 1658,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.02,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.019,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 12,
+     "indexEntries": 12,
+     "buffers": 14,
+     "ms": 0.024,
+     "sql": "SELECT \"jobs\".\"id\" AS \"id\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"last_application_at\" AS \"last_application_at\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"status\" = $2)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'open'"
+    },
+    {
+     "rows": 8,
+     "indexEntries": 8,
+     "buffers": 10,
+     "ms": 0.027,
+     "sql": "SELECT \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"status\" = $2) ORDER BY \"jobs\".\"created_at\" DESC, \"jobs\".\"id\" DESC LIMIT 5",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'draft'"
+    },
+    {
+     "rows": 8,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.011,
+     "sql": "SELECT COUNT(*) AS \"total\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"status\" = $2)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'draft'"
+    },
+    {
+     "rows": 16,
+     "indexEntries": 0,
+     "buffers": 42,
+     "ms": 0.059,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"status\" AS \"status\", \"applications\".\"flags\" AS \"flags\", (SELECT coalesce(json_agg(json_build_object('name', \"candidate__rows\".\"name\")), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"name\" AS \"name\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\", (SELECT coalesce(json_agg(json_build_object('title', \"job__rows\".\"title\", 'slug', \"job__rows\".\"slug\")), json_build_array()) AS \"job\" FROM (SELECT \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\" FROM \"public\".\"jobs\" WHERE \"jobs\".\"id\" = \"applications\".\"job_id\") AS \"job__rows\") AS \"job\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND (\"applications\".\"status\" = $2 OR \"applications\".\"screening_rejected\" = $3) AND \"applications\".\"submitted_at\" > $4 AND \"applications\".\"job_id\" IN ($5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid, $16::uuid) AND NOT EXISTS (SELECT \"application_views\".\"application_id\" AS \"_exists\" FROM \"public\".\"application_views\" WHERE (\"application_views\".\"application_id\" = \"applications\".\"id\" AND \"application_views\".\"membership_id\" = $17::uuid))) ORDER BY \"applications\".\"submitted_at\" DESC, \"applications\".\"id\" DESC LIMIT 5",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = 't', $4 = '2026-11-25 10:06:20.364+00', $5 = '05ed2fcb-3a6b-4feb-8345-b3b5621dcf5e', $6 = '0afa71e1-387e-49fd-8113-5b3950e75fd8', $7 = '216610dc-6d64-4d6c-8bec-42e8b222f6b8', $8 = '4c02d983-3b83-4f87-8488-2a3c31986d96', $9 = '60c0bf8d-"
+    },
+    {
+     "rows": 6,
+     "indexEntries": 6,
+     "buffers": 14,
+     "ms": 0.022,
+     "sql": "SELECT \"application_events\".\"application_id\" AS \"application_id\", \"application_events\".\"type\" AS \"type\", \"application_events\".\"data\" AS \"data\" FROM \"public\".\"application_events\" WHERE ((\"application_events\".\"company_id\" = $1::uuid AND \"application_events\".\"type\" = $2) AND \"application_events\".\"application_id\" IN ($3::uuid, $4::uuid, $5::uuid))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'auto_rejected', $3 = '2e705d3d-1230-494d-8eef-277fe9895bad', $4 = '523b9014-09cf-4d4a-8c78-73b7dd5d6c40', $5 = '021bded5-5859-4f58-86cf-f0ece394a21c'"
+    },
+    {
+     "rows": 298,
+     "indexEntries": 0,
+     "buffers": 17,
+     "ms": 0.147,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND (\"applications\".\"status\" = $2 OR \"applications\".\"screening_rejected\" = $3) AND \"applications\".\"submitted_at\" > $4 AND \"applications\".\"job_id\" IN ($5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid, $16::uuid) AND NOT EXISTS (SELECT \"application_views\".\"application_id\" AS \"_exists\" FROM \"public\".\"application_views\" WHERE (\"application_views\".\"application_id\" = \"applications\".\"id\" AND \"application_views\".\"membership_id\" = $17::uuid))) ORDER BY \"applications\".\"submitted_at\" DESC, \"applications\".\"id\" DESC LIMIT 100",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = 't', $4 = '2026-11-25 10:06:20.364+00', $5 = '05ed2fcb-3a6b-4feb-8345-b3b5621dcf5e', $6 = '0afa71e1-387e-49fd-8113-5b3950e75fd8', $7 = '216610dc-6d64-4d6c-8bec-42e8b222f6b8', $8 = '4c02d983-3b83-4f87-8488-2a3c31986d96', $9 = '60c0bf8d-"
+    }
+   ],
+   "statements": 8,
+   "rows": 352,
+   "indexEntries": 26,
+   "buffers": 109,
+   "dbMs": 0.3
+  },
+  {
+   "route": "/companies/:companySlug/overview",
+   "role": "interviewer",
+   "ms": 10,
+   "bytes": 2187,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.018,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.018,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 12,
+     "indexEntries": 12,
+     "buffers": 14,
+     "ms": 0.035,
+     "sql": "SELECT \"jobs\".\"id\" AS \"id\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"last_application_at\" AS \"last_application_at\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"status\" = $2)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'open'"
+    },
+    {
+     "rows": 15,
+     "indexEntries": 0,
+     "buffers": 41,
+     "ms": 0.048,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"status\" AS \"status\", \"applications\".\"flags\" AS \"flags\", (SELECT coalesce(json_agg(json_build_object('name', \"candidate__rows\".\"name\")), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"name\" AS \"name\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\", (SELECT coalesce(json_agg(json_build_object('title', \"job__rows\".\"title\", 'slug', \"job__rows\".\"slug\")), json_build_array()) AS \"job\" FROM (SELECT \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\" FROM \"public\".\"jobs\" WHERE \"jobs\".\"id\" = \"applications\".\"job_id\") AS \"job__rows\") AS \"job\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"status\" = $2 AND \"applications\".\"submitted_at\" > $3 AND \"applications\".\"job_id\" IN ($4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid) AND NOT EXISTS (SELECT \"application_views\".\"application_id\" AS \"_exists\" FROM \"public\".\"application_views\" WHERE (\"application_views\".\"application_id\" = \"applications\".\"id\" AND \"application_views\".\"membership_id\" = $16::uuid))) ORDER BY \"applications\".\"submitted_at\" DESC, \"applications\".\"id\" DESC LIMIT 5",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = '2026-11-25 10:06:22.156+00', $4 = '05ed2fcb-3a6b-4feb-8345-b3b5621dcf5e', $5 = '0afa71e1-387e-49fd-8113-5b3950e75fd8', $6 = '216610dc-6d64-4d6c-8bec-42e8b222f6b8', $7 = '4c02d983-3b83-4f87-8488-2a3c31986d96', $8 = '60c0bf8d-0fed-4477-"
+    },
+    {
+     "rows": 180,
+     "indexEntries": 0,
+     "buffers": 17,
+     "ms": 0.104,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"status\" = $2 AND \"applications\".\"submitted_at\" > $3 AND \"applications\".\"job_id\" IN ($4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid) AND NOT EXISTS (SELECT \"application_views\".\"application_id\" AS \"_exists\" FROM \"public\".\"application_views\" WHERE (\"application_views\".\"application_id\" = \"applications\".\"id\" AND \"application_views\".\"membership_id\" = $16::uuid))) ORDER BY \"applications\".\"submitted_at\" DESC, \"applications\".\"id\" DESC LIMIT 100",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = '2026-11-25 10:06:22.156+00', $4 = '05ed2fcb-3a6b-4feb-8345-b3b5621dcf5e', $5 = '0afa71e1-387e-49fd-8113-5b3950e75fd8', $6 = '216610dc-6d64-4d6c-8bec-42e8b222f6b8', $7 = '4c02d983-3b83-4f87-8488-2a3c31986d96', $8 = '60c0bf8d-0fed-4477-"
+    },
+    {
+     "rows": 72,
+     "indexEntries": 312,
+     "buffers": 22,
+     "ms": 0.037,
+     "sql": "SELECT \"stages\".\"id\" AS \"id\" FROM \"public\".\"stages\" WHERE ((\"stages\".\"company_id\" = $1::uuid AND \"stages\".\"public_label\" = $2) AND \"stages\".\"job_id\" IN ($3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'interview', $3 = '05ed2fcb-3a6b-4feb-8345-b3b5621dcf5e', $4 = '0afa71e1-387e-49fd-8113-5b3950e75fd8', $5 = '216610dc-6d64-4d6c-8bec-42e8b222f6b8', $6 = '4c02d983-3b83-4f87-8488-2a3c31986d96', $7 = '60c0bf8d-0fed-4477-8ce5-5dabd64b06cb', $8 = '85509f"
+    },
+    {
+     "rows": 247,
+     "indexEntries": 237,
+     "buffers": 114,
+     "ms": 0.139,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\", \"applications\".\"submitted_at\" AS \"submitted_at\", (SELECT coalesce(json_agg(json_build_object('name', \"candidate__rows\".\"name\")), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"name\" AS \"name\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\", (SELECT coalesce(json_agg(json_build_object('title', \"job__rows\".\"title\", 'slug', \"job__rows\".\"slug\")), json_build_array()) AS \"job\" FROM (SELECT \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\" FROM \"public\".\"jobs\" WHERE \"jobs\".\"id\" = \"applications\".\"job_id\") AS \"job__rows\") AS \"job\" FROM \"public\".\"applications\" WHERE ((\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"status\" = $2) AND \"applications\".\"stage_id\" IN ($3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid) AND NOT EXISTS (SELECT \"ratings\".\"application_id\" AS \"_exists\" FROM \"public\".\"ratings\" WHERE (\"ratings\".\"application_id\" = \"applications\".\"id\" AND \"ratings\".\"user_id\" = $15::uuid)) AND \"applications\".\"id\" NOT IN ($16::uuid, $17::uuid, $18::uuid, $19::uuid, $20::uuid)) ORDER BY \"applications\".\"submitted_at\" ASC, \"applications\".\"id\" ASC LIMIT 5",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = '040b6cf9-8c41-4af4-8858-1d69d5d174fe', $4 = 'f0b7871e-e048-429f-8d36-080be6e66ca8', $5 = 'bde06ff4-ab0e-469c-8c6b-07d9b1e44d7a', $6 = '8eba0205-936e-4a8b-8584-bae381b918f8', $7 = 'aa3f8ef7-805f-4b54-856a-f98ab67d89f2', $8 = '66e50e94-"
+    },
+    {
+     "rows": 237,
+     "indexEntries": 237,
+     "buffers": 84,
+     "ms": 0.097,
+     "sql": "SELECT COUNT(*) AS \"total\" FROM \"public\".\"applications\" WHERE ((\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"status\" = $2) AND \"applications\".\"stage_id\" IN ($3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid) AND NOT EXISTS (SELECT \"ratings\".\"application_id\" AS \"_exists\" FROM \"public\".\"ratings\" WHERE (\"ratings\".\"application_id\" = \"applications\".\"id\" AND \"ratings\".\"user_id\" = $15::uuid)) AND \"applications\".\"id\" NOT IN ($16::uuid, $17::uuid, $18::uuid, $19::uuid, $20::uuid))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = '040b6cf9-8c41-4af4-8858-1d69d5d174fe', $4 = 'f0b7871e-e048-429f-8d36-080be6e66ca8', $5 = 'bde06ff4-ab0e-469c-8c6b-07d9b1e44d7a', $6 = '8eba0205-936e-4a8b-8584-bae381b918f8', $7 = 'aa3f8ef7-805f-4b54-856a-f98ab67d89f2', $8 = '66e50e94-"
+    }
+   ],
+   "statements": 8,
+   "rows": 768,
+   "indexEntries": 798,
+   "buffers": 301,
+   "dbMs": 0.5
+  },
+  {
+   "route": "/companies/:companySlug/overview/new-applications",
+   "role": "owner",
+   "ms": 6,
+   "bytes": 4717,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.017,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.017,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 12,
+     "indexEntries": 12,
+     "buffers": 14,
+     "ms": 0.024,
+     "sql": "SELECT \"jobs\".\"id\" AS \"id\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"status\" = $2)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'open'"
+    },
+    {
+     "rows": 88,
+     "indexEntries": 0,
+     "buffers": 200,
+     "ms": 0.143,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"status\" AS \"status\", \"applications\".\"flags\" AS \"flags\", (SELECT coalesce(json_agg(json_build_object('name', \"candidate__rows\".\"name\")), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"name\" AS \"name\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\", (SELECT coalesce(json_agg(json_build_object('title', \"job__rows\".\"title\", 'slug', \"job__rows\".\"slug\")), json_build_array()) AS \"job\" FROM (SELECT \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\" FROM \"public\".\"jobs\" WHERE \"jobs\".\"id\" = \"applications\".\"job_id\") AS \"job__rows\") AS \"job\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND (\"applications\".\"status\" = $2 OR \"applications\".\"screening_rejected\" = $3) AND \"applications\".\"submitted_at\" > $4 AND \"applications\".\"job_id\" IN ($5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid, $16::uuid) AND NOT EXISTS (SELECT \"application_views\".\"application_id\" AS \"_exists\" FROM \"public\".\"application_views\" WHERE (\"application_views\".\"application_id\" = \"applications\".\"id\" AND \"application_views\".\"membership_id\" = $17::uuid))) ORDER BY \"applications\".\"submitted_at\" DESC, \"applications\".\"id\" DESC LIMIT 26",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = 't', $4 = '2026-11-25 10:06:20.364+00', $5 = '05ed2fcb-3a6b-4feb-8345-b3b5621dcf5e', $6 = '0afa71e1-387e-49fd-8113-5b3950e75fd8', $7 = '216610dc-6d64-4d6c-8bec-42e8b222f6b8', $8 = '4c02d983-3b83-4f87-8488-2a3c31986d96', $9 = '60c0bf8d-"
+    },
+    {
+     "rows": 14,
+     "indexEntries": 14,
+     "buffers": 34,
+     "ms": 0.029,
+     "sql": "SELECT \"application_events\".\"application_id\" AS \"application_id\", \"application_events\".\"type\" AS \"type\", \"application_events\".\"data\" AS \"data\" FROM \"public\".\"application_events\" WHERE ((\"application_events\".\"company_id\" = $1::uuid AND \"application_events\".\"type\" = $2) AND \"application_events\".\"application_id\" IN ($3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid))",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'auto_rejected', $3 = '2e705d3d-1230-494d-8eef-277fe9895bad', $4 = '523b9014-09cf-4d4a-8c78-73b7dd5d6c40', $5 = '021bded5-5859-4f58-86cf-f0ece394a21c', $6 = '37fd45fe-478e-4bb5-8c80-607951b1b624', $7 = '7f133c42-594c-494e-88b6-921269e575db', $8 = '2c"
+    }
+   ],
+   "statements": 5,
+   "rows": 118,
+   "indexEntries": 26,
+   "buffers": 257,
+   "dbMs": 0.2
+  },
+  {
+   "route": "/companies/:companySlug/overview/new-applications",
+   "role": "interviewer",
+   "ms": 5,
+   "bytes": 4523,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.017,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.017,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 12,
+     "indexEntries": 12,
+     "buffers": 14,
+     "ms": 0.014,
+     "sql": "SELECT \"jobs\".\"id\" AS \"id\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"status\" = $2)",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'open'"
+    },
+    {
+     "rows": 78,
+     "indexEntries": 0,
+     "buffers": 192,
+     "ms": 0.133,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\", \"applications\".\"submitted_at\" AS \"submitted_at\", \"applications\".\"status\" AS \"status\", \"applications\".\"flags\" AS \"flags\", (SELECT coalesce(json_agg(json_build_object('name', \"candidate__rows\".\"name\")), json_build_array()) AS \"candidate\" FROM (SELECT \"candidates\".\"name\" AS \"name\" FROM \"public\".\"candidates\" WHERE \"candidates\".\"id\" = \"applications\".\"candidate_id\") AS \"candidate__rows\") AS \"candidate\", (SELECT coalesce(json_agg(json_build_object('title', \"job__rows\".\"title\", 'slug', \"job__rows\".\"slug\")), json_build_array()) AS \"job\" FROM (SELECT \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\" FROM \"public\".\"jobs\" WHERE \"jobs\".\"id\" = \"applications\".\"job_id\") AS \"job__rows\") AS \"job\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"status\" = $2 AND \"applications\".\"submitted_at\" > $3 AND \"applications\".\"job_id\" IN ($4::uuid, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::uuid, $12::uuid, $13::uuid, $14::uuid, $15::uuid) AND NOT EXISTS (SELECT \"application_views\".\"application_id\" AS \"_exists\" FROM \"public\".\"application_views\" WHERE (\"application_views\".\"application_id\" = \"applications\".\"id\" AND \"application_views\".\"membership_id\" = $16::uuid))) ORDER BY \"applications\".\"submitted_at\" DESC, \"applications\".\"id\" DESC LIMIT 26",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'active', $3 = '2026-11-25 10:06:22.156+00', $4 = '05ed2fcb-3a6b-4feb-8345-b3b5621dcf5e', $5 = '0afa71e1-387e-49fd-8113-5b3950e75fd8', $6 = '216610dc-6d64-4d6c-8bec-42e8b222f6b8', $7 = '4c02d983-3b83-4f87-8488-2a3c31986d96', $8 = '60c0bf8d-0fed-4477-"
+    }
+   ],
+   "statements": 4,
+   "rows": 95,
+   "indexEntries": 12,
+   "buffers": 215,
+   "dbMs": 0.2
+  },
+  {
+   "route": "/companies/:companySlug/jobs",
+   "role": "owner",
+   "ms": 6,
+   "bytes": 86039,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.024,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.021,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 40,
+     "indexEntries": 40,
+     "buffers": 40,
+     "ms": 0.295,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"jobs\" WHERE \"jobs\".\"company_id\" = $1::uuid ORDER BY \"jobs\".\"created_at\" DESC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502'"
+    }
+   ],
+   "statements": 3,
+   "rows": 44,
+   "indexEntries": 40,
+   "buffers": 49,
+   "dbMs": 0.3
+  },
+  {
+   "route": "/companies/:companySlug/jobs",
+   "role": "interviewer",
+   "ms": 4,
+   "bytes": 86039,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.025,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.018,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 40,
+     "indexEntries": 40,
+     "buffers": 40,
+     "ms": 0.25,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"jobs\" WHERE \"jobs\".\"company_id\" = $1::uuid ORDER BY \"jobs\".\"created_at\" DESC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502'"
+    }
+   ],
+   "statements": 3,
+   "rows": 45,
+   "indexEntries": 40,
+   "buffers": 49,
+   "dbMs": 0.3
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug",
+   "role": "owner",
+   "ms": 5,
+   "bytes": 3477,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.017,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.017,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.035,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.011,
+     "sql": "SELECT \"job_requirement_versions\".\"company_id\" AS \"company_id\", \"job_requirement_versions\".\"created_at\" AS \"created_at\", \"job_requirement_versions\".\"id\" AS \"id\", \"job_requirement_versions\".\"job_id\" AS \"job_id\", \"job_requirement_versions\".\"requirements\" AS \"requirements\", \"job_requirement_versions\".\"version\" AS \"version\" FROM \"public\".\"job_requirement_versions\" WHERE \"job_requirement_versions\".\"job_id\" = $1::uuid ORDER BY \"job_requirement_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 100,
+     "indexEntries": 0,
+     "buffers": 51,
+     "ms": 0.081,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"job_id\" = $2::uuid) LIMIT 100",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    }
+   ],
+   "statements": 5,
+   "rows": 112,
+   "indexEntries": 6,
+   "buffers": 69,
+   "dbMs": 0.2
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug",
+   "role": "interviewer",
+   "ms": 6,
+   "bytes": 3477,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.018,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.019,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.034,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.011,
+     "sql": "SELECT \"job_requirement_versions\".\"company_id\" AS \"company_id\", \"job_requirement_versions\".\"created_at\" AS \"created_at\", \"job_requirement_versions\".\"id\" AS \"id\", \"job_requirement_versions\".\"job_id\" AS \"job_id\", \"job_requirement_versions\".\"requirements\" AS \"requirements\", \"job_requirement_versions\".\"version\" AS \"version\" FROM \"public\".\"job_requirement_versions\" WHERE \"job_requirement_versions\".\"job_id\" = $1::uuid ORDER BY \"job_requirement_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 100,
+     "indexEntries": 0,
+     "buffers": 51,
+     "ms": 0.07,
+     "sql": "SELECT \"applications\".\"id\" AS \"id\" FROM \"public\".\"applications\" WHERE (\"applications\".\"company_id\" = $1::uuid AND \"applications\".\"job_id\" = $2::uuid) LIMIT 100",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    }
+   ],
+   "statements": 5,
+   "rows": 113,
+   "indexEntries": 6,
+   "buffers": 69,
+   "dbMs": 0.2
+  },
+  {
+   "route": "/health",
+   "role": "visitor",
+   "ms": 2,
+   "bytes": 2,
+   "queries": [
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 2,
+     "ms": 0.008,
+     "sql": "SELECT \"users\".\"created_at\" AS \"created_at\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"id\" AS \"id\", \"users\".\"name\" AS \"name\", \"users\".\"password_hash\" AS \"password_hash\", \"users\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"users\" LIMIT 1"
+    }
+   ],
+   "statements": 1,
+   "rows": 1,
+   "indexEntries": 0,
+   "buffers": 2,
+   "dbMs": 0
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/form",
+   "role": "owner",
+   "ms": 5,
+   "bytes": 876,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.031,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.02,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.046,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 0,
+     "indexEntries": 0,
+     "buffers": 1,
+     "ms": 0.01,
+     "sql": "SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE (\"form_versions\".\"job_id\" = $1::uuid AND \"form_versions\".\"published_at\" IS NULL) LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.019,
+     "sql": "SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE (\"form_versions\".\"job_id\" = $1::uuid AND \"form_versions\".\"published_at\" IS NOT NULL) ORDER BY \"form_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    }
+   ],
+   "statements": 5,
+   "rows": 12,
+   "indexEntries": 6,
+   "buffers": 19,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/companies/:companySlug/jobs/:jobSlug/form",
+   "role": "interviewer",
+   "ms": 6,
+   "bytes": 876,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.029,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.026,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.043,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1'"
+    },
+    {
+     "rows": 0,
+     "indexEntries": 0,
+     "buffers": 1,
+     "ms": 0.006,
+     "sql": "SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE (\"form_versions\".\"job_id\" = $1::uuid AND \"form_versions\".\"published_at\" IS NULL) LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.019,
+     "sql": "SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE (\"form_versions\".\"job_id\" = $1::uuid AND \"form_versions\".\"published_at\" IS NOT NULL) ORDER BY \"form_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    }
+   ],
+   "statements": 5,
+   "rows": 13,
+   "indexEntries": 6,
+   "buffers": 19,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/companies",
+   "role": "owner",
+   "ms": 3,
+   "bytes": 156,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.02,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 201,
+     "indexEntries": 0,
+     "buffers": 6,
+     "ms": 0.025,
+     "sql": "SELECT \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\", \"memberships\".\"company_id\" AS \"company_id\", \"memberships\".\"created_at\" AS \"created_at\", \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('brand_color', \"company__rows\".\"brand_color\", 'created_at', CAST(\"company__rows\".\"created_at\" AS text), 'id', \"company__rows\".\"id\", 'logo_uploaded_at', CAST(\"company__rows\".\"logo_uploaded_at\" AS text), 'logo_url', \"company__rows\".\"logo_url\", 'name', \"company__rows\".\"name\", 'slug', \"company__rows\".\"slug\", 'updated_at', CAST(\"company__rows\".\"updated_at\" AS text))), json_build_array()) AS \"company\" FROM (SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"companies\" WHERE \"companies\".\"id\" = \"memberships\".\"company_id\") AS \"company__rows\") AS \"company\" FROM \"public\".\"memberships\" WHERE \"memberships\".\"user_id\" = $1::uuid",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51'"
+    }
+   ],
+   "statements": 2,
+   "rows": 203,
+   "indexEntries": 0,
+   "buffers": 10,
+   "dbMs": 0
+  },
+  {
+   "route": "/companies",
+   "role": "interviewer",
+   "ms": 2,
+   "bytes": 162,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.017,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 201,
+     "indexEntries": 0,
+     "buffers": 6,
+     "ms": 0.022,
+     "sql": "SELECT \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\", \"memberships\".\"company_id\" AS \"company_id\", \"memberships\".\"created_at\" AS \"created_at\", \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('brand_color', \"company__rows\".\"brand_color\", 'created_at', CAST(\"company__rows\".\"created_at\" AS text), 'id', \"company__rows\".\"id\", 'logo_uploaded_at', CAST(\"company__rows\".\"logo_uploaded_at\" AS text), 'logo_url', \"company__rows\".\"logo_url\", 'name', \"company__rows\".\"name\", 'slug', \"company__rows\".\"slug\", 'updated_at', CAST(\"company__rows\".\"updated_at\" AS text))), json_build_array()) AS \"company\" FROM (SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"companies\" WHERE \"companies\".\"id\" = \"memberships\".\"company_id\") AS \"company__rows\") AS \"company\" FROM \"public\".\"memberships\" WHERE \"memberships\".\"user_id\" = $1::uuid",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65'"
+    }
+   ],
+   "statements": 2,
+   "rows": 204,
+   "indexEntries": 0,
+   "buffers": 10,
+   "dbMs": 0
+  },
+  {
+   "route": "/companies/:companySlug",
+   "role": "owner",
+   "ms": 3,
+   "bytes": 154,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.017,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.018,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    }
+   ],
+   "statements": 2,
+   "rows": 4,
+   "indexEntries": 0,
+   "buffers": 9,
+   "dbMs": 0
+  },
+  {
+   "route": "/companies/:companySlug",
+   "role": "interviewer",
+   "ms": 2,
+   "bytes": 160,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.018,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.016,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    }
+   ],
+   "statements": 2,
+   "rows": 5,
+   "indexEntries": 0,
+   "buffers": 9,
+   "dbMs": 0
+  },
+  {
+   "route": "/companies/:companySlug/members",
+   "role": "owner",
+   "ms": 3,
+   "bytes": 823,
+   "queries": [
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.016,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'dQIT1ohs5xtgJty7Cz1Nh1V2LXMMRE_zmxEi193aUpU'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.017,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'e2867d26-cb70-497b-b101-fc81b2ae7e51', $2 = 'company-1'"
+    },
+    {
+     "rows": 10,
+     "indexEntries": 5,
+     "buffers": 21,
+     "ms": 0.029,
+     "sql": "SELECT \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\", \"memberships\".\"company_id\" AS \"company_id\", \"memberships\".\"created_at\" AS \"created_at\", \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('name', \"user__rows\".\"name\", 'email', \"user__rows\".\"email\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"name\" AS \"name\", \"users\".\"email\" AS \"email\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"memberships\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"memberships\" WHERE \"memberships\".\"company_id\" = $1::uuid",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502'"
+    }
+   ],
+   "statements": 3,
+   "rows": 14,
+   "indexEntries": 5,
+   "buffers": 30,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/companies/:companySlug/members",
+   "role": "interviewer",
+   "ms": 3,
+   "bytes": 823,
+   "queries": [
+    {
+     "rows": 3,
+     "indexEntries": 0,
+     "buffers": 4,
+     "ms": 0.018,
+     "sql": "SELECT \"sessions\".\"created_at\" AS \"created_at\", \"sessions\".\"expires_at\" AS \"expires_at\", \"sessions\".\"id\" AS \"id\", \"sessions\".\"last_active_at\" AS \"last_active_at\", \"sessions\".\"metadata\" AS \"metadata\", \"sessions\".\"mfa\" AS \"mfa\", \"sessions\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('id', \"user__rows\".\"id\", 'email', \"user__rows\".\"email\", 'email_verified', \"user__rows\".\"email_verified\", 'name', \"user__rows\".\"name\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"id\" AS \"id\", \"users\".\"email\" AS \"email\", \"users\".\"email_verified\" AS \"email_verified\", \"users\".\"name\" AS \"name\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"sessions\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"sessions\" WHERE \"sessions\".\"id\" = $1 LIMIT 1",
+     "params": "$1 = 'ImjR8OpsLeTiTSxhN4z89-TG4Gia__kravA4tlxDbM4'"
+    },
+    {
+     "rows": 2,
+     "indexEntries": 0,
+     "buffers": 5,
+     "ms": 0.017,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('id', \"memberships__rows\".\"id\", 'role', \"memberships__rows\".\"role\", 'applications_seen_before', CAST(\"memberships__rows\".\"applications_seen_before\" AS text))), json_build_array()) AS \"memberships\" FROM (SELECT \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\" FROM \"public\".\"memberships\" WHERE (\"memberships\".\"company_id\" = \"companies\".\"id\" AND \"memberships\".\"user_id\" = $1::uuid)) AS \"memberships__rows\") AS \"memberships\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $2 LIMIT 1",
+     "params": "$1 = 'd29b2f20-1668-4648-9c00-d07337123d65', $2 = 'company-1'"
+    },
+    {
+     "rows": 10,
+     "indexEntries": 5,
+     "buffers": 21,
+     "ms": 0.029,
+     "sql": "SELECT \"memberships\".\"applications_seen_before\" AS \"applications_seen_before\", \"memberships\".\"company_id\" AS \"company_id\", \"memberships\".\"created_at\" AS \"created_at\", \"memberships\".\"id\" AS \"id\", \"memberships\".\"role\" AS \"role\", \"memberships\".\"user_id\" AS \"user_id\", (SELECT coalesce(json_agg(json_build_object('name', \"user__rows\".\"name\", 'email', \"user__rows\".\"email\")), json_build_array()) AS \"user\" FROM (SELECT \"users\".\"name\" AS \"name\", \"users\".\"email\" AS \"email\" FROM \"public\".\"users\" WHERE \"users\".\"id\" = \"memberships\".\"user_id\") AS \"user__rows\") AS \"user\" FROM \"public\".\"memberships\" WHERE \"memberships\".\"company_id\" = $1::uuid",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502'"
+    }
+   ],
+   "statements": 3,
+   "rows": 15,
+   "indexEntries": 5,
+   "buffers": 30,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/public/:companySlug/:jobSlug",
+   "role": "visitor",
+   "ms": 4,
+   "bytes": 2582,
+   "queries": [
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 2,
+     "ms": 0.007,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $1 LIMIT 1",
+     "params": "$1 = 'company-1'"
+    },
+    {
+     "rows": 7,
+     "indexEntries": 6,
+     "buffers": 6,
+     "ms": 0.038,
+     "sql": "SELECT \"jobs\".\"closed_at\" AS \"closed_at\", \"jobs\".\"company_id\" AS \"company_id\", \"jobs\".\"created_at\" AS \"created_at\", \"jobs\".\"created_by\" AS \"created_by\", \"jobs\".\"description\" AS \"description\", \"jobs\".\"highlighted_question_keys\" AS \"highlighted_question_keys\", \"jobs\".\"id\" AS \"id\", \"jobs\".\"last_application_at\" AS \"last_application_at\", \"jobs\".\"opened_at\" AS \"opened_at\", \"jobs\".\"rating_criteria\" AS \"rating_criteria\", \"jobs\".\"screening_rules\" AS \"screening_rules\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"status\" AS \"status\", \"jobs\".\"title\" AS \"title\", \"jobs\".\"updated_at\" AS \"updated_at\", (SELECT coalesce(json_agg(json_build_object('company_id', \"stages__rows\".\"company_id\", 'created_at', CAST(\"stages__rows\".\"created_at\" AS text), 'id', \"stages__rows\".\"id\", 'job_id', \"stages__rows\".\"job_id\", 'kind', \"stages__rows\".\"kind\", 'name', \"stages__rows\".\"name\", 'position', \"stages__rows\".\"position\", 'public_label', \"stages__rows\".\"public_label\", 'updated_at', CAST(\"stages__rows\".\"updated_at\" AS text))), json_build_array()) AS \"stages\" FROM (SELECT \"stages\".\"company_id\" AS \"company_id\", \"stages\".\"created_at\" AS \"created_at\", \"stages\".\"id\" AS \"id\", \"stages\".\"job_id\" AS \"job_id\", \"stages\".\"kind\" AS \"kind\", \"stages\".\"name\" AS \"name\", \"stages\".\"position\" AS \"position\", \"stages\".\"public_label\" AS \"public_label\", \"stages\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"stages\" WHERE \"stages\".\"job_id\" = \"jobs\".\"id\") AS \"stages__rows\") AS \"stages\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"slug\" = $2 AND \"jobs\".\"status\" = $3) LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'job-1', $3 = 'open'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.014,
+     "sql": "SELECT \"form_versions\".\"company_id\" AS \"company_id\", \"form_versions\".\"created_at\" AS \"created_at\", \"form_versions\".\"created_by\" AS \"created_by\", \"form_versions\".\"cv_mode\" AS \"cv_mode\", \"form_versions\".\"fields\" AS \"fields\", \"form_versions\".\"id\" AS \"id\", \"form_versions\".\"job_id\" AS \"job_id\", \"form_versions\".\"published_at\" AS \"published_at\", \"form_versions\".\"updated_at\" AS \"updated_at\", \"form_versions\".\"version\" AS \"version\" FROM \"public\".\"form_versions\" WHERE (\"form_versions\".\"job_id\" = $1::uuid AND \"form_versions\".\"published_at\" IS NOT NULL) ORDER BY \"form_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    },
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 3,
+     "ms": 0.011,
+     "sql": "SELECT \"job_requirement_versions\".\"company_id\" AS \"company_id\", \"job_requirement_versions\".\"created_at\" AS \"created_at\", \"job_requirement_versions\".\"id\" AS \"id\", \"job_requirement_versions\".\"job_id\" AS \"job_id\", \"job_requirement_versions\".\"requirements\" AS \"requirements\", \"job_requirement_versions\".\"version\" AS \"version\" FROM \"public\".\"job_requirement_versions\" WHERE (\"job_requirement_versions\".\"company_id\" = $1::uuid AND \"job_requirement_versions\".\"job_id\" = $2::uuid) ORDER BY \"job_requirement_versions\".\"version\" DESC LIMIT 1",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'bf7cbbde-3bb3-42b9-8d2c-a8af61613c4a'"
+    }
+   ],
+   "statements": 4,
+   "rows": 10,
+   "indexEntries": 6,
+   "buffers": 14,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/public/:companySlug",
+   "role": "visitor",
+   "ms": 3,
+   "bytes": 21584,
+   "queries": [
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 2,
+     "ms": 0.007,
+     "sql": "SELECT \"companies\".\"brand_color\" AS \"brand_color\", \"companies\".\"created_at\" AS \"created_at\", \"companies\".\"id\" AS \"id\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"updated_at\" AS \"updated_at\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $1 LIMIT 1",
+     "params": "$1 = 'company-1'"
+    },
+    {
+     "rows": 12,
+     "indexEntries": 12,
+     "buffers": 14,
+     "ms": 0.079,
+     "sql": "SELECT \"jobs\".\"title\" AS \"title\", \"jobs\".\"slug\" AS \"slug\", \"jobs\".\"description\" AS \"description\" FROM \"public\".\"jobs\" WHERE (\"jobs\".\"company_id\" = $1::uuid AND \"jobs\".\"status\" = $2) ORDER BY \"jobs\".\"created_at\" DESC",
+     "params": "$1 = 'ef80834d-44b7-4fe9-8a1e-8051416bc502', $2 = 'open'"
+    }
+   ],
+   "statements": 2,
+   "rows": 13,
+   "indexEntries": 12,
+   "buffers": 16,
+   "dbMs": 0.1
+  },
+  {
+   "route": "/public/:companySlug/branding",
+   "role": "visitor",
+   "ms": 1,
+   "bytes": 77,
+   "queries": [
+    {
+     "rows": 1,
+     "indexEntries": 0,
+     "buffers": 2,
+     "ms": 0.006,
+     "sql": "SELECT \"companies\".\"id\" AS \"id\", \"companies\".\"name\" AS \"name\", \"companies\".\"slug\" AS \"slug\", \"companies\".\"logo_url\" AS \"logo_url\", \"companies\".\"logo_uploaded_at\" AS \"logo_uploaded_at\", \"companies\".\"brand_color\" AS \"brand_color\" FROM \"public\".\"companies\" WHERE \"companies\".\"slug\" = $1 LIMIT 1",
+     "params": "$1 = 'company-1'"
+    }
+   ],
+   "statements": 1,
+   "rows": 1,
+   "indexEntries": 0,
+   "buffers": 2,
+   "dbMs": 0
+  }
+ ]
+}

@@ -9,6 +9,7 @@ import type { StorageService } from '../storage/storage.service.js';
 import type { ScreeningFlag } from '@repo/shared';
 import type {
   ApplicationDetailRow,
+  ApplicationFile,
   CvState,
   EmbeddingMatchRow,
   RatingRow,
@@ -40,6 +41,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
     cvState: CvState;
     requirementCheck: RequirementCheckRow | null;
     embeddingMatch: EmbeddingMatchRow | null;
+    files: ApplicationFile[];
   }[] = [];
   private readonly ratings: StoredRating[] = [];
   /** How many times `findDetail` ran: the detail must not cost a query per Rating. */
@@ -53,6 +55,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
     cvState?: CvState;
     requirementCheck?: RequirementCheckRow | null;
     embeddingMatch?: EmbeddingMatchRow | null;
+    files?: ApplicationFile[];
   }): void {
     this.applications.push({
       companyId: 'company-1',
@@ -61,6 +64,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
       cvState: 'none',
       requirementCheck: null,
       embeddingMatch: null,
+      files: [],
       ...row,
     });
   }
@@ -102,6 +106,7 @@ class InMemoryPipelineRepository implements Pick<PublicApi<PipelineRepository>, 
       fields: [],
       cvMode: 'off',
       answers: {},
+      files: found.files,
       flags: found.flags,
       cvState: found.cvState,
       requirementCheck: found.requirementCheck,
@@ -119,7 +124,16 @@ class FakeJobs implements Pick<PublicApi<JobsService>, 'get'> {
     const ids: Record<string, string> = { engineer: 'job-1', designer: 'job-3' };
     const id = ids[jobSlug];
     if (membership.company.id !== 'company-1' || !id) throw new NotFoundException();
-    return { id, slug: jobSlug, ratingCriteria: [], stages: [] } as unknown as JobWithStages;
+    return {
+      id,
+      slug: jobSlug,
+      title: 'Software Engineer',
+      ratingCriteria: ['communication', 'culture_fit'],
+      stages: [
+        { id: 'stage-applied', name: 'Applied', position: 0, kind: 'normal', publicLabel: 'received' },
+        { id: 'stage-rejected', name: 'Rejected', position: 1, kind: 'rejected', publicLabel: 'closed' },
+      ],
+    } as unknown as JobWithStages;
   }
 }
 
@@ -205,8 +219,14 @@ describe('PipelineService.detail: Ratings and their summary', () => {
     });
   });
 
+  it('names the Job, which the sheet over the overview shows', async () => {
+    const result = await detail(member('company-1', 'interviewer'));
+
+    expect(result.jobTitle).toBe('Software Engineer');
+  });
+
   it('keeps the scores of a Criterion the Job no longer uses, as stored, in the Rating and the summary', async () => {
-    // The Job's selection is empty in this fake: `leadership` is a dropped Criterion.
+    // The Job's selection in this fake has no `leadership`: it is a dropped Criterion.
     repository.seedRating({ applicationId: 'app-1', overall: 4, criteria: { leadership: 2 } });
 
     const result = await detail(member('company-1', 'owner'));
@@ -241,6 +261,29 @@ describe('PipelineService.detail: Ratings and their summary', () => {
     expect(result.ratingSummary).toEqual({ count: 0, average: null, criteria: {} });
   });
 
+  it.each(['owner', 'admin', 'recruiter', 'interviewer'] as const)(
+    "carries the viewing %s's User id, so their own Rating can be found",
+    async (role) => {
+      const result = await detail(member('company-1', role));
+
+      expect(result.viewerId).toBe(`user-${role}`);
+    },
+  );
+
+  it.each(['recruiter', 'interviewer'] as const)(
+    "carries the Job's Stages in order, its rating Criteria and the viewer's role for a %s",
+    async (role) => {
+      const result = await detail(member('company-1', role));
+
+      expect(result.stages).toEqual([
+        { id: 'stage-applied', name: 'Applied', position: 0, kind: 'normal' },
+        { id: 'stage-rejected', name: 'Rejected', position: 1, kind: 'rejected' },
+      ]);
+      expect(result.ratingCriteria).toEqual(['communication', 'culture_fit']);
+      expect(result.viewerRole).toBe(role);
+    },
+  );
+
   it('gives an interviewer the same Ratings and summary as a recruiter', async () => {
     repository.seedRating({ applicationId: 'app-1', overall: 4, criteria: { communication: 5 } });
 
@@ -261,6 +304,24 @@ describe('PipelineService.detail: Ratings and their summary', () => {
 
     expect(repository.detailReads).toBe(1);
   });
+
+  it.each<MemberRole>(['owner', 'admin', 'recruiter', 'interviewer'])(
+    "gives a %s the applicant's files in the same answer",
+    async (role) => {
+      const cv: ApplicationFile = {
+        id: 'file-cv',
+        purpose: 'cv',
+        fieldKey: null,
+        originalName: 'Ada CV.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 2048,
+        durationSeconds: null,
+      };
+      repository.seedApplication({ id: 'app-with-cv', files: [cv] });
+
+      expect((await detail(member('company-1', role), 'app-with-cv')).files).toEqual([cv]);
+    },
+  );
 
   describe('flags', () => {
     const flag: ScreeningFlag = {
@@ -456,7 +517,7 @@ describe('PipelineService.detail: the embedding match', () => {
     version: 4,
     status: 'scored',
     reason: null,
-    // 0.47 and above is strong, below 0.415 is weak, between is related (bandOf in @repo/shared).
+    // 0.5 and above is strong, below 0.42 is weak, between is related (bandOf in @repo/shared).
     scores: { [pgId]: 0.7, [reactId]: 0.44, [goId]: 0.3 },
     requirements,
   };
@@ -501,7 +562,7 @@ describe('PipelineService.detail: the embedding match', () => {
   it('computes the band on read, at the boundaries', async () => {
     repository.seedApplication({
       id: 'app-1',
-      embeddingMatch: { ...scored, scores: { [pgId]: 0.47, [reactId]: 0.415, [goId]: 0.4149 } },
+      embeddingMatch: { ...scored, scores: { [pgId]: 0.5, [reactId]: 0.42, [goId]: 0.4199 } },
     });
 
     const result = await detail();

@@ -93,6 +93,8 @@ model Job {
   createdById Uuid?                      @map("created_by")
   openedAt    TimestamptzJsDate?         @map("opened_at")
   closedAt    TimestamptzJsDate?         @map("closed_at")
+  /// When an Application was last submitted to this Job, written at submit only when the stored value is more than 12 hours old, so it can lag the newest one by that much. NULL with no Application.
+  lastApplicationAt TimestamptzJsDate?   @map("last_application_at")
   /// Highlighted questions: up to three Question keys (`highlightedQuestionKeysSchema` in @repo/shared). No FK: the keys live in form_versions.fields.
   highlightedQuestionKeys Jsonb          @default(json`[]`) @map("highlighted_question_keys")
   /// Rating Criteria: up to five catalog keys (`ratingCriteriaKeysSchema` in @repo/shared) raters may score. No FK: the keys come from a fixed catalog and live in a JSONB array.
@@ -214,11 +216,13 @@ model Application {
   source              String?
   /// The flag-outcome Screening rules that fired at submit: [{ ruleId, questionKey, questionLabel, reason }]. Stored text, so later rule edits never rewrite it. No FK.
   flags               Jsonb                      @default(json`[]`)
+  /// True while the Application is still where a reject Screening rule put it at submit. Set by the submit, cleared by every move; read by the overview's Unseen filter.
+  screeningRejected   Boolean                    @default(false) @map("screening_rejected")
   rejectionNotifiedAt TimestamptzJsDate?         @map("rejection_notified_at")
   submittedAt         TimestamptzJsDate          @default(now()) @map("submitted_at")
   updatedAt           TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
-  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade, index: "applications_unseen_idx")
   job         Job         @relation(fields: [jobId], references: [id], onDelete: NoAction)
   candidate   Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   formVersion FormVersion @relation(fields: [formVersionId], references: [id], onDelete: NoAction)
@@ -235,6 +239,9 @@ model Application {
   @@check(expression: sql`jsonb_typeof(flags) = 'array'`, name: "applications_flags_array")
   @@index([jobId, stageId])
   @@index([candidateId])
+  // The overview's Unseen read, newest first: every column it filters on is here, so a row that
+  // does not match is skipped in the index. Leads with company_id, so it also backs that foreign key.
+  @@index([companyId, submittedAt, id, jobId, status, screeningRejected], name: "applications_unseen_idx")
   @@map("applications")
 }
 

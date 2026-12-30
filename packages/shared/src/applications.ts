@@ -4,9 +4,23 @@ import { phoneSchema } from './phone.js';
 
 /** Request bodies for applications: the public apply form and the pipeline. */
 
-/** How "Show all" of the New applications can be sorted; without one they are newest first. */
+/** How the New applications can be sorted; without one they are newest first. */
 export const newApplicationsSortSchema = z.enum(['job_asc', 'job_desc']);
 export type NewApplicationsSort = z.output<typeof newApplicationsSortSchema>;
+
+/** How many New applications the overview lists, and the most that can be asked for at once. */
+export const NEW_APPLICATIONS_SHOWN = 10;
+
+/**
+ * A Member's New applications are counted no further than this, so a large backlog costs no more
+ * to count than a small one. A total below it is exact; this value means "this many or more".
+ */
+export const NEW_APPLICATIONS_COUNT_LIMIT = 100;
+
+/** The total of New applications as the web shows it: "99+" once counting stopped. */
+export function formatNewApplicationsTotal(total: number): string {
+  return total < NEW_APPLICATIONS_COUNT_LIMIT ? String(total) : `${NEW_APPLICATIONS_COUNT_LIMIT - 1}+`;
+}
 
 export const submitApplicationSchema = z.strictObject({
   name: z
@@ -46,8 +60,20 @@ export type SubmitApplicationInput = z.infer<typeof submitApplicationSchema>;
 
 export const moveApplicationSchema = z.strictObject({
   stageId: z.uuid({ error: 'Choose a stage from this job.' }),
+  /**
+   * The Stage the person was looking at. The API refuses the Move (409) when the Application is no
+   * longer there. Optional: without it, the Move goes ahead from wherever the Application is now.
+   */
+  fromStageId: z.uuid().optional(),
 });
 export type MoveApplicationInput = z.infer<typeof moveApplicationSchema>;
+
+/** The end of a review of New applications (POST .../overview/finish-review). */
+export const finishReviewSchema = z.strictObject({
+  /** The newest Application of the list that was gone through. */
+  newestId: z.uuid(),
+});
+export type FinishReviewInput = z.infer<typeof finishReviewSchema>;
 
 export const createNoteSchema = z.strictObject({
   body: z

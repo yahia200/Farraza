@@ -22,9 +22,9 @@ The first slice is built (`.scratch/screening-rules/spec.md`, ADR-0005, `docs/db
 
 Check that the CV mentions each Requirement's terms. Shows matched or not matched plus the terms found. Flags a missed must-have, never rejects. Layer 2 reads the CV only: text answers are Layer 1's (word rules on `short_text` and `long_text`).
 
-**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: whether Cloud Run has CPU always allocated (ADR-0007), the legal review, and no filter or sort on the marker yet.
+**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: the legal review, and no filter or sort on the marker yet.
 
-**Designed and ticketed (2026-11-06):** spec and nine tickets in `.scratch/keyword-match/`, background work decided in ADR-0007 (BullMQ over Postgres, with two gates to pass first). Decided: manager-supplied keywords, a pure-function matcher, versioned Requirements, results stored at submit, and a manual Re-check for Applications that need it.
+**Designed and ticketed (2026-11-06):** spec and nine tickets in `.scratch/keyword-match/`, background work decided in ADR-0007 (since replaced by ADR-0010). Decided: manager-supplied keywords, a pure-function matcher, versioned Requirements, results stored at submit, and a manual Re-check for Applications that need it.
 
 - Needs a Requirements list on the Job and CV text extraction (a scanned PDF must read as "unreadable", not "missing").
 - Terms are manager-supplied keywords and synonyms (recommended) or auto-extracted.
@@ -52,13 +52,13 @@ v1 shipped deliberately narrow (`.scratch/repeating-groups/spec.md`, "Out of Sco
 
 Rank candidates by topical similarity between the CV and each Requirement ("Best match" sort, strong or weak per Requirement). Advisory only, never auto-rejects.
 
-Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md). Not yet a spec.
+Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md), spec in [`layer3-spec.md`](../.scratch/candidate-matching/layer3-spec.md).
 
-- Needs a background embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
-- An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, production undecided (possibly OpenAI).
+- Needs an embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
+- An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, Cloudflare Workers AI in production ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).
 - It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application so "Best match" is a plain `ORDER BY`.
 - Build only if Layer 2 does not rank well enough.
-- **URGENT before shipping: test the strong/weak cutoffs on real CVs.** The values (strong at 0.65 and above, weak below 0.50) come from a few invented paragraphs, so they are placeholders. Wrong cutoffs would label candidates misleadingly. Do this with 10 to 20 real CVs (kept out of git) and a few real Requirements, and re-test the instruction prefix wording at the same time.
+- **Cutoffs and chunking tested (2026-11-09 and 2026-11-18).** Now strong from 0.50 and weak below 0.42, on 200-character windows scored by the mean of the best two (`packages/shared/src/embedding-match.ts`, `CHUNKER_VERSION` 2). On 38 software-developer CVs and two Jobs (qwen3-embedding:0.6b) that gives balanced accuracy 0.638, against 0.595 for the old chunking with its own best cutoffs (strong 0.47, weak 0.415). The cutoffs only fit this chunking, so change them together, and run the re-embed command after deploying. Evidence: [ticket 12](../.scratch/embedding-match/issues/12-cutoff-testing-on-real-cvs.md). Limits: one rater (Claude, text layer only), two technical Jobs, the same 38 CVs, and the labels rank topic, not level (students with a topic match come out strong). Per-Requirement cutoffs did not beat one global pair, and the instruction prefix is worth keeping (wording variants are within noise). Retest if the model or the chunking changes, and on more Jobs before trusting the labels widely.
 
 ### Candidate list pagination
 
@@ -83,6 +83,34 @@ Per-Requirement verdict with an evidence quote and a reason. The only layer that
 - Never on every application. Triggers: top N after Layer 3, a chosen stage, or on demand for one candidate.
 - Guardrails: manual by default, cost estimate before a bulk run, monthly caps, results marked stale on Requirement edits, never auto-reject.
 - Build only if reviewers need explanations.
+
+### Cloud Tasks, if work ever has to outlive a request
+
+**The background queue is gone (2026-12-30, [ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).** Scoring runs inside the submit, and a Re-check inside short requests of the open page, so nothing needs Cloud Tasks today. This stays the first option to look at for work that doesn't fit in a request, such as Layer 4 or an automatic retry of a failed score. Not decided; it needs its own ADR first.
+
+- **The catch it solves:** the API uses request-based billing, so an instance gets CPU only while it handles a request. Anything still running after the answer stalls, and nothing says so. Cloud Run's docs say to use instance-based billing with minimum instances for background work (https://docs.cloud.google.com/run/docs/configuring/billing-settings).
+- **Option A (the one to look at):** each job is an HTTP call to an internal route that Cloud Tasks delivers, so the work runs inside a request. To settle: how the internal route is authenticated (Cloud Tasks can attach an OIDC token, from memory, not checked), whether a task name can stop the same job running twice, how progress is stored and shown, retry and backoff, and how a stalled run is noticed.
+- **Option B:** Cloud Scheduler calls a route every minute that works through what is waiting. Simpler, but work waits up to a minute.
+- **Option C:** instance-based billing with one instance always on: about $47 a month for 1 vCPU / 1 GiB, and about $98 for two (estimates from the scale and cost session of 2026-11-08, not measured). A queue inside the API would work again.
+- **Keep max instances at 1** either way: the throttler counts in memory (`.claude/rules/api.md`).
+- **Not verified:** Cloud Tasks and Cloud Scheduler free allowances and prices (from memory), cold-start time, and whether one instance holds the load (never load-tested).
+
+### Legal pages: privacy, and maybe terms
+
+Moved to later by the owner on 2026-12-30, out of the Workers AI work ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)). **Needed before the first real Applicant is scored in production:** their CV text goes to Cloudflare, and nothing tells them so yet.
+
+- **A first version of `/privacy` exists in Git.** Commit `0262838` built it: the page, the links on the apply form and in the footer, the reserved company address `privacy`, and tests. To bring it back, run `git revert ff14005`, then check every statement against the code again. Ticket: [`.scratch/workers-ai/issues/05-privacy-page.md`](../.scratch/workers-ai/issues/05-privacy-page.md).
+- **Questions for the owner first:**
+  1. How long are Applications, CVs and other files kept? Nothing is deleted automatically today.
+  2. How long are files kept that someone uploaded but never sent? They stay forever too.
+  3. Whom does an Applicant contact about their data: Farraza (which address?), the company, or both?
+  4. Can an Applicant ask for a copy or for deletion, and who does it? The app can't delete an Application.
+  5. Are the production hosts Cloudflare, Neon, Google Cloud and Vercel? That comes from the repo's docs, not from the live accounts.
+  6. Should the page name a legal entity, or the countries where data is stored?
+  7. Should it also cover people with a Farraza account?
+- **Known gap:** the link on the apply form opens a new tab, because the answers exist only in the open form. A browser that ignores new tabs loses them. Showing the text in a panel on the form would avoid that.
+- **Before release:** a legal check of the text, and a check that no company already has the slug `privacy`.
+- **Terms of service:** not written, and not decided whether one is needed.
 
 ## Low priority
 

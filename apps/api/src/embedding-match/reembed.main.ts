@@ -4,8 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { validateEnv } from '../config/env.schema.js';
 import { EmbeddingModule } from '../embedding/embedding.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
-import { EmbeddingMatchRepository } from './embedding-match.repository.js';
-import { EmbeddingMatchService } from './embedding-match.service.js';
+import { EmbeddingMatchModule } from './embedding-match.module.js';
 import { ReembedRepository } from './reembed.repository.js';
 import { ReembedService } from './reembed.service.js';
 
@@ -17,7 +16,7 @@ import { ReembedService } from './reembed.service.js';
  *   pnpm --filter api reembed                # re-embed
  *
  * It needs the same environment as the API (`.env`, validated by `validateEnv`) and nothing else:
- * its module leaves out HTTP, BullMQ and the Re-check worker, so running it starts no queue.
+ * its module has no HTTP server and no feature but scoring.
  * Never started by the API or a schedule. See `ReembedService` for the rules (idempotent, chunked,
  * safe to rerun).
  */
@@ -26,11 +25,9 @@ import { ReembedService } from './reembed.service.js';
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
     EmbeddingModule,
+    EmbeddingMatchModule,
   ],
-  // Not `EmbeddingMatchModule`: that one registers the `match-scoring` queue and its worker, which
-  // need the BullMQ root configured by `RecheckModule`. The command only needs the scoring
-  // service and its repository.
-  providers: [EmbeddingMatchService, EmbeddingMatchRepository, ReembedService, ReembedRepository],
+  providers: [ReembedService, ReembedRepository],
 })
 class ReembedCommandModule {}
 
@@ -42,7 +39,7 @@ async function main() {
   try {
     const report = await app.get(ReembedService).run({ dryRun });
     if (report.outcome === 'disabled') {
-      console.log('Layer 3 is off (EMBEDDING_BASE_URL and EMBEDDING_MODEL are not set). Nothing to do.');
+      console.log('Layer 3 is off (EMBEDDING_PROVIDER is not set). Nothing to do.');
       return;
     }
     const { notScored } = report;
@@ -54,7 +51,13 @@ async function main() {
         `Cleared: ${report.requirementVectorsCleared} Requirement vectors, ${report.chunkVectorsCleared} CV chunk vectors`,
       ].join('\n'),
     );
-    if (report.failed > 0) {
+    if (report.pausedUntil) {
+      const left = report.found - report.touched + report.failed;
+      console.log(
+        `Stopped: the embedder's daily limit is used up. ${left} Applications are left, with their earlier result. Run this command again after ${report.pausedUntil.toISOString()}.`,
+      );
+      process.exitCode = 1;
+    } else if (report.failed > 0) {
       console.log('Some Applications failed because the embedder did. Their earlier result was kept: run this command again.');
     }
   } finally {

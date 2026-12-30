@@ -3,6 +3,7 @@ import { AuthorizationService } from '@nestjs/authorization';
 import {
   FORMER_MEMBER_NAME,
   bandOf,
+  canManageJobs,
   checkRatingCriteria,
   highlightableQuestions,
   highlightKindOf,
@@ -10,10 +11,11 @@ import {
   summariseRatings,
   toHighlight,
   type Highlight,
+  type LeafFormField,
   type RatingCriteriaScores,
 } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
-import type { Membership } from '../companies/company.js';
+import type { CallerMembership, Membership } from '../companies/company.js';
 import type { JobWithStages } from '../jobs/job.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
@@ -22,7 +24,7 @@ import type { CreateNoteDto } from './dto/create-note.dto.js';
 import type { MoveApplicationDto } from './dto/move-application.dto.js';
 import type { SaveRatingDto } from './dto/save-rating.dto.js';
 import { StorageService } from '../storage/storage.service.js';
-import { DOWNLOAD_URL_TTL_SECONDS } from '../storage/storage.js';
+import { DOWNLOAD_URL_TTL_SECONDS, viewUrlTtlSeconds } from '../storage/storage.js';
 import { FormsRepository } from '../forms/forms.repository.js';
 import type {
   ApplicationCard,
@@ -41,6 +43,11 @@ import type {
   SavedRating,
 } from './pipeline.js';
 import { PipelineRepository } from './pipeline.repository.js';
+
+/** A Move whose starting Stage is no longer true, whether the sender's screen or our own read is behind. */
+function justMovedByAColleague(): ConflictException {
+  return new ConflictException('Someone else just moved this candidate. Reload and try again.');
+}
 
 /**
  * The Criteria scores to store after a save: start from the Member's existing scores, drop each
@@ -80,6 +87,11 @@ function requirementCheckOf(cvState: CvState, row: RequirementCheckRow | null): 
       };
     }),
   };
+}
+
+/** A Question of the published form as the list and its picker see it: in form order, latest text. */
+function highlightedQuestionOf(question: LeafFormField): HighlightedQuestion {
+  return { key: question.key, label: question.label, kind: highlightKindOf(question) };
 }
 
 /** A stored status as the web sees it: a `pending` row is "scoring". */
@@ -126,11 +138,22 @@ export class PipelineService {
 
   /**
    * A job's stages, each with its cards, plus the Job's Highlighted questions. Any member may read
-   * it, interviewers included (the membership guard and the job lookup are the access check).
+   * it, interviewers included (the membership guard and the job lookup are the access check). Those
+   * who can manage Jobs also get the picker's choices; everyone else, and a Job with no published
+   * form, gets `null`.
    */
   async board(membership: Membership, jobSlug: string) {
     const job = await this.jobs.get(membership, jobSlug);
-    const highlightedQuestions = await this.highlightedQuestionsOf(job.id, job.highlightedQuestionKeys);
+    const canChoose = canManageJobs(membership.role);
+    // The latest published form, never the draft. One read serves the choices and the chosen; it is
+    // skipped when neither is wanted.
+    const published =
+      canChoose || job.highlightedQuestionKeys.length > 0 ? await this.forms.findLatestPublished(job.id) : null;
+    const highlightable = published ? highlightableQuestions(published.fields) : [];
+    // Stored keys the form no longer has are dropped here on every read, not at publish.
+    const highlightedQuestions = highlightable
+      .filter((question) => job.highlightedQuestionKeys.includes(question.key))
+      .map(highlightedQuestionOf);
     const rows = await this.cardsOf(membership.company.id, job.id, highlightedQuestions);
     const cards = await this.withMarkers(membership.company.id, job.id, rows);
 
@@ -146,23 +169,8 @@ export class PipelineService {
       job: { title: job.title, slug: job.slug, status: job.status },
       columns,
       highlightedQuestions,
+      highlightQuestionChoices: canChoose && published ? highlightable.map(highlightedQuestionOf) : null,
     };
-  }
-
-  /**
-   * The stored keys that the latest published form still has as highlightable Questions, in that
-   * form's order, with its current text. Stale keys are dropped here on every read, not at publish.
-   */
-  private async highlightedQuestionsOf(
-    jobId: string,
-    keys: readonly string[],
-  ): Promise<HighlightedQuestion[]> {
-    if (keys.length === 0) return [];
-    const latest = await this.forms.findLatestPublished(jobId);
-    if (!latest) return [];
-    return highlightableQuestions(latest.fields)
-      .filter((question) => keys.includes(question.key))
-      .map((question) => ({ key: question.key, label: question.label, kind: highlightKindOf(question) }));
   }
 
   /**
@@ -256,19 +264,12 @@ export class PipelineService {
       embeddingMatch: embeddingMatchOf(matchRow),
       ratings,
       ratingSummary: summariseRatings(ratings),
+      viewerId: membership.userId,
+      viewerRole: membership.role,
+      jobTitle: job.title,
+      stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
+      ratingCriteria: job.ratingCriteria,
     };
-  }
-
-  /**
-   * The files an Application's applicant sent: the CV and the answers to file questions. Any member
-   * may read them, interviewers included (same as `detail`: the membership guard and the job lookup
-   * are the access check), so there is no policy call.
-   */
-  async listFiles(membership: Membership, jobSlug: string, applicationId: string) {
-    const job = await this.jobs.get(membership, jobSlug);
-    const files = await this.pipeline.findFiles(membership.company.id, job.id, applicationId);
-    if (!files) throw new NotFoundException();
-    return files;
   }
 
   /**
@@ -291,7 +292,8 @@ export class PipelineService {
 
   /**
    * A short-lived link that shows one file in place (inline disposition, the stored content type
-   * pinned). Same access and isolation as `downloadLink`, and likewise never cached. Only types the
+   * pinned; video and audio last longer, `viewUrlTtlSeconds`). Same access and isolation as
+   * `downloadLink`, and likewise never cached. Only types the
    * candidate sheet renders get one (`previewKindOf`): an inline link for anything else could make
    * the bucket's origin render a hostile file as a page, so those answer 400 and the sheet offers
    * the download instead.
@@ -310,7 +312,7 @@ export class PipelineService {
     }
 
     const url = await this.storage.createViewUrl(file.storageKey, file.originalName, file.mimeType);
-    return { url, expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS };
+    return { url, expiresInSeconds: viewUrlTtlSeconds(file.mimeType) };
   }
 
   /**
@@ -328,12 +330,14 @@ export class PipelineService {
    * This Member has had the Application on screen, so it is no longer Unseen for them. No policy
    * call, like `detail`: whoever can open an Application may mark it, every role included.
    */
-  async markSeen(membership: Membership, jobSlug: string, applicationId: string): Promise<void> {
-    const job = await this.jobs.get(membership, jobSlug);
-    // 404 for another company's Application, or one of another Job than the one addressed.
-    await this.currentStageOf(membership, job, applicationId);
-    const marked = await this.pipeline.markSeen(membership.company.id, membership.userId, applicationId);
-    // The guard found the membership a moment ago; it was removed since.
+  async markSeen(membership: CallerMembership, jobSlug: string, applicationId: string): Promise<void> {
+    const marked = await this.pipeline.markSeen(
+      membership.company.id,
+      membership.id,
+      jobSlug,
+      applicationId,
+    );
+    // No such Job or Application in this company's Job, or the membership was removed just now.
     if (!marked) throw new NotFoundException();
   }
 
@@ -352,6 +356,8 @@ export class PipelineService {
 
     const from = await this.currentStageOf(membership, job, applicationId);
     if (from.id === to.id) throw new ConflictException('The candidate is already in that stage.');
+    // The sender's screen is out of date: going ahead would undo a colleague's move.
+    if (dto.fromStageId && dto.fromStageId !== from.id) throw justMovedByAColleague();
 
     const moved = await this.pipeline.move({
       companyId: membership.company.id,
@@ -361,7 +367,7 @@ export class PipelineService {
       to: { id: to.id, name: to.name, kind: to.kind },
     });
     if (!moved) {
-      throw new ConflictException('Someone else just moved this candidate. Reload and try again.');
+      throw justMovedByAColleague();
     }
 
     return { id: applicationId, stageId: to.id, status: moved.status };

@@ -1,4 +1,5 @@
 // Domain types and pure helpers for object storage (no NestJS, no S3 SDK here).
+import { isMediaContentType } from '@repo/shared';
 
 export interface PresignedUpload {
   /** The object key the browser PUTs to, and the key stored on the file's row. */
@@ -27,6 +28,17 @@ export interface UploadDeclaration {
 export const UPLOAD_URL_TTL_SECONDS = 300;
 /** How long a presigned download URL stays valid, in seconds. */
 export const DOWNLOAD_URL_TTL_SECONDS = 300;
+/** How long a view link for video or audio stays valid, in seconds. */
+export const MEDIA_VIEW_URL_TTL_SECONDS = 3600;
+
+/**
+ * How long an inline view link lasts, decided from the content type it serves. A `<video>` or
+ * `<audio>` element keeps requesting ranges on the same link while it plays and seeks, so media
+ * gets an hour; documents and images are fetched at once and stay as short as a download.
+ */
+export function viewUrlTtlSeconds(contentType: string): number {
+  return isMediaContentType(contentType) ? MEDIA_VIEW_URL_TTL_SECONDS : DOWNLOAD_URL_TTL_SECONDS;
+}
 
 /**
  * Builds the S3 object key for an uploaded applicant file: the company, the job and the file id.

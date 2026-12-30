@@ -4,24 +4,24 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   NewApplicationRecord,
   NewApplicationsQuery,
-  OpenJobActivity,
+  OpenJob,
   OverviewApplication,
   OverviewDraft,
-  OverviewViewer,
   WaitingForRatingQuery,
 } from './overview.js';
 
 function toOverviewApplication(row: {
   id: string;
   submittedAt: Date;
-  candidate: { name: string };
-  job: { title: string; slug: string };
+  // A refined to-one include is typed nullable; both foreign keys are required.
+  candidate: { name: string } | null;
+  job: { title: string; slug: string } | null;
 }): OverviewApplication {
   return {
     id: row.id,
     submittedAt: row.submittedAt,
-    candidate: { name: row.candidate.name },
-    job: { title: row.job.title, slug: row.job.slug },
+    candidate: { name: row.candidate!.name },
+    job: { title: row.job!.title, slug: row.job!.slug },
   };
 }
 
@@ -45,24 +45,6 @@ function toNewApplicationRecord(
 export class OverviewRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findViewer(
-    companyId: string,
-    userId: string,
-  ): Promise<OverviewViewer | null> {
-    const row = await this.prisma.db.orm.public.Membership.select(
-      'id',
-      'applicationsSeenBefore',
-    )
-      .where({ companyId, userId })
-      .first();
-    return row
-      ? {
-          membershipId: row.id,
-          applicationsSeenBefore: row.applicationsSeenBefore,
-        }
-      : null;
-  }
-
   /**
    * Moves the membership's `applications_seen_before`, false if the user is no longer a member.
    */
@@ -79,6 +61,20 @@ export class OverviewRepository {
   }
 
   /**
+   * Moves the same mark, but never back: the UPDATE itself checks that the new time is later, as a
+   * "Mark all as seen" in another tab can come in between.
+   */
+  async moveSeenBeforeForward(
+    companyId: string,
+    userId: string,
+    seenBefore: Date,
+  ): Promise<void> {
+    await this.prisma.db.orm.public.Membership.where({ companyId, userId })
+      .where((membership) => membership.applicationsSeenBefore.lt(seenBefore))
+      .updateAndCount({ applicationsSeenBefore: seenBefore });
+  }
+
+  /**
    * Up to `limit` of the Unseen Applications, newest first (the id breaks ties), or with `sort` by
    * Job title and newest first within one. With `after`, only those listed below that Application,
    * which need not be Unseen any more.
@@ -89,18 +85,32 @@ export class OverviewRepository {
     after?: string,
     sort?: NewApplicationsSort,
   ): Promise<NewApplicationRecord[]> {
-    // Sorted by Job, the next page starts from the cursor row's Job title.
+    // Sorted by Job, the next rows start from the cursor row's Job title; else from its time.
     const lastTitle =
       sort !== undefined && after !== undefined
         ? await this.jobTitleOf(query.companyId, after)
         : undefined;
+    const lastSubmittedAt =
+      sort === undefined && after !== undefined
+        ? await this.submittedAtOf(query.companyId, after)
+        : undefined;
     // No such Application: nothing is listed below it.
-    if (lastTitle === null) return [];
+    if (lastTitle === null || lastSubmittedAt === null) return [];
     // The database reads the cursor row's `submitted_at` and `id` and compares them itself: the
     // column keeps microseconds and a `Date` only milliseconds, so a time sent back by the caller
     // would skip or repeat rows. It is the table's EXISTS over itself, hence the alias.
     const last = this.prisma.db.sql.public.applications.as('last_shown');
     const rows = await this.unseen(query)
+      // Where to start reading `applications_unseen_idx`. Postgres can't take that from the EXISTS
+      // below, so it would walk past everyone already opened. 1 ms later than the cursor row,
+      // because a `Date` drops its microseconds: the EXISTS still decides exactly.
+      .with(
+        (unseen) =>
+          lastSubmittedAt !== undefined &&
+          unseen.where((application) =>
+            application.submittedAt.lt(new Date(lastSubmittedAt.getTime() + 1)),
+          ),
+      )
       .with(
         (unseen) =>
           after !== undefined &&
@@ -137,8 +147,8 @@ export class OverviewRepository {
           }),
       )
       .select('id', 'submittedAt', 'status', 'flags')
-      .include('candidate')
-      .include('job')
+      .include('candidate', (candidate) => candidate.select('name'))
+      .include('job', (job) => job.select('title', 'slug'))
       // The Job order first, as `orderBy` calls add up. `asc()` on a to-one relation's field: the
       // skill's queries-postgres.md, "Ordering by a relation".
       .with(
@@ -168,6 +178,19 @@ export class OverviewRepository {
     );
   }
 
+  /** When an Application was submitted, null if the company has no such Application. */
+  async submittedAtOf(
+    companyId: string,
+    applicationId: string,
+  ): Promise<Date | null> {
+    const row = await this.prisma.db.orm.public.Application.select(
+      'submittedAt',
+    )
+      .where({ companyId, id: applicationId })
+      .first();
+    return row?.submittedAt ?? null;
+  }
+
   /** The title of an Application's Job, null if the company has no such Application. */
   private async jobTitleOf(
     companyId: string,
@@ -178,9 +201,9 @@ export class OverviewRepository {
       id: applicationId,
     })
       .select('id')
-      .include('job')
+      .include('job', (job) => job.select('title'))
       .first();
-    return row?.job.title ?? null;
+    return row?.job!.title ?? null;
   }
 
   /** The events that say which reject rules fired, read once for a whole list of rows. */
@@ -199,11 +222,35 @@ export class OverviewRepository {
       .all();
   }
 
-  async countNewApplications(query: NewApplicationsQuery): Promise<number> {
-    const { total } = await this.unseen(query).aggregate((aggregate) => ({
-      total: aggregate.count(),
-    }));
-    return total;
+  /**
+   * How many Unseen Applications there are, counting no further than `upTo`. It selects ids under a
+   * LIMIT instead of `count(*)`, which would read every one of them. Newest first, because a Member
+   * has usually seen the older ones, and the index would walk past all of them first.
+   */
+  async countNewApplicationsUpTo(
+    query: NewApplicationsQuery,
+    upTo: number,
+  ): Promise<number> {
+    const rows = await this.unseen(query)
+      .select('id')
+      .orderBy([
+        (application) => application.submittedAt.desc(),
+        (application) => application.id.desc(),
+      ])
+      .limit(upTo)
+      .all();
+    return rows.length;
+  }
+
+  /**
+   * The ids the Unseen filter lists Applications of. Read first and passed as values, so that the
+   * filter is checked inside the company's index instead of joining `jobs`.
+   */
+  async findOpenJobIds(companyId: string): Promise<string[]> {
+    const jobs = await this.prisma.db.orm.public.Job.select('id')
+      .where({ companyId, status: 'open' })
+      .all();
+    return jobs.map((job) => job.id);
   }
 
   /** Whether the company has a Job of any status. */
@@ -235,6 +282,19 @@ export class OverviewRepository {
     return this.prisma.db.orm.public.Job.where({ companyId, status: 'draft' });
   }
 
+  /** The ids of those Jobs' Stages whose public label is `interview`. */
+  async findInterviewStageIds(
+    companyId: string,
+    openJobIds: string[],
+  ): Promise<string[]> {
+    if (openJobIds.length === 0) return [];
+    const stages = await this.prisma.db.orm.public.Stage.select('id')
+      .where({ companyId, publicLabel: 'interview' })
+      .where((stage) => stage.jobId.in(openJobIds))
+      .all();
+    return stages.map((stage) => stage.id);
+  }
+
   /** Up to `limit` of them, oldest submitted first (the id breaks ties). */
   async findWaitingForRating(
     query: WaitingForRatingQuery,
@@ -242,8 +302,8 @@ export class OverviewRepository {
   ): Promise<OverviewApplication[]> {
     const rows = await this.waitingForRating(query)
       .select('id', 'submittedAt')
-      .include('candidate')
-      .include('job')
+      .include('candidate', (candidate) => candidate.select('name'))
+      .include('job', (job) => job.select('title', 'slug'))
       .orderBy([
         (application) => application.submittedAt.asc(),
         (application) => application.id.asc(),
@@ -260,22 +320,21 @@ export class OverviewRepository {
     return total;
   }
 
-  /** `WaitingForRatingQuery` as a filter; the rows and the count share it. */
+  /**
+   * `WaitingForRatingQuery` as a filter; the rows and the count share it. There is no filter on
+   * the Job: an Application's Stage is one of its Job's, and the ids are of open Jobs only.
+   */
   private waitingForRating({
     companyId,
     userId,
+    interviewStageIds,
     excludedIds,
   }: WaitingForRatingQuery) {
     return this.prisma.db.orm.public.Application.where({
       companyId,
       status: 'active',
     })
-      .where((application) =>
-        application.job.some((job) => job.status.eq('open')),
-      )
-      .where((application) =>
-        application.stage.some((stage) => stage.publicLabel.eq('interview')),
-      )
+      .where((application) => application.stageId.in(interviewStageIds))
       .where((application) =>
         application.ratings.none((rating) => rating.userId.eq(userId)),
       )
@@ -283,39 +342,27 @@ export class OverviewRepository {
   }
 
   /**
-   * The company's open Jobs, each with when its newest Application (of any status) was submitted:
-   * one query for the Jobs and one grouped query for all their dates. In no particular order.
+   * The company's open Jobs, each with its stored `last_application_at`, which can lag the newest
+   * Application by up to 12 hours (`lastApplicationStaleBefore`). In no particular order.
    */
-  async findOpenJobs(companyId: string): Promise<OpenJobActivity[]> {
+  async findOpenJobs(companyId: string): Promise<OpenJob[]> {
     const jobs = await this.prisma.db.orm.public.Job.select(
       'id',
       'title',
       'slug',
       'openedAt',
       'createdAt',
+      'lastApplicationAt',
     )
       .where({ companyId, status: 'open' })
       .all();
-    if (jobs.length === 0) return [];
-
-    const rows = await this.prisma.db.orm.public.Application.where({
-      companyId,
-    })
-      .where((application) => application.jobId.in(jobs.map((job) => job.id)))
-      .groupBy('jobId')
-      .aggregate((aggregate) => ({
-        lastApplicationAt: aggregate.max('submittedAt'),
-      }));
-    const lastByJob = new Map(
-      rows.map((row) => [row.jobId, row.lastApplicationAt]),
-    );
-
     return jobs.map((job) => ({
+      id: job.id,
       title: job.title,
       slug: job.slug,
       // Opening a Job always sets `opened_at`; the column is only nullable for drafts.
       openedAt: job.openedAt ?? job.createdAt,
-      lastApplicationAt: lastByJob.get(job.id) ?? null,
+      lastApplicationAt: job.lastApplicationAt,
     }));
   }
 
@@ -329,39 +376,16 @@ export class OverviewRepository {
     membershipId,
     submittedAfter,
     includeAutoRejected,
+    openJobIds,
   }: NewApplicationsQuery) {
-    // An EXISTS built with the SQL builder, because Application has no `events` relation to
-    // filter through (`fns.exists`: the ORM's `where` callback takes a subquery of `db.sql`).
-    const events = this.prisma.db.sql.public.application_events;
     return this.prisma.db.orm.public.Application.where({ companyId })
       .where((application, { fns }) => {
         const active = application.status.eq('active');
         if (!includeAutoRejected) return active;
-        const eventOfType = (type: 'auto_rejected' | 'rejected') =>
-          events
-            .select('id')
-            .where((event, f) =>
-              f.and(
-                f.eq(event.company_id, companyId),
-                f.eq(event.application_id, application.id),
-                f.eq(event.type, type),
-              ),
-            );
-        // A move by hand to Rejected writes a `rejected` event, which the submit never does. So
-        // one that was moved back and then rejected by a colleague is not listed again.
-        return fns.or(
-          active,
-          fns.and(
-            application.status.eq('rejected'),
-            fns.exists(eventOfType('auto_rejected')),
-            fns.notExists(eventOfType('rejected')),
-          ),
-        );
+        return fns.or(active, application.screeningRejected.eq(true));
       })
       .where((application) => application.submittedAt.gt(submittedAfter))
-      .where((application) =>
-        application.job.some((job) => job.status.eq('open')),
-      )
+      .where((application) => application.jobId.in(openJobIds))
       .where((application) =>
         application.views.none((view) => view.membershipId.eq(membershipId)),
       );

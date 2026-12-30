@@ -1,0 +1,62 @@
+{
+  "field": "software",
+  "cvs": [
+    {
+      "id": "software-cv1",
+      "level": "senior",
+      "chunks": [
+        { "id": "software-cv1-01", "text": "MARCUS WEBER | Senior Backend Engineer | Hamburg, Germany | +00 000 000 0000 PROFILE Senior engineer with 11 years of experience building server-side web applications and cloud infrastructure. Leads squads of", "kind": "evidence" },
+        { "id": "software-cv1-02", "text": "five developers and mentors juniors. EXPERIENCE 03/2018 - Present Lead Backend Engineer, Nordlicht Logistik GmbH • Redesigned the order service in Java and Spring Boot, cutting p95 latency from 900 ms to 210 ms • Ran", "kind": "evidence" },
+        { "id": "software-cv1-03", "text": "the migration of 40 services to Docker and Kubernetes on AWS EKS • Built GitHub Actions and ArgoCD pipelines so every merge to main deploys to production with automated tests and canary rollout • Documented the", "kind": "evidence" },
+        { "id": "software-cv1-04", "text": "public REST API with OpenAPI 3 specs and versioned endpoints used by 25 partner integrations 06/2013 - 02/2018 Software Developer, Kestrel Systems AG • Developed PHP and Node.js back-ends for e-commerce sites", "kind": "evidence" },
+        { "id": "software-cv1-05", "text": "• Maintained a Jenkins server and wrote shell scripts for nightly builds • Introduced code review and pair programming in a team of eight EDUCATION M.Sc. Informatik (Computer Science), Technical University", "kind": "evidence" },
+        { "id": "software-cv1-06", "text": "of Hamburg, 2011 - 2013 B.Sc. Computer Science, University of Kiel, 2008 - 2011 CERTIFICATIONS AWS Certified Solutions Architect - Associate (2021) • Certified Kubernetes Administrator (CKA) 2022 SKILLS Java, Kotlin, Go,", "kind": "evidence" },
+        { "id": "software-cv1-07", "text": "PostgreSQL, Redis, Kafka, Terraform, Docker, Kubernetes, Helm, Prometheus, Grafana, GitHub Actions, GitLab CI, REST, gRPC, OAuth2 • Soft skills: communication, stakeholder management, mentoring", "kind": "evidence" },
+        { "id": "software-cv1-08", "text": "Interested in learning machine learning someday; no production experience with Azure or GCP yet. Treasurer of the Hamburg Sailing Club, managed a 4,000 EUR budget and a team of volunteers for the regatta", "kind": "trap" },
+        { "id": "software-cv1-09", "text": "LANGUAGES German (native) English (C1) Spanish (A2) INTERESTS Sailing, trail running, board games, home-brewing. REFERENCES available on request. Availability: three months notice, open to relocation within the EU", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "software-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "software-cv2-01", "text": "PRIYA RAMANATHAN Bengaluru, India +00 000 000 0000 Software Engineer | Python | Data Pipelines SUMMARY Hard-working, curious team player who enjoys solving problems and learning new technologies quickly. Seeking a", "kind": "generic" },
+        { "id": "software-cv2-02", "text": "role in a product team. WORK EXPERIENCE 07/2021 – Present | Software Engineer II | Finovia Technologies Pvt Ltd • Developed FastAPI microservices and REST endpoints for a lending platform serving 300k users •", "kind": "evidence" },
+        { "id": "software-cv2-03", "text": "Containerised services with Docker and set up GitLab CI pipelines running pytest, linting and image builds on every merge request • Deployed to AWS ECS and wrote Terraform modules for staging environments", "kind": "evidence" },
+        { "id": "software-cv2-04", "text": "• Built Airflow DAGs and Spark jobs to load 2 TB of daily transactions into Redshift • Trained and served a churn prediction model (scikit-learn, XGBoost) with MLflow 08/2019 - 06/2021 Associate Engineer, Datamatics Labs", "kind": "adjacent" },
+        { "id": "software-cv2-05", "text": "Labs • Wrote Django back-end features and PostgreSQL queries for an HR portal • Fixed 120+ production bugs and improved test coverage from 40% to 85% EDUCATION B.Tech Computer Science and Engineering, VIT", "kind": "evidence" },
+        { "id": "software-cv2-06", "text": "University, Vellore, 2015 - 2019 CGPA 8.4 • Final-year project: recommendation engine using collaborative filtering (Python, Pandas) CERTIFICATIONS Google Professional Data Engineer; Databricks Spark Developer", "kind": "adjacent" },
+        { "id": "software-cv2-07", "text": "SKILLS Python, SQL, Pandas, Airflow, Spark • Keen to learn Kubernetes and CI/CD tooling soon; no experience yet with Java or cloud security. Led the college fest committee, managing a 2 lakh rupee budget and 30 volunteers", "kind": "trap" },
+        { "id": "software-cv2-08", "text": "LANGUAGES English, Hindi, Tamil, Kannada INTERESTS Carnatic music, chess, weekend hiking. Excellent communication skills, adaptable, strong work ethic. References available upon request. Notice period: 60 days", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "software-cv3",
+      "level": "junior",
+      "chunks": [
+        { "id": "software-cv3-01", "text": "LUCAS FERREIRA - Junior Front-End Developer | Lisbon, Portugal | +00 000 000 0000 | portfolio: lucasferreira.example OBJECTIVE Motivated graduate looking for a first full-time role building clean, accessible web interfaces", "kind": "generic" },
+        { "id": "software-cv3-02", "text": "EXPERIENCE 09/2024 - Present Junior Front-End Developer, Pixelmare Studio • Built reusable React and TypeScript components with Tailwind CSS • Consumed REST APIs and handled loading and error states with React Query", "kind": "adjacent" },
+        { "id": "software-cv3-03", "text": "• Fixed layout bugs across browsers and wrote Jest and Testing Library tests • Joined daily stand-ups and two-week sprints in a Scrum team of six 02/2024 - 08/2024 Intern, Casa Digital Lda (Web Agency) • Updated WordPress", "kind": "adjacent" },
+        { "id": "software-cv3-04", "text": "themes with HTML, CSS and some PHP • Helped the senior developer deploy releases via FTP and learned Git branching workflows • Shadowed code reviews EDUCATION BSc Software Engineering, Instituto Superior", "kind": "adjacent" },
+        { "id": "software-cv3-05", "text": "Técnico, Lisbon, 2020 - 2023 • Thesis: accessibility audit tool in JavaScript • Courses: algorithms, databases, operating systems, web technologies COURSES Meta Front-End Developer Certificate (Coursera) 2023", "kind": "evidence" },
+        { "id": "software-cv3-06", "text": "PROJECTS • Weather dashboard (React, OpenWeather API) • Personal blog on Next.js hosted on Vercel with automatic deploys from GitHub • Small Express and MongoDB to-do API built following a tutorial SKILLS HTML,", "kind": "adjacent" },
+        { "id": "software-cv3-07", "text": "CSS, JavaScript, TypeScript, React, Git • Familiar with Figma. I have not yet worked with Docker or CI/CD pipelines and would like to learn them. Captain of the university football team, managing a squad of 22 players", "kind": "trap" },
+        { "id": "software-cv3-08", "text": "LANGUAGES Portuguese (native), English (fluent), French (basic) HOBBIES football, photography, travelling. Friendly, hard-working team player, eager to learn, good communication. Available to start immediately.", "kind": "generic" }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "software-r1", "text": "3+ years of professional experience developing and maintaining server-side web applications", "tier": "must_have" },
+    { "id": "software-r2", "text": "Bachelor's degree or equivalent in Computer Science, Software Engineering or a related technical discipline", "tier": "must_have" },
+    { "id": "software-r3", "text": "Hands-on experience with containerised deployments and automated build-and-release pipelines", "tier": "must_have" },
+    { "id": "software-r4", "text": "Experience designing and documenting RESTful web services", "tier": "nice_to_have" },
+    { "id": "software-r5", "text": "Strong communication and collaboration skills when working in agile, cross-functional teams", "tier": "nice_to_have" }
+  ],
+  "groundTruth": [
+    { "requirementId": "software-r1", "strong": ["software-cv1-01", "software-cv1-02", "software-cv1-04", "software-cv2-02", "software-cv2-05"], "related": ["software-cv1-03", "software-cv1-05", "software-cv1-07", "software-cv2-03", "software-cv2-04", "software-cv3-02", "software-cv3-06"] },
+    { "requirementId": "software-r2", "strong": ["software-cv1-05", "software-cv1-06", "software-cv2-05", "software-cv3-04"], "related": ["software-cv2-06", "software-cv3-05"] },
+    { "requirementId": "software-r3", "strong": ["software-cv1-03", "software-cv1-07", "software-cv2-03"], "related": ["software-cv1-05", "software-cv1-06", "software-cv3-04", "software-cv3-06"] },
+    { "requirementId": "software-r4", "strong": ["software-cv1-04", "software-cv2-02"], "related": ["software-cv1-07", "software-cv3-02", "software-cv3-06"] },
+    { "requirementId": "software-r5", "strong": ["software-cv1-07"], "related": ["software-cv1-02", "software-cv1-05", "software-cv2-08", "software-cv3-03", "software-cv3-08"] }
+  ]
+}

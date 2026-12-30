@@ -90,7 +90,7 @@ describe('FormsService', () => {
 
   it('saves a draft with a file question and publishes it', async () => {
     const config = {
-      kinds: ['document', 'image'],
+      kinds: ['document'],
       maxSizeMb: 10,
       maxDurationSeconds: null,
     };
@@ -180,13 +180,13 @@ describe('FormsService', () => {
     });
   });
 
-  it('refuses a file size limit over 200 MB', async () => {
+  it("refuses a file size limit over the kind's maximum", async () => {
     await expect(
       service.saveDraft(user, membership, 'backend', {
         fields: [
           fileQuestion({
             kinds: ['image'],
-            maxSizeMb: 201,
+            maxSizeMb: 21,
             maxDurationSeconds: null,
           }),
         ],

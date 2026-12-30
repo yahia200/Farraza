@@ -14,7 +14,8 @@ import type {
   ScreeningFlag,
 } from '@repo/shared';
 import type { NotScoredReason } from '../embedding-match/embedding-match.js';
-import type { StageKind } from '../jobs/job.js';
+import type { MemberRole } from '../companies/company.js';
+import type { Stage, StageKind } from '../jobs/job.js';
 
 export type ApplicationStatus = 'active' | 'rejected' | 'hired' | 'withdrawn';
 
@@ -132,6 +133,8 @@ export interface ApplicationDetail {
   /** The CV setting of the form version the applicant saw, so the sheet knows whether a CV was asked for. */
   cvMode: CvMode;
   answers: Answers;
+  /** What the applicant sent: the CV and the answers to file questions, oldest first. No storage keys. */
+  files: ApplicationFile[];
   /** The flag-outcome Screening rules that fired at submit, with their reasons (members only); `[]` for none. */
   flags: ScreeningFlag[];
   events: ApplicationEventView[];
@@ -150,6 +153,16 @@ export interface ApplicationDetail {
   ratings: RatingView[];
   /** The count, the average and the per-Criterion averages of `ratings` (`summariseRatings`). */
   ratingSummary: RatingSummary;
+  /** The User asking: which of `ratings` is their own, without a request for the current user. */
+  viewerId: string;
+  /** Their role, so the page knows whether to offer a Move without a request for the company. */
+  viewerRole: MemberRole;
+  /** For the sheet over the overview, which is not on the Job's own page. */
+  jobTitle: string;
+  /** The Job's Stages, in order: where the Application can be moved. */
+  stages: Omit<Stage, 'publicLabel'>[];
+  /** Keys of the Job's rating Criteria now, as last saved; `ratings` can hold scores for others. */
+  ratingCriteria: string[];
 }
 
 /** `none`: no CV text row (no CV, or one never read). The others are `cv_texts.status`. */
@@ -236,7 +249,15 @@ export interface RatingRow extends RatingValues {
 /** The detail as `PipelineRepository.findDetail` reads it, before the service resolves names and the summary. */
 export type ApplicationDetailRow = Omit<
   ApplicationDetail,
-  'ratings' | 'ratingSummary' | 'requirementCheck' | 'embeddingMatch'
+  | 'ratings'
+  | 'ratingSummary'
+  | 'requirementCheck'
+  | 'embeddingMatch'
+  | 'viewerId'
+  | 'viewerRole'
+  | 'jobTitle'
+  | 'stages'
+  | 'ratingCriteria'
 > & {
   ratings: RatingRow[];
   requirementCheck: RequirementCheckRow | null;

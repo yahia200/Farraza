@@ -1,10 +1,11 @@
-import { REQUIREMENT_QUERY_INSTRUCTION } from '@repo/shared';
 import {
   EmbedderError,
   type Embedder,
   type EmbedKind,
+  type EmbedOptions,
   type EmbedResult,
 } from './embedder.js';
+import { checkVectors, toInput } from './embedding-io.js';
 
 /*
  * Embedder backed by Ollama's POST /api/embed.
@@ -12,13 +13,6 @@ import {
  * https://docs.ollama.com/capabilities/embeddings (vectors are L2-normalised).
  * Measurements for qwen3-embedding:0.6b:
  * .scratch/candidate-matching/layer3-embeddings-notes.md.
- */
-
-/*
- * REQUIREMENT_QUERY_INSTRUCTION (from @repo/shared, spec "Shared") is prepended
- * to Requirement sentences (kind 'query') only. Its wording is provisional:
- * re-test on real CVs (spec: .scratch/candidate-matching/layer3-spec.md,
- * "Open items" 1; measurements in the notes file, "Instruction prefix").
  */
 
 export interface OllamaEmbedderOptions {
@@ -30,7 +24,7 @@ export interface OllamaEmbedderOptions {
   fetch?: typeof fetch;
   /**
    * Upper bound for one request, body included, so a hung Ollama cannot stall
-   * a worker. Default 60 s: a cold model load plus a CV's chunks took a few
+   * its caller. Default 60 s: a cold model load plus a CV's chunks took a few
    * seconds when measured (layer3-embeddings-notes.md, "Speed").
    */
   timeoutMs?: number;
@@ -46,7 +40,9 @@ interface EmbedResponse {
 export class OllamaEmbedder implements Embedder {
   private readonly baseUrl: string;
   private readonly endpoint: string;
-  private readonly model: string;
+  readonly model: string;
+  /** Ollama has no daily limit. */
+  readonly pausedUntil = null;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
 
@@ -58,46 +54,29 @@ export class OllamaEmbedder implements Embedder {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  async embed(texts: string[], kind: EmbedKind): Promise<EmbedResult> {
+  async embed(texts: string[], kind: EmbedKind, options: EmbedOptions = {}): Promise<EmbedResult> {
     // /api/embed answers HTTP 200 with zero vectors for "" or [] (measured,
     // layer3-embeddings-notes.md), so blanks never go over the wire.
-    const input = texts
-      .filter((text) => text.trim() !== '')
-      .map((text) => (kind === 'query' ? `${REQUIREMENT_QUERY_INSTRUCTION}${text}` : text));
+    const input = toInput(texts, kind);
     if (input.length === 0) {
       return { vectors: [], model: this.model, dimensions: 0 };
     }
 
-    const body = await this.post(input);
-    const vectors = body.embeddings;
-    if (!Array.isArray(vectors)) {
-      throw new EmbedderError('Ollama /api/embed answered with no embeddings array');
-    }
-    if (vectors.length !== input.length) {
-      throw new EmbedderError(
-        `Ollama /api/embed returned ${vectors.length} vectors for ${input.length} inputs`,
-      );
-    }
-    if (!vectors.every(isNumberArray)) {
-      throw new EmbedderError('Ollama /api/embed returned an element that is not an array of numbers');
-    }
-    const dimensions = vectors[0]!.length;
-    if (dimensions === 0) {
-      throw new EmbedderError('Ollama /api/embed returned an empty vector');
-    }
-    if (vectors.some((vector) => vector.length !== dimensions)) {
-      throw new EmbedderError('Ollama /api/embed returned vectors of different lengths');
-    }
-    return { vectors, model: this.model, dimensions };
+    const body = await this.post(input, options.signal);
+    const vectors = checkVectors(body.embeddings, input.length, 'Ollama /api/embed');
+    return { vectors, model: this.model, dimensions: vectors[0]!.length };
   }
 
-  private async post(input: string[]): Promise<EmbedResponse> {
+  private async post(input: string[], callerSignal?: AbortSignal): Promise<EmbedResponse> {
+    if (callerSignal?.aborted) throw this.stoppedError();
+
     // AbortSignal.timeout(ms) aborts with a DOMException named "TimeoutError"
     // and covers reading the body too. Types:
     // node_modules/@types/node/web-globals/abortcontroller.d.ts (the
     // `timeout(milliseconds)` member); behaviour from memory of
     // https://nodejs.org/api/globals.html#static-method-abortsignaltimeoutdelay.
-    const signal = AbortSignal.timeout(this.timeoutMs);
+    const timeout = AbortSignal.timeout(this.timeoutMs);
+    const signal = callerSignal ? AbortSignal.any([timeout, callerSignal]) : timeout;
 
     let response: Response;
     try {
@@ -110,6 +89,7 @@ export class OllamaEmbedder implements Embedder {
         signal,
       });
     } catch (cause) {
+      if (callerSignal?.aborted) throw this.stoppedError(cause);
       if (isTimeout(cause)) throw this.timeoutError(cause);
       throw new EmbedderError(
         `Could not reach the embedding service at ${this.baseUrl}: ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -121,6 +101,7 @@ export class OllamaEmbedder implements Embedder {
     try {
       text = await response.text();
     } catch (cause) {
+      if (callerSignal?.aborted) throw this.stoppedError(cause);
       if (isTimeout(cause)) throw this.timeoutError(cause);
       throw new EmbedderError('Ollama /api/embed ended before the whole answer arrived', { cause });
     }
@@ -136,6 +117,12 @@ export class OllamaEmbedder implements Embedder {
     }
   }
 
+  private stoppedError(cause?: unknown): EmbedderError {
+    return new EmbedderError(`The call to the embedding service at ${this.baseUrl} was stopped by the caller`, {
+      cause,
+    });
+  }
+
   private timeoutError(cause: unknown): EmbedderError {
     return new EmbedderError(
       `The embedding service at ${this.baseUrl} timed out after ${this.timeoutMs} ms`,
@@ -146,8 +133,4 @@ export class OllamaEmbedder implements Embedder {
 
 function isTimeout(error: unknown): boolean {
   return error instanceof Error && error.name === 'TimeoutError';
-}
-
-function isNumberArray(value: unknown): value is number[] {
-  return Array.isArray(value) && value.every((n) => typeof n === 'number');
 }

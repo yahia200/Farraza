@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import { useWatch, type Control } from 'react-hook-form';
 import { z } from 'zod';
 import {
+  changedFields,
   companyBrandingFormSchema,
   companySettingsFormSchema,
   planLogoSave,
   type LogoSource,
+  type UpdateCompanyInput,
 } from '@repo/shared';
 import { updateCompanySettings, uploadCompanyLogo } from '@/app/actions/companies';
 import type { ActionFailure } from '@/lib/action-failure';
@@ -72,17 +74,18 @@ function useObjectUrl(file: File | null): string | undefined {
 type SaveResult = ActionFailure<'name' | 'logoUrl' | 'brandColor' | 'logoFile'> & { saved?: boolean };
 
 /**
- * Save: the picked file first, then the rest. A refused file stops there, so nothing else changes.
- * The caller's resolver has already checked the name and color. `loadedLink` is the form's default
- * for the link field (`formState.defaultValues`), which `planLogoSave` compares against.
+ * Save: the picked file first, then the other fields that were changed. A refused file stops there,
+ * so nothing else changes. The caller's resolver has already checked the values, and only the
+ * settings form has a name. `loaded` is what the form loaded or last saved
+ * (`formState.defaultValues`), which `planLogoSave` and `changedFields` compare against.
  */
 export async function saveCompanyBranding(
   slug: string,
-  loadedLink: string,
-  values: BrandingValues & { name: string },
+  loaded: { name?: string; brandColor?: string; logoUrl?: string },
+  values: BrandingValues & { name?: string },
 ): Promise<SaveResult> {
   const plan = planLogoSave({
-    loadedLink,
+    loadedLink: loaded.logoUrl ?? '',
     link: values.logoUrl,
     hasFile: values.logoFile !== null,
     removed: values.logoRemoved,
@@ -95,9 +98,13 @@ export async function saveCompanyBranding(
     if (!uploaded.saved) return uploaded;
   }
 
-  return updateCompanySettings(slug, {
-    name: values.name,
-    brandColor: values.brandColor || null,
+  const { name, brandColor } = changedFields(loaded, { name: values.name, brandColor: values.brandColor });
+  const changes: UpdateCompanyInput = {
+    ...(name !== undefined && { name }),
+    ...(brandColor !== undefined && { brandColor: brandColor || null }),
     ...(plan.logoUrl !== undefined && { logoUrl: plan.logoUrl }),
-  });
+  };
+  // Nothing but the file was changed (or nothing at all, such as a color retyped in capitals).
+  if (Object.keys(changes).length === 0) return { saved: true };
+  return updateCompanySettings(slug, changes);
 }

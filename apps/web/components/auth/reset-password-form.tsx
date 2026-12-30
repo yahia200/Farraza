@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+
+const CALL_FAILED_MESSAGE = "We couldn't set your password. Check your connection and try again.";
 
 /**
  * Chooses a new password with the token from the reset link. The token rides
@@ -28,10 +31,16 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
   async function onSubmit(values: ResetPasswordInput) {
     setFormError(undefined);
-    // Only returns on failure; success redirects to /dashboard.
-    const failure = await resetPassword(values);
-    if (failure) {
-      setFormError(applyActionFailure(form, failure));
+    try {
+      // Only returns on failure; success redirects to /dashboard.
+      const failure = await resetPassword(values);
+      if (failure) {
+        setFormError(applyActionFailure(form, failure));
+      }
+    } catch (error) {
+      unstable_rethrow(error); // success is a redirect, which arrives as a thrown error
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      setFormError(CALL_FAILED_MESSAGE);
     }
   }
 
@@ -41,10 +50,16 @@ export function ResetPasswordForm({ token }: { token: string }) {
         {formError && (
           <Alert variant="destructive">
             <AlertDescription>
-              {formError}{' '}
-              <Link href="/forgot-password" className="underline underline-offset-4">
-                Ask for a new link
-              </Link>
+              {formError}
+              {/* A failed call says nothing about the link, so trying again is the only advice then. */}
+              {formError !== CALL_FAILED_MESSAGE && (
+                <>
+                  {' '}
+                  <Link href="/forgot-password" className="underline underline-offset-4">
+                    Ask for a new link
+                  </Link>
+                </>
+              )}
             </AlertDescription>
           </Alert>
         )}

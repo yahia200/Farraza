@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
@@ -39,8 +40,7 @@ export function CompanySettingsForm({ company }: { company: MyCompany }) {
   async function onSubmit(values: SettingsValues) {
     setFormError(undefined);
     try {
-      const loadedLink = form.formState.defaultValues?.logoUrl ?? '';
-      const result = await saveCompanyBranding(company.slug, loadedLink, values);
+      const result = await saveCompanyBranding(company.slug, form.formState.defaultValues ?? {}, values);
       if (result.saved) {
         toast.add({ type: 'success', title: 'Settings saved' });
         // The saved values become the new baseline, so the form is no longer "dirty". The file is
@@ -49,7 +49,8 @@ export function CompanySettingsForm({ company }: { company: MyCompany }) {
         return;
       }
       setFormError(applyActionFailure(form, result));
-    } catch {
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
       // The action returns API failures, but a dropped connection or a server error still throws.
       setFormError("We couldn't save your settings. Check your connection and try again.");
     }

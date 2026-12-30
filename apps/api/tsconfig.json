@@ -1,6 +1,7 @@
 {
   "extends": "@repo/typescript-config/nestjs.json",
   "compilerOptions": {
+    "rootDir": "./src",
     "outDir": "./dist",
     "lib": ["ES2023", "esnext.temporal"],
     "incremental": true,

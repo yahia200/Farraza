@@ -1,0 +1,62 @@
+{
+  "field": "hr",
+  "cvs": [
+    {
+      "id": "hr-cv1",
+      "level": "junior",
+      "chunks": [
+        { "id": "hr-cv1-01", "text": "NADIA OKAFOR | HR Assistant | Manchester, UK | +00 000 000 0000 | Motivated and organised graduate seeking an entry-level role in people operations. Hard-working team player who learns quickly and communicates clearly.", "kind": "generic" },
+        { "id": "hr-cv1-02", "text": "EXPERIENCE 09/2023 - Present HR Assistant, Brightwell Logistics Ltd • Maintain employee files and update records in BambooHR • Issue offer letters and employment contracts • Book interviews for the recruitment tea", "kind": "adjacent" },
+        { "id": "hr-cv1-03", "text": "m and greet candidates • Process monthly payroll inputs (starters, leavers, overtime) for 340 staff and check them against the timesheet export before sending to the bureau • Run right-to-work checks on new hires", "kind": "evidence" },
+        { "id": "hr-cv1-04", "text": "06/2022 - 08/2023 HR INTERN Corvane Retail Group • Supported a 3-month graduate onboarding programme for 22 new starters • Drafted job adverts and posted them on Indeed and LinkedIn • Shadowed the HR manager during", "kind": "adjacent" },
+        { "id": "hr-cv1-05", "text": "disciplinary meetings and took minutes. Volunteer treasurer of the university netball club: managed a £2,000 budget, ran fundraising events and led a committee of eight members. Keen to learn Workday and Greenhouse.", "kind": "trap" },
+        { "id": "hr-cv1-06", "text": "EDUCATION BSc Business Management with Human Resource Management, University of Salford, 2022 (2:1) • CIPD Level 3 Foundation Certificate in People Practice, completed 2023 • Currently studying for CIPD Level 5 Associate", "kind": "evidence" },
+        { "id": "hr-cv1-07", "text": "SKILLS Microsoft Excel (VLOOKUP, pivot tables) • BambooHR • HR administration • GDPR and data protection basics • Payroll inputs • Candidate scheduling • Minute taking • Calendly • Teams and Outlook", "kind": "evidence" },
+        { "id": "hr-cv1-08", "text": "LANGUAGES English (native) • Igbo (fluent) • French (basic) INTERESTS Netball, volunteering at a local food bank, baking, travelling. REFERENCES available on request. Notice period: 4 weeks", "kind": "generic" },
+        { "id": "hr-cv1-09", "text": "AVAILABILITY Available to start within one month. Full UK driving licence. Happy to work hybrid or on site. I am a reliable, positive person who enjoys working with others and takes feedback well.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "hr-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "hr-cv2-01", "text": "TOMASZ WIECZOREK Talent Acquisition Specialist | Gdańsk, Poland | +00 000 000 0000 PROFILE Recruiter with six years of full-cycle hiring across IT and operations roles, from intake meeting with hiring managers to", "kind": "evidence" },
+        { "id": "hr-cv2-02", "text": "offer negotiation. Partner closely with department heads and keep them updated weekly. EXPERIENCE 03/2021 - Present Senior Recruiter | Northport Software Sp. z o.o. • Sourced and hired 85+ engineers a year using", "kind": "evidence" },
+        { "id": "hr-cv2-03", "text": "LinkedIn Recruiter and Boolean search • Managed 40 open requisitions in Greenhouse, reporting time-to-fill (down from 52 to 31 days) • Ran structured interviews and scorecards • Onboarded new joiners via Workday", "kind": "evidence" },
+        { "id": "hr-cv2-04", "text": "07/2018 - 02/2021 Recruitment Consultant Bluepeak Staffing • Placed temporary warehouse and production staff for 12 client sites • Handled 25 vacancies at a time, took briefs by phone and shortlisted CVs within 48 hours •", "kind": "adjacent" },
+        { "id": "hr-cv2-05", "text": "Organised the 2019 company summer party for 120 guests and a charity quiz night. Managed the football club team rota as a volunteer coach on weekends. Not yet familiar with SAP SuccessFactors or Oracle HCM.", "kind": "trap" },
+        { "id": "hr-cv2-06", "text": "EDUCATION MA Psychology of Work and Organisations, University of Gdańsk, 2018 • SHRM-CP certified (2022) • Certificate in Employer Branding, 2020 • Internal training: structured interviewing and unconscious bias", "kind": "evidence" },
+        { "id": "hr-cv2-07", "text": "SKILLS Applicant tracking • Sourcing • Employer branding • Offer negotiation • LinkedIn Recruiter certified • Excel, Power BI • Polish (native) English (C1) German (B1) • Remote hiring across EU • Open to relocation", "kind": "adjacent" },
+        { "id": "hr-cv2-08", "text": "INTERESTS Trail running, chess, volunteering as a mentor for first-generation graduates. REFERENCES available on request. Happy to travel. Friendly, reliable and easy to talk to.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "hr-cv3",
+      "level": "senior",
+      "chunks": [
+        { "id": "hr-cv3-01", "text": "PRIYA RAMAN, FCIPD | Director of People & Culture | London | +00 000 000 0000 SUMMARY Chartered HR leader with 16 years across financial services and healthcare, covering employee relations, reward and workforce planning for 2,000+", "kind": "evidence" },
+        { "id": "hr-cv3-02", "text": "employees. Advise the executive committee and board on organisational change and restructures. EXPERIENCE 2017 - Present DIRECTOR OF PEOPLE, Halden Health Trust • Lead a team of 14 HR business partners and advisers •", "kind": "evidence" },
+        { "id": "hr-cv3-03", "text": "Own the employee relations casework: disciplinaries, grievances, capability and redundancy consultations; reduced tribunal claims from 9 to 2 a year. Advise managers on ACAS Code, TUPE and the Equality Act 2010.", "kind": "evidence" },
+        { "id": "hr-cv3-04", "text": "• Implemented Workday HCM and replaced Oracle Taleo with iCIMS across 6 sites; trained 300 line managers • Redesigned the hiring process with Talent Acquisition, cutting agency spend by 38%, £1.2m a year", "kind": "evidence" },
+        { "id": "hr-cv3-05", "text": "2010 - 2017 HR MANAGER, Castlegate Bank plc • Ran the graduate recruitment scheme (150 hires per intake) and campus events • Negotiated with two recognised trade unions on pay and conditions • Introduced a flexible benefits plan", "kind": "adjacent" },
+        { "id": "hr-cv3-06", "text": "Unpaid: chair of the school governors' disciplinary and appeals panel for pupil exclusions. Currently learning Python and SQL to build people analytics dashboards; no formal data science training yet.", "kind": "trap" },
+        { "id": "hr-cv3-07", "text": "EDUCATION MSc Human Resource Management, Redfield Business School, 2009 • BA Sociology, University of Leeds • CIPD Level 7 Advanced Diploma (2012) • Certified Coach (ILM Level 5) • Mediation certificate, CEDR 2015", "kind": "evidence" },
+        { "id": "hr-cv3-08", "text": "LANGUAGES English, Tamil, Hindi (conversational) INTERESTS Gardening, classical Indian dance, hosting a monthly book club. A calm, approachable colleague who enjoys mentoring. References available on request.", "kind": "generic" }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "hr-r1", "text": "At least five years of full-cycle recruitment experience in a corporate or agency setting", "tier": "must_have" },
+    { "id": "hr-r2", "text": "Chartered or certified HR professional: CIPD Associate or higher, SHRM-CP, SHRM-SCP or equivalent", "tier": "must_have" },
+    { "id": "hr-r3", "text": "Proficiency with human resources information systems and applicant tracking software", "tier": "must_have" },
+    { "id": "hr-r4", "text": "Working knowledge of employment law and fair dismissal procedures", "tier": "nice_to_have" },
+    { "id": "hr-r5", "text": "Excellent stakeholder management and ability to influence managers and senior leaders", "tier": "nice_to_have" }
+  ],
+  "groundTruth": [
+    { "requirementId": "hr-r1", "strong": ["hr-cv2-01"], "related": ["hr-cv2-02", "hr-cv2-03", "hr-cv2-04", "hr-cv3-04", "hr-cv3-05", "hr-cv1-04", "hr-cv1-02"] },
+    { "requirementId": "hr-r2", "strong": ["hr-cv2-06", "hr-cv3-01", "hr-cv3-07"], "related": ["hr-cv1-06", "hr-cv2-07"] },
+    { "requirementId": "hr-r3", "strong": ["hr-cv1-02", "hr-cv1-07", "hr-cv2-03", "hr-cv3-04"], "related": ["hr-cv2-07", "hr-cv1-04"] },
+    { "requirementId": "hr-r4", "strong": ["hr-cv3-03"], "related": ["hr-cv1-05", "hr-cv1-03", "hr-cv3-01", "hr-cv3-02", "hr-cv3-05", "hr-cv3-07"] },
+    { "requirementId": "hr-r5", "strong": ["hr-cv3-02", "hr-cv2-02"], "related": ["hr-cv2-01", "hr-cv3-03", "hr-cv3-04", "hr-cv3-05"] }
+  ]
+}

@@ -1,18 +1,44 @@
+import { CloudflareEmbedder } from './cloudflare-embedder.js';
 import type { Embedder } from './embedder.js';
 import { OllamaEmbedder } from './ollama-embedder.js';
 
+/** The variables that choose and configure the embedder (docs/environment.md). */
+export const EMBEDDING_VARIABLES = [
+  'EMBEDDING_PROVIDER',
+  'EMBEDDING_MODEL',
+  'EMBEDDING_BASE_URL',
+  'CLOUDFLARE_ACCOUNT_ID',
+  'CLOUDFLARE_API_TOKEN',
+] as const;
+
+export type EmbeddingEnv = Partial<Record<(typeof EMBEDDING_VARIABLES)[number], string | undefined>>;
+
 /**
- * Builds the configured embedder, or `null` when Layer 3 is off (nothing is
- * configured). Callers treat `null` as "do not queue, do not show".
+ * Builds the embedder that `EMBEDDING_PROVIDER` names, or `null` without one:
+ * Layer 3 is off, and callers score and show nothing.
  *
- * Only Ollama exists today; a later provider adds a variable that picks the
- * class here. `env.schema.ts` already refuses one variable without the other,
- * so a half configuration is also reported as off rather than guessed at.
+ * `env.schema.ts` has already refused an incomplete set at boot. One that gets
+ * here all the same throws, so Layer 3 is never off by accident.
  */
-export function createEmbedder(env: {
-  EMBEDDING_BASE_URL?: string | undefined;
-  EMBEDDING_MODEL?: string | undefined;
-}): Embedder | null {
-  if (!env.EMBEDDING_BASE_URL || !env.EMBEDDING_MODEL) return null;
-  return new OllamaEmbedder({ baseUrl: env.EMBEDDING_BASE_URL, model: env.EMBEDDING_MODEL });
+export function createEmbedder(env: EmbeddingEnv): Embedder | null {
+  const required = (name: keyof EmbeddingEnv): string => {
+    const value = env[name];
+    if (!value) throw new Error(`${name} is required when EMBEDDING_PROVIDER is "${env.EMBEDDING_PROVIDER}"`);
+    return value;
+  };
+
+  switch (env.EMBEDDING_PROVIDER) {
+    case undefined:
+      return null;
+    case 'ollama':
+      return new OllamaEmbedder({ baseUrl: required('EMBEDDING_BASE_URL'), model: required('EMBEDDING_MODEL') });
+    case 'cloudflare':
+      return new CloudflareEmbedder({
+        accountId: required('CLOUDFLARE_ACCOUNT_ID'),
+        apiToken: required('CLOUDFLARE_API_TOKEN'),
+        model: required('EMBEDDING_MODEL'),
+      });
+    default:
+      throw new Error(`EMBEDDING_PROVIDER "${env.EMBEDDING_PROVIDER}" is not known`);
+  }
 }

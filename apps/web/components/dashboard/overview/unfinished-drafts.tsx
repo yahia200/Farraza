@@ -3,16 +3,15 @@
 import Link from 'next/link';
 import { AnimatePresence } from 'motion/react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
-import { LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
+import { CARD_TITLE, HEADER_ACTION, LINK, ROW, ROW_HOVER } from '@/components/dashboard/overview/list-classes';
 import { ShowAllLink, ShowAllSkeleton } from '@/components/dashboard/overview/show-all-link';
 import { SkeletonGroup } from '@/components/dashboard/skeletons';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { CompanyOverview } from '@/lib/dal';
 
 /**
- * The company's draft Jobs on the overview: the newest few and the total, each opening its form
+ * The company's draft Jobs on the overview: the newest few, each opening its form
  * builder. The section is hidden when there are none. Rows fade like the New applications ones.
  */
 export function UnfinishedDrafts({
@@ -26,13 +25,12 @@ export function UnfinishedDrafts({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+      <CardHeader className="items-center">
+        <CardTitle className={CARD_TITLE}>
           <h2>Unfinished drafts</h2>
-          <Badge variant="secondary">{total}</Badge>
         </CardTitle>
-        <CardAction>
-          <ShowAllLink href={`/dashboard/${companySlug}/jobs`} subject="jobs" />
+        <CardAction className={HEADER_ACTION}>
+          <ShowAllLink href={`/dashboard/${companySlug}/jobs?status=draft`} subject="draft jobs" />
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -62,11 +60,8 @@ export function UnfinishedDraftsSkeleton() {
   return (
     <SkeletonGroup label="Loading unfinished drafts">
       <Card aria-hidden="true">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-6 w-36" />
-            <Skeleton className="h-5 w-8 rounded-3xl" />
-          </div>
+        <CardHeader className="items-center">
+          <Skeleton className="h-7 w-36" />
           <ShowAllSkeleton />
         </CardHeader>
         <CardContent>

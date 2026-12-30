@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { LogOutIcon, MoreHorizontalIcon, UserMinusIcon, UserCogIcon } from 'lucide-react';
 import { assignableRoles, canChangeRole, canRemoveMember, type AssignableRole } from '@repo/shared';
-import { changeMemberRole, removeMember } from '@/app/actions/members';
+import { changeMemberRole, removeMember, type MemberActionResult } from '@/app/actions/members';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 import type { MemberRow, MembersTableMeta } from './data-table-features';
 import { ROLE_LABELS } from './role-labels';
 
@@ -61,9 +62,15 @@ export function MemberActions({ member, meta }: { member: MemberRow; meta: Membe
   function onRoleChange(role: AssignableRole) {
     if (role === member.role) return;
     // Server Action from an event handler, inside a transition for the pending state:
-    // node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md
+    // node_modules/next/dist/docs/app/getting-started/mutating-data.md
     startChanging(async () => {
-      const result = await changeMemberRole(meta.companySlug, member.userId, role);
+      let result: MemberActionResult;
+      try {
+        result = await changeMemberRole(meta.companySlug, member.userId, role);
+      } catch (error) {
+        // The action returns API failures, but a dropped connection or a server error still throws.
+        result = { formError: callFailedMessage(error) };
+      }
       if (result.ok) {
         toast.add({ type: 'success', title: 'Role changed', description: `${member.name} is now ${ROLE_LABELS[role].toLowerCase()}.` });
       } else {
@@ -74,8 +81,15 @@ export function MemberActions({ member, meta }: { member: MemberRow; meta: Membe
 
   function onRemove() {
     startRemoving(async () => {
-      // Leaving redirects to /dashboard from the action, so only removals return here.
-      const result = await removeMember(meta.companySlug, member.userId, { leaving: isYou });
+      let result: MemberActionResult;
+      try {
+        // Leaving redirects to /dashboard from the action, so only removals return here.
+        result = await removeMember(meta.companySlug, member.userId, { leaving: isYou });
+      } catch (error) {
+        // Leaving succeeds through a redirect, which arrives as a thrown error and is thrown on here.
+        // The action returns API failures, but a dropped connection or a server error still throws.
+        result = { formError: callFailedMessage(error) };
+      }
       setConfirmOpen(false);
       if (result.ok) {
         toast.add({ type: 'success', title: 'Member removed', description: `${member.name} no longer has access.` });

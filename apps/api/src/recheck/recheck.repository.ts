@@ -12,9 +12,15 @@ export interface CurrentRequirements {
 export interface RecheckCandidate {
   applicationId: string;
   text: string;
-  /** Set only by `findNeedingWithScores` (Layer 3 on): which steps this Application still needs. */
-  needsKeywords?: boolean;
-  needsScore?: boolean;
+}
+
+/** A candidate as `findNeedingWithScores` reads it (Layer 3 on). */
+export interface ScoredRecheckCandidate extends RecheckCandidate {
+  /** Which steps this Application still needs. */
+  needsKeywords: boolean;
+  needsScore: boolean;
+  /** When the CV text was written (`cv_texts.created_at`). */
+  cvCreatedAt: Date;
 }
 
 // The Applications a Re-check works on (docs/db-schema.md §3.24): not rejected, CV text
@@ -25,6 +31,15 @@ export interface RecheckCandidate {
 @Injectable()
 export class RecheckRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** The Job's highest `job_requirement_versions.version`, or null: the list is not read. */
+  async findCurrentVersion(companyId: string, jobId: string): Promise<number | null> {
+    const row = await this.prisma.db.orm.public.JobRequirementVersion.select('version')
+      .where({ companyId, jobId })
+      .orderBy((v) => v.version.desc())
+      .first();
+    return row?.version ?? null;
+  }
 
   /** The Job's current Requirements: its highest `job_requirement_versions.version`, or null. */
   async findCurrentRequirements(
@@ -38,10 +53,16 @@ export class RecheckRepository {
     return row ? { version: row.version, requirements: row.requirements as Requirement[] } : null;
   }
 
-  async countNeeding(companyId: string, jobId: string, version: number): Promise<number> {
-    // The FROM/JOIN/WHERE block must stay identical to the one in findNeeding: the progress total
-    // and the chunks must select the same rows. `db.raw.sql` takes whole queries only (no
-    // documented fragment composition; prisma-8 skill, references/queries.md), so it is repeated.
+  /** How many Applications after `after` (null: all) still need a Re-check. */
+  async countNeeding(
+    companyId: string,
+    jobId: string,
+    version: number,
+    after: string | null = null,
+  ): Promise<number> {
+    // The FROM/JOIN/WHERE block must stay identical to the one in findNeeding: what is left and the
+    // chunks must select the same rows. `db.raw.sql` takes whole queries only (no documented
+    // fragment composition; prisma-8 skill, references/queries.md), so it is repeated.
     if (version <= 0) return 0;
     const plan = this.prisma.db.raw.sql`
       SELECT count(*)::int AS n
@@ -52,6 +73,7 @@ export class RecheckRepository {
       WHERE a.company_id = ${bindUuid(companyId)}
         AND a.job_id = ${bindUuid(jobId)}
         AND a.status <> 'rejected'
+        AND a.id > ${bindUuid(after ?? START_OF_IDS)}
         AND (r.id IS NULL OR r.version < ${bindInt4(version)})
     `
       .returnsRow({ n: 'pg/int4@1' })
@@ -60,12 +82,16 @@ export class RecheckRepository {
     return rows[0]?.n ?? 0;
   }
 
-  /** Up to `limit` Applications still needing a Re-check, in id order, with their CV text. */
+  /**
+   * Up to `limit` Applications after `after` (null: from the start) still needing a Re-check, in
+   * id order, with their CV text.
+   */
   async findNeeding(
     companyId: string,
     jobId: string,
     version: number,
     limit: number,
+    after: string | null = null,
   ): Promise<RecheckCandidate[]> {
     // The FROM/JOIN/WHERE block must stay identical to the one in countNeeding (see there).
     if (version <= 0) return [];
@@ -78,6 +104,7 @@ export class RecheckRepository {
       WHERE a.company_id = ${bindUuid(companyId)}
         AND a.job_id = ${bindUuid(jobId)}
         AND a.status <> 'rejected'
+        AND a.id > ${bindUuid(after ?? START_OF_IDS)}
         AND (r.id IS NULL OR r.version < ${bindInt4(version)})
       ORDER BY a.id
       LIMIT ${bindInt4(limit)}
@@ -89,15 +116,14 @@ export class RecheckRepository {
   }
 
   /**
-   * Re-check with Layer 3 on: how many Applications still need the keyword step, the scoring step
-   * or both, after the Application `after` (null: from the start). The FROM/JOIN block is
-   * `countNeeding`'s plus a LEFT JOIN of `application_match_scores` (docs/db-schema.md §3.27); the
-   * WHERE block must stay identical to the one in findNeedingWithScores. An Application is
-   * counted once however many steps it needs.
+   * Re-check with Layer 3 on: how many Applications need the keyword step, the scoring step or
+   * both. The FROM/JOIN block is `countNeeding`'s plus a LEFT JOIN of `application_match_scores`
+   * (docs/db-schema.md §3.27); the WHERE block must stay identical to the one in
+   * findNeedingWithScores. An Application is counted once however many steps it needs.
    *
    * Needs the scoring step: no score row, one computed for an older Requirements version, one
-   * still `pending` after `PENDING_STALE_MINUTES` (the submit-time job gave up without writing a
-   * result, e.g. its last attempt hit a database error; a younger one is still being worked on),
+   * still `pending` after `PENDING_STALE_MINUTES` (its submit ended without writing a result, e.g. the
+   * API stopped or the database failed; a younger one is still being scored by its submit),
    * or one that ended `embedder_failed`. A `model_changed` row is left alone on
    * purpose: only the re-embed command (ticket 11) clears it, and retrying it here would end the
    * same way. An unreadable CV is not selected at all (the `cv_texts` join).
@@ -140,11 +166,11 @@ export class RecheckRepository {
     version: number,
     limit: number,
     after: string | null = null,
-  ): Promise<RecheckCandidate[]> {
-    // The FROM/JOIN/WHERE block must stay identical to the one in countNeedingWithScores.
+  ): Promise<ScoredRecheckCandidate[]> {
+    // The FROM/JOIN/WHERE block must stay identical to the one in countNeedingWithScores (see there).
     if (version <= 0) return [];
     const plan = this.prisma.db.raw.sql`
-      SELECT a.id AS id, t.text AS text,
+      SELECT a.id AS id, t.text AS text, t.created_at AS cv_created_at,
         (r.id IS NULL OR r.version < ${bindInt4(version)}) AS needs_keywords,
         (
           m.id IS NULL OR m.requirements_version < ${bindInt4(version)}
@@ -174,6 +200,7 @@ export class RecheckRepository {
         text: 'pg/text@1',
         needs_keywords: 'pg/bool@1',
         needs_score: 'pg/bool@1',
+        cv_created_at: 'pg/timestamptz-date@1',
       })
       .build();
     const rows = await this.prisma.db.runtime().query(plan);
@@ -182,13 +209,16 @@ export class RecheckRepository {
       text: row.text,
       needsKeywords: row.needs_keywords,
       needsScore: row.needs_score,
+      cvCreatedAt: row.cv_created_at,
     }));
   }
 
   /**
-   * Writes the Application's result, replacing any earlier one. An upsert on the UNIQUE
-   * (application_id), so a retried chunk or a racing submit leaves one row; `checkedAt` is
-   * refreshed on the update branch because the column default only applies to inserts.
+   * Writes the Application's one result (UNIQUE (application_id)), over an earlier one unless that one
+   * is of a newer Requirements version: a run on the older version can still be writing after an edit.
+   * An insert-or-ignore and then a conditional UPDATE, for the reasons at
+   * `EmbeddingMatchRepository.saveScore`. `checkedAt` is set here because the column default only
+   * applies to inserts.
    */
   async saveResult(input: {
     companyId: string;
@@ -198,21 +228,21 @@ export class RecheckRepository {
     results: RequirementMatches;
     missedMustHave: boolean;
   }): Promise<void> {
+    const { companyId, jobId, applicationId, version } = input;
     const values = {
-      version: input.version,
+      version,
       // A spread: RequirementMatches is a Record of interfaces-by-shape, not yet a JsonValue.
       results: { ...input.results },
       missedMustHave: input.missedMustHave,
     };
-    await this.prisma.db.orm.public.ApplicationRequirementResult.upsert({
-      create: {
-        companyId: input.companyId,
-        jobId: input.jobId,
-        applicationId: input.applicationId,
-        ...values,
-      },
-      update: { ...values, checkedAt: new Date() },
-      conflictOn: ['applicationId'],
-    });
+    const { ApplicationRequirementResult } = this.prisma.db.orm.public;
+    const inserted = await ApplicationRequirementResult.createAndCount(
+      [{ companyId, jobId, applicationId, ...values }],
+      { onConflict: 'skip', conflictOn: ['applicationId'] },
+    );
+    if (inserted > 0) return;
+    await ApplicationRequirementResult.where({ companyId, jobId, applicationId })
+      .where((row) => row.version.lte(version))
+      .updateAndCount({ ...values, checkedAt: new Date() });
   }
 }

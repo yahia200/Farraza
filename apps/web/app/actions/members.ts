@@ -11,6 +11,7 @@ import {
 } from '@repo/shared';
 import type { ActionFailure } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 
 /**
  * Members Server Actions, calling apps/api/src/companies/memberships.
@@ -53,7 +54,7 @@ export async function addMember(slug: string, input: AddMemberInput): Promise<Ad
   }
 
   const added = (await response.json()) as { name: string };
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { added: { name: added.name } };
 }
 
@@ -80,7 +81,7 @@ export async function changeMemberRole(
     return failureFromResponse(response, [], CONFLICT_OR_GONE);
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { ok: true };
 }
 
@@ -98,7 +99,7 @@ export async function removeMember(
     return failureFromResponse(response, [], CONFLICT_OR_GONE);
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   if (leaving) {
     // You no longer belong to this company; /dashboard picks another one or onboarding.
     redirect('/dashboard');

@@ -5,25 +5,20 @@ import { DataTable } from '@/components/data-table/data-table';
 import { newApplicationColumns } from './columns';
 import { newApplicationsTableFeatures, type NewApplicationRow } from './data-table-features';
 
-/** The table of New applications, on the overview and on its "Show all" page. */
+/** The table of New applications in its card on the overview, edge to edge. */
 export function NewApplicationsTable({
   companySlug,
   data,
-  sortable = false,
 }: {
   companySlug: string;
+  /** In the order the API sends them, newest first. */
   data: NewApplicationRow[];
-  /** Offers sorting by Job and date: on for "Show all", off for the overview's few newest. */
-  sortable?: boolean;
 }) {
   const table = useTable({
     features: newApplicationsTableFeatures,
     columns: newApplicationColumns,
     data,
     meta: { companySlug },
-    enableSorting: sortable,
-    // The order the API sends, so the Applied header shows it and can return to it.
-    initialState: { sorting: [{ id: 'submittedAt', desc: true }] },
     // A row keeps its identity when others leave or are added, so the right one fades.
     getRowId: (row) => row.id,
   });
@@ -31,7 +26,7 @@ export function NewApplicationsTable({
   return (
     // The columns follow the width of the table, not of the window.
     <div className="@container">
-      <DataTable table={table} emptyMessage="No new applications." animateRows />
+      <DataTable table={table} emptyMessage="No new applications." animateRows flush />
     </div>
   );
 }

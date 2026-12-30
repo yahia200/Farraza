@@ -5,6 +5,7 @@ import {
   type EmailVerificationLink,
 } from '@nestjs/authentication';
 import { Mailer, type Mailable } from '@nestjs/mail';
+import { mailSendLimit } from '../mail/mail-time-limits.js';
 import { UsersRepository } from '../users/users.repository.js';
 
 /** The verification email: `src/mail/templates/verify-email.html` with the link. */
@@ -38,7 +39,7 @@ export class EmailVerificationMailer extends EmailVerificationHandler {
   }
 
   async send(link: EmailVerificationLink): Promise<void> {
-    await this.mailer.send(VerifyEmailMail, { to: link.email, data: link });
+    await this.mailer.send(VerifyEmailMail, { to: link.email, data: link, signal: mailSendLimit() });
   }
 
   /** Runs when a link is used. Verifies nothing if the address changed since it was sent. */

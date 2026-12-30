@@ -6,14 +6,21 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArchiveRestoreIcon, PlusIcon } from "lucide-react";
 import {
+  FILE_KINDS,
   cvModeSchema,
   formFieldsSchema,
   MAX_FIELDS,
+  sameFormFields,
   type CvMode,
   type FieldError,
   type FormFields,
+  type FileKind,
 } from "@repo/shared";
-import { publishForm, saveFormDraft } from "@/app/actions/forms";
+import {
+  publishForm,
+  saveFormDraft,
+  type FormActionResult,
+} from "@/app/actions/forms";
 import {
   Alert,
   AlertAction,
@@ -48,8 +55,15 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { callFailedMessage, GENERIC_FAILURE_MESSAGE } from "@/lib/action-failure";
 import { CvCard } from "./cv-card";
-import { BUILDER_TYPES, FIELD_TYPES, newField, type BuilderFieldType } from "./field-types";
+import {
+  BUILDER_TYPES,
+  FIELD_TYPES,
+  FILE_KIND_OPTIONS,
+  newField,
+  type BuilderFieldType,
+} from "./field-types";
 import { PRESETS, type Preset } from "./presets";
 import { QuestionCard, type BuilderValues } from "./question-card";
 import { useFormBackup } from "./use-form-backup";
@@ -59,6 +73,9 @@ const builderSchema = z.object({
   fields: formFieldsSchema,
   cvMode: cvModeSchema,
 });
+
+/** One toast for the outcome of Publish, so the next attempt replaces the last one's reason. */
+const PUBLISH_TOAST_ID = "publish-form";
 
 export interface FormStatus {
   /** Latest published version number, if any. */
@@ -107,6 +124,9 @@ export function FormBuilder({
   const [saving, startSaving] = useTransition();
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [formError, setFormError] = useState<string>();
+  // The save inside Publish worked, but the page was not rendered again, so `status` is old.
+  const [savedInPublish, setSavedInPublish] = useState(false);
+  const hasDraft = status.hasDraft || savedInPublish;
 
   // --- Local backup of unsaved changes -------------------------------------
   const { backup, clear } = useFormBackup({
@@ -119,7 +139,9 @@ export function FormBuilder({
   const backupDiffers = useMemo(
     () =>
       backup !== null &&
-      (JSON.stringify(backup.fields) !== JSON.stringify(initialFields) ||
+      // Not JSON.stringify: after a refused publish the questions are saved and the backup is
+      // still there, equal but for the key order the database gives back.
+      (!sameFormFields(backup.fields, initialFields) ||
         (backup.cvMode ?? initialCvMode) !== initialCvMode),
     [backup, initialFields, initialCvMode],
   );
@@ -143,26 +165,33 @@ export function FormBuilder({
 
   // --- Save / publish ------------------------------------------------------
   /** Puts the server's errors (paths relative to the list) onto the inputs. */
-  function applyErrors(
-    errors: FieldError[] | undefined,
-    message: string | undefined,
-  ) {
+  function applyErrors(errors: FieldError[] | undefined) {
     for (const error of errors ?? []) {
       form.setError(`fields.${error.path}` as "fields", {
         type: "server",
         message: error.message,
       });
     }
-    setFormError(message);
   }
 
   const save = form.handleSubmit((data) =>
     startSaving(async () => {
       setFormError(undefined);
-      const result = await saveFormDraft(companySlug, jobSlug, {
-        fields: data.fields,
-        cvMode: data.cvMode,
-      });
+      let result: FormActionResult;
+      try {
+        result = await saveFormDraft(companySlug, jobSlug, {
+          fields: data.fields,
+          cvMode: data.cvMode,
+        });
+      } catch (error) {
+        // The action returns API failures, but a dropped connection or a server error still throws.
+        toast.add({
+          type: "error",
+          title: "Couldn’t save the draft",
+          description: callFailedMessage(error),
+        });
+        return;
+      }
       if (result.ok) {
         form.reset(data); // The saved version is the new baseline.
         clear();
@@ -173,7 +202,8 @@ export function FormBuilder({
         });
         return;
       }
-      applyErrors(result.fieldErrors, result.formError);
+      applyErrors(result.fieldErrors);
+      setFormError(result.formError);
     }),
   );
 
@@ -184,35 +214,63 @@ export function FormBuilder({
     startSaving(async () => {
       setFormError(undefined);
       const content = form.getValues();
-      const result = await publishForm(
-        companySlug,
-        jobSlug,
-        // With no draft on the server there is nothing to publish yet, so send the
-        // form as it stands (a new job's defaults) for the action to save first.
-        isDirty || !status.hasDraft ? content : null,
-      );
+      let result: FormActionResult;
+      try {
+        result = await publishForm(
+          companySlug,
+          jobSlug,
+          // With no draft on the server there is nothing to publish yet, so send the
+          // form as it stands (a new job's defaults) for the action to save first.
+          isDirty || !hasDraft ? content : null,
+        );
+      } catch (error) {
+        // The action returns API failures, but a dropped connection or a server error still throws.
+        result = { formError: callFailedMessage(error) };
+      }
       setConfirmPublish(false);
       if (result.ok) {
         form.reset(content);
         clear();
         toast.add({
+          id: PUBLISH_TOAST_ID,
           type: "success",
           title: "Form published",
           description: "New applicants will see this version.",
+          timeout: 5000, // said out loud, or it would keep the failure's 0
         });
         return;
       }
-      applyErrors(result.fieldErrors, result.formError);
+      if (result.saved) {
+        // The changes are on the server, so "Unsaved changes" would be wrong next to "Reload the page".
+        form.reset(content);
+        clear();
+        setSavedInPublish(true);
+      }
+      // Lost when the save inside Publish rebuilt this builder (the page keys it on the draft).
+      applyErrors(result.fieldErrors);
+      // So the reason goes in a toast, which lives outside the builder. The errors name the
+      // Screening rule; the form message only says there is one. It stays until closed or the
+      // next attempt, because it is the only place that says which rule to change in Settings.
+      toast.add({
+        id: PUBLISH_TOAST_ID,
+        type: "error",
+        title: "Couldn’t publish the form",
+        description:
+          result.fieldErrors?.map((error) => error.message).join(" ") ||
+          result.formError ||
+          GENERIC_FAILURE_MESSAGE,
+        timeout: 0,
+      });
     });
   }
 
   // A job that was never published can publish its default form as is (no edit needed).
   const canPublish =
-    isDirty || status.hasDraft || status.publishedVersion === null;
+    isDirty || hasDraft || status.publishedVersion === null;
   const editable = canEdit && !offerRestore;
 
-  function add(type: BuilderFieldType) {
-    const field = newField(type);
+  function add(type: BuilderFieldType, fileKind?: FileKind) {
+    const field = newField(type, fileKind);
     append(field);
     setJustAdded(field.key);
   }
@@ -261,7 +319,7 @@ export function FormBuilder({
             {status.publishedVersion
               ? `Published version ${status.publishedVersion}`
               : "Not published yet"}
-            {(isDirty || status.hasDraft) && (
+            {(isDirty || hasDraft) && (
               <span className="text-muted-foreground">
                 {" · "}
                 {isDirty ? "Unsaved changes" : "Draft has unpublished changes"}
@@ -360,6 +418,21 @@ export function FormBuilder({
                 const { label, icon: Icon } = FIELD_TYPES[type];
                 return (
                   <DropdownMenuItem key={type} onClick={() => add(type)}>
+                    <Icon />
+                    {label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                {FIELD_TYPES.file.label}
+              </DropdownMenuLabel>
+              {FILE_KINDS.map((kind) => {
+                const { label, icon: Icon } = FILE_KIND_OPTIONS[kind];
+                return (
+                  <DropdownMenuItem key={kind} onClick={() => add("file", kind)}>
                     <Icon />
                     {label}
                   </DropdownMenuItem>

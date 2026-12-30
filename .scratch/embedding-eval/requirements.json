@@ -1,0 +1,362 @@
+[
+  {
+    "id": "accounting-r1",
+    "field": "accounting",
+    "text": "At least 5 years of experience in accounting or financial reporting",
+    "tier": "must_have"
+  },
+  {
+    "id": "accounting-r2",
+    "field": "accounting",
+    "text": "Qualified accountant holding a recognised professional certification",
+    "tier": "must_have"
+  },
+  {
+    "id": "accounting-r3",
+    "field": "accounting",
+    "text": "Hands-on experience with ERP systems such as SAP or Oracle",
+    "tier": "must_have"
+  },
+  {
+    "id": "accounting-r4",
+    "field": "accounting",
+    "text": "Experience running the monthly closing process and reconciling general ledger accounts",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "accounting-r5",
+    "field": "accounting",
+    "text": "Strong attention to detail and ability to work under tight reporting deadlines",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "construction-r1",
+    "field": "construction",
+    "text": "At least 5 years of experience working on building or infrastructure construction sites",
+    "tier": "must_have"
+  },
+  {
+    "id": "construction-r2",
+    "field": "construction",
+    "text": "Bachelor's degree in civil engineering or an equivalent qualification",
+    "tier": "must_have"
+  },
+  {
+    "id": "construction-r3",
+    "field": "construction",
+    "text": "Proficient with project scheduling software for programme planning and tracking progress",
+    "tier": "must_have"
+  },
+  {
+    "id": "construction-r4",
+    "field": "construction",
+    "text": "Experience preparing bills of quantities and valuing monthly contractor payments",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "construction-r5",
+    "field": "construction",
+    "text": "Strong commitment to health and safety and a safe working culture on site",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "hospitality-r1",
+    "field": "hospitality",
+    "text": "At least 3 years of hands-on experience working in a professional kitchen or restaurant",
+    "tier": "must_have"
+  },
+  {
+    "id": "hospitality-r2",
+    "field": "hospitality",
+    "text": "Current food safety qualification, such as a Level 2 hygiene award or HACCP training",
+    "tier": "must_have"
+  },
+  {
+    "id": "hospitality-r3",
+    "field": "hospitality",
+    "text": "Proficiency with hotel property management software for check-in, billing and reservations",
+    "tier": "must_have"
+  },
+  {
+    "id": "hospitality-r4",
+    "field": "hospitality",
+    "text": "Experience organising and delivering large banquets, weddings or corporate events",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "hospitality-r5",
+    "field": "hospitality",
+    "text": "Stays composed and delivers excellent guest service during busy, high-pressure periods",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "hr-r1",
+    "field": "hr",
+    "text": "At least five years of full-cycle recruitment experience in a corporate or agency setting",
+    "tier": "must_have"
+  },
+  {
+    "id": "hr-r2",
+    "field": "hr",
+    "text": "Chartered or certified HR professional: CIPD Associate or higher, SHRM-CP, SHRM-SCP or equivalent",
+    "tier": "must_have"
+  },
+  {
+    "id": "hr-r3",
+    "field": "hr",
+    "text": "Proficiency with human resources information systems and applicant tracking software",
+    "tier": "must_have"
+  },
+  {
+    "id": "hr-r4",
+    "field": "hr",
+    "text": "Working knowledge of employment law and fair dismissal procedures",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "hr-r5",
+    "field": "hr",
+    "text": "Excellent stakeholder management and ability to influence managers and senior leaders",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "legal-r1",
+    "field": "legal",
+    "text": "Five or more years of experience drafting and negotiating commercial contracts",
+    "tier": "must_have"
+  },
+  {
+    "id": "legal-r2",
+    "field": "legal",
+    "text": "Admitted to the bar or qualified as a practising solicitor or attorney",
+    "tier": "must_have"
+  },
+  {
+    "id": "legal-r3",
+    "field": "legal",
+    "text": "Proven experience running commercial disputes from pre-action stage to resolution",
+    "tier": "must_have"
+  },
+  {
+    "id": "legal-r4",
+    "field": "legal",
+    "text": "Hands-on use of online legal research databases such as Westlaw or LexisNexis",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "legal-r5",
+    "field": "legal",
+    "text": "Strong commercial awareness and ability to advise business teams on legal risk",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "logistics-r1",
+    "field": "logistics",
+    "text": "At least three years of experience in warehouse or supply chain operations",
+    "tier": "must_have"
+  },
+  {
+    "id": "logistics-r2",
+    "field": "logistics",
+    "text": "Certified to operate powered industrial trucks such as counterbalance or reach trucks",
+    "tier": "must_have"
+  },
+  {
+    "id": "logistics-r3",
+    "field": "logistics",
+    "text": "Working knowledge of warehouse management or ERP software used for stock and order processing",
+    "tier": "must_have"
+  },
+  {
+    "id": "logistics-r4",
+    "field": "logistics",
+    "text": "Knowledge of import/export clearance procedures and international trade terms for cross-border freight",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "logistics-r5",
+    "field": "logistics",
+    "text": "Analytical mindset with a record of improving delivery performance and service levels",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "manufacturing-r1",
+    "field": "manufacturing",
+    "text": "Minimum 5 years of experience leading shift teams on a factory production floor",
+    "tier": "must_have"
+  },
+  {
+    "id": "manufacturing-r2",
+    "field": "manufacturing",
+    "text": "Lean Six Sigma Green Belt certification or higher",
+    "tier": "must_have"
+  },
+  {
+    "id": "manufacturing-r3",
+    "field": "manufacturing",
+    "text": "Hands-on experience writing and troubleshooting PLC control programs on Siemens or Rockwell systems",
+    "tier": "must_have"
+  },
+  {
+    "id": "manufacturing-r4",
+    "field": "manufacturing",
+    "text": "Experience carrying out structured root cause analysis of repeat equipment failures or product defects",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "manufacturing-r5",
+    "field": "manufacturing",
+    "text": "Strong commitment to workplace safety and a continuous improvement culture",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "marketing-r1",
+    "field": "marketing",
+    "text": "At least 3 years of experience running paid social and search advertising campaigns",
+    "tier": "must_have"
+  },
+  {
+    "id": "marketing-r2",
+    "field": "marketing",
+    "text": "Bachelor's degree in marketing, communications or a related field",
+    "tier": "must_have"
+  },
+  {
+    "id": "marketing-r3",
+    "field": "marketing",
+    "text": "Hands-on experience with web analytics platforms to track and report campaign results",
+    "tier": "must_have"
+  },
+  {
+    "id": "marketing-r4",
+    "field": "marketing",
+    "text": "Skilled at writing persuasive copy for emails, landing pages and ads",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "marketing-r5",
+    "field": "marketing",
+    "text": "Strong stakeholder communication and collaboration skills in a cross-functional team",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "nursing-r1",
+    "field": "nursing",
+    "text": "Minimum 3 years of bedside nursing experience in an acute care hospital",
+    "tier": "must_have"
+  },
+  {
+    "id": "nursing-r2",
+    "field": "nursing",
+    "text": "Active registered nurse licence and current BLS or ACLS life support certification",
+    "tier": "must_have"
+  },
+  {
+    "id": "nursing-r3",
+    "field": "nursing",
+    "text": "Proficient with electronic patient record software and bedside barcode scanning of medications",
+    "tier": "must_have"
+  },
+  {
+    "id": "nursing-r4",
+    "field": "nursing",
+    "text": "Competent in IV cannulation, blood sampling and administering intravenous medications",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "nursing-r5",
+    "field": "nursing",
+    "text": "Stays calm under pressure and communicates clearly with patients, families and the wider care team",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "sales-r1",
+    "field": "sales",
+    "text": "At least 3 years of B2B sales experience closing deals with mid-market or enterprise customers",
+    "tier": "must_have"
+  },
+  {
+    "id": "sales-r2",
+    "field": "sales",
+    "text": "Bachelor's degree in business, marketing or a related field",
+    "tier": "must_have"
+  },
+  {
+    "id": "sales-r3",
+    "field": "sales",
+    "text": "Hands-on use of a CRM system to manage pipeline and forecasts",
+    "tier": "must_have"
+  },
+  {
+    "id": "sales-r4",
+    "field": "sales",
+    "text": "Prospecting new accounts through cold calling and outbound email outreach",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "sales-r5",
+    "field": "sales",
+    "text": "Strong negotiation and relationship-building skills with senior decision makers",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "software-r1",
+    "field": "software",
+    "text": "3+ years of professional experience developing and maintaining server-side web applications",
+    "tier": "must_have"
+  },
+  {
+    "id": "software-r2",
+    "field": "software",
+    "text": "Bachelor's degree or equivalent in Computer Science, Software Engineering or a related technical discipline",
+    "tier": "must_have"
+  },
+  {
+    "id": "software-r3",
+    "field": "software",
+    "text": "Hands-on experience with containerised deployments and automated build-and-release pipelines",
+    "tier": "must_have"
+  },
+  {
+    "id": "software-r4",
+    "field": "software",
+    "text": "Experience designing and documenting RESTful web services",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "software-r5",
+    "field": "software",
+    "text": "Strong communication and collaboration skills when working in agile, cross-functional teams",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "teaching-r1",
+    "field": "teaching",
+    "text": "At least 3 years of experience teaching secondary school mathematics or science",
+    "tier": "must_have"
+  },
+  {
+    "id": "teaching-r2",
+    "field": "teaching",
+    "text": "Qualified teacher status, a teaching licence or an equivalent recognised teaching certificate",
+    "tier": "must_have"
+  },
+  {
+    "id": "teaching-r3",
+    "field": "teaching",
+    "text": "Strong classroom management skills, including calm handling of disruptive pupil behaviour",
+    "tier": "must_have"
+  },
+  {
+    "id": "teaching-r4",
+    "field": "teaching",
+    "text": "Comfortable using digital learning tools and virtual learning environments in lessons",
+    "tier": "nice_to_have"
+  },
+  {
+    "id": "teaching-r5",
+    "field": "teaching",
+    "text": "Ability to adapt teaching for pupils with special educational needs and diverse learning needs",
+    "tier": "nice_to_have"
+  }
+]

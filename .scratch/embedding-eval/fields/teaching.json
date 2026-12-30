@@ -1,0 +1,62 @@
+{
+  "field": "teaching",
+  "cvs": [
+    {
+      "id": "teaching-cv1",
+      "level": "senior",
+      "chunks": [
+        { "id": "teaching-cv1-01", "kind": "evidence", "text": "HELEN OKAFOR-BRANDT | Head of Mathematics | Leeds, United Kingdom | +00 000 000 0000 PROFESSIONAL SUMMARY Experienced secondary mathematics teacher with 14 years in comprehensive schools, leading a department of eight and raising GCSE" },
+        { "id": "teaching-cv1-02", "kind": "evidence", "text": "outcomes year on year. Confident delivering KS3 to A-level Further Maths. Passionate about making abstract ideas concrete. EXPERIENCE 09/2016 - Present Head of Mathematics | Ashgrove Academy, Leeds • Lead schemes of work for" },
+        { "id": "teaching-cv1-03", "kind": "evidence", "text": "KS3-KS5, observe and coach colleagues • Raised the proportion of pupils achieving grade 4+ from 61% to 78% in three years • Run weekly data meetings • Behaviour: apply the school's graduated response, calm restorative" },
+        { "id": "teaching-cv1-04", "kind": "evidence", "text": "conversations with pupils after incidents, consistent seating plans and routines so lessons start in under two minutes. 09/2010 - 08/2016 Teacher of Maths | Redfern High School • Taught maths to Years 7-13, form tutor" },
+        { "id": "teaching-cv1-05", "kind": "evidence", "text": "for Year 9. Introduced Desmos and GeoGebra activities and flipped homework through Google Classroom; trained staff on the new interactive Promethean boards. EDUCATION PGCE Secondary Mathematics, University of" },
+        { "id": "teaching-cv1-06", "kind": "evidence", "text": "Manchester, 2010 (Qualified Teacher Status awarded 2011). BSc (Hons) Mathematics, 2:1, University of Sheffield, 2009. CERTIFICATIONS NPQML (National Professional Qualification for Middle Leadership) 2018" },
+        { "id": "teaching-cv1-07", "kind": "adjacent", "text": "• Safeguarding Level 3 designated lead • First aid at work. ADDITIONAL Ran the school maths challenge team • Mentored three trainee teachers and two NQTs through their induction year • Marked KS4 exams for AQA" },
+        { "id": "teaching-cv1-08", "kind": "trap", "text": "SKILLS Microsoft Excel | budget tracking • Chaired the PTA summer fair committee and managed a team of 20 parent volunteers, raising £3,400 • Keen to learn Python for data analysis (beginner, not yet used in class)" },
+        { "id": "teaching-cv1-09", "kind": "generic", "text": "LANGUAGES English (native) • Polish (conversational) INTERESTS Long-distance running, chess club volunteer, hill walking in the Dales, baking. REFERENCES Available on request. Available from January with one term notice." }
+      ]
+    },
+    {
+      "id": "teaching-cv2",
+      "level": "junior",
+      "chunks": [
+        { "id": "teaching-cv2-01", "kind": "generic", "text": "TOMAS VILLANUEVA REYES Primary School Teacher (Newly Qualified) Madrid, Spain +00 000 000 0000 PROFILE Hard-working, enthusiastic team player with a love of children and learning, looking for a first full-time" },
+        { "id": "teaching-cv2-02", "kind": "adjacent", "text": "teaching post in a bilingual primary school. Quick to adapt, reliable, good communicator. EDUCATION 2020 - 2024 Grado en Maestro de Educación Primaria (mención en Pedagogía Terapéutica), Universidad" },
+        { "id": "teaching-cv2-03", "kind": "adjacent", "text": "Complutense de Madrid. Final-year dissertation on dyscalculia and visual supports in Year 3 maths. TEACHING PRACTICE 02/2024 - 06/2024 Colegio San Anselmo, Year 4 (Prácticas) • Planned and taught 40 lessons" },
+        { "id": "teaching-cv2-04", "kind": "adjacent", "text": "in maths, science and English with the class tutor • Adapted worksheets for two pupils with ADHD and one with autism • Kept calm during noisy transitions; used a traffic-light behaviour chart agreed with the" },
+        { "id": "teaching-cv2-05", "kind": "adjacent", "text": "tutor. 09/2022 - 06/2023 Placement, Colegio Miguel Hernández • Supported a pupil with hearing loss in Year 2 • Ran a reading club for 6 children. Used Seesaw and ClassDojo to share work with families" },
+        { "id": "teaching-cv2-06", "kind": "trap", "text": "VOLUNTEERING Summer camp monitor, 2021-2023: managed a group of 15 children and a €500 activity budget. Lifeguard certificate. Would like to learn Scratch and Canva for Education but has not yet used them." },
+        { "id": "teaching-cv2-07", "kind": "adjacent", "text": "CERTIFICATES Cambridge C1 Advanced • Teaching degree recognised for the regional oposiciones exam; registered for the 2025 public teaching examination • First aid course 20h • Child protection training" },
+        { "id": "teaching-cv2-08", "kind": "generic", "text": "LANGUAGES Spanish (native), English (C1), French (A2) INTERESTS Football with a local youth club, guitar, cooking, travelling. REFERENCES Provided on request. Available to start in September." }
+      ]
+    },
+    {
+      "id": "teaching-cv3",
+      "level": "mid",
+      "chunks": [
+        { "id": "teaching-cv3-01", "kind": "evidence", "text": "MARISOL DEVEREAUX-CHEN, M.Ed. Middle & High School Science Teacher | Columbus, Ohio | +00 000 000 0000 SUMMARY Licensed science educator with 6 years teaching biology and chemistry to grades 7-12, differentiated" },
+        { "id": "teaching-cv3-02", "kind": "evidence", "text": "instruction and strong data habits. EXPERIENCE 08/2019 - Present Biology & Chemistry Teacher | Lakeview Public Schools, OH • Teach 5 sections per day, about 130 students • AP Biology pass rate up from 54% to 71%" },
+        { "id": "teaching-cv3-03", "kind": "evidence", "text": "• Developed NGSS-aligned units and lab safety protocols • Classroom management: posted routines, proximity, quiet redirection, parent calls, referral only as last step • Co-teach with intervention specialists" },
+        { "id": "teaching-cv3-04", "kind": "evidence", "text": "to deliver IEP accommodations (extended time, chunked tasks, tiered reading) • Differentiated labs for English learners using sentence frames 08/2017 - 06/2019 Science Teacher (grade 8) | St. Brendan Middle School" },
+        { "id": "teaching-cv3-05", "kind": "evidence", "text": "• Built Google Classroom courses, Pear Deck slides and PhET simulations; ran Chromebook 1:1 rollout for the science wing • Edpuzzle for flipped lessons • Vernier sensors for data logging EDUCATION M.Ed. Curriculum" },
+        { "id": "teaching-cv3-06", "kind": "evidence", "text": "and Instruction, Ohio State University, 2018. B.S. Biology, 2016. LICENSURE Ohio Professional Teaching License, Integrated Science & Life Science 7-12 (valid to 2029) • Praxis II Biology 5236 passed" },
+        { "id": "teaching-cv3-07", "kind": "trap", "text": "• CPR/AED certified. PROFESSIONAL DEVELOPMENT Attended an intro workshop on ClassDojo; hoping to learn Python coding, no classroom experience with it yet. Treasurer, school robotics booster club" },
+        { "id": "teaching-cv3-08", "kind": "generic", "text": "SKILLS Strong communicator, organized, collaborative, empathetic. LANGUAGES English, Spanish (intermediate) INTERESTS Trail running, gardening, volunteer at a community garden. References available." }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "teaching-r1", "tier": "must_have", "text": "At least 3 years of experience teaching secondary school mathematics or science" },
+    { "id": "teaching-r2", "tier": "must_have", "text": "Qualified teacher status, a teaching licence or an equivalent recognised teaching certificate" },
+    { "id": "teaching-r3", "tier": "must_have", "text": "Strong classroom management skills, including calm handling of disruptive pupil behaviour" },
+    { "id": "teaching-r4", "tier": "nice_to_have", "text": "Comfortable using digital learning tools and virtual learning environments in lessons" },
+    { "id": "teaching-r5", "tier": "nice_to_have", "text": "Ability to adapt teaching for pupils with special educational needs and diverse learning needs" }
+  ],
+  "groundTruth": [
+    { "requirementId": "teaching-r1", "strong": ["teaching-cv1-01", "teaching-cv1-04", "teaching-cv3-01"], "related": ["teaching-cv1-02", "teaching-cv1-03", "teaching-cv3-02", "teaching-cv3-04", "teaching-cv2-03", "teaching-cv2-04"] },
+    { "requirementId": "teaching-r2", "strong": ["teaching-cv1-06", "teaching-cv3-06"], "related": ["teaching-cv1-05", "teaching-cv1-07", "teaching-cv2-02", "teaching-cv2-07", "teaching-cv3-05"] },
+    { "requirementId": "teaching-r3", "strong": ["teaching-cv1-03", "teaching-cv1-04", "teaching-cv3-03"], "related": ["teaching-cv2-04", "teaching-cv2-06", "teaching-cv3-02"] },
+    { "requirementId": "teaching-r4", "strong": ["teaching-cv1-05", "teaching-cv3-05", "teaching-cv2-05"], "related": ["teaching-cv1-08", "teaching-cv2-06", "teaching-cv3-07"] },
+    { "requirementId": "teaching-r5", "strong": ["teaching-cv3-04", "teaching-cv2-04", "teaching-cv2-05"], "related": ["teaching-cv2-02", "teaching-cv2-03", "teaching-cv3-03"] }
+  ]
+}

@@ -53,6 +53,10 @@ export interface RequirementVersion {
 
 export interface JobWithStages extends Job {
   stages: Stage[];
+}
+
+/** A Job with its current Requirements, read only for the routes that show or compare them. */
+export interface JobWithRequirements extends JobWithStages {
   /** The Job's current Requirements (its highest `RequirementVersion`); `[]` before the first save. */
   requirements: Requirement[];
   /** The number of that version; `0` while the Job has none. */
@@ -64,7 +68,7 @@ export interface JobWithStages extends Job {
  * current Requirements, plus whether the Requirements are locked by the Edit limit (the Job holds
  * `REQUIREMENT_EDIT_LIMIT` or more Applications, of any status). Never part of a public payload.
  */
-export interface JobDetail extends JobWithStages {
+export interface JobDetail extends JobWithRequirements {
   requirementsLocked: boolean;
 }
 

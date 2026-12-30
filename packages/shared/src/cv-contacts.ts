@@ -157,6 +157,19 @@ const NOT_PLACE_WORDS =
 /** Lower-case joining words: a place never has one ("... Forms, Idoc RFC and Workflows."). */
 const SENTENCE_WORDS = /\b(?:and|or|with|for|using|the|to)\b/;
 
+/** Lower-case words that belong inside a place name ("San Juan de Dios", "Rio de Janeiro", "Frankfurt am Main"). */
+const PLACE_PARTICLES = new Set(['of', 'de', 'del', 'della', 'da', 'do', 'dos', 'das', 'di', 'du', 'des', 'la', 'le', 'el', 'al', 'am', 'an', 'van', 'von', 'der', 'den', 'ten', 'bin', 'ibn']);
+
+/**
+ * A place with a word that starts in lower case and is not a particle ("Vie tnam"): letter-spaced PDF
+ * text cuts a word in two, and the second half is never capitalised.
+ */
+function hasBrokenWord(part: string): boolean {
+  return part
+    .split(/[\s,]+/)
+    .some((word) => /^\p{Ll}/u.test(word) && !PLACE_PARTICLES.has(word));
+}
+
 /** The labels of contact details ("LinkedIn", "Email:"), which sit beside a city on one line. */
 const CONTACT_LABEL = /\b(?:linkedin|github|portfolio|website|e-?mail|phone|mobile|tel)\b\s*:?/giu;
 
@@ -183,7 +196,7 @@ function findLocation(lines: string[], name: string | undefined): string | undef
     if (isFirstLine) continue;
     for (const segment of withoutContactDetails(trimmed).split(/[|•·●▪\t]| {2,}/)) {
       const part = segment.trim();
-      if (PLACE.test(part) && !NOT_PLACE_WORDS.test(part) && !SENTENCE_WORDS.test(part)) return part;
+      if (PLACE.test(part) && !NOT_PLACE_WORDS.test(part) && !SENTENCE_WORDS.test(part) && !hasBrokenWord(part)) return part;
     }
   }
   return undefined;

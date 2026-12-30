@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,10 +28,16 @@ export function SignInForm() {
 
   async function onSubmit(values: SignInInput) {
     setFormError(undefined);
-    // Only returns on failure; success redirects to /dashboard.
-    const failure = await signIn(values);
-    if (failure) {
-      setFormError(applyActionFailure(form, failure));
+    try {
+      // Only returns on failure; success redirects to /dashboard.
+      const failure = await signIn(values);
+      if (failure) {
+        setFormError(applyActionFailure(form, failure));
+      }
+    } catch (error) {
+      unstable_rethrow(error); // success is a redirect, which arrives as a thrown error
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      setFormError("We couldn't sign you in. Check your connection and try again.");
     }
   }
 

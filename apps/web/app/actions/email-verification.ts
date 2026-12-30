@@ -4,12 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { verifyEmailSchema, type VerifyEmailInput } from '@repo/shared';
 import { GENERIC_FAILURE_MESSAGE } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 
 /**
  * Email verification Server Actions (API: apps/api/src/auth/email-verification.controller.ts).
  * Like the other auth actions they re-validate with the shared schema, since
  * anything can call a Server Action, and talk to the API from the server.
- * Docs: node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md
+ * Docs: node_modules/next/dist/docs/app/getting-started/mutating-data.md
  */
 
 export type VerifyEmailResult = { ok: true; email: string } | { ok: false; message: string };
@@ -32,7 +33,7 @@ export async function verifyEmail(input: VerifyEmailInput): Promise<VerifyEmailR
   const { email } = (await response.json()) as { email: string };
   // The signed-in user's emailVerified is in the DAL's private cache (the
   // dashboard reminder reads it): drop it.
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { ok: true, email };
 }
 
@@ -50,7 +51,7 @@ export async function resendVerification(): Promise<ResendVerificationResult> {
       return { status: 'sent' };
     case 409:
       // Verified meanwhile (another tab, another device): refresh the reminder away.
-      revalidatePath('/', 'layout');
+      revalidatePath(DASHBOARD_ROUTE, 'layout');
       return { status: 'already-verified' };
     case 401:
       return { status: 'signed-out' };

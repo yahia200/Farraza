@@ -242,3 +242,67 @@ describe('nameCandidates: a name over two lines, a labelled name, a list', () =>
     expect(nameCandidates(lines, undefined).map((c) => c.text)).not.toContain('Problem Solving');
   });
 });
+
+// Left over after the first 38-CV fixes: three ways a non-name still came out as the name.
+describe('findName: false names that remained', () => {
+  it('does not join a word with itself ("HCM" above "HCM" is a place twice, not a name)', () => {
+    expect(findName(['HCM', 'HCM', 'SUMMARY'], undefined)).toBeUndefined();
+    expect(findName(['Sara', 'sara', 'SUMMARY'], undefined)).toBeUndefined();
+  });
+
+  it('does not take a place as a name, but keeps a surname that is also a common word', () => {
+    expect(findName(['Ho Chi Minh City', 'Summary'], undefined)).toBeUndefined();
+    expect(findName(['Sarah Ward', 'Summary'], undefined)).toBe('Sarah Ward');
+    expect(findName(['Omar Street', 'Cairo'], undefined)).toBeUndefined();
+  });
+
+  it('does not take a section heading as a name, even on the first lines', () => {
+    expect(findName(['Soft Skill', 'Technical Stacks', 'Cairo'], undefined)).toBeUndefined();
+    expect(findName(['KEY ACHIEVEMENTS', 'Hobbies And Interests'], undefined)).toBeUndefined();
+  });
+
+  it('does not let a degree or job title earn evidence from its size alone', () => {
+    const FRONT = ['CONTACT', 'd.nitao@example.com', '(123) 456-7890', 'Hayward, CA', 'LinkedIn', 'Github', 'EDUCATION'];
+    const layout: CvLayout = {
+      lines: [
+        { text: 'Bachelor of Science', fontSize: 14, bold: true },
+        { text: 'Cal State Hayward', fontSize: 11, bold: false },
+      ],
+    };
+    // "Bachelor of Science" is the biggest candidate, but it holds a degree word, so size does not vouch for it.
+    expect(findName([...FRONT, 'Bachelor of Science', 'Cal State Hayward'], undefined, layout)).toBeUndefined();
+  });
+
+  describe('when every candidate is drawn at the same size', () => {
+    const FRONT = [
+      'D E E NI TAOJUNIOR FRONT-END DEVELOPER',
+      'CONTACT',
+      'd.nitao@example.com',
+      '(123) 456-7890',
+      'Hayward, CA',
+      'LinkedIn',
+      'Github',
+      'EDUCATION',
+    ];
+
+    it('does not count "the biggest text" as evidence: all of them are', () => {
+      const layout: CvLayout = {
+        lines: [
+          { text: 'Bachelor of Science', fontSize: 11, bold: false },
+          { text: 'Cal State Hayward', fontSize: 11, bold: false },
+        ],
+      };
+      expect(findName([...FRONT, 'Bachelor of Science', 'Cal State Hayward'], undefined, layout)).toBeUndefined();
+    });
+
+    it('still counts it when the name really is bigger than the other candidates', () => {
+      const layout: CvLayout = {
+        lines: [
+          { text: 'Bachelor of Science', fontSize: 11, bold: false },
+          { text: 'ALARIC VAUGHN', fontSize: 28, bold: false },
+        ],
+      };
+      expect(findName([...FRONT, 'Bachelor of Science', 'ALARIC VAUGHN'], undefined, layout)).toBe('ALARIC VAUGHN');
+    });
+  });
+});

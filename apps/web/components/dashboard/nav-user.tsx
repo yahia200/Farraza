@@ -1,9 +1,8 @@
 'use client';
 
-import { useTransition } from 'react';
 import Link from 'next/link';
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from 'lucide-react';
-import { signOut } from '@/app/actions/auth';
+import { useSignOut } from '@/components/auth/use-sign-out';
 import type { CurrentUser } from '@/lib/dal';
 import {
   DropdownMenu,
@@ -16,12 +15,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { toast } from '@/components/ui/toast';
 import { UserAvatar } from './user-avatar';
 
 /** Adapted from shadcn block sidebar-07 (nav-user): just the account and sign out for now. */
 export function NavUser({ user }: { user: CurrentUser }) {
   const { isMobile } = useSidebar();
-  const [signingOut, startSignOut] = useTransition();
+  const { signingOut, onSignOut } = useSignOut((failure) => toast.add({ type: 'error', ...failure }));
 
   const identity = (
     <>
@@ -60,11 +60,10 @@ export function NavUser({ user }: { user: CurrentUser }) {
               </DropdownMenuLinkItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            {/* Server Action from an event handler: 01-getting-started/07-mutating-data.md (Event Handlers). */}
             <DropdownMenuItem
               variant="destructive"
               disabled={signingOut}
-              onClick={() => startSignOut(() => signOut())}
+              onClick={onSignOut}
             >
               <LogOutIcon />
               Sign out

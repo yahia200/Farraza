@@ -8,6 +8,7 @@ import {
   normalizeCvText,
   resolveCvTextStatus,
   type CvLayout,
+  type CvReadFailure,
   type CvText,
 } from "@repo/shared";
 
@@ -21,21 +22,24 @@ import {
  *   `{ arrayBuffer }` in the browser; types in `lib/index.d.ts`), plus `jszip` for the header and
  *   footer parts mammoth skips (`@repo/shared` `docx-text.ts`).
  * Both are loaded with `import()` only when a CV is picked
- * (`node_modules/next/dist/docs/01-app/02-guides/lazy-loading.md`, "Loading External Libraries"),
+ * (`node_modules/next/dist/docs/app/guides/lazy-loading.md`, "Loading External Libraries"),
  * so the apply page's first load does not grow.
  *
  * Never throws and never rejects: any failure, a file of another type, or a timeout is
- * `{ text: "", status: "failed" }`. A file that gives (almost) no text is `unreadable`
- * (`resolveCvTextStatus`, the same rule the server applies).
+ * `{ text: "", status: "failed" }`, with `failure` saying why. A file that gives (almost) no text is
+ * `unreadable` (`resolveCvTextStatus`, the same rule the server applies).
  *
- * The result keeps the two apart on purpose: `cv` is what the submit sends (strict schema, text and
- * status only), `layout` is for the extractor in this browser and is never sent or stored.
+ * The result keeps these apart on purpose: `cv` is what the submit sends (strict schema, text and
+ * status only); `layout` is for the extractor and `failure` for the one more read
+ * (`shouldReadCvAgain`), both in this browser only, never sent or stored.
  */
 
 /** What a read gives back. `layout` is only ever set for a PDF whose layout could be read. */
 export interface CvRead {
   cv: CvText;
   layout?: CvLayout;
+  /** Why nothing was read; only set with `cv.status` `failed`. */
+  failure?: CvReadFailure;
 }
 
 /** How long a read may take before it counts as `failed`. */
@@ -55,8 +59,27 @@ export const CV_READ_FAILED: CvText = { text: "", status: "failed" };
 
 const FAILED = CV_READ_FAILED;
 
+/** The PDF or DOCX library could not be downloaded, so nothing is known about the file yet. */
+class ReaderNotLoadedError extends Error {}
+
+/** Runs a library's `import()` so that its failure can be told from a broken file's. */
+async function load<T>(download: () => Promise<T>): Promise<T> {
+  try {
+    return await download();
+  } catch (cause) {
+    throw new ReaderNotLoadedError("The CV reader could not be loaded", { cause });
+  }
+}
+
 async function readPdf(data: ArrayBuffer): Promise<{ text: string; layout?: CvLayout }> {
-  const { extractText, extractTextItems, getDocumentProxy } = await import("unpdf");
+  const { extractText, extractTextItems, getDocumentProxy } = await load(async () => {
+    const unpdf = await import("unpdf");
+    // `import("unpdf")` is only its small wrapper: PDF.js itself is a second download, made on first
+    // use. Asked for here, so that losing it isn't taken for a broken file. unpdf forgets a failed
+    // download (`getResolvedPDFJS` in its `dist/index.mjs`), so a later read asks again.
+    await unpdf.getResolvedPDFJS();
+    return unpdf;
+  });
   const pdf = await getDocumentProxy(new Uint8Array(data), {
     maxImageSize: MAX_IMAGE_PIXELS,
   });
@@ -84,7 +107,7 @@ async function readPdf(data: ArrayBuffer): Promise<{ text: string; layout?: CvLa
 
 async function readDocx(data: ArrayBuffer): Promise<{ text: string; layout?: CvLayout }> {
   // mammoth is CommonJS: the namespace import has the functions on `default` or directly.
-  const imported = await import("mammoth");
+  const imported = await load(() => import("mammoth"));
   const mammoth = imported.default ?? imported;
   const { value } = await mammoth.extractRawText({ arrayBuffer: data });
   // Raw text puts a blank line between every paragraph (and two around an empty one), but the
@@ -140,7 +163,7 @@ export async function readCv(
 ): Promise<CvRead> {
   const type = contentTypeOf(file);
   if (type !== CV_PDF_TYPE && type !== CV_DOCX_TYPE) {
-    return { cv: FAILED };
+    return { cv: FAILED, failure: "broken_file" };
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -157,15 +180,18 @@ export async function readCv(
     read.catch(() => {});
     const raw = await Promise.race([read, timeout]);
     if (raw === null) {
-      return { cv: FAILED };
+      return { cv: FAILED, failure: "timed_out" };
     }
     const text = normalizeCvText(raw.text);
     return {
       cv: { text, status: resolveCvTextStatus(text, "readable") },
       layout: raw.layout,
     };
-  } catch {
-    return { cv: FAILED };
+  } catch (error) {
+    return {
+      cv: FAILED,
+      failure: error instanceof ReaderNotLoadedError ? "reader_not_loaded" : "broken_file",
+    };
   } finally {
     clearTimeout(timer);
   }

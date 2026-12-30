@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { OidcService, Public, type OidcRedirect } from '@nestjs/authentication';
+import { Throttle, minutes } from '@nestjs/throttler';
 import { oidcLoginQuerySchema, type OidcLoginQueryDto } from './dto/oidc-login.dto.js';
 
 /**
@@ -23,8 +24,11 @@ export class OidcController {
    * login's transaction cookie. With `?link=true`, connects the provider to the
    * signed-in user instead (401 without a session, 403 from another site).
    * Any other query key, or a `link` other than "true"/"false", is a 400.
+   *
+   * Tighter than the global limit: each call writes a row to `oidc_states`.
    */
   @Get(':provider/login')
+  @Throttle({ default: { limit: 20, ttl: minutes(10) } })
   login(
     @Param('provider') provider: string,
     @Query({ schema: oidcLoginQuerySchema }) { redirectTo, link }: OidcLoginQueryDto,

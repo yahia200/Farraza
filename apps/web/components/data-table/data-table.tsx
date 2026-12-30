@@ -4,9 +4,12 @@ import type { ReactNode } from 'react';
 import type { Column, ReactTable, RowData, TableFeatures } from '@tanstack/react-table';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, useIsPresent } from 'motion/react';
+import { FLUSH_FRAME, FRAME } from '@/components/data-table/frame';
+import { RowHeight } from '@/components/row-height';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 
 /**
  * The reusable part of shadcn's data-table guide
@@ -41,42 +44,83 @@ const sortStateOf = (column: unknown) => (column as SortableColumn).getIsSorted?
 type VisibilityRow<TCell> = { getVisibleCells?: () => TCell[] };
 type VisibilityTable = { getVisibleLeafColumns?: () => unknown[] };
 
+/** A row that opens when it joins and closes when it leaves; its cells hold their content in `RowHeight`. */
+function AnimatedTableRow({ children }: { children: ReactNode }) {
+  const isPresent = useIsPresent();
+  return (
+    <Fade asChild>
+      {/* A leaving row gives up its line while it is still closing. Kept until the end, the lines of ten
+          rows that leave together would make the table drop by 10px. */}
+      <TableRow className={cn(!isPresent && 'border-b-0 transition-[border-width] delay-100 duration-0')}>
+        {children}
+      </TableRow>
+    </Fade>
+  );
+}
+
 export function DataTable<TFeatures extends TableFeatures, TData extends RowData>({
   table,
   emptyMessage = 'No results.',
   animateRows = false,
+  flush = false,
 }: {
   table: ReactTable<TFeatures, TData, unknown>;
   emptyMessage?: ReactNode;
-  /** Rows fade in and out as they are added and removed. Needs a stable `getRowId` on the table. */
+  /**
+   * Rows open and close as they are added and removed, but not on the first load. Needs a stable
+   * `getRowId` on the table.
+   */
   animateRows?: boolean;
+  /** Fills a card edge to edge, with no border of its own. The card drops its side and bottom padding. */
+  flush?: boolean;
 }) {
   const rows = table.getRowModel().rows;
   const columnCount = (table as VisibilityTable).getVisibleLeafColumns?.().length ?? table.getAllLeafColumns().length;
 
-  const bodyRows = rows.map((row) => {
-    const tableRow = (
-      <TableRow key={row.id}>
-        {(
-          (row as VisibilityRow<ReturnType<typeof row.getAllCells>[number]>).getVisibleCells?.() ?? row.getAllCells()
-        ).map((cell) => (
-          <TableCell key={cell.id} className={metaOf(cell.column)?.className}>
+  const BodyRow = animateRows ? AnimatedTableRow : TableRow;
+  const bodyRows = rows.map((row) => (
+    <BodyRow key={row.id}>
+      {(
+        (row as VisibilityRow<ReturnType<typeof row.getAllCells>[number]>).getVisibleCells?.() ?? row.getAllCells()
+      ).map((cell) => (
+        <TableCell key={cell.id} className={cn(metaOf(cell.column)?.className, animateRows && 'py-0')}>
+          {animateRows ? (
+            <RowHeight>
+              {/* The cell's own vertical padding (`p-3`), which has to close with the row. */}
+              <div className="py-3">
+                <table.FlexRender cell={cell} />
+              </div>
+            </RowHeight>
+          ) : (
             <table.FlexRender cell={cell} />
+          )}
+        </TableCell>
+      ))}
+    </BodyRow>
+  ));
+
+  if (rows.length === 0) {
+    bodyRows.push(
+      animateRows ? (
+        <AnimatedTableRow key="empty">
+          <TableCell colSpan={columnCount} className="py-0 text-center text-muted-foreground">
+            <RowHeight>
+              <div className="flex h-24 items-center justify-center">{emptyMessage}</div>
+            </RowHeight>
           </TableCell>
-        ))}
-      </TableRow>
+        </AnimatedTableRow>
+      ) : (
+        <TableRow key="empty">
+          <TableCell colSpan={columnCount} className="h-24 text-center text-muted-foreground">
+            {emptyMessage}
+          </TableCell>
+        </TableRow>
+      ),
     );
-    return animateRows ? (
-      <Fade key={row.id} asChild>
-        {tableRow}
-      </Fade>
-    ) : (
-      tableRow
-    );
-  });
+  }
 
   return (
-    <div className="overflow-hidden rounded-2xl border not-dark:bg-card">
+    <div className={flush ? FLUSH_FRAME : FRAME}>
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -98,14 +142,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
           ))}
         </TableHeader>
         <TableBody>
-          {animateRows ? <AnimatePresence>{bodyRows}</AnimatePresence> : bodyRows}
-          {rows.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={columnCount} className="h-24 text-center text-muted-foreground">
-                {emptyMessage}
-              </TableCell>
-            </TableRow>
-          )}
+          {animateRows ? <AnimatePresence initial={false}>{bodyRows}</AnimatePresence> : bodyRows}
         </TableBody>
       </Table>
     </div>

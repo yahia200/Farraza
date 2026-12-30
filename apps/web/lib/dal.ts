@@ -10,17 +10,16 @@ import type {
   FormFields,
   Highlight,
   HighlightKind,
-  LeafFormField,
   LogoSource,
   RatingSummary,
   RatingValues,
 } from '@repo/shared';
-import { highlightKindOf, type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
-import { apiFetch } from './api';
+import { type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
+import { apiFetch, applicationPath, hasSessionCookie } from './api';
 
 /**
  * Data Access Layer: the one place that resolves "who is signed in".
- * Pattern: node_modules/next/dist/docs/01-app/02-guides/authentication-with-cache-components.md (Step 1)
+ * Pattern: node_modules/next/dist/docs/app/guides/authentication-with-cache-components.md (Step 1)
  */
 
 export interface CurrentUser {
@@ -60,6 +59,9 @@ export async function getCurrentUserOrNull(): Promise<CurrentUser | null> {
 }
 
 async function fetchCurrentUser(): Promise<CurrentUser | null> {
+  if (!(await hasSessionCookie())) {
+    return null;
+  }
   const response = await apiFetch('/api/users/me');
   if (response.status === 401) {
     return null;
@@ -87,12 +89,16 @@ export interface MyCompany {
 
 /**
  * The companies the signed-in user belongs to. An empty list means they
- * haven't finished onboarding. Actions that change memberships must call
- * revalidatePath() so this private cache doesn't serve a stale list.
+ * haven't finished onboarding. Actions that change memberships or a company
+ * (name, logo, color) must call revalidatePath() so this private cache, which
+ * getCompany() reads too, doesn't serve a stale list.
  */
 export async function getMyCompanies(): Promise<MyCompany[]> {
   'use cache: private';
 
+  if (!(await hasSessionCookie())) {
+    redirect('/sign-in');
+  }
   const response = await apiFetch('/api/companies');
   if (response.status === 401) {
     redirect('/sign-in');
@@ -107,23 +113,16 @@ export async function getMyCompanies(): Promise<MyCompany[]> {
 
 /**
  * One company the signed-in user belongs to, by slug, or the not-found page.
- * The API answers 404 to non-members as well, so this doubles as the
- * membership check for every /dashboard/[companySlug] page.
+ * Picked from getMyCompanies(), which the dashboard layout reads too, so a page
+ * load asks the API once. The list holds only your memberships, so this doubles
+ * as the membership check for every /dashboard/[companySlug] page.
  */
 export async function getCompany(slug: string): Promise<MyCompany> {
-  'use cache: private';
-
-  const response = await apiFetch(`/api/companies/${encodeURIComponent(slug)}`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (response.status === 404) {
+  const company = (await getMyCompanies()).find((mine) => mine.slug === slug);
+  if (!company) {
     notFound();
   }
-  if (!response.ok) {
-    throw new Error(`Could not load the company (HTTP ${response.status}).`);
-  }
-  return toMyCompany((await response.json()) as MyCompany);
+  return company;
 }
 
 /** Mirrors Member in apps/api/src/companies/company.ts (dates arrive as ISO strings). */
@@ -230,21 +229,6 @@ export async function getJob(companySlug: string, jobSlug: string): Promise<Load
     requirementsLocked: job.requirementsLocked,
     stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
   };
-}
-
-/** Whether the job has a published application form: required before it can be opened. */
-export async function hasPublishedForm(companySlug: string, jobSlug: string): Promise<boolean> {
-  'use cache: private';
-
-  const response = await apiFetch(`${jobsPath(companySlug, jobSlug)}/form`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the application form (HTTP ${response.status}).`);
-  }
-  const form = (await response.json()) as { published: unknown | null };
-  return form.published !== null;
 }
 
 /** Mirrors FormVersion in apps/api/src/forms/form.ts (dates arrive as ISO strings). */
@@ -366,17 +350,6 @@ export interface HighlightedQuestion {
   kind: HighlightKind;
 }
 
-/**
- * Only a Question's key, label and kind, from a form Question: for the published
- * form's Questions that the page hands to the client-side picker (so a Question's
- * config never reaches the browser). The board's own
- * Highlighted questions already arrive as `{ key, label, kind }`; `getPipelineBoard`
- * copies those three fields.
- */
-export function toHighlightedQuestion(question: LeafFormField): HighlightedQuestion {
-  return { key: question.key, label: question.label, kind: highlightKindOf(question) };
-}
-
 /** One card on the pipeline board: an application without its stage (the column is the stage). */
 export type PipelineCard = Omit<ApplicationSummary, 'stage'>;
 
@@ -389,12 +362,14 @@ export interface PipelineColumn extends JobStage {
 export interface PipelineBoardView {
   columns: PipelineColumn[];
   highlightedQuestions: HighlightedQuestion[];
+  /** The picker's choices; null for those who can't manage Jobs, and with no published form. */
+  highlightQuestionChoices: HighlightedQuestion[] | null;
 }
 
 /**
  * A job's pipeline board: its stages in order, each with its applications,
  * plus the Job's Highlighted questions. The table and the board views both
- * render from this one fetch (the table flattens it with `flattenBoard`).
+ * render from this one fetch (CandidatesViews flattens it for the table).
  */
 export async function getPipelineBoard(companySlug: string, jobSlug: string): Promise<PipelineBoardView> {
   'use cache: private';
@@ -431,13 +406,10 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
       })),
     }))
     .sort((a, b) => a.position - b.position);
-  const highlightedQuestions = board.highlightedQuestions.map(({ key, label, kind }) => ({ key, label, kind }));
-  return { columns, highlightedQuestions };
-}
-
-/** The board as one row per application, for the table view. */
-export function flattenBoard(columns: PipelineColumn[]): ApplicationSummary[] {
-  return columns.flatMap(({ applications, ...stage }) => applications.map((card) => ({ ...card, stage })));
+  const toQuestion = ({ key, label, kind }: HighlightedQuestion) => ({ key, label, kind });
+  const highlightedQuestions = board.highlightedQuestions.map(toQuestion);
+  const highlightQuestionChoices = board.highlightQuestionChoices?.map(toQuestion) ?? null;
+  return { columns, highlightedQuestions, highlightQuestionChoices };
 }
 
 /**
@@ -520,6 +492,12 @@ export interface ApplicationDetailView {
   /** That version's CV setting: whether the applicant was asked for a CV. */
   cvMode: CvMode;
   answers: Answers;
+  /**
+   * What the applicant sent: the CV and the answers to file questions, mirroring
+   * ApplicationDetail.files. Metadata only: a download link lasts minutes, so it is minted per click
+   * by the `getFileDownloadUrl` action and must never be created in a cached function.
+   */
+  files: ApplicationFileView[];
   /** Set when a reject Screening rule moved the application to Rejected: the questions of the rules that fired. */
   autoRejectedBy: AutoRejectedBy | null;
   /** The flag rules that fired at submit, with their reasons (members only), mirroring ApplicationDetail.flags. `[]` for none. */
@@ -537,6 +515,16 @@ export interface ApplicationDetailView {
   ratings: RatingView[];
   /** The Average rating and the average per Criterion, over `ratings` (unrounded). */
   ratingSummary: RatingSummary;
+  /** The signed-in User's id: which of `ratings` is their own. */
+  viewerId: string;
+  /** Their role in this company: whether they can move the candidate (`canMoveApplications`). */
+  viewerRole: MyCompany['role'];
+  /** The Job's Stages, in order. */
+  stages: JobStage[];
+  /** Keys of the Job's rating Criteria now; `ratings` can hold scores for Criteria it no longer uses. */
+  ratingCriteria: string[];
+  /** The Job's title, for the sheet over the overview. */
+  jobTitle: string;
 }
 
 /** One application in full, or null if it isn't in this job (the sheet says so). */
@@ -547,9 +535,21 @@ export async function getApplication(
 ): Promise<ApplicationDetailView | null> {
   'use cache: private';
 
-  const response = await apiFetch(
-    `${jobsPath(companySlug, jobSlug)}/applications/${encodeURIComponent(applicationId)}`,
-  );
+  return readApplication(companySlug, jobSlug, applicationId);
+}
+
+/**
+ * The same read without the cache, for the sheet over the overview: a save there revalidates nothing,
+ * so a cached copy would leave the sheet one save behind
+ * (`node_modules/next/dist/docs/app/api-reference/directives/use-cache-private.md`). Callers render
+ * inside `<Suspense>`.
+ */
+export async function readApplication(
+  companySlug: string,
+  jobSlug: string,
+  applicationId: string,
+): Promise<ApplicationDetailView | null> {
+  const response = await apiFetch(applicationPath(companySlug, jobSlug, applicationId));
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -572,6 +572,15 @@ export async function getApplication(
     fields: detail.fields,
     cvMode: detail.cvMode,
     answers: detail.answers,
+    files: detail.files.map(({ id, purpose, fieldKey, originalName, mimeType, sizeBytes, durationSeconds }) => ({
+      id,
+      purpose,
+      fieldKey,
+      originalName,
+      mimeType,
+      sizeBytes,
+      durationSeconds,
+    })),
     autoRejectedBy: autoRejected ? autoRejectedByOf(autoRejected.data) : null,
     flags: detail.flags ?? [],
     cvState: detail.cvState ?? 'none',
@@ -629,6 +638,11 @@ export async function getApplication(
       average: detail.ratingSummary.average,
       criteria: detail.ratingSummary.criteria,
     },
+    viewerId: detail.viewerId,
+    viewerRole: detail.viewerRole,
+    stages: detail.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
+    ratingCriteria: detail.ratingCriteria,
+    jobTitle: detail.jobTitle,
   };
 }
 
@@ -644,41 +658,6 @@ export interface ApplicationFileView {
   sizeBytes: number;
   /** What the browser declared for video and audio. */
   durationSeconds: number | null;
-}
-
-/**
- * The files an application's applicant sent (GET .../applications/:id/files). Cached like the
- * rest of the detail because a submitted application's files never change, but it holds
- * metadata only: a download link lasts minutes, so it is minted per click by the
- * `getFileDownloadUrl` action and must never be created in a cached function. Throws when the
- * files can't be loaded, so a failure isn't cached; the caller decides how to show it.
- */
-export async function getApplicationFiles(
-  companySlug: string,
-  jobSlug: string,
-  applicationId: string,
-): Promise<ApplicationFileView[]> {
-  'use cache: private';
-
-  const response = await apiFetch(
-    `${jobsPath(companySlug, jobSlug)}/applications/${encodeURIComponent(applicationId)}/files`,
-  );
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the application's files (HTTP ${response.status}).`);
-  }
-  const files = (await response.json()) as ApplicationFileView[];
-  return files.map(({ id, purpose, fieldKey, originalName, mimeType, sizeBytes, durationSeconds }) => ({
-    id,
-    purpose,
-    fieldKey,
-    originalName,
-    mimeType,
-    sizeBytes,
-    durationSeconds,
-  }));
 }
 
 export interface OverviewApplication {
@@ -720,40 +699,34 @@ function toNewApplication(row: NewApplication): NewApplication {
   return { ...toOverviewApplication(row), marker: row.marker };
 }
 
-/** A page of all of the Member's New applications, newest first. */
-export interface NewApplicationsPage {
-  items: NewApplication[];
-  /** What to ask the next page with; null on the last one. */
-  nextCursor: string | null;
+/** Rows of New applications as the API sends them, with only what the UI needs. */
+export function toNewApplications({ items }: { items: NewApplication[] }): NewApplication[] {
+  return items.map(toNewApplication);
 }
 
-/** Where the API lists them; `after` is a page's `nextCursor`. */
-export function newApplicationsPath(companySlug: string, after?: string): string {
-  const path = `/api/companies/${encodeURIComponent(companySlug)}/overview/new-applications`;
-  return after === undefined ? path : `${path}?${new URLSearchParams({ after })}`;
+/** The two application lists of the overview, which the browser can read again on their own. */
+export interface OverviewApplications {
+  /**
+   * The Member's Unseen Applications: the newest few, and how many there are. The API stops counting
+   * at `NEW_APPLICATIONS_COUNT_LIMIT`; show the total with `formatNewApplicationsTotal`.
+   */
+  newApplications: { items: NewApplication[]; total: number };
+  /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
+  waitingForRating?: { items: OverviewApplication[]; total: number };
 }
 
 /** Expose only what the UI needs. */
-export function toNewApplicationsPage({ items, nextCursor }: NewApplicationsPage): NewApplicationsPage {
-  return { items: items.map(toNewApplication), nextCursor };
-}
-
-/**
- * The first page of all New applications. Not `'use cache: private'`, for the reason `getOverview`
- * gives: an opened Application has to be gone on return. Callers render inside `<Suspense>`.
- */
-export async function getNewApplications(companySlug: string): Promise<NewApplicationsPage> {
-  const response = await apiFetch(newApplicationsPath(companySlug));
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (response.status === 404) {
-    notFound();
-  }
-  if (!response.ok) {
-    throw new Error(`Could not load the new applications (HTTP ${response.status}).`);
-  }
-  return toNewApplicationsPage((await response.json()) as NewApplicationsPage);
+export function toOverviewApplications({
+  newApplications,
+  waitingForRating,
+}: OverviewApplications): OverviewApplications {
+  return {
+    newApplications: { total: newApplications.total, items: toNewApplications(newApplications) },
+    waitingForRating: waitingForRating && {
+      total: waitingForRating.total,
+      items: waitingForRating.items.map(toOverviewApplication),
+    },
+  };
 }
 
 /** What the API gives this Member on the company overview. */
@@ -762,10 +735,7 @@ export interface CompanyOverview {
   hasJobs: boolean;
   /** Draft Jobs: the newest few, and how many there are. Only for those who manage Jobs. */
   unfinishedDrafts?: { items: OverviewJob[]; total: number };
-  /** The Member's Unseen Applications: the newest few, and how many there are. */
-  newApplications: { items: NewApplication[]; total: number };
-  /** Interviewers only: the Applications this Member has yet to rate, oldest first. */
-  waitingForRating?: { items: OverviewApplication[]; total: number };
+  applications: OverviewApplications;
   /** Up to three open Jobs, the latest activity first. */
   recentJobs: OverviewRecentJob[];
   /** Open Jobs with no Application for 14 days; only for Members who manage Jobs. */
@@ -790,7 +760,7 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
     throw new Error(`Could not load the overview (HTTP ${response.status}).`);
   }
   const { hasJobs, newApplications, waitingForRating, recentJobs, quietJobs, unfinishedDrafts } =
-    (await response.json()) as CompanyOverview;
+    (await response.json()) as Omit<CompanyOverview, 'applications'> & OverviewApplications;
   // Expose only what the UI needs.
   return {
     hasJobs,
@@ -798,14 +768,7 @@ export async function getOverview(companySlug: string): Promise<CompanyOverview>
       total: unfinishedDrafts.total,
       items: unfinishedDrafts.items.map(toOverviewJob),
     },
-    newApplications: {
-      total: newApplications.total,
-      items: newApplications.items.map(toNewApplication),
-    },
-    waitingForRating: waitingForRating && {
-      total: waitingForRating.total,
-      items: waitingForRating.items.map(toOverviewApplication),
-    },
+    applications: toOverviewApplications({ newApplications, waitingForRating }),
     recentJobs: recentJobs.map(({ title, slug, openedAt, lastApplicationAt }) => ({
       title,
       slug,

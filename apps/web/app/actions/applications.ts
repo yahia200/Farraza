@@ -11,11 +11,13 @@ import {
   submitApplicationSchema,
   type CreateUploadInput,
   type FieldError,
+  type MoveApplicationInput,
   type SaveRatingInput,
   type SubmitApplicationInput,
 } from '@repo/shared';
+import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-href';
 import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
-import { apiFetch, failureFromResponse, readApiError } from '@/lib/api';
+import { apiFetch, applicationPath, failureFromResponse, readApiError } from '@/lib/api';
 
 /**
  * The public apply form's Server Action, calling
@@ -124,14 +126,22 @@ export async function createUpload(
 
 // --- Employee actions on an application (apps/api/src/pipeline) ---------------
 
-const applicationPath = (companySlug: string, jobSlug: string, applicationId: string) =>
-  `/api/companies/${encodeURIComponent(companySlug)}/jobs/${encodeURIComponent(jobSlug)}` +
-  `/applications/${encodeURIComponent(applicationId)}`;
+/**
+ * After a save: the Candidates layout and the sheet open on it are read again. Not for a `quiet` one,
+ * from the sheet over the company overview: any `revalidatePath` renders the page the Member is on
+ * again, layout included (`node_modules/next/dist/docs/app/api-reference/functions/revalidatePath.md`),
+ * so it would read the whole overview. That sheet reads its candidate again by itself, and the Job's
+ * pages when they are next shown (`RefreshOutdatedBoard`).
+ */
+function refreshAfterSave(quiet: boolean) {
+  if (!quiet) revalidatePath(CANDIDATES_ROUTE, 'layout');
+}
+
 
 /**
  * Records that the signed-in Member has seen this application (POST .../applications/:id/seen), so it
  * leaves their New applications. Every role may. The candidate sheet sends it once it is on screen
- * (`MarkSeen`). Nothing on the page shows it, so it revalidates nothing, and a refusal is ignored:
+ * (`MarkSeen`); over the overview `openApplication` (actions/overview.ts) does. Nothing on the page shows it, so it revalidates nothing, and a refusal is ignored:
  * the application just stays on the list, and the sheet's own read reports what is wrong.
  */
 export async function markApplicationSeen(companySlug: string, jobSlug: string, applicationId: string): Promise<void> {
@@ -223,13 +233,14 @@ export type AddNoteResult = ActionFailure<'body'> & { ok?: boolean };
  * Adds a note to an application (POST .../applications/:id/notes). Every role
  * may, interviewers included. Notes are append-only, so there is nothing to edit
  * or delete. The detail is cached (lib/dal.ts), so success refreshes the
- * candidates page the sheet is open on.
+ * Candidates layout and the sheet open on it.
  */
 export async function addApplicationNote(
   companySlug: string,
   jobSlug: string,
   applicationId: string,
   body: string,
+  quiet = false,
 ): Promise<AddNoteResult> {
   const parsed = createNoteSchema.safeParse({ body });
   if (!parsed.success) {
@@ -249,7 +260,7 @@ export async function addApplicationNote(
     });
   }
 
-  revalidatePath(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`);
+  refreshAfterSave(quiet);
   return { ok: true };
 }
 
@@ -262,18 +273,22 @@ export async function addApplicationNote(
 
 export type MoveApplicationResult = ActionFailure<never> & { ok?: boolean };
 
+/**
+ * `input.fromStageId` is the stage the person saw the candidate in: the API refuses the move (409)
+ * when a colleague has moved them since.
+ */
 export async function moveApplication(
   companySlug: string,
   jobSlug: string,
   applicationId: string,
-  stageId: string,
+  input: Required<MoveApplicationInput>,
+  quiet = false,
 ): Promise<MoveApplicationResult> {
-  const parsed = moveApplicationSchema.safeParse({ stageId });
+  const parsed = moveApplicationSchema.safeParse(input);
   if (!parsed.success) {
     return { formError: 'Choose a stage from this job.' };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const response = await apiFetch(`${applicationPath(companySlug, jobSlug, applicationId)}/move`, {
     method: 'POST',
     body: JSON.stringify(parsed.data),
@@ -290,12 +305,12 @@ export async function moveApplication(
     });
     if (response.status === 404 || response.status === 409) {
       // Refresh what the user sees: the page then shows where the candidate really is.
-      revalidatePath(candidatesPath);
+      refreshAfterSave(quiet);
     }
     return failure;
   }
 
-  revalidatePath(candidatesPath);
+  refreshAfterSave(quiet);
   return { ok: true };
 }
 
@@ -307,7 +322,7 @@ export type SaveRatingResult = ActionFailure<never> & { ok?: boolean };
  * requires it); `criteria` holds only the scores that changed, a number to set one and `null` to
  * clear it. The Member comes from the session, never from here. Every role may, any status.
  *
- * The control calls it on every click, so it returns failures rather than throwing. Success
+ * The control calls it from its Save button and returns failures rather than throwing. Success
  * revalidates the candidates page, which re-reads the sheet (everyone's Ratings and the averages)
  * and the board and table (the Average rating) in the same response. A 400 (the Job's Criteria
  * changed under an open sheet) or a 404 revalidates too, so a stale sheet corrects itself.
@@ -317,13 +332,13 @@ export async function saveRating(
   jobSlug: string,
   applicationId: string,
   input: SaveRatingInput,
+  quiet = false,
 ): Promise<SaveRatingResult> {
   const parsed = saveRatingSchema.safeParse(input);
   if (!parsed.success) {
     return { formError: parsed.error.issues[0]?.message ?? 'Reload the page and try again.' };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const response = await apiFetch(`${applicationPath(companySlug, jobSlug, applicationId)}/rating`, {
     method: 'PUT',
     body: JSON.stringify(parsed.data),
@@ -339,11 +354,11 @@ export async function saveRating(
       409: (message) => ({ formError: message }),
     });
     if (response.status === 400 || response.status === 404) {
-      revalidatePath(candidatesPath);
+      refreshAfterSave(quiet);
     }
     return failure;
   }
 
-  revalidatePath(candidatesPath);
+  refreshAfterSave(quiet);
   return { ok: true };
 }

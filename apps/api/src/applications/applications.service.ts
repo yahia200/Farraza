@@ -8,7 +8,9 @@ import {
 } from '@nestjs/common';
 import {
   CV_CONTENT_TYPES,
+  CV_DOCX_TYPE,
   CV_EXTRACTOR_VERSION,
+  CV_MAX_SIZE_BYTES,
   allowedContentTypes,
   extractContactSuggestions,
   normalizeCvText,
@@ -21,6 +23,7 @@ import {
   missedMustHave,
   isMediaContentType,
   matchAllowedType,
+  maxFileSizeMb,
   parseAnswers,
   publicBrandingSchema,
   publicCompanyJobsSchema,
@@ -29,17 +32,18 @@ import {
   type FieldError,
   type ScreeningFlag,
 } from '@repo/shared';
-import { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
 import type { ScoreTarget } from '../embedding-match/embedding-match.js';
+import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import { SNIFF_BYTES, sniffFileType } from '../storage/file-sniff.js';
 import { StorageService } from '../storage/storage.service.js';
-import type {
-  FileToAttach,
-  FileToVerify,
-  NewCvText,
-  NewMatchScore,
-  NewRequirementResult,
-  OpenJob,
+import {
+  lastApplicationStaleBefore,
+  type FileToAttach,
+  type FileToVerify,
+  type NewCvText,
+  type NewMatchScore,
+  type NewRequirementResult,
+  type OpenJob,
 } from './application.js';
 import { ApplicationsRepository } from './applications.repository.js';
 import type { CreateUploadDto } from './dto/create-upload.dto.js';
@@ -52,7 +56,7 @@ export class ApplicationsService {
   constructor(
     private readonly applications: ApplicationsRepository,
     private readonly storage: StorageService,
-    private readonly matchScoring: MatchScoringQueue,
+    private readonly embeddingMatch: EmbeddingMatchService,
   ) {}
 
   /**
@@ -228,6 +232,7 @@ export class ApplicationsService {
       formVersionId: found.form.id,
       stageId: placedIn,
       status: rejected ? 'rejected' : 'active',
+      screeningRejected: rejected,
       candidate: { email: dto.email, name: dto.name.trim(), phone: dto.phone.trim() },
       answers: parsed.answers,
       flags,
@@ -235,6 +240,9 @@ export class ApplicationsService {
       cvText,
       requirementResult: this.checkRequirements(found, cvText),
       matchScore,
+      refreshLastApplicationAt:
+        found.lastApplicationAt === null ||
+        found.lastApplicationAt < lastApplicationStaleBefore(new Date()),
       source,
       events: [
         { type: 'applied', fromStageId: null, toStageId: found.firstStageId, data: { source } },
@@ -261,10 +269,11 @@ export class ApplicationsService {
       throw fileConflict(wanted.find((file) => file.id === result.fileId));
     }
 
-    // After the commit, so a job never sees an Application that does not exist yet. A pending row
-    // means a job is owed; an unreadable CV was already written as not scored and needs none.
+    // After the commit: a slow or failed embedder must not hold or undo the save. Before the answer:
+    // the API only gets CPU while it handles a request (ADR-0010). A pending row means a score is
+    // owed; an unreadable CV was already written as not scored and needs none.
     if (result.status === 'created' && matchScore?.status === 'pending') {
-      await this.enqueueScoring({
+      await this.scoreInTime({
         companyId: found.company.id,
         jobId: found.job.id,
         applicationId: result.applicationId,
@@ -274,16 +283,39 @@ export class ApplicationsService {
   }
 
   /**
-   * Queues the Application's scoring job. A refusal is logged and swallowed: the Application is
-   * saved and the applicant must not see an error for a background step (ADR-0007). The row stays
-   * `pending`; the Re-check second stage (ticket 11) finds such rows.
+   * Scores the new Application, and waits for it no longer than `SCORING_LIMIT_MS`. Never throws:
+   * the Application is saved, and the applicant must not see an error for a side feature.
+   *
+   * The embedder is cut off a little earlier, which leaves time to write "not scored" before the
+   * answer. Nothing cuts off a database call, so with a slow database the answer goes out first and
+   * the scoring ends by itself afterwards, if the API still gets CPU. If not, the row stays
+   * `pending`, and a Re-check takes it after `PENDING_STALE_MINUTES`.
    */
-  private async enqueueScoring(target: ScoreTarget): Promise<void> {
+  private async scoreInTime(target: ScoreTarget): Promise<void> {
+    const scoring = this.scoreOrFail(target, AbortSignal.timeout(EMBEDDER_LIMIT_MS));
+    if (!(await settlesWithin(scoring, SCORING_LIMIT_MS))) {
+      this.logger.warn(
+        `Scoring application ${target.applicationId} took over ${SCORING_LIMIT_MS} ms: answered without waiting for it`,
+      );
+    }
+  }
+
+  /**
+   * Ends the Application's `pending` row with a score or, whatever went wrong, as "not scored". That
+   * second write is conditional (`failPending`), so one that comes late leaves a Re-check's score alone.
+   */
+  private async scoreOrFail(target: ScoreTarget, signal: AbortSignal): Promise<void> {
     try {
-      await this.matchScoring.enqueue(target);
+      const { outcome } = await this.embeddingMatch.score(target, { signal, keepRowOnEmbedderFailure: true });
+      if (outcome !== 'embedder_failed') return;
+    } catch (error) {
+      this.logger.error(`Scoring failed for application ${target.applicationId}: ${messageOf(error)}`);
+    }
+    try {
+      await this.embeddingMatch.failPending(target);
     } catch (error) {
       this.logger.error(
-        `Could not queue scoring for application ${target.applicationId}: ${error instanceof Error ? error.message : String(error)}`,
+        `Could not mark application ${target.applicationId} as not scored: ${messageOf(error)}`,
       );
     }
   }
@@ -292,10 +324,10 @@ export class ApplicationsService {
    * The Layer 3 score row to write with the Application (spec "Database"): none when Layer 3 is off,
    * when the Job has no Requirements to score against (checked before the CV, like
    * `EmbeddingMatchService.score`), or when there is no CV; `not_scored` at once for a CV that is not
-   * `readable`; otherwise `pending`, with the job queued after the commit.
+   * `readable`; otherwise `pending`, scored after the commit.
    */
   private initialMatchScore(found: OpenJob, cvText: NewCvText | null): NewMatchScore | null {
-    if (!this.matchScoring.enabled) return null;
+    if (!this.embeddingMatch.enabled) return null;
     if (!found.requirements || found.requirements.list.length === 0 || !cvText) return null;
     const requirementsVersion = found.requirements.version;
     return cvText.status === 'readable'
@@ -356,9 +388,8 @@ export class ApplicationsService {
       wanted.map((file) => file.id),
     );
 
-    const verified: FileToAttach[] = [];
-    const errors: FieldError[] = [];
-    for (const file of wanted) {
+    // Every row is matched before the bucket is asked anything, so a conflict costs no reads.
+    const matched = wanted.map((file) => {
       // The row must have been uploaded for exactly this slot: the CV, or this very question. This is
       // what stops a file uploaded for one question (or as the CV) being used as another's answer.
       const row = rows.find(
@@ -368,8 +399,37 @@ export class ApplicationsService {
           candidate.fieldKey === file.fieldKey,
       );
       if (!row) throw fileConflict(file);
+      return { file, row };
+    });
 
-      const outcome = await this.checkObject(row, file);
+    // One limit for every read of this submit, the first looks and the whole reads below, so a slow
+    // bucket can't hold it for longer the more there is to read. Running out throws, like any failed read.
+    const readsLimit = AbortSignal.timeout(FILE_READS_LIMIT_MS);
+
+    // All files at once. `Promise.all` answers in the order asked, whichever read finishes first,
+    // so the errors keep the order of `wanted`. Nothing is deleted until every check has answered:
+    // if the bucket fails for one file, all of them stay pending.
+    const looked = await Promise.all(
+      matched.map(async (entry) => ({
+        ...entry,
+        look: await this.checkObject(entry.row, entry.file, SNIFF_BYTES, readsLimit),
+      })),
+    );
+
+    // The few zips that may still be a DOCX are read whole, one after the other: side by side they
+    // would all be in memory together.
+    const checked: Array<{ file: WantedFile; row: FileToVerify; outcome: FileOutcome }> = [];
+    for (const { file, row, look } of looked) {
+      const outcome = mayBeDocxFurtherOn(look, file, row)
+        ? await this.checkObject(row, file, row.sizeBytes, readsLimit)
+        : look;
+      checked.push({ file, row, outcome });
+    }
+
+    const verified: FileToAttach[] = [];
+    const errors: FieldError[] = [];
+    const refused: FileToVerify[] = [];
+    for (const { file, row, outcome } of checked) {
       if ('mimeType' in outcome) {
         verified.push({
           id: file.id,
@@ -379,9 +439,10 @@ export class ApplicationsService {
         });
         continue;
       }
-      await this.discard(found, row);
+      refused.push(row);
       errors.push({ path: pathOf(file), message: outcome.message });
     }
+    await Promise.all(refused.map((row) => this.discard(found, row)));
 
     if (errors.length > 0) {
       throw new BadRequestException({ message: 'Some answers need attention.', errors });
@@ -392,14 +453,17 @@ export class ApplicationsService {
   /**
    * Looks at the object the browser PUT: it must exist, have exactly the declared size (which the
    * presigned URL already pinned, so a difference means a truncated or swapped object), and its
-   * leading bytes must be one of the allowed formats. Returns the sniffed type or a message.
+   * first `length` bytes must be one of the allowed formats. Returns the sniffed type or a message.
    */
   private async checkObject(
     row: FileToVerify,
     wanted: WantedFile,
-  ): Promise<{ mimeType: string } | { message: string }> {
-    const head = await this.storage.headObject(row.storageKey);
-    if (!head || head.sizeBytes !== row.sizeBytes) {
+    length: number,
+    limit: AbortSignal,
+  ): Promise<FileOutcome> {
+    // One ranged read gives both the object's size and the bytes to sniff.
+    const read = await this.storage.readLeadingBytes(row.storageKey, length, limit);
+    if (!read || read.sizeBytes !== row.sizeBytes) {
       return {
         message:
           wanted.purpose === 'cv'
@@ -407,10 +471,9 @@ export class ApplicationsService {
             : UPLOAD_INCOMPLETE_ATTACHMENT,
       };
     }
-    const bytes = await this.storage.readLeadingBytes(row.storageKey, SNIFF_BYTES);
     // `file-type` answers `video/webm` for any WebM and `audio/x-m4a` for an M4A, so the allowed
     // type it stands for is what gets stored (`matchAllowedType`).
-    const sniffed = await sniffFileType(bytes);
+    const sniffed = await sniffFileType(read.bytes);
     const mimeType = sniffed === null ? null : matchAllowedType(wanted.allowedTypes, sniffed);
     if (mimeType === null) {
       return {
@@ -418,6 +481,7 @@ export class ApplicationsService {
           wanted.purpose === 'cv'
             ? NOT_THE_CLAIMED_TYPE_CV
             : `That file isn't really the kind it claims to be. Upload ${wanted.formats}.`,
+        found: sniffed,
       };
     }
     return { mimeType };
@@ -434,7 +498,7 @@ export class ApplicationsService {
       await this.storage.deleteObject(row.storageKey);
     } catch (error) {
       this.logger.warn(
-        `Could not delete refused upload ${row.storageKey}: ${error instanceof Error ? error.message : error}`,
+        `Could not delete refused upload ${row.storageKey}: ${messageOf(error)}`,
       );
       return;
     }
@@ -447,6 +511,53 @@ const UPLOAD_INCOMPLETE_ATTACHMENT = "Your file didn't finish uploading. Upload 
 const NOT_THE_CLAIMED_TYPE_CV =
   "That file isn't really a PDF or DOCX. Upload your CV as a PDF or DOCX file.";
 
+/** How long all the bucket reads of one submit's file check may take together, in milliseconds. */
+const FILE_READS_LIMIT_MS = 30_000;
+
+/** How long an applicant waits for scoring in all, in milliseconds (ADR-0010). */
+const SCORING_LIMIT_MS = 5_000;
+
+/** When the embedder is cut off. The rest of the 5 seconds is for writing "not scored". */
+const EMBEDDER_LIMIT_MS = 4_500;
+
+/** Waits for `work`, which must not reject, for at most `ms`. False when it was not done by then. */
+async function settlesWithin(work: Promise<void>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  try {
+    return await Promise.race([work.then(() => true), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** The allowed type a file turned out to be, or why it is refused and what its bytes looked like. */
+type FileOutcome = { mimeType: string } | { message: string; found?: string | null };
+
+/**
+ * Whether a refused file could still be a DOCX: its first bytes are a plain zip, this slot takes a
+ * DOCX, and there is more of it to read. `file-type` needs a DOCX's list of contents to know it,
+ * and not every program writes that first (see `SNIFF_BYTES`).
+ *
+ * The whole file goes into memory, so it must be within the slot's own limit, and within what any
+ * document may be: an old form's question can take documents and video together, up to 100 MB.
+ */
+function mayBeDocxFurtherOn(look: FileOutcome, wanted: WantedFile, row: FileToVerify): boolean {
+  return (
+    'found' in look &&
+    look.found === 'application/zip' &&
+    wanted.allowedTypes.includes(CV_DOCX_TYPE) &&
+    row.sizeBytes > SNIFF_BYTES &&
+    row.sizeBytes <= Math.min(wanted.maxSizeBytes, maxFileSizeMb('document') * 1024 * 1024)
+  );
+}
+
 /**
  * A file a submit refers to, and what it must turn out to be. Built from the form version, so the
  * rules are the ones the applicant was shown: the CV's fixed ones, or the question's own.
@@ -456,6 +567,8 @@ interface WantedFile extends Omit<FileToAttach, 'mimeType'> {
   allowedTypes: readonly string[];
   /** The same, for messages: "a PDF or DOCX file". */
   formats: string;
+  /** The most a file for this slot may weigh. */
+  maxSizeBytes: number;
 }
 
 /**
@@ -472,6 +585,7 @@ function wantedFiles(found: OpenJob, dto: SubmitApplicationDto, answers: Answers
       fieldKey: null,
       allowedTypes: CV_CONTENT_TYPES,
       formats: 'a PDF or DOCX file',
+      maxSizeBytes: CV_MAX_SIZE_BYTES,
     });
   }
   for (const field of found.form.fields) {
@@ -483,6 +597,7 @@ function wantedFiles(found: OpenJob, dto: SubmitApplicationDto, answers: Answers
         fieldKey: field.key,
         allowedTypes: allowedContentTypes(field.config.kinds),
         formats: fileFormatPhrase(field.config.kinds),
+        maxSizeBytes: field.config.maxSizeMb * 1024 * 1024,
       });
     }
   }

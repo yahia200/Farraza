@@ -1,7 +1,7 @@
 import { param } from '@prisma/orm-postgres/runtime';
 
 // Typed bound parameters for the hand-written `db.raw.sql` queries (`RecheckRepository`,
-// `ReembedRepository`). `$1..` are bound parameters (the tag turns each ${} into one); nothing is
+// `ReembedRepository`, `PipelineRepository.markSeen`). `$1..` are bound parameters (the tag turns each ${} into one); nothing is
 // ever interpolated into the SQL text.
 export const bindText = (value: string) => param(value, { codecId: 'pg/text@1' });
 export const bindUuid = (value: string) => param(value, { codecId: 'pg/uuid@1' });

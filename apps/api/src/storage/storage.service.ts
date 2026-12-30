@@ -4,10 +4,10 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
-  HeadObjectCommand,
   DeleteObjectCommand,
-  NotFound,
+  NoSuchKey,
   type GetObjectCommandInput,
+  type GetObjectCommandOutput,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import {
@@ -16,10 +16,31 @@ import {
   inlineDisposition,
   UPLOAD_URL_TTL_SECONDS,
   DOWNLOAD_URL_TTL_SECONDS,
+  viewUrlTtlSeconds,
   type PresignedUpload,
   type UploadDeclaration,
   type UploadTarget,
 } from './storage.js';
+
+/**
+ * How long one attempt may wait for the bucket, in milliseconds. The client has no limit of its own,
+ * and it makes three attempts, so a call the bucket never answers fails within about 30 seconds.
+ * Presigning sends nothing, so these do not apply to it. A call that runs out throws `TimeoutError`: it says nothing about the
+ * file, so callers must never treat it as a missing or bad one.
+ *
+ * - `requestTimeout` stops counting once the response headers arrive; `socketTimeout` (silence on
+ *   the connection) also covers a body that stops halfway. That read is not tried again.
+ * - Without `throwOnRequestTimeout` a slow request only logs a warning.
+ *
+ * Docs: `NodeHttpHandlerOptions` in
+ * node_modules/.pnpm/@smithy+types@4.21.0/node_modules/@smithy/types/dist-types/http/httpHandlerInitialization.d.ts
+ */
+const STORAGE_TIME_LIMITS = {
+  connectionTimeout: 3000,
+  requestTimeout: 10_000,
+  socketTimeout: 5000,
+  throwOnRequestTimeout: true,
+};
 
 @Injectable()
 export class StorageService {
@@ -42,6 +63,7 @@ export class StorageService {
       // string, which a bucket that checks it would then reject for the real bytes. Only the
       // browser has the bytes, so don't ask for a checksum at all.
       requestChecksumCalculation: 'WHEN_REQUIRED',
+      requestHandler: STORAGE_TIME_LIMITS,
       credentials: {
         accessKeyId: config.getOrThrow<string>('S3_ACCESS_KEY'),
         secretAccessKey: config.getOrThrow<string>('S3_SECRET_KEY'),
@@ -79,42 +101,53 @@ export class StorageService {
     return { key, url };
   }
 
-  // The next three methods (headObject, readLeadingBytes, deleteObject) verify and clean up
-  // uploaded objects. They are server-side calls with the API's own credentials; nothing is
-  // presigned. Docs: apps/api/node_modules/@aws-sdk/client-s3/dist-types/commands/
-  // {HeadObjectCommand,GetObjectCommand,DeleteObjectCommand}.d.ts
+  // The next two methods (readLeadingBytes, deleteObject) verify and clean up uploaded objects.
+  // They are server-side calls with the API's own credentials; nothing is presigned. Docs:
+  // apps/api/node_modules/@aws-sdk/client-s3/dist-types/commands/
+  // {GetObjectCommand,DeleteObjectCommand}.d.ts
 
   /**
-   * What the bucket holds under `key`: its size in bytes, or null if there is no such object.
-   * HeadObject answers a missing key with a `NotFound` error (HeadObjectCommand.d.ts, "@throws");
-   * that is the one error turned into null, so an unreachable bucket still surfaces as a failure.
+   * The first `length` bytes of the object (fewer if it is shorter) and the size of the whole
+   * object, or null if there is no such object. One ranged GET answers both, so a large file is
+   * never downloaded whole and no separate HeadObject is needed: a partial response names the total
+   * in `Content-Range` (`bytes 0-9/43`; GetObjectCommand.d.ts, "To retrieve a byte range of an
+   * object"). R2 honours `Range` on GetObject (https://developers.cloudflare.com/r2/api/s3/api/)
+   * and answers 206 with that header (R2 release notes, 2022-11-17 and 2022-09-27:
+   * https://developers.cloudflare.com/r2/platform/release-notes/).
+   *
+   * A missing key is a `NoSuchKey` error. A range on an empty object cannot be satisfied
+   * (`InvalidRange`, 416: https://developers.cloudflare.com/r2/api/error-codes/), so that one means
+   * a size of zero. Anything else is thrown, so an unreachable bucket still surfaces as a failure.
+   *
+   * `STORAGE_TIME_LIMITS` ends a body that goes silent, but not one that keeps trickling in, and
+   * counts each call on its own. So a caller that asks for a lot, or makes several calls, passes a
+   * `limit`: when it fires, the read is cut off and throws.
+   * Docs: `HttpHandlerOptions.abortSignal` in
+   * node_modules/.pnpm/@smithy+types@4.21.0/node_modules/@smithy/types/dist-types/http.d.ts
    */
-  async headObject(key: string): Promise<{ sizeBytes: number } | null> {
+  async readLeadingBytes(
+    key: string,
+    length: number,
+    limit?: AbortSignal,
+  ): Promise<{ bytes: Uint8Array; sizeBytes: number } | null> {
     try {
-      const head = await this.client.send(
-        new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
+      const response = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Range: `bytes=0-${length - 1}`,
+        }),
+        { abortSignal: limit },
       );
-      return { sizeBytes: head.ContentLength ?? 0 };
+      const bytes = (await response.Body?.transformToByteArray()) ?? new Uint8Array(0);
+      return { bytes, sizeBytes: totalSize(response) };
     } catch (error) {
-      if (error instanceof NotFound) return null;
+      if (error instanceof NoSuchKey) return null;
+      if (error instanceof Error && error.name === 'InvalidRange') {
+        return { bytes: new Uint8Array(0), sizeBytes: 0 };
+      }
       throw error;
     }
-  }
-
-  /**
-   * The first `length` bytes of the object (fewer if it is shorter), fetched as an HTTP range so a
-   * large file is never downloaded whole. Docs: GetObjectCommand.d.ts, "To retrieve a byte range of
-   * an object" (`Range: "bytes=0-9"` returns 10 bytes; the end of the range is inclusive).
-   */
-  async readLeadingBytes(key: string, length: number): Promise<Uint8Array> {
-    const response = await this.client.send(
-      new GetObjectCommand({
-        Bucket: this.bucket,
-        Key: key,
-        Range: `bytes=0-${length - 1}`,
-      }),
-    );
-    return (await response.Body?.transformToByteArray()) ?? new Uint8Array(0);
   }
 
   /** Deletes the object. Deleting a key that is already gone is not an error in S3. */
@@ -158,7 +191,11 @@ export class StorageService {
    * in apps/api/node_modules/@aws-sdk/client-s3/dist-types/models/models_0.d.ts.
    */
   async createDownloadUrl(key: string, originalName: string): Promise<string> {
-    return this.presignGet(key, { ResponseContentDisposition: attachmentDisposition(originalName) });
+    return this.presignGet(
+      key,
+      { ResponseContentDisposition: attachmentDisposition(originalName) },
+      DOWNLOAD_URL_TTL_SECONDS,
+    );
   }
 
   // --- Inline viewing (ticket 06) ---
@@ -172,21 +209,38 @@ export class StorageService {
    * so the bucket answers with the type the caller passes, whatever metadata the object was
    * uploaded with, and it can't be changed in transit. The caller must pass only a type from the
    * preview allowlist (`previewKindOf` in `@repo/shared`): an inline response of `text/html` would
-   * render as a page on the bucket's origin.
+   * render as a page on the bucket's origin. The link lasts `viewUrlTtlSeconds(contentType)`.
    */
   async createViewUrl(key: string, originalName: string, contentType: string): Promise<string> {
-    return this.presignGet(key, {
-      ResponseContentDisposition: inlineDisposition(originalName),
-      ResponseContentType: contentType,
-    });
+    return this.presignGet(
+      key,
+      {
+        ResponseContentDisposition: inlineDisposition(originalName),
+        ResponseContentType: contentType,
+      },
+      viewUrlTtlSeconds(contentType),
+    );
   }
 
-  /** A presigned GET for `key` that lasts `DOWNLOAD_URL_TTL_SECONDS`, with the given signed response overrides. */
+  /** A presigned GET for `key` that lasts `expiresIn` seconds, with the given signed response overrides. */
   private presignGet(
     key: string,
     overrides: Pick<GetObjectCommandInput, 'ResponseContentDisposition' | 'ResponseContentType'>,
+    expiresIn: number,
   ): Promise<string> {
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key, ...overrides });
-    return getSignedUrl(this.client, command, { expiresIn: DOWNLOAD_URL_TTL_SECONDS });
+    return getSignedUrl(this.client, command, { expiresIn });
   }
+}
+
+/**
+ * The size of the whole object behind a GET response: the number after the slash in `Content-Range`,
+ * or, for a response that is not partial (no such header), the length of what was sent. A header
+ * with no size is thrown rather than guessed, because a wrong size would get the upload deleted.
+ */
+function totalSize({ ContentRange, ContentLength }: GetObjectCommandOutput): number {
+  if (ContentRange === undefined) return ContentLength ?? 0;
+  const total = /\/(\d+)$/.exec(ContentRange)?.[1];
+  if (total === undefined) throw new Error(`Unexpected Content-Range: ${ContentRange}`);
+  return Number(total);
 }

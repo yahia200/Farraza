@@ -59,6 +59,34 @@ export function checkRatingCriteria(
   return errors.length > 0 ? { ok: false, errors } : { ok: true, criteria: { ...criteria } };
 }
 
+/** What a rater has chosen but not saved: only what they touched. A `null` clears that Criterion. */
+export interface RatingDraft {
+  overall?: number;
+  criteria: RatingCriteriaScores;
+}
+
+export type RatingToSave = { input: SaveRatingInput } | { blocked: 'no-overall' | 'unchanged' };
+
+/**
+ * The one save request a draft amounts to, against the rater's stored Rating (`null` before their
+ * first). The overall is always sent, because the API requires it; `criteria` holds only the scores
+ * that differ from the stored ones. Nothing can be saved without an overall (chosen or stored), or
+ * when the draft matches what is stored.
+ */
+export function ratingToSave(saved: RatingValues | null, draft: RatingDraft): RatingToSave {
+  const overall = draft.overall ?? saved?.overall;
+  if (overall === undefined) {
+    return { blocked: 'no-overall' };
+  }
+  const changed = Object.entries(draft.criteria).filter(
+    ([key, score]) => score !== (saved?.criteria[key] ?? null),
+  );
+  if (changed.length === 0) {
+    return overall === saved?.overall ? { blocked: 'unchanged' } : { input: { overall } };
+  }
+  return { input: { overall, criteria: Object.fromEntries(changed) } };
+}
+
 /**
  * What the detail and the `rated` event call the author of a Rating (and the sheet the author of a
  * Note) once their user is gone: the API gives a Rating this name with `userId: null`, and the web

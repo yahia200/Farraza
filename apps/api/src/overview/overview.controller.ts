@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -7,9 +8,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
-import type { Membership } from '../companies/company.js';
+import type { CallerMembership, Membership } from '../companies/company.js';
 import { CompanyMemberGuard } from '../companies/company-member.guard.js';
 import { CurrentMembership } from '../companies/current-membership.decorator.js';
+import {
+  finishReviewSchema,
+  type FinishReviewDto,
+} from './dto/finish-review.dto.js';
 import {
   newApplicationsQuerySchema,
   type NewApplicationsQueryDto,
@@ -23,19 +28,37 @@ export class OverviewController {
 
   @Get()
   @Can.Anyone()
-  get(@CurrentMembership() membership: Membership) {
+  get(@CurrentMembership() membership: CallerMembership) {
     return this.overview.get(membership);
   }
 
-  /** "Show all": every New application, a page at a time. */
+  /** The two Application lists alone, for when a review ends or the overview is shown again. */
+  @Get('applications')
+  @Can.Anyone()
+  applications(@CurrentMembership() membership: CallerMembership) {
+    return this.overview.applications(membership);
+  }
+
+  /** The New applications after the last one listed. */
   @Get('new-applications')
   @Can.Anyone()
   newApplications(
-    @CurrentMembership() membership: Membership,
+    @CurrentMembership() membership: CallerMembership,
     @Query({ schema: newApplicationsQuerySchema })
-    { after, sort }: NewApplicationsQueryDto,
+    query: NewApplicationsQueryDto,
   ) {
-    return this.overview.newApplications(membership, after, sort);
+    return this.overview.newApplications(membership, query);
+  }
+
+  /** Who applied during the review; with nobody left, the Member's mark moves forward. */
+  @Post('finish-review')
+  @Can.Anyone()
+  @HttpCode(200)
+  finishReview(
+    @CurrentMembership() membership: CallerMembership,
+    @Body({ schema: finishReviewSchema }) { newestId }: FinishReviewDto,
+  ) {
+    return this.overview.finishReview(membership, newestId);
   }
 
   /** "Mark all as seen", for the signed-in Member only. */

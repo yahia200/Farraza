@@ -1,0 +1,244 @@
+{
+  "field": "legal",
+  "cvs": [
+    {
+      "id": "legal-cv1",
+      "level": "junior",
+      "chunks": [
+        {
+          "id": "legal-cv1-01",
+          "text": "AISHA KHAN | Paralegal | Manchester, UK | +00 000 000 0000 PROFILE Motivated law graduate with one year of paralegal experience, seeking a trainee solicitor role. Hard-working, organised team player with a keen eye for detail and",
+          "kind": "generic"
+        },
+        {
+          "id": "legal-cv1-02",
+          "text": "detail. EXPERIENCE 09/2024 - Present Paralegal | Hartwell & Pryce LLP, Manchester • Assist two senior associates on commercial contracts, preparing first drafts of NDAs and supply agreements from firm precedents • Maintain",
+          "kind": "adjacent"
+        },
+        {
+          "id": "legal-cv1-03",
+          "text": "the matter files and prepare bundles for disclosure in debt recovery claims in the County Court • Run conflict checks and complete KYC and AML onboarding for new clients 03/2024 - 08/2024 LEGAL INTERN | Greenfield Law Centre",
+          "kind": "adjacent"
+        },
+        {
+          "id": "legal-cv1-04",
+          "text": "• Researched housing and employment law queries on Westlaw and Lexis+ and wrote short research notes for supervising solicitors • Sat in on client interviews and took attendance notes • Helped run the Friday walk-in advice desk",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv1-05",
+          "text": "Treasurer of the University Law Society 2022-2023: managed a budget of £2,000 for the annual charity ball and negotiated the venue contract with the hotel. Won Best New Society award for fundraising, raising £4,500 in total.",
+          "kind": "trap"
+        },
+        {
+          "id": "legal-cv1-06",
+          "text": "EDUCATION LLB (Hons) Law, 2:1 | University of Salford 2020 - 2023 Legal Practice Course with Merit, 2023-2024 Modules: Contract Law, Tort, Company Law, Dispute Resolution, Equity and Trusts. Dissertation on unfair terms in consumer",
+          "kind": "adjacent"
+        },
+        {
+          "id": "legal-cv1-07",
+          "text": "SKILLS Microsoft Office, typing 70 wpm. I would like to learn Relativity and contract lifecycle tools but have not used them yet. I do not hold a practising certificate and have no court advocacy experience at present.",
+          "kind": "trap"
+        },
+        {
+          "id": "legal-cv1-08",
+          "text": "LANGUAGES English (native) Urdu (fluent) French (basic) INTERESTS Netball, volunteering at a food bank, reading crime fiction, hiking in the Peak District. REFERENCES available on request",
+          "kind": "generic"
+        },
+        {
+          "id": "legal-cv1-09",
+          "text": "Availability: immediate, full-time. Driving licence: full UK. I am a reliable and friendly team player who works well under pressure and enjoys meeting tight deadlines in a busy office. Open to relocating within the North West.",
+          "kind": "generic"
+        }
+      ]
+    },
+    {
+      "id": "legal-cv2",
+      "level": "mid",
+      "chunks": [
+        {
+          "id": "legal-cv2-01",
+          "text": "TOMASZ WIERZBA, Solicitor | London | +00 000 000 0000 SUMMARY Commercial lawyer with 6 years' PQE, qualified in England & Wales, advising technology and SaaS businesses on contracts, data protection and regulatory",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv2-02",
+          "text": "compliance. EXPERIENCE 02/2021 - Present SENIOR LEGAL COUNSEL | Brightwave Software Ltd • Draft and negotiate customer MSAs, DPAs and reseller agreements up to £5m, cutting average turnaround from 12 to 6 days • Own",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv2-03",
+          "text": "the contract template library and playbook, built in Ironclad CLM • Advise sales and finance on liability caps, indemnities and IP ownership • Lead the GDPR programme incl. ROPA and DPIAs 2018 - 2021 ASSOCIATE | Marlowe Dunn LLP",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv2-04",
+          "text": "Disputes team • Acted in High Court and arbitration claims worth up to £8m, from letter before action through disclosure to mediated settlement • Prepared witness statements and trial bundles; instructed counsel",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv2-05",
+          "text": "at two trials • Supervised two trainees and a paralegal 09/2016 - 08/2018 TRAINEE SOLICITOR | seats in corporate, litigation, real estate and employment, Marlowe Dunn LLP",
+          "kind": "adjacent"
+        },
+        {
+          "id": "legal-cv2-06",
+          "text": "QUALIFICATIONS Solicitor of the Senior Courts of England & Wales, admitted 09/2018 | LPC Distinction, BPP | LLB Law, University of Leeds | Certificate in Data Protection CIPP/E 2022",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv2-07",
+          "text": "Chair of my local five-a-side football club: manage the squad, negotiate pitch hire with the council and settle the occasional dispute over subs between players. Keen cyclist, chess player and amateur cook.",
+          "kind": "trap"
+        },
+        {
+          "id": "legal-cv2-08",
+          "text": "LANGUAGES Polish (native), English (fluent), German (intermediate) • Strong communicator, collaborative and adaptable colleague • Notice period three months • References on request • Full clean driving licence",
+          "kind": "generic"
+        }
+      ]
+    },
+    {
+      "id": "legal-cv3",
+      "level": "senior",
+      "chunks": [
+        {
+          "id": "legal-cv3-01",
+          "text": "MARGARET A. OKONKWO, ESQ. General Counsel | Chicago, IL | +00 000 000 0000 EXECUTIVE PROFILE Corporate and commercial attorney with 18 years of experience, the last nine as General Counsel of a mid-sized manufacturer. Licensed",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv3-02",
+          "text": "in Illinois and New York. Trusted adviser to the board on M&A, compliance and litigation strategy. WORK HISTORY 2015 – Present GENERAL COUNSEL, Calder Industrial Group • Lead six lawyers and an outside counsel panel; manage",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv3-03",
+          "text": "a legal budget of $4.2M • Negotiated and closed 40+ supply, distribution and joint venture agreements and three acquisitions • Resolved 11 commercial disputes by settlement, avoiding trial; supervised all litigation",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv3-04",
+          "text": "2008 - 2015 SENIOR ASSOCIATE, Whitcombe Ashford LLP, Corporate & Securities • Drafted share purchase agreements, shareholder agreements and credit facilities for PE clients • Westlaw, Lexis+, Bloomberg Law daily",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv3-05",
+          "text": "2005-2008 Associate, Litigation Group: motions practice, depositions, e-discovery review in Relativity. BAR ADMISSIONS State Bar of Illinois (2005); New York State Bar (2011); U.S. District Court, N.D. Ill.",
+          "kind": "evidence"
+        },
+        {
+          "id": "legal-cv3-06",
+          "text": "EDUCATION J.D., cum laude, Northwestern Pritzker School of Law, 2005 | B.A. Political Science, Spelman College, 2002 | Executive Education: Compliance Leadership, Harvard Law School, 2019 | Pro bono: asylum clinic volunteer",
+          "kind": "adjacent"
+        },
+        {
+          "id": "legal-cv3-07",
+          "text": "Treasurer, Lakeshore Youth Theatre board: prepared the annual budget, negotiated the playhouse lease and chaired a $90k fundraising drive. Enjoys marathon running, jazz, gardening and long weekend road trips.",
+          "kind": "trap"
+        },
+        {
+          "id": "legal-cv3-08",
+          "text": "LANGUAGES English (native), Igbo (conversational), Spanish (basic). Excellent leadership and communication skills; results-driven professional. References furnished upon request. Willing to relocate.",
+          "kind": "generic"
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "legal-r1",
+      "text": "Five or more years of experience drafting and negotiating commercial contracts",
+      "tier": "must_have"
+    },
+    {
+      "id": "legal-r2",
+      "text": "Admitted to the bar or qualified as a practising solicitor or attorney",
+      "tier": "must_have"
+    },
+    {
+      "id": "legal-r3",
+      "text": "Proven experience running commercial disputes from pre-action stage to resolution",
+      "tier": "must_have"
+    },
+    {
+      "id": "legal-r4",
+      "text": "Hands-on use of online legal research databases such as Westlaw or LexisNexis",
+      "tier": "nice_to_have"
+    },
+    {
+      "id": "legal-r5",
+      "text": "Strong commercial awareness and ability to advise business teams on legal risk",
+      "tier": "nice_to_have"
+    }
+  ],
+  "groundTruth": [
+    {
+      "requirementId": "legal-r1",
+      "strong": [
+        "legal-cv2-02",
+        "legal-cv3-01",
+        "legal-cv3-04"
+      ],
+      "related": [
+        "legal-cv1-02",
+        "legal-cv2-01",
+        "legal-cv2-03",
+        "legal-cv3-02",
+        "legal-cv3-03"
+      ]
+    },
+    {
+      "requirementId": "legal-r2",
+      "strong": [
+        "legal-cv2-01",
+        "legal-cv2-06",
+        "legal-cv3-05"
+      ],
+      "related": [
+        "legal-cv3-01",
+        "legal-cv3-02",
+        "legal-cv1-06",
+        "legal-cv3-06",
+        "legal-cv2-05"
+      ]
+    },
+    {
+      "requirementId": "legal-r3",
+      "strong": [
+        "legal-cv2-04",
+        "legal-cv3-03"
+      ],
+      "related": [
+        "legal-cv1-03",
+        "legal-cv2-05",
+        "legal-cv3-05",
+        "legal-cv1-06"
+      ]
+    },
+    {
+      "requirementId": "legal-r4",
+      "strong": [
+        "legal-cv1-04",
+        "legal-cv3-04"
+      ],
+      "related": [
+        "legal-cv2-03",
+        "legal-cv3-05"
+      ]
+    },
+    {
+      "requirementId": "legal-r5",
+      "strong": [
+        "legal-cv2-03",
+        "legal-cv3-02"
+      ],
+      "related": [
+        "legal-cv2-01",
+        "legal-cv2-02",
+        "legal-cv3-01",
+        "legal-cv3-03"
+      ]
+    }
+  ]
+}

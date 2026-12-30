@@ -14,9 +14,9 @@ function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
   const calls: Call[] = [];
   const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => {
     const call: Call = {
-      url: String(input),
+      url: input instanceof Request ? input.url : String(input),
       init: init ?? {},
-      body: JSON.parse(String(init?.body ?? 'null')) as Record<string, unknown>,
+      body: JSON.parse((init?.body as string | undefined) ?? 'null') as Record<string, unknown>,
     };
     calls.push(call);
     return respond(call);
@@ -169,6 +169,23 @@ describe('OllamaEmbedder', () => {
 
       await expect(failure).rejects.toThrow(EmbedderError);
       await expect(failure).rejects.toThrow(/timed out after 20 ms/);
+    });
+
+    it("gives up when the caller's signal fires, also when that is a time limit of its own", async () => {
+      const { fetchImpl } = fakeFetch(
+        (call) =>
+          new Promise<Response>((_resolve, reject) => {
+            const signal = call.init.signal;
+            signal?.addEventListener('abort', () => reject(signal.reason as Error));
+          }),
+      );
+
+      for (const signal of [AbortSignal.timeout(20), AbortSignal.abort()]) {
+        const failure = make(fetchImpl).embed(['x'], 'document', { signal });
+
+        await expect(failure).rejects.toThrow(EmbedderError);
+        await expect(failure).rejects.toThrow(/stopped by the caller/);
+      }
     });
 
     it.each([

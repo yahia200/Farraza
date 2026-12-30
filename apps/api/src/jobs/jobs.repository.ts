@@ -5,6 +5,7 @@ import { DEFAULT_STAGES } from './job.js';
 import type {
   Job,
   JobStatus,
+  JobWithRequirements,
   JobWithStages,
   PublicLabel,
   RequirementVersion,
@@ -39,7 +40,7 @@ export class JobsRepository {
     slug: string;
     description: string | null;
     createdById: string;
-  }): Promise<JobWithStages> {
+  }): Promise<JobWithRequirements> {
     return this.prisma.db.transaction(async (tx) => {
       const jobRow = await tx.orm.public.Job.create(input);
 
@@ -74,25 +75,20 @@ export class JobsRepository {
       .include('stages')
       .first();
     if (!row) return null;
-    const latest = await this.findLatestRequirementVersion(row.id);
-    return {
-      ...toJob(row),
-      stages: sortStages(row.stages.map(toStage)),
-      requirements: latest?.requirements ?? [],
-      requirementsVersion: latest?.version ?? 0,
-    };
+    return { ...toJob(row), stages: sortStages(row.stages.map(toStage)) };
   }
 
   /**
-   * How many Applications the job holds, whatever their status (a rejected one still counts, so the
-   * number never goes down). One `count(*)` filtered by company and job; the Edit limit reads it.
-   * `count` comes back as a bigint-capable value in the types, hence `Number` (as `PrismaMfaStore`).
+   * How many Applications the job holds, counting no further than `upTo`, whatever their status (a
+   * rejected one still counts, so the number never goes down). The Edit limit reads it. It selects
+   * ids under a LIMIT instead of `count(*)`, which would read every Application of the Job.
    */
-  async countApplications(companyId: string, jobId: string): Promise<number> {
-    const { count } = await this.prisma.db.orm.public.Application.where({ companyId, jobId }).aggregate(
-      (aggregate) => ({ count: aggregate.count() }),
-    );
-    return Number(count);
+  async countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
+    const rows = await this.prisma.db.orm.public.Application.where({ companyId, jobId })
+      .select('id')
+      .limit(upTo)
+      .all();
+    return rows.length;
   }
 
   /** The job's current Requirements: its highest `job_requirement_versions.version`, or null. */

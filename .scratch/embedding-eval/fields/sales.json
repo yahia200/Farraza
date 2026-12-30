@@ -1,0 +1,62 @@
+{
+  "field": "sales",
+  "cvs": [
+    {
+      "id": "sales-cv1",
+      "level": "junior",
+      "chunks": [
+        { "id": "sales-cv1-01", "text": "ANA LUCIA FERREIRA | Sales Development Representative | Lisbon, Portugal | +00 000 000 0000 | linkedin.com/in/analuciaferreira-sdr PROFILE Motivated graduate starting a career in tech sales, eager to learn and grow with a", "kind": "generic" },
+        { "id": "sales-cv1-02", "text": "supportive team. Hard-working, curious and a quick learner with strong communication skills. EXPERIENCE SALES DEVELOPMENT REPRESENTATIVE | Brightwave Software | 03/2024 - Present • Make 60+ cold calls and 40 outreach emails", "kind": "evidence" },
+        { "id": "sales-cv1-03", "text": "per day to SMEs in logistics • Qualify inbound leads with BANT and book 8-10 demos weekly for account executives • Log every activity in HubSpot and keep contact records clean • Hit 104% of meeting target in Q3 2024", "kind": "evidence" },
+        { "id": "sales-cv1-04", "text": "SALES INTERN | Nordic Freight Partners | 06/2023 - 09/2023 Supported the account team with research on prospects and prepared proposal decks. Shadowed senior reps on client calls but did not own any accounts or", "kind": "adjacent" },
+        { "id": "sales-cv1-05", "text": "negotiations. Sat in on weekly pipeline reviews and learned how deals move from discovery to close. STORE ASSISTANT | Casa Verde Home Goods | 2021 - 2023 Greeted customers, handled the till and restocked shelves on weekends.", "kind": "adjacent" },
+        { "id": "sales-cv1-06", "text": "EDUCATION BSc Business Administration, Universidade Nova de Lisboa, 2019 - 2023 Final grade 15/20. Thesis on social selling on LinkedIn for small exporters. Society treasurer: managed a €800 budget for the", "kind": "evidence" },
+        { "id": "sales-cv1-07", "text": "student fundraising dinner. CERTIFICATIONS HubSpot Sales Software Certification (2024) | Inbound Sales Certification, HubSpot Academy | Currently studying for Salesforce Administrator, exam not yet taken", "kind": "adjacent" },
+        { "id": "sales-cv1-08", "text": "SKILLS LinkedIn Sales Navigator, Google Workspace, Excel basics. Keen to learn Salesforce and negotiation techniques; no experience yet closing deals or handling contracts. LANGUAGES Portuguese (native),", "kind": "trap" },
+        { "id": "sales-cv1-09", "text": "English (C1), Spanish (B1). INTERESTS Trail running, volunteering at an animal shelter, captain of a university volleyball team, chess. References available on request. Available from January.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "sales-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "sales-cv2-01", "text": "MARCUS OYELARAN Account Executive | SaaS | London, UK PROFESSIONAL SUMMARY Quota-carrying account executive with 5 years in B2B software sales, closing mid-market deals of £30k-£120k ACV across fintech and", "kind": "evidence" },
+        { "id": "sales-cv2-02", "text": "retail banking. Strong at multi-threading buyers and running structured discovery. 06/2021 - Present ACCOUNT EXECUTIVE | LedgerLoop Ltd • Own a £1.4m annual quota • Closed 118% of target in FY23 • Manage full", "kind": "evidence" },
+        { "id": "sales-cv2-03", "text": "sales cycle from demo to contract in Salesforce, keeping forecast accurate for weekly commit calls • Built Outreach sequences that generated 22 new logos • Negotiated multi-year renewals with CFOs and procurement", "kind": "evidence" },
+        { "id": "sales-cv2-04", "text": "teams, protecting price with value-based terms instead of discounts 02/2019 - 05/2021 BUSINESS DEVELOPMENT REPRESENTATIVE | Kestrel Payments Booked 15 qualified meetings a month through cold calling and LinkedIn", "kind": "evidence" },
+        { "id": "sales-cv2-05", "text": "outreach. Promoted to AE after 14 months. EDUCATION BA (Hons) Marketing, University of Westbridge, 2014 - 2017 • Dissertation: pricing psychology in subscription services. Sales society president", "kind": "evidence" },
+        { "id": "sales-cv2-06", "text": "CERTIFICATIONS Challenger Sales Certified | Salesforce Certified Sales Representative | MEDDICC Practitioner TOOLS Salesforce, Outreach, Gong, ZoomInfo, Sales Navigator, Excel pipeline models, Google Slides", "kind": "evidence" },
+        { "id": "sales-cv2-07", "text": "I also run the staff football club's Sunday league side as team manager, handling fixtures and a small £500 kitty. Passionate about mentoring juniors. Fluent English and Yoruba, conversational French.", "kind": "trap" },
+        { "id": "sales-cv2-08", "text": "Open to relocation within Europe. Notice period: 2 months. Referees: available upon request. Interests: cycling, board games, cooking West African dishes with friends on weekends.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "sales-cv3",
+      "level": "senior",
+      "chunks": [
+        { "id": "sales-cv3-01", "text": "HELENA VOSS – Head of Enterprise Sales DACH – Munich, Germany – +00 000 000 0000 EXECUTIVE PROFILE Revenue leader with 14 years in industrial equipment and facility services, building teams that", "kind": "generic" },
+        { "id": "sales-cv3-02", "text": "turn long enterprise cycles into predictable growth. Led a 12-person field and inside team to €9.8m in annual bookings. 2017 - Present HEAD OF ENTERPRISE SALES | Korbel Technik GmbH • Own P&L for DACH", "kind": "evidence" },
+        { "id": "sales-cv3-03", "text": "region • Run weekly pipeline reviews and forecasting from Dynamics 365 dashboards • Negotiate framework agreements with procurement directors and board members of automotive suppliers, closing 7-figure contracts", "kind": "evidence" },
+        { "id": "sales-cv3-04", "text": "• Recruited and coached eight account managers; quota attainment rose from 71% to 96% of reps • Introduced account-based prospecting with targeted cold outreach to Tier 1 plants 2012 - 2017 KEY ACCOUNT MANAGER | Alpina", "kind": "evidence" },
+        { "id": "sales-cv3-05", "text": "Werkzeuge AG Grew a portfolio of 35 B2B accounts by 40% through cross-selling and annual contract renewals. 2009 - 2012 SALES REPRESENTATIVE (RETAIL) | Marktplatz Elektro, handling walk-in customers and floor", "kind": "adjacent" },
+        { "id": "sales-cv3-06", "text": "targets in store, upselling warranties and accessories. EDUCATION Diplom-Kaufmann (FH), Business Management, Hochschule Rheinland, 2004 - 2009 Exchange semester at a university in Valencia, Spain", "kind": "evidence" },
+        { "id": "sales-cv3-07", "text": "TRAINING Sandler Selling System, 2018 | Negotiation Mastery Program, Executive Education, 2020 | I plan to learn Salesforce next, as my last employer used a different system and I never needed it myself.", "kind": "trap" },
+        { "id": "sales-cv3-08", "text": "SKILLS Strategic account planning, board-level presentations, contract law basics, SAP CRM exposure only during a pilot, team leadership. LANGUAGES German (native), English (fluent), Spanish (B2). Hobbies: sailing, jazz.", "kind": "adjacent" }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "sales-r1", "text": "At least 3 years of B2B sales experience closing deals with mid-market or enterprise customers", "tier": "must_have" },
+    { "id": "sales-r2", "text": "Bachelor's degree in business, marketing or a related field", "tier": "must_have" },
+    { "id": "sales-r3", "text": "Hands-on use of a CRM system to manage pipeline and forecasts", "tier": "must_have" },
+    { "id": "sales-r4", "text": "Prospecting new accounts through cold calling and outbound email outreach", "tier": "nice_to_have" },
+    { "id": "sales-r5", "text": "Strong negotiation and relationship-building skills with senior decision makers", "tier": "nice_to_have" }
+  ],
+  "groundTruth": [
+    { "requirementId": "sales-r1", "strong": ["sales-cv2-01", "sales-cv3-02", "sales-cv3-05"], "related": ["sales-cv2-02", "sales-cv2-03", "sales-cv2-04", "sales-cv3-03", "sales-cv3-04", "sales-cv1-03", "sales-cv1-04"] },
+    { "requirementId": "sales-r2", "strong": ["sales-cv1-06", "sales-cv2-05", "sales-cv3-06"], "related": ["sales-cv1-07", "sales-cv2-06", "sales-cv3-07"] },
+    { "requirementId": "sales-r3", "strong": ["sales-cv1-03", "sales-cv2-03", "sales-cv2-06", "sales-cv3-03"], "related": ["sales-cv1-07", "sales-cv3-08", "sales-cv1-05"] },
+    { "requirementId": "sales-r4", "strong": ["sales-cv1-02", "sales-cv2-03", "sales-cv2-04", "sales-cv3-04"], "related": ["sales-cv1-03", "sales-cv1-04", "sales-cv2-02"] },
+    { "requirementId": "sales-r5", "strong": ["sales-cv2-03", "sales-cv3-03"], "related": ["sales-cv2-02", "sales-cv3-05", "sales-cv3-07", "sales-cv3-08", "sales-cv1-04"] }
+  ]
+}

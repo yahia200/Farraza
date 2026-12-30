@@ -648,6 +648,12 @@ async function main() {
       const stageNamed = (name: string) => stages.find((stage) => stage.name === name)!;
       const applied = stageNamed('Applied');
 
+      // The API writes this at submit; the seed creates Applications directly.
+      if (seed.applicants.length > 0) {
+        const newest = Math.max(...seed.applicants.map(({ submittedAt }) => submittedAt.getTime()));
+        await Job.where({ id: job.id }).updateFirst({ lastApplicationAt: new Date(newest) });
+      }
+
       for (const applicant of seed.applicants) {
         const { submittedAt, rejections, flags } = applicant;
         const rejected = rejections.length > 0;
@@ -664,6 +670,8 @@ async function main() {
           formVersionId: form.id,
           stageId: stage.id,
           status: stage.kind === 'normal' ? 'active' : stage.kind,
+          // Set at submit by the API: true only for the ones a reject rule places here.
+          screeningRejected: rejected,
           answers: applicant.answers,
           flags,
           source: applicant.source ?? null,

@@ -1,0 +1,62 @@
+{
+  "field": "manufacturing",
+  "cvs": [
+    {
+      "id": "manufacturing-cv1",
+      "level": "junior",
+      "chunks": [
+        { "id": "manufacturing-cv1-01", "text": "TENDAI MOYO | Maintenance Technician Trainee Harare, Zimbabwe | Available from 01/2027 | Full driving licence PROFILE Reliable, hard-working team player who learns fast and is not afraid of shift work. Looking for", "kind": "generic" },
+        { "id": "manufacturing-cv1-02", "text": "a first full-time role in a busy plant. EXPERIENCE 06/2025 - Present Apprentice Mechanical Fitter | Zambezi Steel Works • Assisted fitters with bearing and gearbox replacement on conveyor lines • Greased and inspected", "kind": "adjacent" },
+        { "id": "manufacturing-cv1-03", "text": "drives daily. • Shadowed the electricians on fault finding in Siemens S7-1200 PLC panels and wrote simple ladder logic in TIA Portal under supervision • Logged breakdowns in the CMMS (SAP PM), closed 40+ work orders", "kind": "evidence" },
+        { "id": "manufacturing-cv1-04", "text": "01/2024 - 05/2025 Machine Operator (temporary) | Kariba Plastics • Ran an injection moulding press on a rotating 12-hour shift • Weighed a part every hour and plotted it on the SPC chart • Stacked pallets and", "kind": "adjacent" },
+        { "id": "manufacturing-cv1-05", "text": "helped organise the annual staff football tournament, managing a budget of USD 300 and a team of 12 volunteers. Also production quiz night host and line leader of the social club's five-a-side squad.", "kind": "trap" },
+        { "id": "manufacturing-cv1-06", "text": "EDUCATION National Diploma in Mechanical Engineering (Technician) | Harare Polytechnic | 2021 - 2024 Final project: redesign of a screw conveyor guard to meet machine safety rules. NCV Level 4 Electrical", "kind": "adjacent" },
+        { "id": "manufacturing-cv1-07", "text": "CERTIFICATES Forklift licence (valid to 2028) • Basic first aid • Working at heights I have no Six Sigma or lean certification yet and plan to start a Yellow Belt course next year, once I can afford the fee.", "kind": "trap" },
+        { "id": "manufacturing-cv1-08", "text": "SKILLS • Preventive maintenance rounds • Lubrication schedules • Vibration pen readings • Basic electrical fault finding • Reading wiring diagrams • Excel • 5S housekeeping audits on the shop floor", "kind": "adjacent" },
+        { "id": "manufacturing-cv1-09", "text": "LANGUAGES English (fluent), Shona (native), Ndebele (basic) INTERESTS Amateur radio, five-a-side football, repairing bicycles for neighbours REFERENCES Available on request. Notice period: none, ready to start.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "manufacturing-cv2",
+      "level": "mid",
+      "chunks": [
+        { "id": "manufacturing-cv2-01", "text": "LUCÍA FERNÁNDEZ ORTEGA — Zaragoza, España | +00 000 000 0000 | Open to relocation RESUMEN Ingeniera industrial con 7 años en el sector, buena comunicación con proveedores y clientes, organizada y puntual", "kind": "generic" },
+        { "id": "manufacturing-cv2-02", "text": "03/2019 - Present QUALITY ENGINEER | Ibérica Componentes S.A. • Lead internal auditor for our IATF 16949 / ISO 9001 system; ran 14 process audits a year and closed every major nonconformity before recertification", "kind": "evidence" },
+        { "id": "manufacturing-cv2-03", "text": "• Run 8D reports with customers using 5-Why, Ishikawa and FMEA. Cut scrap on the stamping line from 4.1% to 1.9% by tracing a recurring burr defect to worn die inserts and changing the tool-", "kind": "evidence" },
+        { "id": "manufacturing-cv2-04", "text": "change interval. Completed 3 DMAIC projects as project lead (annual savings EUR 210k) | Certified Lean Six Sigma Green Belt (TÜV, 2021) • Daily Gemba walks and tiered meetings with shift leaders", "kind": "evidence" },
+        { "id": "manufacturing-cv2-05", "text": "09/2016 - 02/2019 Process Technician | Aluminios del Ebro • Measured parts with CMM and micrometres, kept SPC charts (Cp/Cpk) • Supported the setup of two CNC machining cells and wrote their first inspection plans", "kind": "adjacent" },
+        { "id": "manufacturing-cv2-06", "text": "FORMACIÓN Grado en Ingeniería de Organización Industrial | Universidad de Zaragoza | 2012 - 2016 Master's thesis on Poka-Yoke in assembly. Cursos: Minitab, Metrología dimensional, AMFE", "kind": "adjacent" },
+        { "id": "manufacturing-cv2-07", "text": "I am trying to improve my knowledge of PLC programming but have never worked with Siemens or Rockwell controllers myself, only read machine alarms. Also volunteer treasurer of a parents' association with a small budget of", "kind": "trap" },
+        { "id": "manufacturing-cv2-08", "text": "IDIOMAS Español (nativo), Inglés (C1), Alemán (A2) INTERESES Senderismo, ajedrez, fotografía. Incorporación con 1 mes de preaviso. Referencias disponibles bajo petición.", "kind": "generic" }
+      ]
+    },
+    {
+      "id": "manufacturing-cv3",
+      "level": "senior",
+      "chunks": [
+        { "id": "manufacturing-cv3-01", "text": "MAREK KOWALCZYK | Gdańsk, Poland | +00 000 000 0000 PROFILE Results-driven professional with a passion for people and a record of delivering on tough targets. Enjoys mentoring colleagues. Relocation possible", "kind": "generic" },
+        { "id": "manufacturing-cv3-02", "text": "2014 - Present PRODUCTION SUPERVISOR > HEAD OF PRODUCTION | Baltic Metalworks Sp. z o.o. • Supervise 3 shifts and 62 operators across laser cutting, press brake and welding; own daily output, OEE and headcount plan", "kind": "evidence" },
+        { "id": "manufacturing-cv3-03", "text": "• Raised OEE on the press line from 61% to 78% in two years through SMED changeovers and a TPM programme. Introduced shift handover boards and 5S audits; lost-time injuries fell from 9 to 2 per year", "kind": "evidence" },
+        { "id": "manufacturing-cv3-04", "text": "ng chain and press lines. • Maintenance lead for 11 CNC machines and robot cells. Write and modify PLC code (Siemens S7-1500 in TIA Portal, Allen-Bradley CompactLogix in Studio 5000) and commission retrofits", "kind": "evidence" },
+        { "id": "manufacturing-cv3-05", "text": "• Chair the weekly breakdown review: Pareto of downtime, then 5-Why and fault-tree on repeat failures (hydraulic press seals, spindle bearings). Repeat stoppages down 35% since 2022 | 08/2009 - 05/2014 Maintenance", "kind": "evidence" },
+        { "id": "manufacturing-cv3-06", "text": "Electrician | Pomerania Foundry • Fault finding on 400V drives and motor control centres, panel wiring to IEC standards, thermography rounds, lockout/tagout. SEP 1 kV qualification (uprawnienia SEP)", "kind": "adjacent" },
+        { "id": "manufacturing-cv3-07", "text": "CERTIFICATION Lean Six Sigma Black Belt (ASQ, 2018) | ISO 9001:2015 Lead Auditor (IRCA) | Siemens SITRAIN S7 Programming Level 2 EDUCATION M.Sc. Mechanical Engineering, Gdańsk University of Technology", "kind": "evidence" },
+        { "id": "manufacturing-cv3-08", "text": "LANGUAGES Polish (native) • English (C1) • German (B2) INTERESTS Sailing, volunteer firefighter (OSP), model railways REFERENCES from the plant director available on request", "kind": "generic" }
+      ]
+    }
+  ],
+  "requirements": [
+    { "id": "manufacturing-r1", "text": "Minimum 5 years of experience leading shift teams on a factory production floor", "tier": "must_have" },
+    { "id": "manufacturing-r2", "text": "Lean Six Sigma Green Belt certification or higher", "tier": "must_have" },
+    { "id": "manufacturing-r3", "text": "Hands-on experience writing and troubleshooting PLC control programs on Siemens or Rockwell systems", "tier": "must_have" },
+    { "id": "manufacturing-r4", "text": "Experience carrying out structured root cause analysis of repeat equipment failures or product defects", "tier": "nice_to_have" },
+    { "id": "manufacturing-r5", "text": "Strong commitment to workplace safety and a continuous improvement culture", "tier": "nice_to_have" }
+  ],
+  "groundTruth": [
+    { "requirementId": "manufacturing-r1", "strong": ["manufacturing-cv3-02"], "related": ["manufacturing-cv3-03", "manufacturing-cv3-04", "manufacturing-cv1-04"] },
+    { "requirementId": "manufacturing-r2", "strong": ["manufacturing-cv2-04", "manufacturing-cv3-07"], "related": ["manufacturing-cv2-06", "manufacturing-cv3-03", "manufacturing-cv1-08", "manufacturing-cv2-03"] },
+    { "requirementId": "manufacturing-r3", "strong": ["manufacturing-cv3-04"], "related": ["manufacturing-cv1-03", "manufacturing-cv3-07", "manufacturing-cv3-06", "manufacturing-cv1-08"] },
+    { "requirementId": "manufacturing-r4", "strong": ["manufacturing-cv2-03", "manufacturing-cv3-05"], "related": ["manufacturing-cv2-02", "manufacturing-cv1-03", "manufacturing-cv2-05"] },
+    { "requirementId": "manufacturing-r5", "strong": ["manufacturing-cv3-03"], "related": ["manufacturing-cv2-04", "manufacturing-cv1-08", "manufacturing-cv3-06", "manufacturing-cv1-06", "manufacturing-cv1-07"] }
+  ]
+}

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { getReadableTextColor } from '@/lib/brand';
 import { getBranding } from '@/lib/public-jobs';
@@ -26,7 +27,7 @@ export default async function PublicCompanyLayout({
   // company, so skip the fetch (and don't cache a miss) and render unthemed;
   // the page itself calls notFound().
   const branding = /^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$/.test(companySlug)
-    ? await getBranding(companySlug)
+    ? await getBrandingOrNull(companySlug)
     : null;
   const brandColor = branding?.brandColor ?? null;
 
@@ -58,4 +59,23 @@ export default async function PublicCompanyLayout({
       </footer>
     </div>
   );
+}
+
+/**
+ * The color is decoration: when only this read fails, the page must still open so applicants can
+ * apply. A failed read isn't stored, so the next visit asks again. Catching inside getBranding would
+ * instead cache "no color" for up to an hour.
+ *
+ * In production the error caught here can carry only a generic message and a `digest`; Next.js logs the original,
+ * with the same digest, just before this line.
+ * Docs: node_modules/next/dist/docs/app/api-reference/directives/use-cache.md, "Thrown errors"
+ */
+async function getBrandingOrNull(companySlug: string) {
+  try {
+    return await getBranding(companySlug);
+  } catch (error) {
+    unstable_rethrow(error); // Next.js's own signals are not a failed read
+    console.error(`Could not load the branding of ${companySlug}; showing the page without its color.`, error);
+    return null;
+  }
 }

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { User } from './user.js';
+import { USER_FIELDS, type User } from './user.js';
 
 const normalize = (email: string) => email.trim().normalize('NFC').toLowerCase();
 
@@ -13,22 +13,37 @@ export class UsersRepository {
     return this.prisma.db.orm.public.User;
   }
 
-  async create(input: { email: string; name: string; passwordHash: string | null }): Promise<User> {
-    const row = await this.users.create({
-      email: normalize(input.email),
-      name: input.name,
-      passwordHash: input.passwordHash,
-    });
-    return toUser(row);
+  /** Returns null when the email is taken, also by a sign-up at the same moment. */
+  async create(input: { email: string; name: string; passwordHash: string | null }): Promise<User | null> {
+    try {
+      const row = await this.users.create({
+        email: normalize(input.email),
+        name: input.name,
+        passwordHash: input.passwordHash,
+      });
+      return toUser(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return null;
+      }
+      throw error;
+    }
   }
 
+  /** For the rest of the app, which never needs the password hash, so it stays unread. */
   async findById(id: string): Promise<User | null> {
-    const row = await this.users.where({ id }).first();
+    const row = await this.users
+      .select(...USER_FIELDS)
+      .where({ id })
+      .first();
     return row ? toUser(row) : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    const row = await this.users.where({ email: normalize(email) }).first();
+    const row = await this.users
+      .select(...USER_FIELDS)
+      .where({ email: normalize(email) })
+      .first();
     return row ? toUser(row) : null;
   }
 

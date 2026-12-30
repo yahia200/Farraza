@@ -91,23 +91,30 @@ export function kindsNeedDuration(kinds: readonly FileKind[]): boolean {
   return kinds.includes('video') || kinds.includes('audio');
 }
 
-/** Limits on a question's size setting, in MB. */
-export const MIN_FILE_SIZE_MB = 1;
-export const MAX_FILE_SIZE_MB = 200;
-
 /**
- * What the builder suggests as a size limit for a kind (spec, user story 11). A question that
- * accepts several kinds is suggested the largest of them.
+ * The limits on a question's size setting, in MB, per kind of file (a question accepts one kind):
+ * what the builder suggests, and the most the form schema allows. `noun` is for its message.
  */
-const SUGGESTED_MAX_SIZE_MB: Record<FileKind, number> = {
-  document: 10,
-  image: 10,
-  audio: 25,
-  video: 100,
+export const MIN_FILE_SIZE_MB = 1;
+const FILE_SIZE_MB: Record<FileKind, { suggested: number; max: number; noun: string }> = {
+  document: { suggested: 5, max: 20, noun: 'documents' },
+  image: { suggested: 10, max: 20, noun: 'images' },
+  video: { suggested: 100, max: 100, noun: 'video' },
+  audio: { suggested: 10, max: 25, noun: 'audio' },
 };
 
-export function suggestedMaxSizeMb(kinds: readonly FileKind[]): number {
-  return Math.max(...kinds.map((kind) => SUGGESTED_MAX_SIZE_MB[kind]));
+export function suggestedMaxSizeMb(kind: FileKind): number {
+  return FILE_SIZE_MB[kind].suggested;
+}
+
+export function maxFileSizeMb(kind: FileKind): number {
+  return FILE_SIZE_MB[kind].max;
+}
+
+/** The message for a size limit outside the range of its kind. */
+export function fileSizeLimitMessage(kind: FileKind): string {
+  const { max, noun } = FILE_SIZE_MB[kind];
+  return `Set a file size limit from ${MIN_FILE_SIZE_MB} to ${max} MB for ${noun}.`;
 }
 
 /** The content types a question accepting `kinds` allows, in kind order. */

@@ -22,6 +22,14 @@ export interface Membership {
   company: Company;
 }
 
+/** The signed-in Member's own membership, as CompanyMemberGuard puts it on the request. */
+export interface CallerMembership extends Membership {
+  /** The membership's id: whose views count. */
+  id: string;
+  /** Every Application submitted before this counts as seen: the join date, until "mark all as seen" moves it. */
+  applicationsSeenBefore: Date;
+}
+
 export interface Member {
   userId: string;
   name: string;

@@ -1,6 +1,8 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
+import { Throttle } from '@nestjs/throttler';
 import { ApplicationsService } from './applications.service.js';
+import { PUBLIC_READ_LIMIT } from './public-read-limit.js';
 
 /**
  * The applicant-facing listing of a company's open jobs:
@@ -9,15 +11,16 @@ import { ApplicationsService } from './applications.service.js';
  * It sits one segment shallower than the apply controller
  * (public/:companySlug/:jobSlug), so the two routes never overlap — a
  * single-segment /public/acme can't be mistaken for a job slug. Like the apply
- * endpoints it is @Public() (no session) and leans on the global ThrottlerGuard
- * (100/min); the web app serves it from its shared cache, so the API sees few
- * hits. Only `open` jobs are returned, with a safe public projection.
+ * endpoints it is @Public() (no session). The web app serves it from its shared
+ * cache, so the API sees few hits. Only `open` jobs are returned, with a safe
+ * public projection.
  */
 @Public()
 @Controller('public/:companySlug')
 export class PublicCompanyController {
   constructor(private readonly applications: ApplicationsService) {}
 
+  @Throttle(PUBLIC_READ_LIMIT)
   @Get()
   list(@Param('companySlug') companySlug: string) {
     return this.applications.listCompanyJobs(companySlug);
@@ -34,6 +37,7 @@ export class PublicCompanyController {
    * The only cost: a job slugged exactly `branding` is unreachable on its
    * public apply URL — acceptable, and slugs auto-suffix on collision anyway.
    */
+  @Throttle(PUBLIC_READ_LIMIT)
   @Get('branding')
   branding(@Param('companySlug') companySlug: string) {
     return this.applications.getCompanyBranding(companySlug);

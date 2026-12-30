@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRatingCriteria, saveRatingSchema, summariseRatings } from './ratings.js';
+import { checkRatingCriteria, ratingToSave, saveRatingSchema, summariseRatings } from './ratings.js';
 
 /*
  * Ratings (.scratch/ratings/spec.md, "Concept and rules"): the request body that gives or replaces a
@@ -133,5 +133,40 @@ describe('summariseRatings', () => {
     ]);
     expect(summary.criteria).toEqual({ communication: { count: 1, average: 3 } });
     expect(summary.criteria).not.toHaveProperty('culture_fit');
+  });
+});
+
+describe('ratingToSave', () => {
+  const saved = { overall: 4, criteria: { culture_fit: 2 } };
+
+  it('sends the overall with every changed Criterion, and only those', () => {
+    expect(ratingToSave(saved, { overall: 5, criteria: { leadership: 3, communication: 1 } })).toEqual({
+      input: { overall: 5, criteria: { leadership: 3, communication: 1 } },
+    });
+  });
+
+  it('sends the saved overall when only a Criterion changed, and null for a cleared one', () => {
+    expect(ratingToSave(saved, { criteria: { culture_fit: null } })).toEqual({
+      input: { overall: 4, criteria: { culture_fit: null } },
+    });
+  });
+
+  it('leaves out Criteria chosen back to their stored score', () => {
+    expect(ratingToSave(saved, { overall: 1, criteria: { culture_fit: 2, leadership: null } })).toEqual({
+      input: { overall: 1 },
+    });
+  });
+
+  it('has nothing to save when the choices match the stored Rating', () => {
+    expect(ratingToSave(saved, { criteria: {} })).toEqual({ blocked: 'unchanged' });
+    expect(ratingToSave(saved, { overall: 4, criteria: { culture_fit: 2 } })).toEqual({ blocked: 'unchanged' });
+  });
+
+  it('needs an overall before a first Rating can be saved', () => {
+    expect(ratingToSave(null, { criteria: {} })).toEqual({ blocked: 'no-overall' });
+    expect(ratingToSave(null, { criteria: { leadership: 3 } })).toEqual({ blocked: 'no-overall' });
+    expect(ratingToSave(null, { overall: 3, criteria: { leadership: 3 } })).toEqual({
+      input: { overall: 3, criteria: { leadership: 3 } },
+    });
   });
 });

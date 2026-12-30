@@ -19,3 +19,20 @@ export const LINK =
  */
 export const WIDE_ONLY = '@max-lg:hidden';
 export const NARROW_ONLY = '@lg:hidden';
+
+/**
+ * The widths of its Candidate and Job columns; Applied takes the rest. Without them the columns fit
+ * their content, so the headings would jump sideways when the last row leaves or the first one joins.
+ */
+export const CANDIDATE_WIDTH = '@lg:w-2/5';
+export const JOB_WIDTH = '@lg:w-1/3';
+
+/**
+ * A card header's action in one grid row, centred on the title; the header takes `items-center`.
+ * `CardAction` spans two rows by itself, which leaves a 6px gap under the title, so the header sits
+ * closer to the card's top than to what follows.
+ */
+export const HEADER_ACTION = 'row-span-1 self-center';
+
+/** An overview card's title: a step larger than `CardTitle`'s own `text-base`, with its badge beside it. */
+export const CARD_TITLE = 'flex items-center gap-2 text-lg';

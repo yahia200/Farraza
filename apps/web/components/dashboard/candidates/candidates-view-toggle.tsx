@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { KanbanIcon, TableIcon } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { candidatesHref, type CandidatesView } from './candidates-href';
+import { useCandidatesView } from './use-candidates-view';
 
 const VIEWS = [
   { view: 'table', label: 'Table', Icon: TableIcon },
@@ -15,25 +16,16 @@ const VIEWS = [
  * (so it gets the same sliding indicator), but each tab is a Link rendered
  * through Base UI's `render` + `nativeButton={false}`
  * (docs/react/components/tabs.md, "Rendering as links"): the view lives in the
- * URL (?view=) and is rendered by the server, so `value` is controlled by the
- * page's `view` and there are no panels. The indicator moves once the new
- * page arrives. The open candidate (?application=) is kept when switching.
+ * URL (?view=), so `value` is controlled by it and there are no panels
+ * (CandidatesViews draws the chosen view).
  *
- * The links use `prefetch` (= true): ?view= is URL data the shared App Shell
- * can't include, so true resolves each view before the click, from the board
- * read both views share (02-guides/optimizing-prefetching.md, "Resolve URL data
- * at prefetch time"; 03-api-reference/02-components/link.md, "prefetch").
- * Production only.
+ * The links have no `prefetch` prop on purpose: with it, each link would be
+ * another server render ahead of a click that may never come
+ * (node_modules/next/dist/docs/app/api-reference/components/link.md,
+ * "prefetch").
  */
-export function CandidatesViewToggle({
-  basePath,
-  view,
-  application,
-}: {
-  basePath: string;
-  view: CandidatesView;
-  application?: string;
-}) {
+export function CandidatesViewToggle({ basePath }: { basePath: string }) {
+  const view = useCandidatesView();
   return (
     <Tabs value={view} aria-label="Candidates view">
       <TabsList>
@@ -42,13 +34,7 @@ export function CandidatesViewToggle({
             key={target}
             value={target}
             nativeButton={false}
-            render={
-              <Link
-                href={candidatesHref(basePath, { view: target, application })}
-                scroll={false}
-                prefetch
-              />
-            }
+            render={<Link href={candidatesHref(basePath, { view: target })} scroll={false} />}
           >
             <Icon />
             {label}

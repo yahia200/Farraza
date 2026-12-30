@@ -1,32 +1,33 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { candidatesHref, candidatesPath } from './candidates-href';
+import { useCandidatesView } from './use-candidates-view';
 
 /**
- * The candidate detail panel (shadcn Sheet on Base UI Dialog). Whether it's
- * open comes from the URL (?application=<id>), so a candidate can be linked
- * to and the server renders their details (CandidateDetail).
+ * The candidate detail panel (shadcn Sheet on Base UI Dialog), rendered by the
+ * Candidates layout around its child route. It's open while that child is a
+ * candidate (candidates/[applicationId]), so a candidate can be linked to and
+ * the server renders their details (CandidateDetail)
+ * (node_modules/next/dist/docs/app/api-reference/functions/use-selected-layout-segment.md).
  *
- * Closing: the sheet animates out first, and only then is ?application
- * removed (`onOpenChangeComplete`, @base-ui/react dialog/root/DialogRoot.d.ts).
- * Removing it first would empty the panel while it's still sliding away.
+ * Closing: the sheet animates out first, and only then does the URL go back to
+ * the list (`onOpenChangeComplete`, @base-ui/react dialog/root/DialogRoot.d.ts).
+ * Navigating first would empty the panel while it's still sliding away.
  */
-export function CandidateSheet({
-  open,
-  closeHref,
-  children,
-}: {
-  open: boolean;
-  closeHref: string;
-  children: ReactNode;
-}) {
+export function CandidateSheet({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const open = useSelectedLayoutSegment() !== null;
+  const { companySlug, jobSlug } = useParams<{ companySlug: string; jobSlug: string }>();
+  const closeHref = candidatesHref(candidatesPath(companySlug, jobSlug), {
+    view: useCandidatesView(),
+  });
   const [dismissed, setDismissed] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   // Opening again (from the URL) shows the sheet again. Adjusting state when a
-  // prop changes, during render: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  // value changes, during render: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
   if (open !== wasOpen) {
     setWasOpen(open);
     setDismissed(false);

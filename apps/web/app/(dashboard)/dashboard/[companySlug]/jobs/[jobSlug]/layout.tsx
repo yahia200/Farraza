@@ -7,7 +7,7 @@ import { JobStatusActions } from '@/components/dashboard/jobs/job-status-actions
 import { JobStatusBadge } from '@/components/dashboard/jobs/job-status-badge';
 import { JobTabs } from '@/components/dashboard/jobs/job-tabs';
 import { JobHeaderSkeleton } from '@/components/dashboard/skeletons';
-import { hasPublishedForm } from '@/lib/dal';
+import { getJobForm } from '@/lib/dal';
 
 /**
  * Shared by a job's sections (Overview, Application form, Candidates, Settings).
@@ -48,9 +48,13 @@ export default function JobLayout({ children, params }: LayoutProps<'/dashboard/
   );
 }
 
-/** Loads whether a form is published, so "Open" can say why it's disabled. */
+/**
+ * Loads whether a form is published, so "Open" can say why it's disabled. An open
+ * Job has one (the API refuses to open it otherwise), so nothing is read for it.
+ * getJobForm() is the call the pages make, so both share one request.
+ */
 async function JobStatusActionsSlot({ companySlug, job }: { companySlug: string; job: { slug: string; status: 'draft' | 'open' | 'closed' } }) {
-  const published = await hasPublishedForm(companySlug, job.slug);
+  const published = job.status === 'open' || (await getJobForm(companySlug, job.slug)).published !== null;
   return (
     <JobStatusActions companySlug={companySlug} jobSlug={job.slug} status={job.status} hasPublishedForm={published} />
   );

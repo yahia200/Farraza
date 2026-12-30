@@ -11,12 +11,13 @@ import {
 } from '@repo/shared';
 import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, failureFromResponse, relaySessionCookie } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 
 /**
  * Password reset Server Actions (API: apps/api/src/auth/password-reset.controller.ts).
  * Like the other auth actions they re-validate with the shared schema, since
  * anything can call a Server Action, and talk to the API from the server.
- * Docs: node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md
+ * Docs: node_modules/next/dist/docs/app/getting-started/mutating-data.md
  */
 
 export type ForgotPasswordFailure = ActionFailure<'email'>;
@@ -73,7 +74,7 @@ export async function resetPassword(input: ResetPasswordInput): Promise<ResetPas
   await relaySessionCookie(response);
   // The reset ended every other session and signed this browser in: drop
   // anything cached for the previous visitor.
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   // redirect() throws, so it stays outside any try/catch.
   redirect('/dashboard');
 }

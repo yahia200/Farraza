@@ -1,12 +1,13 @@
 import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { recordingDb } from '../testing/recording-db.js';
 import { ApplicationsRepository } from './applications.repository.js';
 
-// There is no database in unit specs (see vitest.config.ts), so this does not run SQL. It records
-// what the repository asks the ORM for and pins the one filter the closed-job rule rests on: the
-// service specs use a fake repository that is told which jobs are open, so only this proves the
-// real query itself asks for `status: 'open'`.
+// There is no database in unit specs (see vitest.config.ts), so this does not run SQL. The first
+// spec records what the repository asks the ORM for and pins the one filter the closed-job rule
+// rests on: the service specs use a fake repository that is told which jobs are open, so only this
+// proves the real query itself asks for `status: 'open'`.
 
 type Where = Record<string, unknown> | ((...args: never[]) => unknown);
 
@@ -38,5 +39,55 @@ describe('ApplicationsRepository.findOpenJob', () => {
 
     expect(company.wheres).toEqual([{ slug: 'acme' }]);
     expect(job.wheres).toEqual([{ companyId: 'company-1', slug: 'backend', status: 'open' }]);
+  });
+});
+
+describe("ApplicationsRepository.submit: the job's last application date", () => {
+  const ID = 'a1111111-1111-4111-8111-111111111111';
+  const SUBMITTED_AT = '2026-03-10 09:00:00+00';
+
+  /** A row holding every column a statement reads back: enough for the inserts to succeed. */
+  function rowFor(sql: string) {
+    const columns = [...sql.matchAll(/"\w+"\."(\w+)"/g)].map((match) => match[1]!);
+    if (columns.length === 0) return [];
+    const known: Record<string, string> = { id: ID, submitted_at: SUBMITTED_AT };
+    return [Object.fromEntries(columns.map((column) => [column, known[column] ?? null]))];
+  }
+
+  // The insert of the Application holds FOR KEY SHARE on the Job row. A SELECT ... FOR UPDATE after
+  // it would deadlock two applicants of one job; a plain UPDATE of these columns does not.
+  it('is one conditional UPDATE that locks nothing first', async () => {
+    const db = recordingDb(rowFor);
+    const config = { getOrThrow: () => 'https://logos.example.com' } as unknown as ConfigService;
+
+    await new ApplicationsRepository(db.prisma, config).submit({
+      companyId: ID,
+      jobId: ID,
+      formVersionId: ID,
+      stageId: ID,
+      status: 'active',
+      screeningRejected: false,
+      candidate: { email: 'ada@example.com', name: 'Ada', phone: '+201000000000' },
+      answers: {},
+      flags: [],
+      files: [],
+      cvText: null,
+      requirementResult: null,
+      matchScore: null,
+      refreshLastApplicationAt: true,
+      source: null,
+      events: [{ type: 'applied', fromStageId: null, toStageId: ID, data: { source: null } }],
+    });
+
+    const onJobs = db.sent.filter(({ sql }) => sql.includes('"public"."jobs"'));
+    expect(onJobs).toHaveLength(1);
+    const { sql, values } = onJobs[0]!;
+    expect(sql).toMatch(/^UPDATE "public"\."jobs" SET "last_application_at"/);
+    expect(sql).toContain(
+      '("jobs"."last_application_at" IS NULL OR "jobs"."last_application_at" < $5)',
+    );
+    // $5: 12 hours before the Application was submitted.
+    expect(new Date(values[4] as string).toISOString()).toBe('2026-03-09T21:00:00.000Z');
+    expect(db.statements.join('\n')).not.toContain('FOR UPDATE');
   });
 });

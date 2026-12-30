@@ -9,9 +9,11 @@ import {
   saveHighlightedQuestionsSchema,
   saveRatingCriteriaSchema,
   saveRequirementsSchema,
-  parseRecheckStatus,
-  type RecheckPoll,
-  type RecheckStatus,
+  parseRecheckBatchAnswer,
+  parseRecheckCount,
+  type RecheckBatchInput,
+  type RecheckBatchResult,
+  type RecheckCount,
   groupRequirementErrors,
   requirementErrorsFromIssues,
   type Requirement,
@@ -23,9 +25,11 @@ import {
   type ScreeningRule,
   type UpdateJobInput,
 } from '@repo/shared';
-import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
-import { apiFetch, failureFromResponse, readApiError } from '@/lib/api';
-import { expireCompanyJobs, expirePublicJob } from '@/lib/public-jobs';
+import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-href';
+import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
+import { apiFetch, apiFetchOrNoReply, failureFromResponse, readApiError } from '@/lib/api';
+import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
+import { expireCompanyJobs, expirePublicJob, refreshAfterStatusChange } from '@/lib/public-jobs';
 
 /**
  * Jobs Server Actions, calling apps/api/src/jobs. Each re-validates with the
@@ -61,18 +65,23 @@ export async function createJob(companySlug: string, input: CreateJobInput): Pro
   if (response.status === 401) {
     redirect('/sign-in');
   }
+  if (response.status >= 500) {
+    // A gateway's timeout, say, can hide a job that was created: trying again could make a second one.
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (!response.ok) {
     // 409: two jobs got the same address at the same moment.
     return failureFromResponse(response, JOB_FIELDS, { ...NO_PERMISSION, 409: (message) => ({ formError: message }) });
   }
 
   const { slug } = (await response.json()) as { slug: string };
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { slug };
 }
 
 export type UpdateJobResult = ActionFailure<JobField> & { saved?: boolean };
 
+/** Saves the details that were changed. A missing title or description is left as it is; an empty description removes it. */
 export async function updateJob(companySlug: string, jobSlug: string, input: UpdateJobInput): Promise<UpdateJobResult> {
   const parsed = updateJobSchema.safeParse(input);
   if (!parsed.success) {
@@ -81,7 +90,11 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
 
   const response = await apiFetch(jobsPath(companySlug, jobSlug), {
     method: 'PATCH',
-    body: JSON.stringify({ title: parsed.data.title, description: descriptionOrNull(parsed.data.description) }),
+    // JSON.stringify leaves out an undefined key, and the API leaves a missing field alone.
+    body: JSON.stringify({
+      title: parsed.data.title,
+      description: parsed.data.description === undefined ? undefined : descriptionOrNull(parsed.data.description),
+    }),
   });
   if (response.status === 401) {
     redirect('/sign-in');
@@ -90,7 +103,7 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
     return failureFromResponse(response, JOB_FIELDS, NO_PERMISSION);
   }
 
-  revalidatePath('/', 'layout');
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   // The public apply page and the company listing both show title/description.
   expirePublicJob(companySlug, jobSlug);
   expireCompanyJobs(companySlug);
@@ -109,7 +122,12 @@ export async function closeJob(companySlug: string, jobSlug: string): Promise<Jo
 }
 
 async function changeStatus(companySlug: string, jobSlug: string, action: 'open' | 'close'): Promise<JobStatusResult> {
-  const response = await apiFetch(jobsPath(companySlug, jobSlug, action), { method: 'POST' });
+  const response = await apiFetchOrNoReply(jobsPath(companySlug, jobSlug, action), { method: 'POST' });
+  // Before looking at the outcome: the change can have happened behind a lost reply, a 5xx or a 409.
+  refreshAfterStatusChange(companySlug, jobSlug, response?.status ?? null);
+  if (!response) {
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -117,11 +135,7 @@ async function changeStatus(companySlug: string, jobSlug: string, action: 'open'
     // 409 carries the reason: no published form, already open, or not open.
     return failureFromResponse(response, [], { ...NO_PERMISSION, 409: (message) => ({ formError: message }) });
   }
-  revalidatePath('/', 'layout');
-  // Opening or closing decides whether the apply page exists and whether the
-  // job shows in the company listing.
-  expirePublicJob(companySlug, jobSlug);
-  expireCompanyJobs(companySlug);
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { ok: true };
 }
 
@@ -146,7 +160,6 @@ export async function saveHighlightedQuestions(
     return { formError: parsed.error.issues[0]?.message ?? RELOAD_MESSAGE };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const response = await apiFetch(`${jobsPath(companySlug, jobSlug)}/highlighted-questions`, {
     method: 'PUT',
     body: JSON.stringify(parsed.data),
@@ -163,13 +176,13 @@ export async function saveHighlightedQuestions(
     });
     if (response.status === 400 || response.status === 409) {
       // The picker was built from an older form: refresh it so it lists what the form asks now.
-      revalidatePath(candidatesPath);
+      revalidatePath(CANDIDATES_ROUTE, 'layout');
     }
     return failure;
   }
 
   const saved = (await response.json()) as { keys: string[] };
-  revalidatePath(candidatesPath);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { keys: saved.keys };
 }
 
@@ -193,7 +206,6 @@ export async function saveRatingCriteria(
     return { formError: parsed.error.issues[0]?.message ?? RELOAD_MESSAGE };
   }
 
-  const candidatesPath = `/dashboard/${companySlug}/jobs/${jobSlug}/candidates`;
   const settingsPath = `/dashboard/${companySlug}/jobs/${jobSlug}/settings`;
   const response = await apiFetch(`${jobsPath(companySlug, jobSlug)}/rating-criteria`, {
     method: 'PUT',
@@ -209,14 +221,14 @@ export async function saveRatingCriteria(
       404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
     });
     if (response.status === 400) {
-      revalidatePath(candidatesPath);
+      revalidatePath(CANDIDATES_ROUTE, 'layout');
       revalidatePath(settingsPath);
     }
     return failure;
   }
 
   const saved = (await response.json()) as { keys: string[] };
-  revalidatePath(candidatesPath);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   revalidatePath(settingsPath);
   return { keys: saved.keys };
 }
@@ -268,7 +280,7 @@ export async function saveScreeningRules(
 
   const saved = (await response.json()) as { rules: ScreeningRule[] };
   revalidatePath(settingsPath);
-  revalidatePath(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`);
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
   return { rules: saved.rules };
 }
 
@@ -323,76 +335,56 @@ export async function saveRequirements(
   return { requirements: saved.requirements, version: saved.version };
 }
 
-export type RecheckCountResult = ActionFailure<never> & { count?: number };
-export type StartRecheckResult = ActionFailure<never> & { status?: RecheckStatus };
-
 const recheckPath = (companySlug: string, jobSlug: string) => `${jobsPath(companySlug, jobSlug)}/recheck`;
 
-/**
- * How many Applications a Re-check would touch (GET .../jobs/:jobSlug/recheck, `{ count }`; 0 when the
- * Job has no Requirements version). Open to any member. Returns failures instead of throwing.
- */
+/** Why a Re-check request failed. 401 goes to the sign-in page instead. */
+async function recheckFailure(response: Response): Promise<{ ok: false; message: string }> {
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  const { formError } = await failureFromResponse(response, [], {
+    ...NO_PERMISSION,
+    404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
+  });
+  return { ok: false, message: formError ?? GENERIC_FAILURE_MESSAGE };
+}
+
+export type RecheckCountResult = { ok: true; count: RecheckCount } | { ok: false; message: string };
+
+/** What a Re-check would work on now, and whether scoring is paused (GET .../jobs/:jobSlug/recheck). */
 export async function getRecheckCount(companySlug: string, jobSlug: string): Promise<RecheckCountResult> {
   const response = await apiFetch(recheckPath(companySlug, jobSlug));
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    return failureFromResponse(response, [], {
-      404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
-    });
-  }
-  const body = (await response.json()) as { count?: unknown };
-  return typeof body.count === 'number' ? { count: body.count } : { formError: GENERIC_FAILURE_MESSAGE };
+  if (!response.ok) return recheckFailure(response);
+  const count = parseRecheckCount(await response.json());
+  return count ? { ok: true, count } : { ok: false, message: GENERIC_FAILURE_MESSAGE };
 }
 
 /**
- * Starts a Re-check (POST .../jobs/:jobSlug/recheck, 202 with the status). The API makes this a no-op
- * while a run is waiting or active and queues nothing at a count of zero, so a repeat call is harmless.
- * Needs the permission that saves Requirements (interviewers get 403). No page revalidation here: the run
- * is not finished yet. The control calls `refreshCandidates` when polling sees it end.
+ * Does one batch of a Re-check (POST .../jobs/:jobSlug/recheck), about 2 seconds of work. The Settings
+ * tab calls it again with the answer's `after` and `version` until a batch says that the run is done
+ * (`afterBatch` in @repo/shared). No revalidation here, because it would render the page again after every
+ * batch: the control calls `refreshCandidates` when the run ends.
  */
-export async function startRecheck(companySlug: string, jobSlug: string): Promise<StartRecheckResult> {
-  const response = await apiFetch(recheckPath(companySlug, jobSlug), { method: 'POST' });
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    return failureFromResponse(response, [], {
-      ...NO_PERMISSION,
-      404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
-    });
-  }
-  const status = parseRecheckStatus(await response.json());
-  return status ? { status } : { formError: GENERIC_FAILURE_MESSAGE };
+export async function runRecheckBatch(
+  companySlug: string,
+  jobSlug: string,
+  input: RecheckBatchInput,
+): Promise<RecheckBatchResult> {
+  const response = await apiFetch(recheckPath(companySlug, jobSlug), {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) return recheckFailure(response);
+  const answer = parseRecheckBatchAnswer(await response.json());
+  return answer ? { ok: true, answer } : { ok: false, message: GENERIC_FAILURE_MESSAGE };
 }
 
 /**
- * The Re-check's progress (GET .../jobs/:jobSlug/recheck/status), polled by the Settings tab through this
- * action because the browser never calls the API. Failures come back as `{ ok: false, message }`, which
- * ends the polling (`nextPoll` in @repo/shared).
- */
-export async function getRecheckStatus(companySlug: string, jobSlug: string): Promise<RecheckPoll> {
-  const response = await apiFetch(`${recheckPath(companySlug, jobSlug)}/status`);
-  if (response.status === 401) {
-    redirect('/sign-in');
-  }
-  if (!response.ok) {
-    const failure = await failureFromResponse(response, [], {
-      404: () => ({ formError: 'This job no longer exists. Reload the page.' }),
-    });
-    return { ok: false, message: failure.formError ?? GENERIC_FAILURE_MESSAGE };
-  }
-  const status = parseRecheckStatus(await response.json());
-  return status ? { ok: true, status } : { ok: false, message: GENERIC_FAILURE_MESSAGE };
-}
-
-/**
- * Called by the Re-check control when a run has finished: the board, table and sheet read the stored
+ * Called by the Re-check control when a run has ended, early or not: the board, table and sheet read the stored
  * results through `use cache: private` DAL functions (lib/dal.ts), which nothing else invalidates, so
- * without this they kept showing the pre-run markers (found in the ticket 09 browser pass). Revalidates
- * the candidates path only; it reads nothing and changes nothing.
+ * without this they kept showing the pre-run markers (found in the ticket 09 browser pass). Also after
+ * saves in the sheet over the overview (`RefreshOutdatedBoard`). Revalidates the Candidates layout only; it reads nothing and changes nothing.
  */
-export async function refreshCandidates(companySlug: string, jobSlug: string): Promise<void> {
-  revalidatePath(`/dashboard/${companySlug}/jobs/${jobSlug}/candidates`);
+export async function refreshCandidates(): Promise<void> {
+  revalidatePath(CANDIDATES_ROUTE, 'layout');
 }

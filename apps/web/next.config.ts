@@ -17,6 +17,19 @@ const nextConfig: NextConfig = {
     },
   },
   allowedDevOrigins: ['192.168.1.100'],
+  // A candidate was ?application=<id> on the Candidates page before it had a route of its own, so old
+  // links still open it (the other query values, ?view= among them, pass through).
+  // app/api-reference/config/next-config-js/redirects.md, "Header, Cookie, and Query Matching".
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/:companySlug/jobs/:jobSlug/candidates",
+        has: [{ type: "query", key: "application", value: "(?<applicationId>[0-9a-fA-F-]+)" }],
+        destination: "/dashboard/:companySlug/jobs/:jobSlug/candidates/:applicationId",
+        permanent: false,
+      },
+    ];
+  },
   // Security headers on every page. Only the CSP directives that need no nonce
   // are set: a script-src with nonces forces dynamic rendering and is
   // incompatible with Partial Prerendering (01-app/02-guides/content-security-policy.md).

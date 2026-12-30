@@ -107,6 +107,8 @@ async function main() {
     status: 'open',
     openedAt: new Date(),
     closedAt: null,
+    // The API writes this at submit; the seed creates Applications directly.
+    lastApplicationAt: new Date(Date.now() - Math.min(...CANDIDATES.map((c) => c.daysAgo)) * DAY),
   });
 
   // 3. Wipe any previous demo data for this job so re-runs are clean.

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -14,7 +15,7 @@ import {
   type Requirement,
   type ScreeningRule,
 } from '@repo/shared';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SNIFF_BYTES } from '../storage/file-sniff.js';
 import type {
   PresignedUpload,
@@ -24,6 +25,7 @@ import type {
 import type { StorageService } from '../storage/storage.service.js';
 import {
   sampleDocx,
+  sampleDocxCutInContentTypes,
   sampleJpeg,
   sampleLinuxExecutable,
   sampleM4a,
@@ -52,8 +54,16 @@ import type {
   OpenJob,
   SubmitResult,
 } from './application.js';
-import type { ScoreTarget } from '../embedding-match/embedding-match.js';
-import type { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
+import {
+  EmbedderError,
+  type EmbedKind,
+  type EmbedOptions,
+  type Embedder,
+  type EmbedResult,
+} from '../embedding/embedder.js';
+import type { ChunkVector, MatchScoreInput, RequirementVector } from '../embedding-match/embedding-match.js';
+import type { EmbeddingMatchRepository } from '../embedding-match/embedding-match.repository.js';
+import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import type { ApplicationsRepository } from './applications.repository.js';
 import { ApplicationsService } from './applications.service.js';
 import type { SubmitApplicationDto } from './dto/submit-application.dto.js';
@@ -72,6 +82,9 @@ interface StoredFile extends NewPendingFile {
   uploadedAt: Date | null;
 }
 
+/** A row of `application_match_scores`: as the submit writes it, or as scoring replaces it. */
+type StoredMatchScore = (NewMatchScore | MatchScoreInput) & { applicationId: string };
+
 class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository> {
   private readonly jobs: OpenJob[] = [];
   private readonly files = new Map<string, StoredFile>();
@@ -83,7 +96,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
   /** The `application_requirement_results` table: at most one row per Application, written with it. */
   readonly requirementResults: NewRequirementResult[] = [];
   /** The `application_match_scores` table: at most one row per Application, written with it. */
-  readonly matchScores: Array<NewMatchScore & { applicationId: string }> = [];
+  readonly matchScores: Array<StoredMatchScore> = [];
   /** Every company a job was seeded for, with its public branding — so the listing knows it exists. */
   private readonly companies = new Map<string, OpenJob['company']>();
   /** One row per seeded job (open or not), for the public listing: like the `jobs` table's rows. */
@@ -108,6 +121,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
     requirements?: { version: number; list: Requirement[] };
     logoUrl?: string | null;
     brandColor?: string | null;
+    lastApplicationAt?: Date;
   }): OpenJob {
     const job: OpenJob = {
       company: {
@@ -131,6 +145,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
       requirements: options.requirements ?? null,
       firstStageId: 'stage-applied',
       rejectedStageId: 'stage-rejected',
+      lastApplicationAt: options.lastApplicationAt ?? null,
     };
     this.companies.set(job.company.slug, job.company);
     this.jobRows.push({
@@ -171,6 +186,11 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
       logoUrl: company.logoUrl,
       brandColor: company.brandColor,
     };
+  }
+
+  /** The Job's current Requirements version, or null when it never had any. */
+  requirementsOf(jobId: string): OpenJob['requirements'] {
+    return this.jobs.find((found) => found.job.id === jobId)?.requirements ?? null;
   }
 
   /** Test setup: a file that was uploaded for a job but not yet submitted. */
@@ -301,25 +321,135 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
 }
 
 /**
- * Stands in for `MatchScoringQueue`: records what was queued, and can be told to be off (Layer 3
- * not configured) or to refuse (the queue's database is down).
+ * The scoring service's side of the same database: it reads the CV text and the Requirements the
+ * submit saved, and replaces the score row the submit wrote. An Application that was not committed
+ * has no row here, so scoring it would find nothing.
  */
-class FakeMatchScoring implements PublicApi<MatchScoringQueue> {
-  enabled = true;
-  failEnqueue = false;
-  readonly enqueued: ScoreTarget[] = [];
+class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchRepository> {
+  /** Test setup: these calls fail, as they do when the database drops the connection. */
+  readonly failing = new Set<keyof EmbeddingMatchRepository>();
+  /** Test setup: how long reading the CV text takes. */
+  cvTextTakesMs = 0;
+  private readonly requirementVectors: RequirementVector[] = [];
 
-  async enqueue(target: ScoreTarget): Promise<void> {
-    if (this.failEnqueue) throw new Error('queue unavailable');
-    this.enqueued.push(target);
+  constructor(private readonly saved: InMemoryApplicationsRepository) {}
+
+  private answer(call: keyof EmbeddingMatchRepository): void {
+    if (this.failing.has(call)) throw new Error('the database dropped the connection');
   }
+
+  private indexOf(applicationId: string): number {
+    return this.saved.matchScores.findIndex((row) => row.applicationId === applicationId);
+  }
+
+  async findCvText(_companyId: string, jobId: string, applicationId: string) {
+    if (this.cvTextTakesMs > 0) await answerAfter(this.cvTextTakesMs);
+    this.answer('findCvText');
+    const cv = this.saved.cvTexts.find((row) => this.saved.file(row.fileId)?.applicationId === applicationId);
+    if (!cv || this.saved.file(cv.fileId)?.jobId !== jobId) return null;
+    return { status: cv.status, text: cv.text, createdAt: new Date(0) };
+  }
+
+  async findCurrentRequirements(_companyId: string, jobId: string) {
+    this.answer('findCurrentRequirements');
+    const current = this.saved.requirementsOf(jobId);
+    return current && { version: current.version, requirements: current.list };
+  }
+
+  async findRequirementVectors() {
+    this.answer('findRequirementVectors');
+    return [...this.requirementVectors];
+  }
+
+  async saveRequirementVectors(_companyId: string, _jobId: string, _version: number, rows: RequirementVector[]) {
+    this.answer('saveRequirementVectors');
+    this.requirementVectors.push(...rows);
+  }
+
+  async findChunkVectors() {
+    this.answer('findChunkVectors');
+    return [];
+  }
+
+  async replaceChunkVectors(_companyId: string, _jobId: string, _applicationId: string, _rows: ChunkVector[]) {
+    this.answer('replaceChunkVectors');
+  }
+
+  async saveScore(input: MatchScoreInput) {
+    this.answer('saveScore');
+    const index = this.indexOf(input.applicationId);
+    if (index === -1) this.saved.matchScores.push(input);
+    else this.saved.matchScores[index] = input;
+  }
+
+  async deletePendingScore(_companyId: string, _jobId: string, applicationId: string) {
+    this.answer('deletePendingScore');
+    const index = this.indexOf(applicationId);
+    if (this.saved.matchScores[index]?.status !== 'pending') return 0;
+    this.saved.matchScores.splice(index, 1);
+    return 1;
+  }
+
+  async failPendingScore(companyId: string, jobId: string, applicationId: string) {
+    this.answer('failPendingScore');
+    const index = this.indexOf(applicationId);
+    const row = this.saved.matchScores[index];
+    if (row?.status !== 'pending') return 0;
+    const { requirementsVersion } = row;
+    this.saved.matchScores[index] = {
+      status: 'not_scored',
+      reason: 'embedder_failed',
+      model: null,
+      companyId,
+      jobId,
+      applicationId,
+      requirementsVersion,
+    };
+    return 1;
+  }
+}
+
+/** Gives every text the same vector, so a CV always scores 1. Can fail, be paused or be slow. */
+class FakeEmbedder implements Embedder {
+  readonly model = 'fake-model';
+  pausedUntil: Date | null = null;
+  down = false;
+  /** How long each call takes; a call is cut off when its signal fires, as the real ones are. */
+  takesMs = 0;
+  readonly calls: EmbedKind[] = [];
+
+  async embed(texts: string[], kind: EmbedKind, { signal }: EmbedOptions = {}): Promise<EmbedResult> {
+    this.calls.push(kind);
+    if (this.pausedUntil) throw new EmbedderError('the daily limit is used up');
+    if (this.down) throw new EmbedderError('connection refused');
+    if (signal?.aborted) throw new EmbedderError('no time left');
+    if (this.takesMs > 0) {
+      await answerAfter(this.takesMs, signal).catch(() => {
+        throw new EmbedderError('gave up waiting');
+      });
+    }
+    return { vectors: texts.map(() => [1, 0, 0]), model: this.model, dimensions: 3 };
+  }
+}
+
+/** Resolves after `ms`, or rejects as soon as `limit` fires. */
+function answerAfter(ms: number, limit?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    const cutOff = () => {
+      clearTimeout(timer);
+      reject(new Error('the read was cut off'));
+    };
+    if (limit?.aborted) cutOff();
+    limit?.addEventListener('abort', cutOff);
+  });
 }
 
 class FakeStorage
   implements
     Pick<
       PublicApi<StorageService>,
-      'createUpload' | 'headObject' | 'readLeadingBytes' | 'deleteObject'
+      'createUpload' | 'readLeadingBytes' | 'deleteObject'
     >
 {
   readonly requests: Array<{
@@ -332,6 +462,13 @@ class FakeStorage
   readonly deleted: string[] = [];
   /** Test setup: make deleting fail, as an unreachable bucket would. */
   failDeletes = false;
+  /** Test setup: reading this key fails, as it does when the bucket does not answer in time. */
+  failReadsOf: string | null = null;
+  /** Test setup: the first bytes arrive, but a read of a whole file fails. */
+  failWholeReads = false;
+  /** How many whole files were being read at the same moment, at most. */
+  mostWholeReadsAtOnce = 0;
+  private wholeReadsNow = 0;
 
   /** Test setup: the browser has PUT these bytes. */
   put(key: string, bytes: Uint8Array): void {
@@ -342,15 +479,42 @@ class FakeStorage
     return this.objects.has(key);
   }
 
-  async headObject(key: string) {
-    const object = this.objects.get(key);
-    return object ? { sizeBytes: object.length } : null;
-  }
+  /**
+   * Test setup: hold every read back until this many are waiting, so a test only finishes when
+   * that many files are checked at once. Released last first, so the answers arrive out of order.
+   */
+  holdReadsUntil = 1;
+  private waiting: Array<() => void> = [];
 
-  /** Like a ranged GET: the first `length` bytes, or the whole object if it is shorter. */
-  async readLeadingBytes(key: string, length: number) {
+  /** Test setup: how long the bucket takes to answer a read of the first bytes, and of a whole file. */
+  firstLookTakesMs = 0;
+  wholeReadTakesMs = 0;
+
+  /**
+   * Like a ranged GET: the first `length` bytes and the whole object's size, or null if absent.
+   * Cut off when `limit` fires, as the real client is.
+   */
+  async readLeadingBytes(key: string, length: number, limit?: AbortSignal) {
     this.reads.push({ key, length });
-    return (this.objects.get(key) ?? new Uint8Array(0)).subarray(0, length);
+    const takesMs = length > SNIFF_BYTES ? this.wholeReadTakesMs : this.firstLookTakesMs;
+    if (takesMs > 0) await answerAfter(takesMs, limit);
+    await new Promise<void>((resolve) => {
+      this.waiting.push(resolve);
+      if (this.waiting.length < this.holdReadsUntil) return;
+      this.waiting.reverse().forEach((release) => release());
+      this.waiting = [];
+    });
+    if (key === this.failReadsOf) throw new Error('bucket did not answer in time');
+    if (length > SNIFF_BYTES) {
+      this.wholeReadsNow += 1;
+      this.mostWholeReadsAtOnce = Math.max(this.mostWholeReadsAtOnce, this.wholeReadsNow);
+      // Long enough for a second read to start, if anything would start one.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      this.wholeReadsNow -= 1;
+      if (this.failWholeReads) throw new Error('bucket stopped halfway');
+    }
+    const object = this.objects.get(key);
+    return object ? { bytes: object.subarray(0, length), sizeBytes: object.length } : null;
   }
 
   async deleteObject(key: string) {
@@ -391,20 +555,27 @@ const MB = 1024 * 1024;
 describe('ApplicationsService', () => {
   let repository: InMemoryApplicationsRepository;
   let storage: FakeStorage;
-  let matchScoring: FakeMatchScoring;
+  let scores: InMemoryEmbeddingMatchRepository;
+  let embedder: FakeEmbedder;
   let service: ApplicationsService;
 
   beforeEach(() => {
     repository = new InMemoryApplicationsRepository();
     storage = new FakeStorage();
-    matchScoring = new FakeMatchScoring();
+    scores = new InMemoryEmbeddingMatchRepository(repository);
+    embedder = new FakeEmbedder();
+    service = serviceWith(embedder);
+  });
+
+  /** The service over the fakes; null for the embedder is Layer 3 off. */
+  function serviceWith(configured: Embedder | null): ApplicationsService {
     // `new` rather than a Nest provider: Vitest doesn't emit decorator metadata (see jobs.service.spec.ts).
-    service = new ApplicationsService(
+    return new ApplicationsService(
       repository as unknown as ApplicationsRepository,
       storage as unknown as StorageService,
-      matchScoring as unknown as MatchScoringQueue,
+      new EmbeddingMatchService(scores as unknown as EmbeddingMatchRepository, configured),
     );
-  });
+  }
 
   /**
    * What the apply page does: ask for an upload declaring a size, then PUT bytes. The bucket would
@@ -826,10 +997,143 @@ describe('ApplicationsService', () => {
       ]);
     });
 
+    it('accepts a PDF with a blank line before its header', async () => {
+      const fileId = await uploadCv(Buffer.concat([Buffer.from('\r\n'), samplePdf()]));
+
+      await service.submit('acme', 'backend', applicant({ cvFileId: fileId }));
+
+      expect(repository.file(fileId)).toMatchObject({ status: 'uploaded', mimeType: CV_PDF_TYPE });
+    });
+
+    it('accepts a DOCX that only the whole file shows to be one', async () => {
+      const docx = sampleDocxCutInContentTypes(SNIFF_BYTES);
+      const fileId = await uploadCv(docx, { contentType: DOCX });
+
+      await service.submit('acme', 'backend', applicant({ cvFileId: fileId }));
+
+      expect(repository.file(fileId)).toMatchObject({ status: 'uploaded', mimeType: DOCX });
+      const key = repository.file(fileId)!.storageKey;
+      expect(storage.reads).toEqual([
+        { key, length: SNIFF_BYTES },
+        { key, length: docx.length },
+      ]);
+    });
+
+    it('refuses a big plain zip after reading it whole once', async () => {
+      const zip = sampleZip({ extraBytes: 2 * SNIFF_BYTES });
+      const fileId = await uploadCv(zip);
+      const storageKey = repository.file(fileId)!.storageKey;
+
+      const { errors } = await submitRefused(fileId);
+
+      expect(errors).toEqual([
+        {
+          path: 'cvFileId',
+          message: "That file isn't really a PDF or DOCX. Upload your CV as a PDF or DOCX file.",
+        },
+      ]);
+      expectRemoved(fileId, storageKey);
+      expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES, zip.length]);
+    });
+
+    it('does not read a small zip twice: the first read already held all of it', async () => {
+      const fileId = await uploadCv(sampleZip());
+
+      await submitRefused(fileId);
+
+      expect(storage.reads).toHaveLength(1);
+    });
+
+    it('removes nothing when reading the whole file fails, and the same submit works later', async () => {
+      const fileId = await uploadCv(sampleDocxCutInContentTypes(SNIFF_BYTES), { contentType: DOCX });
+      const submit = () => service.submit('acme', 'backend', applicant({ cvFileId: fileId }));
+      storage.failWholeReads = true;
+
+      const failure = await submit().catch((e: unknown) => e);
+
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure).not.toBeInstanceOf(BadRequestException);
+      expect(storage.deleted).toEqual([]);
+      expect(repository.file(fileId)).toMatchObject({ status: 'pending' });
+      expect(repository.applications).toHaveLength(0);
+
+      storage.failWholeReads = false;
+      await submit();
+
+      expect(repository.file(fileId)).toMatchObject({ status: 'uploaded', mimeType: DOCX });
+    });
+
+    describe('when the bucket is slow', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        // Vitest's fake timers leave this one alone.
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), ms);
+          return controller.signal;
+        });
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      });
+
+      /** Submits a CV whose type only the whole file shows, and lets `ms` pass. Null while still waiting. */
+      async function submitFor(ms: number): Promise<{ fileId: string; failure: unknown } | null> {
+        const fileId = await uploadCv(sampleDocxCutInContentTypes(SNIFF_BYTES), { contentType: DOCX });
+        let outcome: { fileId: string; failure: unknown } | null = null;
+        void service.submit('acme', 'backend', applicant({ cvFileId: fileId })).then(
+          () => (outcome = { fileId, failure: null }),
+          (failure: unknown) => (outcome = { fileId, failure }),
+        );
+        await vi.advanceTimersByTimeAsync(ms);
+        return outcome;
+      }
+
+      function expectNothingRemoved({ fileId, failure }: { fileId: string; failure: unknown }) {
+        expect(failure).toBeInstanceOf(Error);
+        expect(failure).not.toBeInstanceOf(BadRequestException);
+        expect(storage.deleted).toEqual([]);
+        expect(repository.file(fileId)).toMatchObject({ status: 'pending' });
+        expect(repository.applications).toHaveLength(0);
+      }
+
+      it('gives up on the first look after 30 seconds and removes nothing', async () => {
+        storage.firstLookTakesMs = 120_000;
+
+        const outcome = await submitFor(30_000);
+
+        expect(outcome).not.toBeNull();
+        expectNothingRemoved(outcome!);
+      });
+
+      it('gives the first look and the whole read 30 seconds together, and removes nothing', async () => {
+        storage.firstLookTakesMs = 20_000;
+        storage.wholeReadTakesMs = 15_000;
+
+        const outcome = await submitFor(30_000);
+
+        expect(outcome).not.toBeNull();
+        expectNothingRemoved(outcome!);
+        expect(storage.reads).toHaveLength(2);
+      });
+
+      it('accepts a file that both reads get through within the 30 seconds', async () => {
+        storage.firstLookTakesMs = 3_000;
+        storage.wholeReadTakesMs = 25_000;
+
+        const outcome = await submitFor(29_000);
+
+        expect(outcome?.failure).toBeNull();
+        expect(repository.file(outcome!.fileId)).toMatchObject({ status: 'uploaded', mimeType: DOCX });
+      });
+    });
+
     it.each([
       ['a Windows program', sampleWindowsExecutable],
       ['a Linux program', sampleLinuxExecutable],
-      ['a zip that is not a Word document', sampleZip],
+      ['a zip that is not a Word document', () => sampleZip()],
       ['plain text', () => Buffer.from('I am definitely a PDF, trust me.')],
     ])(
       'refuses %s renamed to cv.pdf, with a field error on the CV',
@@ -882,9 +1186,10 @@ describe('ApplicationsService', () => {
 
       const { errors } = await submitRefused(fileId);
 
-      expect(errors[0]).toMatchObject({ path: 'cvFileId' });
+      expect(errors).toEqual([
+        { path: 'cvFileId', message: "Your CV didn't finish uploading. Upload it again." },
+      ]);
       expect(repository.file(fileId)).toBeUndefined();
-      expect(storage.reads).toEqual([]);
       expect(repository.applications).toHaveLength(0);
       expect(storage.has(storageKey)).toBe(false);
     });
@@ -1345,7 +1650,7 @@ describe('ApplicationsService', () => {
         it.each([
           ['a Windows program', sampleWindowsExecutable],
           ['a Linux program', sampleLinuxExecutable],
-          ['a zip that is not a Word document', sampleZip],
+          ['a zip that is not a Word document', () => sampleZip()],
           ['an SVG with script in it', sampleSvg],
           ['plain text', () => Buffer.from('I am definitely a picture, trust me.')],
         ])('refuses %s renamed to work.png, with a field error on the question', async (_name, make) => {
@@ -1398,6 +1703,119 @@ describe('ApplicationsService', () => {
 
           expect(errors[0]).toMatchObject({ path: SAMPLE });
           expect(repository.file(fileId)).toBeUndefined();
+        });
+
+        it('checks several files at once and reports them in the order of the form, the CV first', async () => {
+          repository.seedJob({ slug: 'both', cvMode: 'required', fields });
+          const cvBytes = samplePdf();
+          const { fileId: cv } = await service.createUpload('acme', 'both', {
+            ...pdf,
+            sizeBytes: cvBytes.length,
+          });
+          storage.put(repository.file(cv)!.storageKey, cvBytes.subarray(0, cvBytes.length - 1));
+          const sample = await uploadAttachment(SAMPLE, sampleWindowsExecutable(), { slug: 'both' });
+          const { fileId: photo } = await service.createUpload('acme', 'both', image(PHOTO));
+          // No read answers until all three are waiting, and the last asked answers first.
+          storage.holdReadsUntil = 3;
+
+          const refused = await service
+            .submit(
+              'acme',
+              'both',
+              applicant({ cvFileId: cv, answers: { [SAMPLE]: sample, [PHOTO]: photo } }),
+            )
+            .catch((e: unknown) => e);
+
+          expect((refused as BadRequestException).getResponse()).toMatchObject({
+            errors: [
+              { path: 'cvFileId', message: "Your CV didn't finish uploading. Upload it again." },
+              { path: SAMPLE, message: expect.stringContaining("isn't really the kind") },
+              { path: PHOTO, message: "Your file didn't finish uploading. Upload it again." },
+            ],
+          });
+          expect([cv, sample, photo].map((id) => repository.file(id))).toEqual([
+            undefined,
+            undefined,
+            undefined,
+          ]);
+          expect(repository.applications).toHaveLength(0);
+        });
+
+        it('removes nothing when the bucket does not answer, not even a bad file beside it, and the same submit works later', async () => {
+          const sample = await uploadAttachment(SAMPLE, samplePdf(), { contentType: CV_PDF_TYPE });
+          const photo = await uploadAttachment(PHOTO, sampleWindowsExecutable());
+          const sampleKey = repository.file(sample)!.storageKey;
+          const photoKey = repository.file(photo)!.storageKey;
+          const submit = (answers: Record<string, string>) =>
+            service.submit('acme', 'backend', applicant({ answers }));
+          storage.failReadsOf = sampleKey;
+
+          const failure = await submit({ [SAMPLE]: sample, [PHOTO]: photo }).catch((e: unknown) => e);
+
+          // Not a field error: the applicant is not told that a file is bad.
+          expect(failure).toBeInstanceOf(Error);
+          expect(failure).not.toBeInstanceOf(BadRequestException);
+          expect(storage.deleted).toEqual([]);
+          expect(storage.has(sampleKey)).toBe(true);
+          expect(storage.has(photoKey)).toBe(true);
+          expect(repository.file(sample)).toMatchObject({ status: 'pending' });
+          expect(repository.file(photo)).toMatchObject({ status: 'pending' });
+          expect(repository.applications).toHaveLength(0);
+
+          storage.failReadsOf = null;
+          await submit({ [SAMPLE]: sample });
+
+          expect(repository.file(sample)).toMatchObject({ status: 'uploaded' });
+          expect(repository.applications).toHaveLength(1);
+        });
+
+        it('reads whole files one after the other when two in one submit need it', async () => {
+          repository.seedJob({ slug: 'both', cvMode: 'required', fields });
+          const cvBytes = sampleDocxCutInContentTypes(SNIFF_BYTES);
+          const { fileId: cv } = await service.createUpload('acme', 'both', {
+            ...pdf,
+            contentType: CV_DOCX_TYPE,
+            sizeBytes: cvBytes.length,
+          });
+          storage.put(repository.file(cv)!.storageKey, cvBytes);
+          const sample = await uploadAttachment(SAMPLE, sampleDocxCutInContentTypes(SNIFF_BYTES), {
+            slug: 'both',
+            contentType: CV_DOCX_TYPE,
+          });
+
+          await service.submit('acme', 'both', applicant({ cvFileId: cv, answers: { [SAMPLE]: sample } }));
+
+          expect(repository.file(cv)).toMatchObject({ status: 'uploaded', mimeType: CV_DOCX_TYPE });
+          expect(repository.file(sample)).toMatchObject({ status: 'uploaded', mimeType: CV_DOCX_TYPE });
+          expect(storage.reads.filter((read) => read.length > SNIFF_BYTES)).toHaveLength(2);
+          expect(storage.mostWholeReadsAtOnce).toBe(1);
+        });
+
+        it('never reads a zip whole for a question that takes only images', async () => {
+          const photo = await uploadAttachment(PHOTO, sampleZip({ extraBytes: 2 * SNIFF_BYTES }));
+          const sample = await uploadAttachment(SAMPLE, samplePng());
+
+          await expect(
+            service.submit('acme', 'backend', applicant({ answers: { [SAMPLE]: sample, [PHOTO]: photo } })),
+          ).rejects.toBeInstanceOf(BadRequestException);
+
+          expect(repository.file(photo)).toBeUndefined();
+          expect(storage.reads.every((read) => read.length === SNIFF_BYTES)).toBe(true);
+        });
+
+        it('attaches several good files at once, each with its own type', async () => {
+          const sample = await uploadAttachment(SAMPLE, samplePdf(), { contentType: CV_PDF_TYPE });
+          const photo = await uploadAttachment(PHOTO, samplePng());
+          storage.holdReadsUntil = 2;
+
+          await service.submit(
+            'acme',
+            'backend',
+            applicant({ answers: { [SAMPLE]: sample, [PHOTO]: photo } }),
+          );
+
+          expect(repository.file(sample)).toMatchObject({ status: 'uploaded', mimeType: CV_PDF_TYPE });
+          expect(repository.file(photo)).toMatchObject({ status: 'uploaded', mimeType: 'image/png' });
         });
 
         it('lets the applicant upload again and apply after a refusal', async () => {
@@ -1686,7 +2104,7 @@ describe('ApplicationsService', () => {
         }
 
         it.each([
-          ['a zip', CLIP, sampleZip, 'video/mp4'],
+          ['a zip', CLIP, () => sampleZip(), 'video/mp4'],
           ['a Windows program', CLIP, sampleWindowsExecutable, 'video/mp4'],
           ['a PDF', VOICE, samplePdf, 'audio/mpeg'],
           ['an M4A sent as a video', CLIP, sampleM4a, 'video/mp4'],
@@ -1701,6 +2119,26 @@ describe('ApplicationsService', () => {
           expect(storage.deleted).toEqual([storageKey]);
         });
 
+        it.each([
+          ['video', CLIP, 'video/mp4'],
+          ['audio', VOICE, 'audio/mpeg'],
+        ])('never reads a zip whole for a question that takes only %s', async (_kind, fieldKey, declared) => {
+          const fileId = await upload(fieldKey, sampleZip({ extraBytes: 2 * SNIFF_BYTES }), { contentType: declared });
+
+          await refused(fieldKey, fileId);
+
+          expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES]);
+        });
+
+        it('does not read a zip whole when it is bigger than any document may be, though the old question takes video too', async () => {
+          // SAMPLE takes documents and video up to 100 MB, as forms published before one kind per question can.
+          const fileId = await upload(SAMPLE, sampleZip({ extraBytes: 20 * MB }), { contentType: 'video/mp4', durationSeconds: 20 });
+
+          await refused(SAMPLE, fileId);
+
+          expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES]);
+        });
+
         it('names the formats the question accepts', async () => {
           const fileId = await upload(CLIP, sampleZip(), { contentType: 'video/mp4' });
 
@@ -1711,6 +2149,29 @@ describe('ApplicationsService', () => {
           );
         });
       });
+    });
+  });
+
+  // The conditional UPDATE itself is SQL, checked against the dev database.
+  describe("submit: the job's last application date", () => {
+    const HOUR = 60 * 60 * 1000;
+
+    async function submitAfter(lastApplicationAt?: Date) {
+      repository.seedJob({ slug: 'backend', cvMode: 'off', lastApplicationAt });
+      await service.submit('acme', 'backend', applicant());
+      return repository.applications[0]!.refreshLastApplicationAt;
+    }
+
+    it('is written for the first Application to a job', async () => {
+      expect(await submitAfter()).toBe(true);
+    });
+
+    it('is written when the stored date is more than 12 hours old', async () => {
+      expect(await submitAfter(new Date(Date.now() - 13 * HOUR))).toBe(true);
+    });
+
+    it('is left alone when the stored date is newer than that', async () => {
+      expect(await submitAfter(new Date(Date.now() - 11 * HOUR))).toBe(false);
     });
   });
 
@@ -1876,6 +2337,19 @@ describe('ApplicationsService', () => {
       await submit({ [WEEKENDS]: false });
 
       expect(repository.applications[0]).toMatchObject({ status: 'active', stageId: 'stage-applied' });
+    });
+
+    // The overview lists these as New until someone moves them, without reading the events.
+    it.each([
+      ['a reject rule fires', 'reject', false, true],
+      ['a flag rule fires', 'flag', false, false],
+      ['no rule fires', 'reject', true, false],
+    ] as const)('says whether screening rejected the Application: %s', async (_case, outcome, answer, expected) => {
+      seed([{ ...weekendsRule, outcome }]);
+
+      await submit({ [WEEKENDS]: answer });
+
+      expect(repository.applications[0]!.screeningRejected).toBe(expected);
     });
 
     it('flag only: leaves the Application where it started, with the flag stored and a flagged event', async () => {
@@ -2290,14 +2764,31 @@ describe('ApplicationsService', () => {
     });
   });
 
-  // Embedding match (Layer 3, ticket 07): a pending or not-scored row is written in the submit
-  // transaction, and one scoring job is queued after the commit. The queue is a fake: the worker is
-  // covered by embedding-match/match-scoring.processor.spec.ts.
+  // Embedding match (Layer 3): a pending or not-scored row is written in the submit transaction, and
+  // the pending one is scored after the commit, before the answer. The scoring service is the real
+  // one; what it makes of a CV is covered by embedding-match/embedding-match.service.spec.ts.
   describe('Embedding match scoring', () => {
     const postgresId = '6f1b7f0e-3c53-4d6e-9a53-0c7e2f6a1b01';
     const postgres: Requirement = { id: postgresId, text: 'Experience with PostgreSQL', tier: 'must_have', keywords: [] };
     const cv =
       'Database engineer. Ran production Postgres clusters for several years, tuning queries and leading a small team of engineers.';
+    const readable = { text: cv, status: 'readable' as const };
+    const embedderFailed = {
+      status: 'not_scored',
+      reason: 'embedder_failed',
+      requirementsVersion: 2,
+      applicationId: 'application-1',
+    };
+
+    beforeEach(() => {
+      // The log lines of the failures below are not part of the test output.
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
 
     function seedWithRequirements(version = 2) {
       return repository.seedJob({ slug: 'backend', cvMode: 'optional', requirements: { version, list: [postgres] } });
@@ -2308,16 +2799,22 @@ describe('ApplicationsService', () => {
       return service.submit('acme', 'backend', applicant({ cvFileId: fileId, ...(cvText ? { cvText } : {}) }));
     }
 
-    it('writes a pending row for a readable CV and queues one job for the new Application', async () => {
+    it('has scored a readable CV by the time the submit is answered', async () => {
       const job = seedWithRequirements(2);
 
-      await expect(submitCv({ text: cv, status: 'readable' })).resolves.toEqual({ received: true });
+      await expect(submitCv(readable)).resolves.toEqual({ received: true });
 
       expect(repository.matchScores).toEqual([
-        { status: 'pending', requirementsVersion: 2, applicationId: 'application-1' },
-      ]);
-      expect(matchScoring.enqueued).toEqual([
-        { companyId: job.company.id, jobId: job.job.id, applicationId: 'application-1' },
+        {
+          status: 'scored',
+          model: 'fake-model',
+          scores: { [postgresId]: 1 },
+          overall: 1,
+          companyId: job.company.id,
+          jobId: job.job.id,
+          applicationId: 'application-1',
+          requirementsVersion: 2,
+        },
       ]);
     });
 
@@ -2325,7 +2822,7 @@ describe('ApplicationsService', () => {
       ['unreadable', { text: 'scan', status: 'unreadable' as const }],
       ['failed', { text: '', status: 'failed' as const }],
       ['missing text (the browser could not read it)', undefined],
-    ])('writes a not-scored row at once for a %s CV, and queues nothing', async (_name, cvText) => {
+    ])('writes a not-scored row at once for a %s CV, and embeds nothing', async (_name, cvText) => {
       seedWithRequirements(2);
 
       await expect(submitCv(cvText)).resolves.toEqual({ received: true });
@@ -2333,87 +2830,181 @@ describe('ApplicationsService', () => {
       expect(repository.matchScores).toEqual([
         { status: 'not_scored', reason: 'cv_unreadable', requirementsVersion: 2, applicationId: 'application-1' },
       ]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
-    it('writes no row and queues nothing when the Application has no CV', async () => {
+    it('writes no row and embeds nothing when the Application has no CV', async () => {
       repository.seedJob({ slug: 'backend', cvMode: 'off', requirements: { version: 1, list: [postgres] } });
 
       await expect(service.submit('acme', 'backend', applicant())).resolves.toEqual({ received: true });
 
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
-    it('writes no row and queues nothing for a Job with no Requirements to score against', async () => {
+    it('writes no row and embeds nothing for a Job with no Requirements to score against', async () => {
       repository.seedJob({ slug: 'backend', cvMode: 'optional' });
 
-      await submitCv({ text: cv, status: 'readable' });
+      await submitCv(readable);
 
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
     it('writes no row for a Job whose current version has an empty list', async () => {
       repository.seedJob({ slug: 'backend', cvMode: 'optional', requirements: { version: 3, list: [] } });
 
-      await submitCv({ text: cv, status: 'readable' });
+      await submitCv(readable);
 
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
-    it('writes nothing and queues nothing while Layer 3 is off', async () => {
+    it.each([
+      ['readable', readable],
+      ['unreadable', { text: 'scan', status: 'unreadable' as const }],
+    ])('writes no row for a %s CV while Layer 3 is off', async (_name, cvText) => {
       seedWithRequirements();
-      matchScoring.enabled = false;
+      service = serviceWith(null);
 
-      await expect(submitCv({ text: cv, status: 'readable' })).resolves.toEqual({ received: true });
+      await expect(submitCv(cvText)).resolves.toEqual({ received: true });
 
       expect(repository.applications).toHaveLength(1);
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
     });
 
-    it('writes no not-scored row for an unreadable CV while Layer 3 is off', async () => {
-      seedWithRequirements();
-      matchScoring.enabled = false;
+    it.each([
+      ['fails', () => (embedder.down = true)],
+      ['is paused at its daily limit', () => (embedder.pausedUntil = new Date('2099-01-01T00:00:00Z'))],
+    ])('answers the same and ends as not scored when the embedder %s', async (_name, breakIt) => {
+      seedWithRequirements(2);
+      breakIt();
 
-      await expect(submitCv({ text: 'scan', status: 'unreadable' })).resolves.toEqual({ received: true });
-
-      expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
-    });
-
-    it('still succeeds, keeping the pending row, when the queue refuses the job', async () => {
-      seedWithRequirements();
-      matchScoring.failEnqueue = true;
-
-      await expect(submitCv({ text: cv, status: 'readable' })).resolves.toEqual({ received: true });
+      await expect(submitCv(readable)).resolves.toEqual({ received: true });
 
       expect(repository.applications).toHaveLength(1);
+      expect(repository.matchScores).toMatchObject([embedderFailed]);
+    });
+
+    it.each(['findCvText', 'saveRequirementVectors', 'replaceChunkVectors', 'saveScore'] as const)(
+      'answers the same, logs it and ends as not scored when the database fails in %s',
+      async (call) => {
+        seedWithRequirements(2);
+        const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        scores.failing.add(call);
+
+        await expect(submitCv(readable)).resolves.toEqual({ received: true });
+
+        expect(repository.applications).toHaveLength(1);
+        expect(repository.matchScores).toMatchObject([embedderFailed]);
+        expect(error.mock.calls).toEqual([
+          ['Scoring failed for application application-1: the database dropped the connection'],
+        ]);
+      },
+    );
+
+    it('answers the same when even the failure cannot be written, and leaves the row pending', async () => {
+      seedWithRequirements(2);
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      scores.failing.add('saveScore').add('failPendingScore');
+
+      await expect(submitCv(readable)).resolves.toEqual({ received: true });
+
       expect(repository.matchScores).toMatchObject([{ status: 'pending', applicationId: 'application-1' }]);
+      expect(error).toHaveBeenCalledTimes(2);
     });
 
-    it('queues nothing when the submit is refused', async () => {
+    describe('in time', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        // The real one runs on a timer of Node's own, which fake timers don't move.
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), ms);
+          return controller.signal;
+        });
+      });
+
+      /** Submits a readable CV and lets `ms` pass. Null while the Applicant is still waiting. */
+      async function answerWithin(ms: number): Promise<unknown> {
+        let answer: unknown = null;
+        void submitCv(readable).then(
+          (value) => (answer = value),
+          (error: unknown) => (answer = error),
+        );
+        await vi.advanceTimersByTimeAsync(ms);
+        return answer;
+      }
+
+      it('waits for an embedder that needs 4 seconds in all, and scores', async () => {
+        seedWithRequirements(2);
+        embedder.takesMs = 2_000;
+
+        expect(await answerWithin(3_900)).toBeNull();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(repository.matchScores).toMatchObject([{ status: 'scored' }]);
+      });
+
+      it('gives all embedder calls 5 seconds together, not each: two of 3 seconds end as not scored', async () => {
+        seedWithRequirements(2);
+        embedder.takesMs = 3_000;
+
+        expect(await answerWithin(5_000)).toEqual({ received: true });
+
+        expect(embedder.calls).toEqual(['query', 'document']);
+        expect(repository.matchScores).toMatchObject([embedderFailed]);
+      });
+
+      it('answers after 5 seconds when the database is what is slow, and still ends the row later', async () => {
+        seedWithRequirements(2);
+        scores.cvTextTakesMs = 8_000;
+
+        expect(await answerWithin(5_000)).toEqual({ received: true });
+        expect(repository.matchScores).toMatchObject([{ status: 'pending' }]);
+
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(repository.matchScores).toMatchObject([embedderFailed]);
+      });
+
+      it('leaves alone what a Re-check scored while a submit was still stuck', async () => {
+        seedWithRequirements(2);
+        scores.cvTextTakesMs = 8_000;
+        await answerWithin(5_000);
+        const rechecked = { ...repository.matchScores[0]!, status: 'scored' } as StoredMatchScore;
+        repository.matchScores[0] = rechecked;
+
+        await vi.advanceTimersByTimeAsync(3_000);
+
+        expect(repository.matchScores).toEqual([rechecked]);
+      });
+
+      it('leaves no timer running after a quick score', async () => {
+        seedWithRequirements(2);
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => new AbortController().signal);
+
+        expect(await answerWithin(0)).toEqual({ received: true });
+
+        expect(vi.getTimerCount()).toBe(0);
+      });
+    });
+
+    it('embeds nothing when the submit is refused or a duplicate', async () => {
       seedWithRequirements();
       const fileId = await uploadCv(samplePdf());
-      const body = applicant({ cvFileId: fileId, cvText: { text: cv, status: 'readable' } });
-      await service.submit('acme', 'backend', body);
-      matchScoring.enqueued.length = 0;
-      repository.matchScores.length = 0;
-
+      const body = applicant({ cvFileId: fileId, cvText: readable });
+      repository.raceOnFile = fileId;
       await expect(service.submit('acme', 'backend', body)).rejects.toBeInstanceOf(ConflictException);
+      expect(embedder.calls).toEqual([]);
 
-      expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
-    });
+      repository.raceOnFile = null;
+      await service.submit('acme', 'backend', body);
+      embedder.calls.length = 0;
+      const again = applicant({ cvFileId: await uploadCv(samplePdf()), cvText: readable });
+      await expect(service.submit('acme', 'backend', again)).rejects.toBeInstanceOf(ConflictException);
 
-    it('returns no score, status or queue detail from the submit', async () => {
-      seedWithRequirements();
-
-      const body = JSON.stringify(await submitCv({ text: cv, status: 'readable' }));
-
-      expect(body).not.toMatch(/score|pending|queue|application-1/i);
+      expect(repository.matchScores).toHaveLength(1);
+      expect(embedder.calls).toEqual([]);
     });
   });
 

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PlusIcon } from "lucide-react";
 import { createJobSchema, type CreateJobInput } from "@repo/shared";
-import { createJob } from "@/app/actions/jobs";
+import { createJob, type CreateJobResult } from "@/app/actions/jobs";
 import { applyActionFailure } from "@/components/forms/apply-action-failure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { MAY_HAVE_WORKED_MESSAGE } from "@/lib/action-failure";
 
 /** "New job": same Dialog + form pattern as "Add member". Creates a draft and opens it. */
 export function NewJobDialog({ companySlug }: { companySlug: string }) {
@@ -50,7 +51,14 @@ export function NewJobDialog({ companySlug }: { companySlug: string }) {
 
   async function onSubmit(values: CreateJobInput) {
     setFormError(undefined);
-    const result = await createJob(companySlug, values);
+    let result: CreateJobResult;
+    try {
+      result = await createJob(companySlug, values);
+    } catch (error) {
+      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
+      // The reply was lost, so the job may exist: trying again could make a second one.
+      result = { formError: MAY_HAVE_WORKED_MESSAGE };
+    }
     if (result.slug) {
       // Close and reset before leaving: Next.js keeps this page mounted (Activity),
       // so "back" would otherwise reopen the dialog with the old values
@@ -114,6 +122,9 @@ export function NewJobDialog({ companySlug }: { companySlug: string }) {
                     value={field.value ?? ""}
                     id="new-job-description"
                     rows={5}
+                    // It grows with its text (`field-sizing-content`). Capped, so a long description
+                    // can't push the error above it off the screen: the dialog itself doesn't scroll.
+                    className="max-h-[25svh]"
                     aria-describedby="new-job-description-help"
                     aria-invalid={fieldState.invalid}
                   />

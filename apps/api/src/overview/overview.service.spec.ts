@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewApplicationsSort } from '@repo/shared';
-import type { MemberRole, Membership } from '../companies/company.js';
+import type { CallerMembership, MemberRole } from '../companies/company.js';
 import type { JobStatus, StageKind } from '../jobs/job.js';
 import {
   type ApplicationStatus,
@@ -12,12 +12,12 @@ import {
 import type {
   NewApplicationRecord,
   NewApplicationsQuery,
-  OpenJobActivity,
+  OpenJob,
   OverviewApplication,
   OverviewDraft,
-  OverviewViewer,
   WaitingForRatingQuery,
 } from './overview.js';
+import { newApplicationsQuerySchema } from './dto/new-applications-query.dto.js';
 import { OverviewRepository } from './overview.repository.js';
 import { OverviewService } from './overview.service.js';
 
@@ -30,6 +30,8 @@ type PublicApi<T> = { [K in keyof T]: T[K] };
 interface SeededApplication {
   companyId: string;
   status: ApplicationStatus;
+  /** `applications.screening_rejected`: still where a reject Screening rule put it. */
+  screeningRejected: boolean;
   row: Omit<NewApplicationRecord, 'status'>;
 }
 
@@ -62,11 +64,15 @@ const sortedBy =
 
 /** Holds only Applications of open Jobs: that filter is the real query's. */
 class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
-  private readonly viewers = new Map<string, OverviewViewer>();
+  private readonly viewers = new Map<
+    string,
+    { membershipId: string; applicationsSeenBefore: Date }
+  >();
   private readonly applications: SeededApplication[] = [];
   private readonly views: { membershipId: string; applicationId: string }[] =
     [];
-  private readonly inInterviewStage = new Set<string>();
+  /** Application id to the interview Stage it sits in. */
+  private readonly inInterviewStage = new Map<string, string>();
   private readonly ratings: { userId: string; applicationId: string }[] = [];
   private readonly jobs: SeededJob[] = [];
   private nextId = 1;
@@ -90,6 +96,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     this.applications.push({
       companyId,
       status: 'active',
+      screeningRejected: false,
       row: {
         id,
         submittedAt: new Date(submittedAt),
@@ -158,6 +165,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   seedAutoRejection(applicationId: string, ...reasons: string[]): void {
     const application = this.find(applicationId);
     application.status = 'rejected';
+    application.screeningRejected = true;
     application.row.events.push({
       type: 'auto_rejected',
       data: {
@@ -176,6 +184,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   seedOldAutoRejection(applicationId: string, fieldLabel: string): void {
     const application = this.find(applicationId);
     application.status = 'rejected';
+    application.screeningRejected = true;
     application.row.events.push({
       type: 'auto_rejected',
       data: { fieldKey: 'question-1', fieldLabel },
@@ -183,12 +192,13 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }
 
   /**
-   * Test setup: a colleague moves the Application to a Stage of this kind, which sets its status
-   * and appends an event, as `PipelineRepository.move` does.
+   * Test setup: a colleague moves the Application to a Stage of this kind, which sets its status,
+   * clears `screeningRejected` and appends an event, as `PipelineRepository.move` does.
    */
   seedMove(applicationId: string, kind: StageKind): void {
     const application = this.find(applicationId);
     application.status = STATUS_FOR_STAGE[kind];
+    application.screeningRejected = false;
     application.row.events.push({ type: EVENT_FOR_STAGE[kind], data: {} });
   }
 
@@ -205,7 +215,10 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
 
   /** Test setup: the Application sits in a Stage whose public label is `interview`. */
   seedInterviewStage(...applicationIds: string[]): void {
-    for (const id of applicationIds) this.inInterviewStage.add(id);
+    for (const id of applicationIds) {
+      const { companyId, row } = this.find(id);
+      this.inInterviewStage.set(id, `${companyId}:${row.job.slug}:interview`);
+    }
   }
 
   /** Test setup: the Member has rated the Application. */
@@ -213,11 +226,9 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     this.ratings.push({ userId, applicationId });
   }
 
-  async findViewer(
-    companyId: string,
-    userId: string,
-  ): Promise<OverviewViewer | null> {
-    return this.viewers.get(`${companyId}:${userId}`) ?? null;
+  /** What CompanyMemberGuard reads of the Member on each request. */
+  viewerOf(companyId: string, userId: string) {
+    return this.viewers.get(`${companyId}:${userId}`);
   }
 
   async markAllSeen(
@@ -232,6 +243,33 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       applicationsSeenBefore: seenBefore,
     });
     return true;
+  }
+
+  async moveSeenBeforeForward(
+    companyId: string,
+    userId: string,
+    seenBefore: Date,
+  ): Promise<void> {
+    const viewer = this.viewers.get(`${companyId}:${userId}`);
+    if (viewer && viewer.applicationsSeenBefore < seenBefore) {
+      await this.markAllSeen(companyId, userId, seenBefore);
+    }
+  }
+
+  async submittedAtOf(
+    companyId: string,
+    applicationId: string,
+  ): Promise<Date | null> {
+    const application = this.applications.find(
+      (seeded) =>
+        seeded.companyId === companyId && seeded.row.id === applicationId,
+    );
+    return application?.row.submittedAt ?? null;
+  }
+
+  /** The fake holds only Applications of open Jobs, so the ids filter nothing here. */
+  async findOpenJobIds(companyId: string): Promise<string[]> {
+    return [`open-jobs-of-${companyId}`];
   }
 
   async findNewApplications(
@@ -256,8 +294,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .slice(0, limit);
   }
 
-  async countNewApplications(query: NewApplicationsQuery): Promise<number> {
-    return this.unseen(query).length;
+  async countNewApplicationsUpTo(
+    query: NewApplicationsQuery,
+    upTo: number,
+  ): Promise<number> {
+    return Math.min(this.unseen(query).length, upTo);
   }
 
   async hasJobs(companyId: string): Promise<boolean> {
@@ -280,6 +321,14 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  async findInterviewStageIds(companyId: string): Promise<string[]> {
+    const ids = this.applications
+      .filter((application) => application.companyId === companyId)
+      .map(({ row }) => this.inInterviewStage.get(row.id))
+      .filter((id) => id !== undefined);
+    return [...new Set(ids)];
+  }
+
   async findWaitingForRating(
     query: WaitingForRatingQuery,
     limit: number,
@@ -291,7 +340,12 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
     return this.waiting(query).length;
   }
 
-  private waiting({ companyId, userId, excludedIds }: WaitingForRatingQuery) {
+  private waiting({
+    companyId,
+    userId,
+    interviewStageIds,
+    excludedIds,
+  }: WaitingForRatingQuery) {
     return this.applications
       .filter(
         (application) =>
@@ -304,7 +358,9 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
         candidate,
         job,
       }))
-      .filter((row) => this.inInterviewStage.has(row.id))
+      .filter((row) =>
+        interviewStageIds.includes(this.inInterviewStage.get(row.id) ?? ''),
+      )
       .filter(
         (row) =>
           !this.ratings.some(
@@ -316,10 +372,11 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       .sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime());
   }
 
-  async findOpenJobs(companyId: string): Promise<OpenJobActivity[]> {
+  async findOpenJobs(companyId: string): Promise<OpenJob[]> {
     return this.jobs
       .filter((job) => job.companyId === companyId && job.status === 'open')
       .map((job) => ({
+        id: `job-${job.slug}`,
         title: job.title,
         slug: job.slug,
         openedAt: job.openedAt ?? job.createdAt,
@@ -335,19 +392,16 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }: NewApplicationsQuery) {
     return this.applications
       .filter((application) => application.companyId === companyId)
-      .flatMap(({ status, row }): NewApplicationRecord[] => {
+      .flatMap(({ status, screeningRejected, row }): NewApplicationRecord[] => {
         if (status === 'active') {
           return [{ ...row, status, events: [] }];
         }
-        const autoRejected =
-          includeAutoRejected &&
-          status === 'rejected' &&
-          row.events.some((event) => event.type === 'auto_rejected') &&
-          !row.events.some((event) => event.type === 'rejected');
         const events = row.events.filter(
           (event) => event.type === 'auto_rejected',
         );
-        return autoRejected ? [{ ...row, status, events }] : [];
+        return includeAutoRejected && screeningRejected
+          ? [{ ...row, status: 'rejected', events }]
+          : [];
       })
       .filter((row) => row.submittedAt > submittedAfter)
       .filter(
@@ -362,25 +416,32 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
   }
 }
 
+let repository: InMemoryOverviewRepository;
+
+/** The membership as CompanyMemberGuard would read it now; for 'gone', one removed since. */
 const member = (
   userId: string,
   role: MemberRole = 'owner',
   companyId = 'acme',
-): Membership => ({
-  userId,
-  role,
-  company: {
-    id: companyId,
-    name: companyId,
-    slug: companyId,
-    logoUrl: null,
-    logoSource: null,
-    brandColor: null,
-  },
-});
+): CallerMembership => {
+  const viewer = repository.viewerOf(companyId, userId);
+  return {
+    id: viewer?.membershipId ?? `membership-${userId}`,
+    userId,
+    role,
+    applicationsSeenBefore: viewer?.applicationsSeenBefore ?? new Date(0),
+    company: {
+      id: companyId,
+      name: companyId,
+      slug: companyId,
+      logoUrl: null,
+      logoSource: null,
+      brandColor: null,
+    },
+  };
+};
 
 describe('OverviewService', () => {
-  let repository: InMemoryOverviewRepository;
   let service: OverviewService;
 
   beforeEach(async () => {
@@ -614,8 +675,8 @@ describe('OverviewService', () => {
       });
     });
 
-    it('shows the 5 newest and counts all of them', async () => {
-      for (const day of ['01', '02', '03', '04', '05', '06', '07']) {
+    it('shows the 10 newest and counts all of them', async () => {
+      for (let day = 10; day <= 21; day++) {
         repository.seedApplication(
           'acme',
           `Candidate ${day}`,
@@ -625,15 +686,43 @@ describe('OverviewService', () => {
 
       const { newApplications } = await service.get(member('olivia'));
 
-      expect(newApplications.total).toBe(7);
+      expect(newApplications.total).toBe(12);
       expect(newApplications.items.map((row) => row.candidate.name)).toEqual([
-        'Candidate 07',
-        'Candidate 06',
-        'Candidate 05',
-        'Candidate 04',
-        'Candidate 03',
+        'Candidate 21',
+        'Candidate 20',
+        'Candidate 19',
+        'Candidate 18',
+        'Candidate 17',
+        'Candidate 16',
+        'Candidate 15',
+        'Candidate 14',
+        'Candidate 13',
+        'Candidate 12',
       ]);
     });
+
+    it.each([
+      { unseen: 99, total: 99 },
+      // 100 is where counting stops: it means "more than 99".
+      { unseen: 100, total: 100 },
+      { unseen: 130, total: 100 },
+    ])(
+      'answers a total of $total for $unseen Unseen Applications',
+      async ({ unseen, total }) => {
+        for (let i = 0; i < unseen; i++) {
+          repository.seedApplication(
+            'acme',
+            `Candidate ${i}`,
+            '2026-02-01T09:00:00Z',
+          );
+        }
+
+        const { newApplications } = await service.get(member('olivia'));
+
+        expect(newApplications.total).toBe(total);
+        expect(newApplications.items).toHaveLength(10);
+      },
+    );
 
     it('does not list or count what was submitted before the Member joined', async () => {
       repository.seedMember('acme', 'late', '2026-03-01T00:00:00Z');
@@ -686,12 +775,6 @@ describe('OverviewService', () => {
         expect(newApplications.total).toBe(1);
       },
     );
-
-    it('answers not found when the Member has just been removed from the company', async () => {
-      await expect(service.get(member('gone'))).rejects.toThrow(
-        NotFoundException,
-      );
-    });
   });
 
   describe('Waiting for your rating', () => {
@@ -779,7 +862,7 @@ describe('OverviewService', () => {
     });
 
     it('skips only what New applications shows, not every Unseen one, and counts what is left', async () => {
-      for (const day of ['01', '02', '03', '04', '05', '06', '07']) {
+      for (let day = 10; day <= 21; day++) {
         seedToRate(`Unseen ${day}`, `2026-03-${day}T09:00:00Z`);
       }
 
@@ -787,17 +870,12 @@ describe('OverviewService', () => {
         member('ivan', 'interviewer'),
       );
 
-      expect(names(newApplications.items)).toEqual([
-        'Unseen 07',
-        'Unseen 06',
-        'Unseen 05',
-        'Unseen 04',
-        'Unseen 03',
-      ]);
+      expect(names(newApplications.items)).toHaveLength(10);
+      expect(names(newApplications.items).at(-1)).toBe('Unseen 12');
       expect(waitingForRating?.total).toBe(2);
       expect(names(waitingForRating?.items)).toEqual([
-        'Unseen 01',
-        'Unseen 02',
+        'Unseen 10',
+        'Unseen 11',
       ]);
     });
 
@@ -823,6 +901,20 @@ describe('OverviewService', () => {
       );
 
       expect(waitingForRating).toEqual({ total: 0, items: [] });
+    });
+
+    it('reads no Application when the company has no interview Stage', async () => {
+      repository.seedApplication('acme', 'Ada', '2026-02-01T09:00:00Z');
+      const rows = vi.spyOn(repository, 'findWaitingForRating');
+      const total = vi.spyOn(repository, 'countWaitingForRating');
+
+      const { waitingForRating } = await service.get(
+        member('ivan', 'interviewer'),
+      );
+
+      expect(waitingForRating).toEqual({ total: 0, items: [] });
+      expect(rows).not.toHaveBeenCalled();
+      expect(total).not.toHaveBeenCalled();
     });
   });
 
@@ -891,6 +983,136 @@ describe('OverviewService', () => {
     });
   });
 
+  describe('Totals', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'ivan', '2026-03-01T00:00:00Z');
+    });
+
+    // Empty, part-full, full, and more than full. New applications shows 10, the others 5.
+    const newApplicationsSizes = [
+      { rows: 0, counted: 0 },
+      { rows: 9, counted: 0 },
+      { rows: 10, counted: 1 },
+      { rows: 12, counted: 1 },
+    ];
+    const sizes = [
+      { rows: 0, counted: 0 },
+      { rows: 4, counted: 0 },
+      { rows: 5, counted: 1 },
+      { rows: 7, counted: 1 },
+    ];
+
+    it.each(newApplicationsSizes)(
+      'with $rows New applications, counts them $counted times',
+      async ({ rows, counted }) => {
+        for (let i = 0; i < rows; i++) {
+          repository.seedApplication(
+            'acme',
+            `New ${i}`,
+            '2026-04-01T09:00:00Z',
+          );
+        }
+        const count = vi.spyOn(repository, 'countNewApplicationsUpTo');
+
+        const { newApplications } = await service.get(member('ivan'));
+
+        expect(newApplications.total).toBe(rows);
+        expect(newApplications.items).toHaveLength(Math.min(rows, 10));
+        expect(count).toHaveBeenCalledTimes(counted);
+      },
+    );
+
+    it.each(sizes)(
+      'with $rows Applications Waiting for your rating, counts them $counted times',
+      async ({ rows, counted }) => {
+        // Submitted before the Member joined, so none of them is a New application.
+        for (let i = 0; i < rows; i++) {
+          const id = repository.seedApplication(
+            'acme',
+            `Waiting ${i}`,
+            '2026-02-01T09:00:00Z',
+          );
+          repository.seedInterviewStage(id);
+        }
+        const count = vi.spyOn(repository, 'countWaitingForRating');
+
+        const { waitingForRating } = await service.get(
+          member('ivan', 'interviewer'),
+        );
+
+        expect(waitingForRating?.total).toBe(rows);
+        expect(waitingForRating?.items).toHaveLength(Math.min(rows, 5));
+        expect(count).toHaveBeenCalledTimes(counted);
+      },
+    );
+
+    it.each(sizes)(
+      'with $rows drafts, counts them $counted times',
+      async ({ rows, counted }) => {
+        for (let i = 0; i < rows; i++) {
+          repository.seedJob('acme', `Draft ${i}`, 'draft');
+        }
+        const count = vi.spyOn(repository, 'countDrafts');
+
+        const { unfinishedDrafts } = await service.get(member('ivan'));
+
+        expect(unfinishedDrafts?.total).toBe(rows);
+        expect(unfinishedDrafts?.items).toHaveLength(Math.min(rows, 5));
+        expect(count).toHaveBeenCalledTimes(counted);
+      },
+    );
+  });
+
+  describe('Open Jobs', () => {
+    beforeEach(() => {
+      repository.seedMember('acme', 'ivan', '2026-01-01T00:00:00Z');
+    });
+
+    it.each(['owner', 'interviewer'] as const)(
+      'are read once for the whole overview of a %s',
+      async (role) => {
+        repository.seedOpenJob('acme', 'Engineer', '2026-02-01T00:00:00Z');
+        const jobs = vi.spyOn(repository, 'findOpenJobs');
+        const ids = vi.spyOn(repository, 'findOpenJobIds');
+        const stages = vi.spyOn(repository, 'findInterviewStageIds');
+
+        await service.get(member('ivan', role));
+
+        expect(jobs).toHaveBeenCalledOnce();
+        expect(ids).not.toHaveBeenCalled();
+        // The interview Stages are looked up among the Jobs already read.
+        expect(stages.mock.calls).toEqual(
+          role === 'interviewer' ? [['acme', ['job-engineer']]] : [],
+        );
+      },
+    );
+
+    it('answer by themselves that the company has a Job', async () => {
+      repository.seedOpenJob('acme', 'Engineer', '2026-02-01T00:00:00Z');
+      const anyJob = vi.spyOn(repository, 'hasJobs');
+
+      const { hasJobs } = await service.get(member('ivan'));
+
+      expect(hasJobs).toBe(true);
+      expect(anyJob).not.toHaveBeenCalled();
+    });
+
+    it('are listed under Recent jobs without their ids', async () => {
+      repository.seedOpenJob('acme', 'Engineer', '2026-02-01T00:00:00Z');
+
+      const { recentJobs } = await service.get(member('ivan', 'interviewer'));
+
+      expect(recentJobs).toStrictEqual([
+        {
+          title: 'Engineer',
+          slug: 'engineer',
+          openedAt: new Date('2026-02-01T00:00:00Z'),
+          lastApplicationAt: null,
+        },
+      ]);
+    });
+  });
+
   describe('A company with no Jobs', () => {
     beforeEach(() => {
       repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
@@ -919,7 +1141,7 @@ describe('OverviewService', () => {
     );
   });
 
-  describe('All new applications, 25 at a time', () => {
+  describe('The next New applications', () => {
     beforeEach(() => {
       repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
     });
@@ -934,114 +1156,67 @@ describe('OverviewService', () => {
         ),
       ).reverse();
 
-    const ids = (page: { items: { id: string }[] }) =>
-      page.items.map((row) => row.id);
+    const ids = (answer: { items: { id: string }[] }) =>
+      answer.items.map((row) => row.id);
 
-    it('lists the newest 25, and "Load more" from the last one lists the rest', async () => {
-      const newestFirst = seedApplications(30);
-
-      const first = await service.newApplications(member('olivia'));
-
-      expect(ids(first)).toEqual(newestFirst.slice(0, 25));
-      expect(first.nextCursor).toBe(newestFirst[24]);
-
-      const second = await service.newApplications(
-        member('olivia'),
-        first.nextCursor!,
-      );
-
-      expect(ids(second)).toEqual(newestFirst.slice(25));
-      expect(second.nextCursor).toBeNull();
-    });
-
-    it('sorts by Job title in either direction, newest first within a Job', async () => {
-      const seed = (job: string, day: number) =>
-        repository.seedApplication(
-          'acme',
-          `${job} ${day}`,
-          `2026-02-0${day}T09:00:00Z`,
-          job,
-        );
-      const designerOld = seed('Designer', 1);
-      const engineer = seed('Engineer', 2);
-      const designerNew = seed('Designer', 3);
-
-      const up = await service.newApplications(
-        member('olivia'),
-        undefined,
-        'job_asc',
-      );
-      const down = await service.newApplications(
-        member('olivia'),
-        undefined,
-        'job_desc',
-      );
-
-      expect(ids(up)).toEqual([designerNew, designerOld, engineer]);
-      expect(ids(down)).toEqual([engineer, designerNew, designerOld]);
-    });
-
-    it('"Load more" carries on in Job order', async () => {
-      const seeded = Array.from({ length: 60 }, (_, index) =>
-        repository.seedApplication(
-          'acme',
-          `Candidate ${index}`,
-          new Date(Date.UTC(2026, 1, 1, 9, index)).toISOString(),
-          ['Designer', 'Engineer', 'Writer'][index % 3],
-        ),
-      );
-
+    /** Everyone, `limit` at a time: fewer rows than asked for means that nothing follows. */
+    const readAll = async (limit: number, sort?: NewApplicationsSort) => {
       const listed: string[] = [];
-      let after: string | undefined;
-      do {
-        const page = await service.newApplications(
-          member('olivia'),
-          after,
-          'job_asc',
+      for (;;) {
+        const rows = ids(
+          await service.newApplications(member('olivia'), {
+            after: listed.at(-1),
+            limit,
+            sort,
+          }),
         );
-        listed.push(...ids(page));
-        after = page.nextCursor ?? undefined;
-      } while (after !== undefined);
+        listed.push(...rows);
+        if (rows.length < limit) return listed;
+      }
+    };
 
-      const newest = (remainder: number) =>
-        seeded.filter((_, index) => index % 3 === remainder).reverse();
-      expect(listed).toEqual([...newest(0), ...newest(1), ...newest(2)]);
+    it('are as many as asked for, from after the last one listed', async () => {
+      const newestFirst = seedApplications(12);
+
+      const next = (after: number, limit: number) =>
+        service.newApplications(member('olivia'), {
+          after: newestFirst[after],
+          limit,
+        });
+
+      expect(ids(await next(8, 1))).toEqual([newestFirst[9]]);
+      expect(ids(await next(8, 2))).toEqual(newestFirst.slice(9, 11));
     });
 
-    it('offers no next page when there are exactly 25', async () => {
-      seedApplications(25);
+    it('are fewer at the end, and none after the last', async () => {
+      const newestFirst = seedApplications(12);
 
-      const page = await service.newApplications(member('olivia'));
+      const after = (index: number) =>
+        service.newApplications(member('olivia'), {
+          after: newestFirst[index],
+          limit: 5,
+        });
 
-      expect(page.items).toHaveLength(25);
-      expect(page.nextCursor).toBeNull();
+      expect(ids(await after(9))).toEqual(newestFirst.slice(10));
+      await expect(after(11)).resolves.toEqual({ items: [] });
     });
 
-    it('skips and repeats none when rows are opened before loading more, the last one shown included', async () => {
-      const newestFirst = seedApplications(60);
-      const first = await service.newApplications(member('olivia'));
-
-      // Opened: two rows already shown, the one the cursor points at, and one not loaded yet.
-      for (const opened of [0, 10, 24, 30]) {
+    it('follow a row the Member has opened since, without those opened below it', async () => {
+      const newestFirst = seedApplications(12);
+      for (const opened of [0, 9, 10]) {
         repository.seedView('olivia', newestFirst[opened]!);
       }
-      const second = await service.newApplications(
-        member('olivia'),
-        first.nextCursor!,
-      );
-      const third = await service.newApplications(
-        member('olivia'),
-        second.nextCursor!,
-      );
 
-      expect([...ids(second), ...ids(third)]).toEqual(
-        newestFirst.slice(25).filter((id) => id !== newestFirst[30]),
-      );
-      expect(third.nextCursor).toBeNull();
+      const next = await service.newApplications(member('olivia'), {
+        after: newestFirst[9],
+        limit: 1,
+      });
+
+      expect(ids(next)).toEqual([newestFirst[11]]);
     });
 
-    it('skips and repeats none of the Applications submitted at the same instant', async () => {
-      const seeded = Array.from({ length: 60 }, (_, index) =>
+    it('skip and repeat none of the Applications submitted at the same instant', async () => {
+      const seeded = Array.from({ length: 25 }, (_, index) =>
         repository.seedApplication(
           'acme',
           `Candidate ${index}`,
@@ -1049,19 +1224,38 @@ describe('OverviewService', () => {
         ),
       );
 
-      const listed: string[] = [];
-      let after: string | undefined;
-      do {
-        const page = await service.newApplications(member('olivia'), after);
-        listed.push(...ids(page));
-        after = page.nextCursor ?? undefined;
-      } while (after !== undefined);
+      const listed = await readAll(10);
 
-      expect(listed).toHaveLength(60);
+      expect(listed).toHaveLength(25);
       expect(new Set(listed)).toEqual(new Set(seeded));
     });
 
-    it('has the same markers as the overview, and no auto-rejected one for an interviewer', async () => {
+    it('sort by Job title in either direction, newest first within a Job', async () => {
+      const seeded = Array.from({ length: 24 }, (_, index) =>
+        repository.seedApplication(
+          'acme',
+          `Candidate ${index}`,
+          new Date(Date.UTC(2026, 1, 1, 9, index)).toISOString(),
+          ['Designer', 'Engineer', 'Writer'][index % 3],
+        ),
+      );
+      const [designer, engineer, writer] = [0, 1, 2].map((remainder) =>
+        seeded.filter((_, index) => index % 3 === remainder).reverse(),
+      );
+
+      await expect(readAll(10, 'job_asc')).resolves.toEqual([
+        ...designer!,
+        ...engineer!,
+        ...writer!,
+      ]);
+      await expect(readAll(10, 'job_desc')).resolves.toEqual([
+        ...writer!,
+        ...engineer!,
+        ...designer!,
+      ]);
+    });
+
+    it('have the same markers as the overview, and no auto-rejected one for an interviewer', async () => {
       const ada = repository.seedApplication(
         'acme',
         'Ada',
@@ -1075,9 +1269,12 @@ describe('OverviewService', () => {
       );
       repository.seedFlags(grace, 'Years of experience was 4');
 
-      const owner = await service.newApplications(member('olivia'));
+      const owner = await service.newApplications(member('olivia'), {
+        limit: 10,
+      });
       const interviewer = await service.newApplications(
         member('olivia', 'interviewer'),
+        { limit: 10 },
       );
 
       expect(owner.items.map((row) => row.marker?.type)).toEqual([
@@ -1087,17 +1284,123 @@ describe('OverviewService', () => {
       expect(ids(interviewer)).toEqual([grace]);
     });
 
-    it('is empty when there is nothing new', async () => {
-      await expect(service.newApplications(member('olivia'))).resolves.toEqual({
-        items: [],
-        nextCursor: null,
-      });
+    it('can be asked for 1 to 10 at a time, 10 without a limit', () => {
+      const limitOf = (query: object) =>
+        newApplicationsQuerySchema.safeParse(query).data?.limit;
+
+      expect(limitOf({})).toBe(10);
+      // As a query string sends it.
+      expect(limitOf({ limit: '1' })).toBe(1);
+      expect(limitOf({ limit: '10' })).toBe(10);
+      for (const limit of ['0', '11', '1.5', '', 'ten']) {
+        expect(limitOf({ limit })).toBeUndefined();
+      }
+    });
+  });
+
+  describe('Only the applications', () => {
+    it.each(['owner', 'admin', 'recruiter', 'interviewer'] as const)(
+      'are the same two lists as on the overview for a %s',
+      async (role) => {
+        repository.seedMember('acme', 'olivia', '2026-02-10T00:00:00Z');
+        for (let day = 1; day <= 24; day++) {
+          const id = repository.seedApplication(
+            'acme',
+            `Candidate ${day}`,
+            `2026-02-${String(day).padStart(2, '0')}T09:00:00Z`,
+          );
+          repository.seedInterviewStage(id);
+        }
+
+        const applications = await service.applications(member('olivia', role));
+        const { newApplications, waitingForRating } = await service.get(
+          member('olivia', role),
+        );
+
+        expect(applications).toEqual({
+          newApplications,
+          ...(waitingForRating && { waitingForRating }),
+        });
+        expect(applications.newApplications.total).toBe(15);
+        expect(applications.waitingForRating?.total).toBe(
+          role === 'interviewer' ? 14 : undefined,
+        );
+      },
+    );
+  });
+
+  describe('Finishing a review', () => {
+    let ada: string;
+    let grace: string;
+
+    beforeEach(() => {
+      repository.seedMember('acme', 'olivia', '2026-01-01T00:00:00Z');
+      ada = repository.seedApplication('acme', 'Ada', '2026-02-01T09:00:00Z');
+      grace = repository.seedApplication(
+        'acme',
+        'Grace',
+        '2026-02-02T09:00:00Z',
+      );
+      repository.seedView('olivia', ada);
+      repository.seedView('olivia', grace);
     });
 
-    it('answers not found when the Member has just been removed from the company', async () => {
-      await expect(service.newApplications(member('gone'))).rejects.toThrow(
-        NotFoundException,
+    const mark = () => member('olivia').applicationsSeenBefore.toISOString();
+
+    it('counts everything up to the newest one reviewed as seen when nobody is left', async () => {
+      await expect(
+        service.finishReview(member('olivia'), grace),
+      ).resolves.toEqual({ items: [] });
+
+      expect(mark()).toBe('2026-02-02T09:00:00.000Z');
+    });
+
+    it('returns who applied during the review, and leaves the mark', async () => {
+      const linus = repository.seedApplication(
+        'acme',
+        'Linus',
+        '2026-02-03T09:00:00Z',
       );
+
+      const { items } = await service.finishReview(member('olivia'), grace);
+
+      expect(items.map(({ id }) => id)).toEqual([linus]);
+      expect(mark()).toBe('2026-01-01T00:00:00.000Z');
+    });
+
+    it('returns someone older who is not seen too, whom the mark would have hidden', async () => {
+      const reopened = repository.seedApplication(
+        'acme',
+        'Reopened',
+        '2026-01-15T09:00:00Z',
+      );
+
+      const { items } = await service.finishReview(member('olivia'), grace);
+
+      expect(items.map(({ id }) => id)).toEqual([reopened]);
+      expect(mark()).toBe('2026-01-01T00:00:00.000Z');
+    });
+
+    it('never moves the mark back', async () => {
+      await service.finishReview(member('olivia'), grace);
+      await service.finishReview(member('olivia'), ada);
+
+      expect(mark()).toBe('2026-02-02T09:00:00.000Z');
+    });
+
+    it("answers not found for an Application that is none of the company's", async () => {
+      const elsewhere = repository.seedApplication(
+        'globex',
+        'Elsewhere',
+        '2026-02-05T09:00:00Z',
+      );
+
+      for (const id of [elsewhere, 'no-such-application']) {
+        await expect(
+          service.finishReview(member('olivia'), id),
+        ).rejects.toThrow(NotFoundException);
+      }
+      expect(mark()).toBe('2026-01-01T00:00:00.000Z');
     });
   });
 

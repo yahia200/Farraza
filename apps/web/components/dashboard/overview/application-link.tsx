@@ -1,24 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { candidatesHref } from '@/components/dashboard/candidates/candidates-href';
+import type { ReviewList } from '@repo/shared';
 import { LINK } from '@/components/dashboard/overview/list-classes';
+import { reviewHref } from '@/components/dashboard/overview/review-href';
 import type { OverviewApplication } from '@/lib/dal';
 
-/** The candidate's name, linking to their sheet under the Application's Job. */
+/** The candidate's name, linking to their sheet over the overview. */
 export function ApplicationLink({
   companySlug,
   application,
+  list,
 }: {
   companySlug: string;
   application: OverviewApplication;
+  /** The list this link is in, which Previous and Next then walk through. */
+  list: ReviewList;
 }) {
   return (
     <Link
-      href={candidatesHref(`/dashboard/${companySlug}/jobs/${application.job.slug}/candidates`, {
-        view: 'table',
-        application: application.id,
-      })}
+      href={reviewHref(companySlug, { id: application.id, jobSlug: application.job.slug, list })}
+      // The overview stays where it is behind the sheet.
+      scroll={false}
       className={`${LINK} font-medium`}
     >
       {application.candidate.name}

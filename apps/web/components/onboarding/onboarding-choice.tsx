@@ -1,5 +1,6 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,6 +24,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
+import { MAY_HAVE_WORKED_MESSAGE } from '@/lib/action-failure';
 
 type Path = 'owner' | 'employee';
 
@@ -83,10 +85,16 @@ function CreateCompanyForm() {
 
   async function onSubmit(values: CreateCompanyInput) {
     setFormError(undefined);
-    // Only returns on failure; success redirects to the new company's dashboard.
-    const failure = await createCompany(values);
-    if (failure) {
-      setFormError(applyActionFailure(form, failure));
+    try {
+      // Only returns on failure; success redirects to the new company's dashboard.
+      const failure = await createCompany(values);
+      if (failure) {
+        setFormError(applyActionFailure(form, failure));
+      }
+    } catch (error) {
+      unstable_rethrow(error); // success is a redirect, which arrives as a thrown error
+      // The reply was lost, so the company may exist: trying again could make a second one.
+      setFormError(MAY_HAVE_WORKED_MESSAGE);
     }
   }
 
@@ -131,8 +139,16 @@ function CreateCompanyForm() {
 function JoinInstructions({ email }: { email: string }) {
   const [copied, setCopied] = useState(false);
   // useActionState gives the pending flag and the action's returned message:
-  // node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md
-  const [result, checkAction, checking] = useActionState(() => checkMembership(), undefined);
+  // node_modules/next/dist/docs/app/getting-started/mutating-data.md
+  const [result, checkAction, checking] = useActionState(async () => {
+    try {
+      return await checkMembership();
+    } catch (error) {
+      unstable_rethrow(error); // success is a redirect, which arrives as a thrown error
+      // Anything else thrown here would replace the page with the error page.
+      return { message: "We couldn't check if you've been added. Check your connection and try again." };
+    }
+  }, undefined);
 
   async function copyEmail() {
     await navigator.clipboard.writeText(email);

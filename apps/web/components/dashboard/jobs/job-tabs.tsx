@@ -19,11 +19,14 @@ const TABS = [
  * useParams() suspends for dynamic segments under Cache Components, hence the
  * <Suspense> (03-api-reference/04-functions/use-params.md).
  *
- * The links use `prefetch` (= true): with partialPrefetching on, the default only
- * loads each route's App Shell, and these pages depend on URL data (the params),
- * so true also resolves their 'use cache: private' reads before the click
- * (02-guides/optimizing-prefetching.md, "Resolve URL data at prefetch time";
- * 03-api-reference/02-components/link.md, "prefetch"). Production only.
+ * The links have no `prefetch` prop on purpose. With partialPrefetching on, the
+ * default loads only each route's App Shell, while `prefetch` (= true) also
+ * resolves what depends on the params: one server render per tab, each reading
+ * the API, for tabs nobody may open, the board among them ('use cache: private'
+ * keeps nothing on the server to share between those renders). The price is that
+ * a tab click may show its skeleton briefly
+ * (node_modules/next/dist/docs/app/guides/optimizing-prefetching.md;
+ * app/api-reference/components/link.md, "prefetch").
  */
 export function JobTabs() {
   return (
@@ -42,7 +45,13 @@ function JobTabLinks() {
 
 /** Without `base` (the static shell), the tabs show but aren't links yet. */
 function TabList({ base, pathname }: { base?: string; pathname?: string }) {
-  const current = base === undefined ? null : (TABS.find((tab) => pathname === base + tab.path)?.title ?? null);
+  // A section stays selected on the routes below it (a candidate is /candidates/<id>). Overview has
+  // no path of its own, so it matches only itself.
+  const current =
+    base === undefined
+      ? null
+      : (TABS.find((tab) => pathname === base + tab.path || (tab.path && pathname?.startsWith(`${base}${tab.path}/`)))
+          ?.title ?? null);
   return (
     <Tabs value={current} aria-label="Job sections" className="w-full">
       <TabsList variant="line" className="w-full border-b px-0 *:-mb-1">
@@ -52,7 +61,7 @@ function TabList({ base, pathname }: { base?: string; pathname?: string }) {
             value={tab.title}
             {...(base !== undefined && {
               nativeButton: false,
-              render: <Link href={base + tab.path} prefetch />,
+              render: <Link href={base + tab.path} />,
             })}
           >
             {tab.title}

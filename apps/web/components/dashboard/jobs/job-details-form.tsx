@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { updateJobSchema, type UpdateJobInput } from '@repo/shared';
-import { updateJob } from '@/app/actions/jobs';
+import { changedFields, updateJobSchema, type UpdateJobInput } from '@repo/shared';
+import { updateJob, type UpdateJobResult } from '@/app/actions/jobs';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 
 /**
  * Title and description. Same form pattern as the company settings form;
@@ -35,7 +36,16 @@ export function JobDetailsForm({
 
   async function onSubmit(values: UpdateJobInput) {
     setFormError(undefined);
-    const result = await updateJob(companySlug, job.slug, values);
+    let result: UpdateJobResult;
+    try {
+      // Only what was changed since the form loaded or last saved, so a colleague's edit to the other field survives.
+      result = await updateJob(companySlug, job.slug, changedFields(form.formState.defaultValues ?? {}, values));
+    } catch (error) {
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      // A toast, not the alert above the fields: a long description puts that alert off the screen.
+      toast.add({ type: 'error', title: "Couldn't save the job", description: callFailedMessage(error) });
+      return;
+    }
     if (result.saved) {
       // The saved values become the new baseline, so "Save" disables again.
       form.reset(values);

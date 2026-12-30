@@ -1,0 +1,875 @@
+[
+  {
+    "requirementId": "accounting-r1",
+    "strong": [
+      "accounting-cv1-02",
+      "accounting-cv2-02"
+    ],
+    "related": [
+      "accounting-cv1-04",
+      "accounting-cv1-05",
+      "accounting-cv2-05",
+      "accounting-cv3-04"
+    ]
+  },
+  {
+    "requirementId": "accounting-r2",
+    "strong": [
+      "accounting-cv1-06",
+      "accounting-cv2-06"
+    ],
+    "related": [
+      "accounting-cv3-02",
+      "accounting-cv3-03"
+    ]
+  },
+  {
+    "requirementId": "accounting-r3",
+    "strong": [
+      "accounting-cv1-03",
+      "accounting-cv2-02",
+      "accounting-cv3-04",
+      "logistics-cv2-03",
+      "logistics-cv3-04"
+    ],
+    "related": [
+      "accounting-cv1-06",
+      "accounting-cv2-05",
+      "accounting-cv3-07",
+      "manufacturing-cv1-03"
+    ]
+  },
+  {
+    "requirementId": "accounting-r4",
+    "strong": [
+      "accounting-cv1-02",
+      "accounting-cv1-03",
+      "accounting-cv2-02",
+      "accounting-cv2-03"
+    ],
+    "related": [
+      "accounting-cv1-04",
+      "accounting-cv2-05",
+      "accounting-cv3-04",
+      "accounting-cv3-05",
+      "accounting-cv3-07"
+    ]
+  },
+  {
+    "requirementId": "accounting-r5",
+    "strong": [
+      "accounting-cv1-03"
+    ],
+    "related": [
+      "accounting-cv1-01",
+      "accounting-cv1-02",
+      "accounting-cv2-01",
+      "accounting-cv2-04",
+      "accounting-cv3-01",
+      "legal-cv1-01",
+      "legal-cv1-09"
+    ]
+  },
+  {
+    "requirementId": "construction-r1",
+    "strong": [
+      "construction-cv1-02",
+      "construction-cv1-05"
+    ],
+    "related": [
+      "construction-cv1-03",
+      "construction-cv2-02",
+      "construction-cv2-04",
+      "construction-cv3-02",
+      "construction-cv3-04"
+    ]
+  },
+  {
+    "requirementId": "construction-r2",
+    "strong": [
+      "construction-cv1-07",
+      "construction-cv2-06",
+      "construction-cv3-05"
+    ],
+    "related": [
+      "construction-cv1-06",
+      "construction-cv3-01",
+      "construction-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "construction-r3",
+    "strong": [
+      "construction-cv1-03",
+      "construction-cv3-03"
+    ],
+    "related": [
+      "construction-cv1-04",
+      "construction-cv2-06",
+      "construction-cv3-06",
+      "construction-cv3-07"
+    ]
+  },
+  {
+    "requirementId": "construction-r4",
+    "strong": [
+      "construction-cv2-02"
+    ],
+    "related": [
+      "construction-cv1-05",
+      "construction-cv2-03",
+      "construction-cv2-04",
+      "construction-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "construction-r5",
+    "strong": [
+      "construction-cv1-04",
+      "construction-cv1-07",
+      "construction-cv3-04",
+      "logistics-cv3-06",
+      "manufacturing-cv3-03"
+    ],
+    "related": [
+      "construction-cv2-07",
+      "construction-cv3-03",
+      "logistics-cv1-07",
+      "manufacturing-cv1-06",
+      "manufacturing-cv1-07",
+      "manufacturing-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "hospitality-r1",
+    "strong": [
+      "hospitality-cv3-01",
+      "hospitality-cv3-02",
+      "hospitality-cv3-04"
+    ],
+    "related": [
+      "hospitality-cv1-02",
+      "hospitality-cv1-03",
+      "hospitality-cv1-04",
+      "hospitality-cv1-05",
+      "hospitality-cv3-03",
+      "hospitality-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "hospitality-r2",
+    "strong": [
+      "hospitality-cv1-06",
+      "hospitality-cv2-06",
+      "hospitality-cv3-06"
+    ],
+    "related": [
+      "hospitality-cv1-02",
+      "hospitality-cv1-03",
+      "hospitality-cv1-04",
+      "hospitality-cv3-04"
+    ]
+  },
+  {
+    "requirementId": "hospitality-r3",
+    "strong": [
+      "hospitality-cv2-03",
+      "hospitality-cv2-06"
+    ],
+    "related": [
+      "hospitality-cv2-04",
+      "hospitality-cv2-07",
+      "hospitality-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "hospitality-r4",
+    "strong": [
+      "hospitality-cv3-02",
+      "hospitality-cv3-03"
+    ],
+    "related": [
+      "hospitality-cv1-03",
+      "hospitality-cv2-07",
+      "hospitality-cv3-01",
+      "hr-cv2-05"
+    ]
+  },
+  {
+    "requirementId": "hospitality-r5",
+    "strong": [
+      "hospitality-cv2-02"
+    ],
+    "related": [
+      "hospitality-cv1-03",
+      "hospitality-cv1-08",
+      "hospitality-cv2-01",
+      "hospitality-cv3-02",
+      "legal-cv1-09",
+      "logistics-cv2-01",
+      "nursing-cv2-10",
+      "teaching-cv2-04"
+    ]
+  },
+  {
+    "requirementId": "hr-r1",
+    "strong": [
+      "hr-cv2-01"
+    ],
+    "related": [
+      "hr-cv1-02",
+      "hr-cv1-04",
+      "hr-cv2-02",
+      "hr-cv2-03",
+      "hr-cv2-04",
+      "hr-cv3-04",
+      "hr-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "hr-r2",
+    "strong": [
+      "hr-cv2-06",
+      "hr-cv3-01",
+      "hr-cv3-07"
+    ],
+    "related": [
+      "hr-cv1-06",
+      "hr-cv2-07"
+    ]
+  },
+  {
+    "requirementId": "hr-r3",
+    "strong": [
+      "hr-cv1-02",
+      "hr-cv1-07",
+      "hr-cv2-03",
+      "hr-cv3-04"
+    ],
+    "related": [
+      "hr-cv1-04",
+      "hr-cv2-07"
+    ]
+  },
+  {
+    "requirementId": "hr-r4",
+    "strong": [
+      "hr-cv3-03"
+    ],
+    "related": [
+      "hr-cv1-03",
+      "hr-cv1-05",
+      "hr-cv3-01",
+      "hr-cv3-02",
+      "hr-cv3-05",
+      "hr-cv3-07",
+      "legal-cv1-04"
+    ]
+  },
+  {
+    "requirementId": "hr-r5",
+    "strong": [
+      "hr-cv2-02",
+      "hr-cv3-02",
+      "legal-cv3-02",
+      "marketing-cv3-04"
+    ],
+    "related": [
+      "accounting-cv1-07",
+      "construction-cv1-08",
+      "hr-cv2-01",
+      "hr-cv3-03",
+      "hr-cv3-04",
+      "hr-cv3-05",
+      "legal-cv2-03",
+      "sales-cv3-03",
+      "software-cv1-07"
+    ]
+  },
+  {
+    "requirementId": "legal-r1",
+    "strong": [
+      "legal-cv2-02",
+      "legal-cv3-01",
+      "legal-cv3-04"
+    ],
+    "related": [
+      "legal-cv1-02",
+      "legal-cv2-01",
+      "legal-cv2-03",
+      "legal-cv3-02",
+      "legal-cv3-03",
+      "logistics-cv3-04",
+      "sales-cv2-03",
+      "sales-cv3-03"
+    ]
+  },
+  {
+    "requirementId": "legal-r2",
+    "strong": [
+      "legal-cv2-01",
+      "legal-cv2-06",
+      "legal-cv3-05"
+    ],
+    "related": [
+      "legal-cv1-06",
+      "legal-cv2-05",
+      "legal-cv3-01",
+      "legal-cv3-02",
+      "legal-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "legal-r3",
+    "strong": [
+      "legal-cv2-04",
+      "legal-cv3-03"
+    ],
+    "related": [
+      "legal-cv1-03",
+      "legal-cv1-06",
+      "legal-cv2-05",
+      "legal-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "legal-r4",
+    "strong": [
+      "legal-cv1-04",
+      "legal-cv3-04"
+    ],
+    "related": [
+      "legal-cv2-03",
+      "legal-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "legal-r5",
+    "strong": [
+      "legal-cv2-03",
+      "legal-cv3-02"
+    ],
+    "related": [
+      "hr-cv3-03",
+      "legal-cv2-01",
+      "legal-cv2-02",
+      "legal-cv3-01",
+      "legal-cv3-03"
+    ]
+  },
+  {
+    "requirementId": "logistics-r1",
+    "strong": [
+      "logistics-cv2-01",
+      "logistics-cv3-02",
+      "logistics-cv3-05"
+    ],
+    "related": [
+      "logistics-cv1-02",
+      "logistics-cv1-03",
+      "logistics-cv2-02",
+      "logistics-cv2-05",
+      "logistics-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "logistics-r2",
+    "strong": [
+      "logistics-cv1-03",
+      "logistics-cv3-06",
+      "manufacturing-cv1-07"
+    ],
+    "related": [
+      "logistics-cv1-07",
+      "logistics-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "logistics-r3",
+    "strong": [
+      "logistics-cv1-03",
+      "logistics-cv2-03",
+      "logistics-cv2-04",
+      "logistics-cv3-04",
+      "logistics-cv3-05"
+    ],
+    "related": [
+      "accounting-cv1-03",
+      "accounting-cv3-04",
+      "logistics-cv1-02",
+      "logistics-cv2-05",
+      "manufacturing-cv1-03"
+    ]
+  },
+  {
+    "requirementId": "logistics-r4",
+    "strong": [
+      "logistics-cv2-02",
+      "logistics-cv2-03"
+    ],
+    "related": [
+      "logistics-cv1-05",
+      "logistics-cv2-01",
+      "logistics-cv3-04"
+    ]
+  },
+  {
+    "requirementId": "logistics-r5",
+    "strong": [
+      "logistics-cv3-03"
+    ],
+    "related": [
+      "logistics-cv2-04",
+      "logistics-cv2-07",
+      "logistics-cv3-02",
+      "logistics-cv3-04",
+      "logistics-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "manufacturing-r1",
+    "strong": [
+      "manufacturing-cv3-02"
+    ],
+    "related": [
+      "logistics-cv3-05",
+      "manufacturing-cv1-04",
+      "manufacturing-cv3-03",
+      "manufacturing-cv3-04"
+    ]
+  },
+  {
+    "requirementId": "manufacturing-r2",
+    "strong": [
+      "logistics-cv3-07",
+      "manufacturing-cv2-04",
+      "manufacturing-cv3-07"
+    ],
+    "related": [
+      "manufacturing-cv1-08",
+      "manufacturing-cv2-03",
+      "manufacturing-cv2-06",
+      "manufacturing-cv3-03"
+    ]
+  },
+  {
+    "requirementId": "manufacturing-r3",
+    "strong": [
+      "manufacturing-cv3-04"
+    ],
+    "related": [
+      "manufacturing-cv1-03",
+      "manufacturing-cv1-08",
+      "manufacturing-cv3-06",
+      "manufacturing-cv3-07"
+    ]
+  },
+  {
+    "requirementId": "manufacturing-r4",
+    "strong": [
+      "manufacturing-cv2-03",
+      "manufacturing-cv3-05"
+    ],
+    "related": [
+      "manufacturing-cv1-03",
+      "manufacturing-cv2-02",
+      "manufacturing-cv2-05"
+    ]
+  },
+  {
+    "requirementId": "manufacturing-r5",
+    "strong": [
+      "manufacturing-cv3-03"
+    ],
+    "related": [
+      "construction-cv1-04",
+      "construction-cv1-07",
+      "construction-cv3-04",
+      "logistics-cv3-06",
+      "logistics-cv3-07",
+      "manufacturing-cv1-06",
+      "manufacturing-cv1-07",
+      "manufacturing-cv1-08",
+      "manufacturing-cv2-04",
+      "manufacturing-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "marketing-r1",
+    "strong": [
+      "marketing-cv2-01"
+    ],
+    "related": [
+      "marketing-cv1-03",
+      "marketing-cv1-04",
+      "marketing-cv2-02",
+      "marketing-cv2-03",
+      "marketing-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "marketing-r2",
+    "strong": [
+      "marketing-cv1-05",
+      "marketing-cv2-06",
+      "marketing-cv3-07",
+      "sales-cv2-05"
+    ],
+    "related": [
+      "hr-cv1-06",
+      "marketing-cv1-06",
+      "marketing-cv1-07",
+      "sales-cv1-06"
+    ]
+  },
+  {
+    "requirementId": "marketing-r3",
+    "strong": [
+      "marketing-cv2-03",
+      "marketing-cv3-04"
+    ],
+    "related": [
+      "marketing-cv1-03",
+      "marketing-cv1-07",
+      "marketing-cv2-02",
+      "marketing-cv3-07"
+    ]
+  },
+  {
+    "requirementId": "marketing-r4",
+    "strong": [
+      "marketing-cv1-05",
+      "marketing-cv2-04",
+      "marketing-cv3-03"
+    ],
+    "related": [
+      "hr-cv1-04",
+      "marketing-cv2-05",
+      "marketing-cv3-02",
+      "marketing-cv3-05",
+      "marketing-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "marketing-r5",
+    "strong": [
+      "hr-cv2-02",
+      "marketing-cv3-04",
+      "software-cv1-07"
+    ],
+    "related": [
+      "construction-cv1-08",
+      "legal-cv2-03",
+      "marketing-cv1-03",
+      "marketing-cv2-03",
+      "marketing-cv2-05",
+      "marketing-cv3-02",
+      "nursing-cv2-12",
+      "teaching-cv3-03"
+    ]
+  },
+  {
+    "requirementId": "nursing-r1",
+    "strong": [
+      "nursing-cv2-10",
+      "nursing-cv3-21"
+    ],
+    "related": [
+      "nursing-cv1-02",
+      "nursing-cv1-03",
+      "nursing-cv1-04",
+      "nursing-cv2-11",
+      "nursing-cv2-12",
+      "nursing-cv2-13",
+      "nursing-cv3-19",
+      "nursing-cv3-20"
+    ]
+  },
+  {
+    "requirementId": "nursing-r2",
+    "strong": [
+      "nursing-cv1-06",
+      "nursing-cv2-15"
+    ],
+    "related": [
+      "nursing-cv1-07",
+      "nursing-cv3-23",
+      "nursing-cv3-24"
+    ]
+  },
+  {
+    "requirementId": "nursing-r3",
+    "strong": [
+      "nursing-cv2-12",
+      "nursing-cv3-20"
+    ],
+    "related": [
+      "nursing-cv1-02",
+      "nursing-cv1-03",
+      "nursing-cv1-07",
+      "nursing-cv3-24"
+    ]
+  },
+  {
+    "requirementId": "nursing-r4",
+    "strong": [
+      "nursing-cv1-03",
+      "nursing-cv2-12",
+      "nursing-cv3-21"
+    ],
+    "related": [
+      "nursing-cv1-07",
+      "nursing-cv1-08",
+      "nursing-cv2-13",
+      "nursing-cv3-20"
+    ]
+  },
+  {
+    "requirementId": "nursing-r5",
+    "strong": [
+      "nursing-cv2-11"
+    ],
+    "related": [
+      "hospitality-cv2-02",
+      "logistics-cv2-01",
+      "nursing-cv1-01",
+      "nursing-cv1-03",
+      "nursing-cv2-10",
+      "nursing-cv2-12",
+      "nursing-cv2-17",
+      "nursing-cv3-20",
+      "teaching-cv2-04"
+    ]
+  },
+  {
+    "requirementId": "sales-r1",
+    "strong": [
+      "sales-cv2-01",
+      "sales-cv3-02",
+      "sales-cv3-05"
+    ],
+    "related": [
+      "sales-cv1-03",
+      "sales-cv1-04",
+      "sales-cv2-02",
+      "sales-cv2-03",
+      "sales-cv2-04",
+      "sales-cv3-03",
+      "sales-cv3-04"
+    ]
+  },
+  {
+    "requirementId": "sales-r2",
+    "strong": [
+      "hr-cv1-06",
+      "logistics-cv2-07",
+      "marketing-cv2-06",
+      "sales-cv1-06",
+      "sales-cv2-05",
+      "sales-cv3-06"
+    ],
+    "related": [
+      "accounting-cv1-06",
+      "accounting-cv3-02",
+      "logistics-cv3-07",
+      "marketing-cv1-05",
+      "marketing-cv3-07",
+      "sales-cv1-07",
+      "sales-cv2-06",
+      "sales-cv3-07"
+    ]
+  },
+  {
+    "requirementId": "sales-r3",
+    "strong": [
+      "sales-cv1-03",
+      "sales-cv2-03",
+      "sales-cv2-06",
+      "sales-cv3-03"
+    ],
+    "related": [
+      "sales-cv1-05",
+      "sales-cv1-07",
+      "sales-cv3-08"
+    ]
+  },
+  {
+    "requirementId": "sales-r4",
+    "strong": [
+      "sales-cv1-02",
+      "sales-cv2-03",
+      "sales-cv2-04",
+      "sales-cv3-04"
+    ],
+    "related": [
+      "sales-cv1-03",
+      "sales-cv1-04",
+      "sales-cv2-02"
+    ]
+  },
+  {
+    "requirementId": "sales-r5",
+    "strong": [
+      "hr-cv3-05",
+      "legal-cv3-03",
+      "sales-cv2-03",
+      "sales-cv3-03"
+    ],
+    "related": [
+      "construction-cv1-04",
+      "construction-cv1-05",
+      "hospitality-cv3-04",
+      "hospitality-cv3-07",
+      "hr-cv2-02",
+      "legal-cv2-02",
+      "logistics-cv3-04",
+      "sales-cv1-04",
+      "sales-cv2-02",
+      "sales-cv3-05",
+      "sales-cv3-07",
+      "sales-cv3-08"
+    ]
+  },
+  {
+    "requirementId": "software-r1",
+    "strong": [
+      "software-cv1-01",
+      "software-cv1-02",
+      "software-cv1-04",
+      "software-cv2-02",
+      "software-cv2-05"
+    ],
+    "related": [
+      "software-cv1-03",
+      "software-cv1-05",
+      "software-cv1-07",
+      "software-cv2-03",
+      "software-cv2-04",
+      "software-cv3-02",
+      "software-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "software-r2",
+    "strong": [
+      "software-cv1-05",
+      "software-cv1-06",
+      "software-cv2-05",
+      "software-cv3-04"
+    ],
+    "related": [
+      "software-cv2-06",
+      "software-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "software-r3",
+    "strong": [
+      "software-cv1-03",
+      "software-cv1-07",
+      "software-cv2-03"
+    ],
+    "related": [
+      "software-cv1-05",
+      "software-cv1-06",
+      "software-cv3-04",
+      "software-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "software-r4",
+    "strong": [
+      "software-cv1-04",
+      "software-cv2-02"
+    ],
+    "related": [
+      "software-cv1-07",
+      "software-cv3-02",
+      "software-cv3-06"
+    ]
+  },
+  {
+    "requirementId": "software-r5",
+    "strong": [
+      "software-cv1-07"
+    ],
+    "related": [
+      "hr-cv2-02",
+      "marketing-cv3-04",
+      "software-cv1-02",
+      "software-cv1-05",
+      "software-cv2-08",
+      "software-cv3-03",
+      "software-cv3-08"
+    ]
+  },
+  {
+    "requirementId": "teaching-r1",
+    "strong": [
+      "teaching-cv1-01",
+      "teaching-cv1-04",
+      "teaching-cv3-01"
+    ],
+    "related": [
+      "teaching-cv1-02",
+      "teaching-cv1-03",
+      "teaching-cv2-03",
+      "teaching-cv2-04",
+      "teaching-cv3-02",
+      "teaching-cv3-04"
+    ]
+  },
+  {
+    "requirementId": "teaching-r2",
+    "strong": [
+      "teaching-cv1-06",
+      "teaching-cv3-06"
+    ],
+    "related": [
+      "teaching-cv1-05",
+      "teaching-cv1-07",
+      "teaching-cv2-02",
+      "teaching-cv2-07",
+      "teaching-cv3-05"
+    ]
+  },
+  {
+    "requirementId": "teaching-r3",
+    "strong": [
+      "teaching-cv1-03",
+      "teaching-cv1-04",
+      "teaching-cv3-03"
+    ],
+    "related": [
+      "teaching-cv2-04",
+      "teaching-cv2-06",
+      "teaching-cv3-02"
+    ]
+  },
+  {
+    "requirementId": "teaching-r4",
+    "strong": [
+      "teaching-cv1-05",
+      "teaching-cv2-05",
+      "teaching-cv3-05"
+    ],
+    "related": [
+      "teaching-cv1-08",
+      "teaching-cv2-06",
+      "teaching-cv3-07"
+    ]
+  },
+  {
+    "requirementId": "teaching-r5",
+    "strong": [
+      "teaching-cv2-04",
+      "teaching-cv2-05",
+      "teaching-cv3-04"
+    ],
+    "related": [
+      "teaching-cv2-02",
+      "teaching-cv2-03",
+      "teaching-cv3-03"
+    ]
+  }
+]

@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EMBEDDER, type Embedder } from './embedder.js';
-import { createEmbedder } from './create-embedder.js';
+import { createEmbedder, EMBEDDING_VARIABLES } from './create-embedder.js';
 
 // Global like StorageModule and PrismaModule, so the scoring code can inject
 // EMBEDDER without importing this module. The value is null when Layer 3 is off.
@@ -13,10 +13,9 @@ import { createEmbedder } from './create-embedder.js';
       provide: EMBEDDER,
       inject: [ConfigService],
       useFactory: (config: ConfigService): Embedder | null =>
-        createEmbedder({
-          EMBEDDING_BASE_URL: config.get<string>('EMBEDDING_BASE_URL'),
-          EMBEDDING_MODEL: config.get<string>('EMBEDDING_MODEL'),
-        }),
+        createEmbedder(
+          Object.fromEntries(EMBEDDING_VARIABLES.map((name) => [name, config.get<string>(name)])),
+        ),
     },
   ],
   exports: [EMBEDDER],

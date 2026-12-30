@@ -1,16 +1,28 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
+import { unstable_rethrow } from 'next/navigation';
 import type { FieldError } from '@repo/shared';
 import { fromValidationErrors, GENERIC_FAILURE_MESSAGE, type ActionFailure } from './action-failure';
 
 /**
  * Talks to the NestJS API from the Next.js server (the "backend for frontend").
  * The browser never calls the API directly, so API_URL stays server-only.
- * See node_modules/next/dist/docs/01-app/02-guides/backend-for-frontend.md
+ * See node_modules/next/dist/docs/app/guides/backend-for-frontend.md
  */
 
 /** The API's session cookie (@nestjs/authentication default: `__Host-sid`). */
 export const SESSION_COOKIE = '__Host-sid';
+
+/**
+ * Whether the request carries a session cookie at all. Without one the API can
+ * only answer 401, so the DAL doesn't ask. A stale cookie still counts: only
+ * the API knows. The value is checked, not `has()`, because a cookie cleared in
+ * this same request reads as an empty string.
+ * node_modules/next/dist/docs/app/api-reference/functions/cookies.md
+ */
+export async function hasSessionCookie(): Promise<boolean> {
+  return Boolean((await cookies()).get(SESSION_COOKIE)?.value);
+}
 
 /**
  * The API's error body. Validation failures (400) add `errors`, one per
@@ -21,6 +33,14 @@ export interface ApiErrorBody {
   message: string | string[];
   error?: string;
   errors?: FieldError[];
+}
+
+/** The API's path of one Application, for the signed-in Members of its company. */
+export function applicationPath(companySlug: string, jobSlug: string, applicationId: string): string {
+  return (
+    `/api/companies/${encodeURIComponent(companySlug)}/jobs/${encodeURIComponent(jobSlug)}` +
+    `/applications/${encodeURIComponent(applicationId)}`
+  );
 }
 
 export function apiUrl(path: string): string {
@@ -75,6 +95,20 @@ export async function apiFetch(
   return fetch(apiUrl(path), { ...init, headers: requestHeaders, cache: 'no-store' });
 }
 
+/**
+ * `apiFetch` for a change that may have happened even though no reply came back: `null` instead of a
+ * thrown error, so the action can still refresh what the change shows on and return a failure.
+ */
+export async function apiFetchOrNoReply(path: string, init?: RequestInit): Promise<Response | null> {
+  try {
+    return await apiFetch(path, init);
+  } catch (error) {
+    unstable_rethrow(error); // Next.js's own signals are not a lost reply
+    console.error(`No reply from the API for ${init?.method ?? 'GET'} ${path}`, error);
+    return null;
+  }
+}
+
 export async function readApiError(response: Response): Promise<ApiErrorBody> {
   try {
     return (await response.json()) as ApiErrorBody;
@@ -114,7 +148,7 @@ export async function failureFromResponse<F extends string>(
  * Copies the API's `Set-Cookie` for the session onto the response to the
  * browser, so the cookie lives on the web app's origin.
  * Only works in a Server Function or Route Handler (cookies().set rule):
- * node_modules/next/dist/docs/01-app/03-api-reference/04-functions/cookies.md
+ * node_modules/next/dist/docs/app/api-reference/functions/cookies.md
  */
 export async function relaySessionCookie(response: Response): Promise<void> {
   const header = response.headers

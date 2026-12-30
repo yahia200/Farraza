@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { or } from '@prisma/orm-postgres/orm-client';
 import type { Requirement } from '@repo/shared';
+import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ChunkVector,
@@ -7,6 +9,7 @@ import type {
   CvTextRow,
   MatchScoreInput,
   RequirementVector,
+  StoredChunkVector,
 } from './embedding-match.js';
 
 /**
@@ -28,8 +31,10 @@ export class EmbeddingMatchRepository {
       .where({ companyId, jobId, applicationId, purpose: 'cv', status: 'uploaded' })
       .first();
     if (!file) return null;
-    const row = await CvText.select('status', 'text').where({ companyId, jobId, fileId: file.id }).first();
-    return row ? { status: row.status, text: row.text } : null;
+    const row = await CvText.select('status', 'text', 'createdAt')
+      .where({ companyId, jobId, fileId: file.id })
+      .first();
+    return row ? { status: row.status, text: row.text, createdAt: row.createdAt } : null;
   }
 
   /** The Job's current Requirements: its highest `job_requirement_versions.version`, or null. */
@@ -52,8 +57,8 @@ export class EmbeddingMatchRepository {
   }
 
   /**
-   * Insert-or-ignore on UNIQUE (job_id, version, requirement_id): a row another worker wrote first
-   * is kept and this one is skipped, so two workers embedding the same Requirement never fail.
+   * Insert-or-ignore on UNIQUE (job_id, version, requirement_id): a row another run wrote first
+   * is kept and this one is skipped, so two runs embedding the same Requirement never fail.
    * `onConflict: 'skip'` is documented on `createAndCount` in `@prisma/orm-family-sql`'s
    * `orm-client.d.mts` (`CreateConflictOptions`).
    */
@@ -70,22 +75,32 @@ export class EmbeddingMatchRepository {
     );
   }
 
-  /** Replaces the Application's whole set of chunk vectors, in one transaction. */
+  /**
+   * Replaces the Application's whole set of chunk vectors, in one transaction. When another run
+   * stored its set between the delete and the insert, UNIQUE (application_id, chunk_index) refuses
+   * this one and the other's stays: both cut the same CV with the same model. Should the model
+   * differ (the re-embed command beside an older API), the next scoring sees that and embeds again.
+   */
   async replaceChunkVectors(
     companyId: string,
     jobId: string,
     applicationId: string,
     rows: ChunkVector[],
   ): Promise<void> {
-    await this.prisma.db.transaction(async (tx) => {
-      const { CvChunkEmbedding } = tx.orm.public;
-      await CvChunkEmbedding.where({ companyId, jobId, applicationId }).deleteAndCount();
-      if (rows.length === 0) return;
-      await CvChunkEmbedding.createAndCount(rows.map((row) => ({ companyId, jobId, applicationId, ...row })));
-    });
+    try {
+      await this.prisma.db.transaction(async (tx) => {
+        const { CvChunkEmbedding } = tx.orm.public;
+        await CvChunkEmbedding.where({ companyId, jobId, applicationId }).deleteAndCount();
+        if (rows.length === 0) return;
+        await CvChunkEmbedding.createAndCount(rows.map((row) => ({ companyId, jobId, applicationId, ...row })));
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
   }
 
-  async findChunkVectors(companyId: string, jobId: string, applicationId: string): Promise<ChunkVector[]> {
+  /** The Application's stored chunk vectors in chunk order; empty when it was never embedded. */
+  async findChunkVectors(companyId: string, jobId: string, applicationId: string): Promise<StoredChunkVector[]> {
     const rows = await this.prisma.db.orm.public.CvChunkEmbedding.where({ companyId, jobId, applicationId })
       .orderBy((c) => c.chunkIndex.asc())
       .all();
@@ -95,6 +110,7 @@ export class EmbeddingMatchRepository {
       model: row.model,
       dimensions: row.dimensions,
       vector: row.vector,
+      createdAt: row.createdAt,
     }));
   }
 
@@ -112,9 +128,28 @@ export class EmbeddingMatchRepository {
   }
 
   /**
-   * Writes the Application's one score row, replacing any earlier one: an upsert on UNIQUE
-   * (application_id), so a retried job or a racing submit leaves one row. `updatedAt` is refreshed
-   * on the update branch because the column default only applies to inserts.
+   * Ends the Application's score row as `not_scored / embedder_failed` only while it is `pending`
+   * (the status is part of the filter, so a result written in the meantime wins). `updatedAt` is set
+   * here because the column default only applies to inserts. Returns how many rows changed (0 or 1).
+   */
+  async failPendingScore(companyId: string, jobId: string, applicationId: string): Promise<number> {
+    return this.prisma.db.orm.public.ApplicationMatchScore.where({
+      companyId,
+      jobId,
+      applicationId,
+      status: 'pending',
+    }).updateAndCount({ status: 'not_scored', reason: 'embedder_failed', updatedAt: new Date() });
+  }
+
+  /**
+   * Writes the Application's one score row (UNIQUE (application_id)), over an earlier one unless that
+   * one is better: a row of a newer Requirements version stays, and so does a score of the same
+   * version when this is a failure of the embedder. Runs overlap, so the UPDATE carries the condition.
+   *
+   * An insert-or-ignore and then an UPDATE, because the ORM's `upsert` takes no condition for its
+   * update (`orm-client.d.mts` of `@prisma/orm-family-sql`). The insert goes first: after it there is
+   * a row, so nobody can insert a better one unseen. `updatedAt` is set here because the column
+   * default only applies to inserts.
    */
   async saveScore(input: MatchScoreInput): Promise<void> {
     const { companyId, jobId, applicationId, requirementsVersion } = input;
@@ -135,10 +170,20 @@ export class EmbeddingMatchRepository {
             scores: {},
             score: null,
           };
-    await this.prisma.db.orm.public.ApplicationMatchScore.upsert({
-      create: { companyId, jobId, applicationId, requirementsVersion, ...values },
-      update: { requirementsVersion, ...values, updatedAt: new Date() },
-      conflictOn: ['applicationId'],
-    });
+    const { ApplicationMatchScore } = this.prisma.db.orm.public;
+    const inserted = await ApplicationMatchScore.createAndCount(
+      [{ companyId, jobId, applicationId, requirementsVersion, ...values }],
+      { onConflict: 'skip', conflictOn: ['applicationId'] },
+    );
+    if (inserted > 0) return;
+    const embedderFailed = input.status === 'not_scored' && input.reason === 'embedder_failed';
+    await ApplicationMatchScore.where({ companyId, jobId, applicationId })
+      .where((row) => row.requirementsVersion.lte(requirementsVersion))
+      .with(
+        (rows) =>
+          embedderFailed &&
+          rows.where((row) => or(row.status.neq('scored'), row.requirementsVersion.lt(requirementsVersion))),
+      )
+      .updateAndCount({ requirementsVersion, ...values, updatedAt: new Date() });
   }
 }

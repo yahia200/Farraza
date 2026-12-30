@@ -9,20 +9,23 @@ import {
 import { EMBEDDER, EmbedderError, type EmbedKind, type Embedder } from '../embedding/embedder.js';
 import type {
   ChunkVector,
+  CvTextRow,
   NotScoredReason,
   RequirementVector,
   ScoreOptions,
   ScoreOutcome,
   ScoreTarget,
+  StoredChunkVector,
 } from './embedding-match.js';
 import { EmbeddingMatchRepository } from './embedding-match.repository.js';
 
 /**
  * Scores one Application against its Job's current Requirements (Layer 3, ADR-0008,
- * `.scratch/candidate-matching/layer3-spec.md` "Scoring flow"). Nothing here queues or retries:
- * a caller (the submit hook and the queue, ticket 07) calls `score` and decides what to do with
- * the outcome. Idempotent: scoring the same Application again replaces its row and its chunk
- * vectors, and Requirement vectors are only ever embedded when missing.
+ * `.scratch/candidate-matching/layer3-spec.md` "Scoring flow"). Nothing here retries: a caller (the
+ * submit, Re-check, the re-embed command) calls `score` and decides what to do with the outcome.
+ * Idempotent, and safe to run twice at once: scoring the same Application again replaces its row
+ * (unless that one is better, `EmbeddingMatchRepository.saveScore`) and its chunk vectors, and
+ * Requirement vectors are only ever embedded when missing.
  */
 @Injectable()
 export class EmbeddingMatchService {
@@ -30,7 +33,7 @@ export class EmbeddingMatchService {
 
   constructor(
     private readonly repository: EmbeddingMatchRepository,
-    /** Null when Layer 3 is off (`EMBEDDING_BASE_URL` and `EMBEDDING_MODEL` unset). */
+    /** Null when Layer 3 is off (`EMBEDDING_PROVIDER` unset). */
     @Inject(EMBEDDER) private readonly embedder: Embedder | null,
   ) {}
 
@@ -39,11 +42,17 @@ export class EmbeddingMatchService {
     return this.embedder !== null;
   }
 
+  /** The embedder's daily limit is used up, so a `score` that needs it can only fail. */
+  get paused(): boolean {
+    return Boolean(this.embedder?.pausedUntil);
+  }
+
   async score(target: ScoreTarget, options: ScoreOptions = {}): Promise<ScoreOutcome> {
     const { companyId, jobId, applicationId } = target;
     if (!this.embedder) return { outcome: 'disabled' };
 
-    const current = await this.repository.findCurrentRequirements(companyId, jobId);
+    const { run } = options;
+    const current = run?.requirements ?? (await this.repository.findCurrentRequirements(companyId, jobId));
     if (!current || current.requirements.length === 0) {
       // The Requirements were emptied after the submit wrote its `pending` row. There is nothing to
       // score against, so drop the row ("no row = no state"), or the card reads "Scoring..." for
@@ -52,7 +61,7 @@ export class EmbeddingMatchService {
       return { outcome: 'no_requirements' };
     }
 
-    const cv = await this.repository.findCvText(companyId, jobId, applicationId);
+    const cv = options.cv ?? (await this.repository.findCvText(companyId, jobId, applicationId));
     if (!cv) return { outcome: 'no_cv' };
 
     const requirementsVersion = current.version;
@@ -76,32 +85,42 @@ export class EmbeddingMatchService {
 
     let requirementVectors: RequirementVector[];
     let chunkVectors: ChunkVector[];
+    let embeddedNow = false;
     try {
-      requirementVectors = await this.ensureRequirementVectors(
-        companyId,
-        jobId,
-        requirementsVersion,
-        current.requirements,
-        this.embedder,
-      );
-      const embedded = await this.embedChecked(this.embedder, chunks, 'document');
-      chunkVectors = embedded.vectors.map((vector, chunkIndex) => ({
-        chunkIndex,
-        chunkerVersion: CHUNKER_VERSION,
-        model: embedded.model,
-        dimensions: embedded.dimensions,
-        vector,
-      }));
+      requirementVectors =
+        run?.requirementVectors ??
+        (await this.ensureRequirementVectors(
+          companyId,
+          jobId,
+          requirementsVersion,
+          current.requirements,
+          this.embedder,
+          options.signal,
+        ));
+      if (run) run.requirementVectors = requirementVectors;
+      const stored = await this.repository.findChunkVectors(companyId, jobId, applicationId);
+      // The only source of the model's current vector length: a Requirement vector it made. With
+      // none (the stored ones are another model's) the scorer refuses the pair whatever the length.
+      const { model } = this.embedder;
+      const dimensions = requirementVectors.find((row) => row.model === model)?.dimensions;
+      if (isStillCurrent(stored, { cv, chunkCount: chunks.length, model, dimensions })) {
+        chunkVectors = stored;
+      } else {
+        chunkVectors = await this.embedChunks(this.embedder, chunks, options.signal);
+        embeddedNow = true;
+      }
     } catch (error) {
       if (!(error instanceof EmbedderError)) throw error;
       this.logger.warn(`Embedding failed for application ${applicationId}: ${error.message}`);
-      if (options.retryable) return { outcome: 'embedder_failed' };
+      if (options.keepRowOnEmbedderFailure) return { outcome: 'embedder_failed' };
       return notScored('embedder_failed', null);
     }
 
     // Kept even if the scoring below refuses (a model change): the CV's vectors are valid for the
     // model that made them, and a later re-embed of the Requirements can use them.
-    await this.repository.replaceChunkVectors(companyId, jobId, applicationId, chunkVectors);
+    if (embeddedNow) {
+      await this.repository.replaceChunkVectors(companyId, jobId, applicationId, chunkVectors);
+    }
 
     const byRequirement: Record<string, EmbeddedVector> = {};
     for (const row of requirementVectors) byRequirement[row.requirementId] = row;
@@ -141,8 +160,17 @@ export class EmbeddingMatchService {
   }
 
   /**
+   * Ends an Application that is still `pending` as `not_scored / embedder_failed`, for a caller whose
+   * scoring did not get as far as a result. Any other row is left alone, so a call that comes late
+   * cannot replace what a Re-check has written since.
+   */
+  async failPending({ companyId, jobId, applicationId }: ScoreTarget): Promise<void> {
+    await this.repository.failPendingScore(companyId, jobId, applicationId);
+  }
+
+  /**
    * The stored vectors of every Requirement of the version. Missing ones are embedded as queries
-   * in one call and written insert-or-ignore, then everything is read back: if another worker
+   * in one call and written insert-or-ignore, then everything is read back: if another run
    * stored the same Requirement first, its row is the one used, so both runs score against the
    * same vectors and neither fails.
    */
@@ -152,6 +180,7 @@ export class EmbeddingMatchService {
     version: number,
     requirements: Requirement[],
     embedder: Embedder,
+    signal: AbortSignal | undefined,
   ): Promise<RequirementVector[]> {
     const stored = await this.repository.findRequirementVectors(companyId, jobId, version);
     const have = new Set(stored.map((row) => row.requirementId));
@@ -162,6 +191,7 @@ export class EmbeddingMatchService {
       embedder,
       missing.map((requirement) => requirement.text),
       'query',
+      signal,
     );
     await this.repository.saveRequirementVectors(
       companyId,
@@ -177,13 +207,34 @@ export class EmbeddingMatchService {
     return this.repository.findRequirementVectors(companyId, jobId, version);
   }
 
+  /** Embeds the CV's chunks as documents, into the rows `replaceChunkVectors` stores. */
+  private async embedChunks(
+    embedder: Embedder,
+    chunks: string[],
+    signal: AbortSignal | undefined,
+  ): Promise<ChunkVector[]> {
+    const embedded = await this.embedChecked(embedder, chunks, 'document', signal);
+    return embedded.vectors.map((vector, chunkIndex) => ({
+      chunkIndex,
+      chunkerVersion: CHUNKER_VERSION,
+      model: embedded.model,
+      dimensions: embedded.dimensions,
+      vector,
+    }));
+  }
+
   /**
    * Embeds `texts` and checks what the database cannot: one vector per text, each as long as the
    * declared `dimensions` (ADR-0008, gate result: a wrong-length `real[]` is accepted by Postgres).
    * Callers must pass non-blank texts only: the Embedder skips blanks (ticket 03).
    */
-  private async embedChecked(embedder: Embedder, texts: string[], kind: EmbedKind) {
-    const result = await embedder.embed(texts, kind);
+  private async embedChecked(
+    embedder: Embedder,
+    texts: string[],
+    kind: EmbedKind,
+    signal: AbortSignal | undefined,
+  ) {
+    const result = await embedder.embed(texts, kind, { signal });
     if (result.vectors.length !== texts.length) {
       throw new EmbedderError(`Expected ${texts.length} vectors, got ${result.vectors.length}`);
     }
@@ -192,4 +243,26 @@ export class EmbeddingMatchService {
     }
     return result;
   }
+}
+
+/**
+ * Whether the stored chunk vectors are what embedding the CV now would give, so it need not be:
+ * one per chunk, made by this chunker version and this model, as long as the model's vectors are
+ * now (ADR-0008: vectors of another model or length are never compared), and written after the CV
+ * text they were cut from.
+ */
+function isStillCurrent(
+  stored: StoredChunkVector[],
+  now: { cv: CvTextRow; chunkCount: number; model: string; dimensions: number | undefined },
+): boolean {
+  return (
+    stored.length === now.chunkCount &&
+    stored.every(
+      (chunk) =>
+        chunk.chunkerVersion === CHUNKER_VERSION &&
+        chunk.model === now.model &&
+        (now.dimensions === undefined || chunk.dimensions === now.dimensions) &&
+        chunk.createdAt >= now.cv.createdAt,
+    )
+  );
 }

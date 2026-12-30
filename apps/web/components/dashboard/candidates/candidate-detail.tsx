@@ -1,16 +1,16 @@
-import { flagMarkerLabel, ruleReasonText, screeningDisplay, type ShownRule, type StageKind } from '@repo/shared';
-import { unstable_rethrow } from 'next/navigation';
+import { canMoveApplications, flagMarkerLabel, ruleReasonText, screeningDisplay, type ShownRule } from '@repo/shared';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { LocalDate } from '@/components/local-time';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getApplication, getApplicationFiles, getCurrentUser } from '@/lib/dal';
+import { getApplication, readApplication } from '@/lib/dal';
 import { toActivityItems } from './activity-items';
 import { CandidateAnswer } from './candidate-answer';
 import { CandidateActivity } from './candidate-activity';
 import { CandidateFile } from './candidate-file';
+import { CandidateJobLink } from './candidate-job-link';
 import { CandidateMove } from './candidate-move';
 import { CandidateRatings } from './candidate-ratings';
 import { CandidateRequirements } from './candidate-requirements';
@@ -21,48 +21,41 @@ import { MarkSeen } from './mark-seen';
 /**
  * One candidate's application: contact details, stage, the answers to the
  * form version they saw, the Ratings, and the activity timeline with a note composer. A
- * Server Component, rendered inside the sheet when the URL has ?application=<id>.
+ * Server Component, rendered inside the sheet on the candidate's route (candidates/[applicationId]).
+ * Everything comes from the one read, the job's stages and the viewer's role included.
+ *
+ * Over the company overview (`overOverview`) the header also names the job, and the read is not cached
+ * (`readApplication`).
  */
 export async function CandidateDetail({
   companySlug,
   jobSlug,
   applicationId,
-  stages,
-  canMove,
-  ratingCriteria,
+  overOverview = false,
 }: {
   companySlug: string;
   jobSlug: string;
   applicationId: string;
-  /** The job's stages, for the "Move to stage" control (and the status a move gives). */
-  stages: { id: string; name: string; kind: StageKind }[];
-  /** canMoveApplications(role): interviewers get no move control. */
-  canMove: boolean;
-  /** The Job's rating Criteria now (catalog keys): the detail doesn't carry them, and the control scores only these. */
-  ratingCriteria: string[];
+  overOverview?: boolean;
 }) {
-  // Together, as they don't depend on each other. If the files can't be loaded, `files` is null
-  // and the sheet says so instead of claiming the candidate sent none.
-  const [application, files, currentUser] = await Promise.all([
-    getApplication(companySlug, jobSlug, applicationId),
-    getApplicationFiles(companySlug, jobSlug, applicationId).catch((error: unknown) => {
-      unstable_rethrow(error); // a redirect to sign-in must not be swallowed
-      return null;
-    }),
-    getCurrentUser(), // to find the viewer's own Rating; this renders inside the page's <Suspense>
-  ]);
+  const read = overOverview ? readApplication : getApplication;
+  const application = await read(companySlug, jobSlug, applicationId);
 
   if (!application) {
     return (
-      <SheetHeader>
-        <SheetTitle>Candidate not found</SheetTitle>
-        <SheetDescription>This application doesn&apos;t exist or isn&apos;t part of this job.</SheetDescription>
-      </SheetHeader>
+      <>
+        {/* Nothing is left to see of them, so they leave the overview's list as if opened. */}
+        {overOverview && <MarkSeen companySlug={companySlug} jobSlug={jobSlug} applicationId={applicationId} />}
+        <SheetHeader>
+          <SheetTitle>Candidate not found</SheetTitle>
+          <SheetDescription>This application doesn&apos;t exist or isn&apos;t part of this job.</SheetDescription>
+        </SheetHeader>
+      </>
     );
   }
 
-  const { candidate, stage, fields, cvMode, answers, autoRejectedBy } = application;
-  const cv = files?.find((file) => file.purpose === 'cv');
+  const { candidate, stage, fields, cvMode, answers, files, autoRejectedBy } = application;
+  const cv = files.find((file) => file.purpose === 'cv');
   // Stored reasons (text), so a renamed question or an edited rule never changes what is shown.
   const screening = screeningDisplay(application.events, application.flags);
 
@@ -72,12 +65,16 @@ export async function CandidateDetail({
       <SheetHeader className="gap-3 border-b pr-14">
         <div className="flex flex-col gap-1">
           <SheetTitle className="text-lg">{candidate.name}</SheetTitle>
+          {overOverview && (
+            <CandidateJobLink companySlug={companySlug} jobSlug={jobSlug} jobTitle={application.jobTitle} />
+          )}
           <SheetDescription>
             Applied <LocalDate iso={application.submittedAt} />
             {application.source && <> via {application.source}</>}
           </SheetDescription>
         </div>
-        {canMove ? (
+        {/* Interviewers get no move control. */}
+        {canMoveApplications(application.viewerRole) ? (
           // Shows the stage as well as moving it.
           <CandidateMove
             companySlug={companySlug}
@@ -85,7 +82,7 @@ export async function CandidateDetail({
             applicationId={application.id}
             stageId={stage.id}
             status={application.status}
-            stages={stages}
+            stages={application.stages}
           />
         ) : (
           <CandidateStageBadges stageName={stage.name} status={application.status} />
@@ -151,9 +148,7 @@ export async function CandidateDetail({
             <h3 id="candidate-cv" className="text-sm font-medium">
               CV
             </h3>
-            {files === null ? (
-              <p className="text-muted-foreground">Couldn&apos;t load the files. Reload the page to try again.</p>
-            ) : cv ? (
+            {cv ? (
               <CandidateFile file={cv} companySlug={companySlug} jobSlug={jobSlug} applicationId={application.id} />
             ) : (
               <p className="text-muted-foreground italic">No CV attached.</p>
@@ -181,7 +176,7 @@ export async function CandidateDetail({
                 const fileId = field.type === 'file' ? answers[field.key] : undefined;
                 const file =
                   typeof fileId === 'string'
-                    ? files?.find((f) => f.id === fileId && f.purpose === 'answer' && f.fieldKey === field.key)
+                    ? files.find((f) => f.id === fileId && f.purpose === 'answer' && f.fieldKey === field.key)
                     : undefined;
                 return (
                   <div key={field.key} className="flex flex-col gap-1">
@@ -201,9 +196,7 @@ export async function CandidateDetail({
                         ) : typeof fileId !== 'string' ? (
                           <span className="italic">No answer</span>
                         ) : (
-                          <span className="italic">
-                            {files === null ? "Couldn't load the files." : 'This file is no longer available.'}
-                          </span>
+                          <span className="italic">This file is no longer available.</span>
                         )
                       ) : (
                         <CandidateAnswer answer={answer} />
@@ -220,8 +213,8 @@ export async function CandidateDetail({
           companySlug={companySlug}
           jobSlug={jobSlug}
           applicationId={application.id}
-          currentUserId={currentUser.id}
-          jobCriteria={ratingCriteria}
+          currentUserId={application.viewerId}
+          jobCriteria={application.ratingCriteria}
           ratings={application.ratings}
           summary={application.ratingSummary}
         />

@@ -1,6 +1,5 @@
 'use client';
 
-import { unstable_rethrow } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
 import { closeJob, type JobStatusResult } from '@/app/actions/jobs';
@@ -17,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
+import { callFailedMessage } from '@/lib/action-failure';
 
 /** "Close job" for an open Job: the button and its confirmation dialog. */
 export function CloseJobButton({
@@ -40,9 +40,8 @@ export function CloseJobButton({
       try {
         result = await closeJob(companySlug, jobSlug);
       } catch (error) {
-        unstable_rethrow(error); // a redirect to sign-in must not be swallowed
         // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: 'Check your connection and try again.' };
+        result = { formError: callFailedMessage(error) };
       }
       setConfirming(false);
       if (result.ok) {
