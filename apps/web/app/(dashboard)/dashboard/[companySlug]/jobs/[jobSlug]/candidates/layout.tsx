@@ -57,28 +57,28 @@ async function Candidates({ company, job }: { company: MyCompany; job: LoadedJob
   );
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <CandidatesViewToggle basePath={candidatesPath(company.slug, job.slug)} />
-        {highlightQuestionChoices && (
-          <HighlightedQuestionsPicker
-            companySlug={company.slug}
-            jobSlug={job.slug}
-            questions={highlightQuestionChoices}
-            savedKeys={job.highlightedQuestionKeys}
-          />
-        )}
-      </div>
-      <CandidatesViews
-        columns={columns}
-        highlightedQuestions={highlightedQuestions}
-        stages={job.stages}
-        matchRank={matchRank}
-        companySlug={company.slug}
-        jobSlug={job.slug}
-        canMove={canMoveApplications(company.role)}
-        canRecheck={canManageJobs(company.role)}
-      />
-    </div>
+    <CandidatesViews
+      toolbar={
+        <>
+          <CandidatesViewToggle basePath={candidatesPath(company.slug, job.slug)} />
+          {highlightQuestionChoices && (
+            <HighlightedQuestionsPicker
+              companySlug={company.slug}
+              jobSlug={job.slug}
+              questions={highlightQuestionChoices}
+              savedKeys={job.highlightedQuestionKeys}
+            />
+          )}
+        </>
+      }
+      columns={columns}
+      highlightedQuestions={highlightedQuestions}
+      stages={job.stages}
+      matchRank={matchRank}
+      companySlug={company.slug}
+      jobSlug={job.slug}
+      canMove={canMoveApplications(company.role)}
+      canRecheck={canManageJobs(company.role)}
+    />
   );
 }

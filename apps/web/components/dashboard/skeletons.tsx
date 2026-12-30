@@ -177,6 +177,7 @@ export function CandidatesSkeleton() {
       <div className="flex items-center gap-2" aria-hidden="true">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="size-8" />
+        <Skeleton className="ml-auto h-9 w-36 rounded-3xl" />
       </div>
       <TableSkeleton columns={4} rows={6} />
     </SkeletonGroup>
