@@ -28,7 +28,7 @@ Loaded when you work in `apps/api` or `packages/shared`. The shared facts and co
 
 Each feature folder (`companies`, `jobs`, `forms`, `applications`, `pipeline`, `users`, `auth`, `overview`, and the Layer 3 folders `embedding` and `embedding-match`) follows the same layering:
 
-- **Controller**: routing and param/DTO binding only. (`embedding/` and `embedding-match/` have none: they are services, a repository and a queue worker with no route of their own, covered in `api/embedding-match.md`. `embedding/` is the `Embedder` seam, its Ollama and Cloudflare implementations and `EmbeddingModule`, which provides the `EMBEDDER` token, `null` when Layer 3 is off; `embedding-match/` is Layer 3 scoring, its `match-scoring` queue and the re-embed command.)
+- **Controller**: routing and param/DTO binding only. (`embedding/` and `embedding-match/` have none: they are services and a repository with no route of their own, covered in `api/embedding-match.md`. `embedding/` is the `Embedder` seam, its Ollama and Cloudflare implementations and `EmbeddingModule`, which provides the `EMBEDDER` token, `null` when Layer 3 is off; `embedding-match/` is Layer 3 scoring and the re-embed command.)
 - **Service**: business rules, authorization checks, and mapping outcomes to HTTP exceptions.
 - **Repository**: the only layer that touches `PrismaService` (exception: the `@nestjs/authentication` stores in `auth/`, see `api/auth.md`). It maps rows through local `toX()` functions into plain domain types and never returns raw ORM rows.
 - **`<feature>.ts`** (such as `company.ts`, `job.ts`, `pipeline.ts`): the domain interfaces and constants. For example, `DEFAULT_STAGES` lives in `jobs/job.ts`, and the `STATUS_FOR_STAGE`/`EVENT_FOR_STAGE` maps live in `pipeline/pipeline.ts`.

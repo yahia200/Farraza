@@ -117,8 +117,22 @@ export class EmbeddingMatchRepository {
   }
 
   /**
+   * Ends the Application's score row as `not_scored / embedder_failed` only while it is `pending`
+   * (the status is part of the filter, so a result written in the meantime wins). `updatedAt` is set
+   * here because the column default only applies to inserts. Returns how many rows changed (0 or 1).
+   */
+  async failPendingScore(companyId: string, jobId: string, applicationId: string): Promise<number> {
+    return this.prisma.db.orm.public.ApplicationMatchScore.where({
+      companyId,
+      jobId,
+      applicationId,
+      status: 'pending',
+    }).updateAndCount({ status: 'not_scored', reason: 'embedder_failed', updatedAt: new Date() });
+  }
+
+  /**
    * Writes the Application's one score row, replacing any earlier one: an upsert on UNIQUE
-   * (application_id), so a retried job or a racing submit leaves one row. `updatedAt` is refreshed
+   * (application_id), so a second run or a racing one leaves one row. `updatedAt` is refreshed
    * on the update branch because the column default only applies to inserts.
    */
   async saveScore(input: MatchScoreInput): Promise<void> {

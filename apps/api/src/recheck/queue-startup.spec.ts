@@ -1,30 +1,24 @@
 import type { Queue } from 'bullmq';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ScoreTarget } from '../embedding-match/embedding-match.js';
-import type { MatchScoringProcessor } from '../embedding-match/match-scoring.processor.js';
-import { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
 import { QUEUE_STARTUP_TIMEOUT_MS, QueueStartup } from './queue-startup.js';
 import type { RecheckProcessor } from './recheck.processor.js';
 import type { RecheckJobData } from './recheck.service.js';
 
 // An instance that misses its first queue connection never recovers (ADR-0007), so the boot must
-// fail when any one of the two queues and two workers does. The real connections are a manual run.
+// fail when the Re-check queue or its worker does. The real connections are a manual run.
 
-const PARTS = ['Re-check queue', 'match scoring queue', 'Re-check worker', 'match scoring worker'] as const;
+const PARTS = ['Re-check queue', 'Re-check worker'] as const;
 type Part = (typeof PARTS)[number];
 
 const ready = () => Promise.resolve();
 const never = () => new Promise<void>(() => undefined);
 
-/** The check over four connections that are all ready, except the ones overridden. */
+/** The check over two connections that are both ready, except the ones overridden. */
 function startup(overrides: Partial<Record<Part, () => Promise<unknown>>> = {}) {
   const connection = (part: Part) => ({ waitUntilReady: overrides[part] ?? ready });
   return new QueueStartup(
     connection('Re-check queue') as unknown as Queue<RecheckJobData>,
-    // A null embedder: Layer 3 off, as in production. Its queue and worker still have to connect.
-    new MatchScoringQueue(connection('match scoring queue') as unknown as Queue<ScoreTarget>, null),
     { worker: connection('Re-check worker') } as unknown as RecheckProcessor,
-    { worker: connection('match scoring worker') } as unknown as MatchScoringProcessor,
   );
 }
 
@@ -33,7 +27,7 @@ describe('waiting for the queue at startup', () => {
     vi.useRealTimers();
   });
 
-  it('lets the API start when both queues and both workers are connected', async () => {
+  it('lets the API start when the queue and its worker are connected', async () => {
     await expect(startup().onApplicationBootstrap()).resolves.toBeUndefined();
   });
 

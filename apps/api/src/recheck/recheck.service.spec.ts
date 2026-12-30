@@ -543,20 +543,19 @@ describe('RecheckService', () => {
       const v1 = repo.seedVersion(job.id, [go]);
       const done = { version: v1, missedMustHave: false, results: {} };
       repo.seedApplication({ id: 'missing', jobId: job.id, result: done });
-      // Pending for longer than the submit-time job can still be working: its last attempt died
-      // without writing a result (a database error), so nothing else will ever score it.
+      // Pending for a minute: longer than a submit can still be scoring it, so nothing else will.
       repo.seedApplication({
         id: 'abandoned',
         jobId: job.id,
         result: done,
-        score: { version: v1, status: 'pending', ageMinutes: PENDING_STALE_MINUTES },
+        score: { version: v1, status: 'pending', ageMinutes: 1 },
       });
-      // Pending for a minute: the submit-time job is still working on it, so Re-check leaves it.
+      // Just submitted: its submit is still scoring it, so Re-check leaves it.
       repo.seedApplication({
         id: 'in-flight',
         jobId: job.id,
         result: done,
-        score: { version: v1, status: 'pending', ageMinutes: 1 },
+        score: { version: v1, status: 'pending', ageMinutes: 0 },
       });
       repo.seedApplication({
         id: 'failed',
@@ -595,14 +594,13 @@ describe('RecheckService', () => {
         id: 'abandoned',
         jobId: job.id,
         result: done,
-        score: { version: v1, status: 'pending', ageMinutes: PENDING_STALE_MINUTES },
+        score: { version: v1, status: 'pending', ageMinutes: 1 },
       });
-      // One minute short of the threshold: still in flight.
       repo.seedApplication({
         id: 'in-flight',
         jobId: job.id,
         result: done,
-        score: { version: v1, status: 'pending', ageMinutes: PENDING_STALE_MINUTES - 1 },
+        score: { version: v1, status: 'pending', ageMinutes: 0 },
       });
 
       expect(await service.run(data, async () => {})).toEqual({ processed: 1 });

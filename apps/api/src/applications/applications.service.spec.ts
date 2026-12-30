@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -53,8 +54,16 @@ import type {
   OpenJob,
   SubmitResult,
 } from './application.js';
-import type { ScoreTarget } from '../embedding-match/embedding-match.js';
-import type { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
+import {
+  EmbedderError,
+  type EmbedKind,
+  type EmbedOptions,
+  type Embedder,
+  type EmbedResult,
+} from '../embedding/embedder.js';
+import type { ChunkVector, MatchScoreInput, RequirementVector } from '../embedding-match/embedding-match.js';
+import type { EmbeddingMatchRepository } from '../embedding-match/embedding-match.repository.js';
+import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import type { ApplicationsRepository } from './applications.repository.js';
 import { ApplicationsService } from './applications.service.js';
 import type { SubmitApplicationDto } from './dto/submit-application.dto.js';
@@ -73,6 +82,9 @@ interface StoredFile extends NewPendingFile {
   uploadedAt: Date | null;
 }
 
+/** A row of `application_match_scores`: as the submit writes it, or as scoring replaces it. */
+type StoredMatchScore = (NewMatchScore | MatchScoreInput) & { applicationId: string };
+
 class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository> {
   private readonly jobs: OpenJob[] = [];
   private readonly files = new Map<string, StoredFile>();
@@ -84,7 +96,7 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
   /** The `application_requirement_results` table: at most one row per Application, written with it. */
   readonly requirementResults: NewRequirementResult[] = [];
   /** The `application_match_scores` table: at most one row per Application, written with it. */
-  readonly matchScores: Array<NewMatchScore & { applicationId: string }> = [];
+  readonly matchScores: Array<StoredMatchScore> = [];
   /** Every company a job was seeded for, with its public branding — so the listing knows it exists. */
   private readonly companies = new Map<string, OpenJob['company']>();
   /** One row per seeded job (open or not), for the public listing: like the `jobs` table's rows. */
@@ -174,6 +186,11 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
       logoUrl: company.logoUrl,
       brandColor: company.brandColor,
     };
+  }
+
+  /** The Job's current Requirements version, or null when it never had any. */
+  requirementsOf(jobId: string): OpenJob['requirements'] {
+    return this.jobs.find((found) => found.job.id === jobId)?.requirements ?? null;
   }
 
   /** Test setup: a file that was uploaded for a job but not yet submitted. */
@@ -304,19 +321,115 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
 }
 
 /**
- * Stands in for `MatchScoringQueue`: records what was queued, and can be told to be off (Layer 3
- * not configured) or to refuse (the queue's database is down).
+ * The scoring service's side of the same database: it reads the CV text and the Requirements the
+ * submit saved, and replaces the score row the submit wrote. An Application that was not committed
+ * has no row here, so scoring it would find nothing.
  */
-class FakeMatchScoring implements PublicApi<MatchScoringQueue> {
-  enabled = true;
-  failEnqueue = false;
-  readonly enqueued: ScoreTarget[] = [];
+class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchRepository> {
+  /** Test setup: these calls fail, as they do when the database drops the connection. */
+  readonly failing = new Set<keyof EmbeddingMatchRepository>();
+  /** Test setup: how long reading the CV text takes. */
+  cvTextTakesMs = 0;
+  private readonly requirementVectors: RequirementVector[] = [];
 
-  async enqueue(target: ScoreTarget): Promise<void> {
-    if (this.failEnqueue) throw new Error('queue unavailable');
-    this.enqueued.push(target);
+  constructor(private readonly saved: InMemoryApplicationsRepository) {}
+
+  private answer(call: keyof EmbeddingMatchRepository): void {
+    if (this.failing.has(call)) throw new Error('the database dropped the connection');
   }
-  async waitUntilReady(): Promise<void> {}
+
+  private indexOf(applicationId: string): number {
+    return this.saved.matchScores.findIndex((row) => row.applicationId === applicationId);
+  }
+
+  async findCvText(_companyId: string, jobId: string, applicationId: string) {
+    if (this.cvTextTakesMs > 0) await answerAfter(this.cvTextTakesMs);
+    this.answer('findCvText');
+    const cv = this.saved.cvTexts.find((row) => this.saved.file(row.fileId)?.applicationId === applicationId);
+    if (!cv || this.saved.file(cv.fileId)?.jobId !== jobId) return null;
+    return { status: cv.status, text: cv.text, createdAt: new Date(0) };
+  }
+
+  async findCurrentRequirements(_companyId: string, jobId: string) {
+    this.answer('findCurrentRequirements');
+    const current = this.saved.requirementsOf(jobId);
+    return current && { version: current.version, requirements: current.list };
+  }
+
+  async findRequirementVectors() {
+    this.answer('findRequirementVectors');
+    return [...this.requirementVectors];
+  }
+
+  async saveRequirementVectors(_companyId: string, _jobId: string, _version: number, rows: RequirementVector[]) {
+    this.answer('saveRequirementVectors');
+    this.requirementVectors.push(...rows);
+  }
+
+  async findChunkVectors() {
+    this.answer('findChunkVectors');
+    return [];
+  }
+
+  async replaceChunkVectors(_companyId: string, _jobId: string, _applicationId: string, _rows: ChunkVector[]) {
+    this.answer('replaceChunkVectors');
+  }
+
+  async saveScore(input: MatchScoreInput) {
+    this.answer('saveScore');
+    const index = this.indexOf(input.applicationId);
+    if (index === -1) this.saved.matchScores.push(input);
+    else this.saved.matchScores[index] = input;
+  }
+
+  async deletePendingScore(_companyId: string, _jobId: string, applicationId: string) {
+    this.answer('deletePendingScore');
+    const index = this.indexOf(applicationId);
+    if (this.saved.matchScores[index]?.status !== 'pending') return 0;
+    this.saved.matchScores.splice(index, 1);
+    return 1;
+  }
+
+  async failPendingScore(companyId: string, jobId: string, applicationId: string) {
+    this.answer('failPendingScore');
+    const index = this.indexOf(applicationId);
+    const row = this.saved.matchScores[index];
+    if (row?.status !== 'pending') return 0;
+    const { requirementsVersion } = row;
+    this.saved.matchScores[index] = {
+      status: 'not_scored',
+      reason: 'embedder_failed',
+      model: null,
+      companyId,
+      jobId,
+      applicationId,
+      requirementsVersion,
+    };
+    return 1;
+  }
+}
+
+/** Gives every text the same vector, so a CV always scores 1. Can fail, be paused or be slow. */
+class FakeEmbedder implements Embedder {
+  readonly model = 'fake-model';
+  pausedUntil: Date | null = null;
+  down = false;
+  /** How long each call takes; a call is cut off when its signal fires, as the real ones are. */
+  takesMs = 0;
+  readonly calls: EmbedKind[] = [];
+
+  async embed(texts: string[], kind: EmbedKind, { signal }: EmbedOptions = {}): Promise<EmbedResult> {
+    this.calls.push(kind);
+    if (this.pausedUntil) throw new EmbedderError('the daily limit is used up');
+    if (this.down) throw new EmbedderError('connection refused');
+    if (signal?.aborted) throw new EmbedderError('no time left');
+    if (this.takesMs > 0) {
+      await answerAfter(this.takesMs, signal).catch(() => {
+        throw new EmbedderError('gave up waiting');
+      });
+    }
+    return { vectors: texts.map(() => [1, 0, 0]), model: this.model, dimensions: 3 };
+  }
 }
 
 /** Resolves after `ms`, or rejects as soon as `limit` fires. */
@@ -442,20 +555,27 @@ const MB = 1024 * 1024;
 describe('ApplicationsService', () => {
   let repository: InMemoryApplicationsRepository;
   let storage: FakeStorage;
-  let matchScoring: FakeMatchScoring;
+  let scores: InMemoryEmbeddingMatchRepository;
+  let embedder: FakeEmbedder;
   let service: ApplicationsService;
 
   beforeEach(() => {
     repository = new InMemoryApplicationsRepository();
     storage = new FakeStorage();
-    matchScoring = new FakeMatchScoring();
+    scores = new InMemoryEmbeddingMatchRepository(repository);
+    embedder = new FakeEmbedder();
+    service = serviceWith(embedder);
+  });
+
+  /** The service over the fakes; null for the embedder is Layer 3 off. */
+  function serviceWith(configured: Embedder | null): ApplicationsService {
     // `new` rather than a Nest provider: Vitest doesn't emit decorator metadata (see jobs.service.spec.ts).
-    service = new ApplicationsService(
+    return new ApplicationsService(
       repository as unknown as ApplicationsRepository,
       storage as unknown as StorageService,
-      matchScoring as unknown as MatchScoringQueue,
+      new EmbeddingMatchService(scores as unknown as EmbeddingMatchRepository, configured),
     );
-  });
+  }
 
   /**
    * What the apply page does: ask for an upload declaring a size, then PUT bytes. The bucket would
@@ -2644,14 +2764,31 @@ describe('ApplicationsService', () => {
     });
   });
 
-  // Embedding match (Layer 3, ticket 07): a pending or not-scored row is written in the submit
-  // transaction, and one scoring job is queued after the commit. The queue is a fake: the worker is
-  // covered by embedding-match/match-scoring.processor.spec.ts.
+  // Embedding match (Layer 3): a pending or not-scored row is written in the submit transaction, and
+  // the pending one is scored after the commit, before the answer. The scoring service is the real
+  // one; what it makes of a CV is covered by embedding-match/embedding-match.service.spec.ts.
   describe('Embedding match scoring', () => {
     const postgresId = '6f1b7f0e-3c53-4d6e-9a53-0c7e2f6a1b01';
     const postgres: Requirement = { id: postgresId, text: 'Experience with PostgreSQL', tier: 'must_have', keywords: [] };
     const cv =
       'Database engineer. Ran production Postgres clusters for several years, tuning queries and leading a small team of engineers.';
+    const readable = { text: cv, status: 'readable' as const };
+    const embedderFailed = {
+      status: 'not_scored',
+      reason: 'embedder_failed',
+      requirementsVersion: 2,
+      applicationId: 'application-1',
+    };
+
+    beforeEach(() => {
+      // The log lines of the failures below are not part of the test output.
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
 
     function seedWithRequirements(version = 2) {
       return repository.seedJob({ slug: 'backend', cvMode: 'optional', requirements: { version, list: [postgres] } });
@@ -2662,16 +2799,22 @@ describe('ApplicationsService', () => {
       return service.submit('acme', 'backend', applicant({ cvFileId: fileId, ...(cvText ? { cvText } : {}) }));
     }
 
-    it('writes a pending row for a readable CV and queues one job for the new Application', async () => {
+    it('has scored a readable CV by the time the submit is answered', async () => {
       const job = seedWithRequirements(2);
 
-      await expect(submitCv({ text: cv, status: 'readable' })).resolves.toEqual({ received: true });
+      await expect(submitCv(readable)).resolves.toEqual({ received: true });
 
       expect(repository.matchScores).toEqual([
-        { status: 'pending', requirementsVersion: 2, applicationId: 'application-1' },
-      ]);
-      expect(matchScoring.enqueued).toEqual([
-        { companyId: job.company.id, jobId: job.job.id, applicationId: 'application-1' },
+        {
+          status: 'scored',
+          model: 'fake-model',
+          scores: { [postgresId]: 1 },
+          overall: 1,
+          companyId: job.company.id,
+          jobId: job.job.id,
+          applicationId: 'application-1',
+          requirementsVersion: 2,
+        },
       ]);
     });
 
@@ -2679,7 +2822,7 @@ describe('ApplicationsService', () => {
       ['unreadable', { text: 'scan', status: 'unreadable' as const }],
       ['failed', { text: '', status: 'failed' as const }],
       ['missing text (the browser could not read it)', undefined],
-    ])('writes a not-scored row at once for a %s CV, and queues nothing', async (_name, cvText) => {
+    ])('writes a not-scored row at once for a %s CV, and embeds nothing', async (_name, cvText) => {
       seedWithRequirements(2);
 
       await expect(submitCv(cvText)).resolves.toEqual({ received: true });
@@ -2687,87 +2830,181 @@ describe('ApplicationsService', () => {
       expect(repository.matchScores).toEqual([
         { status: 'not_scored', reason: 'cv_unreadable', requirementsVersion: 2, applicationId: 'application-1' },
       ]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
-    it('writes no row and queues nothing when the Application has no CV', async () => {
+    it('writes no row and embeds nothing when the Application has no CV', async () => {
       repository.seedJob({ slug: 'backend', cvMode: 'off', requirements: { version: 1, list: [postgres] } });
 
       await expect(service.submit('acme', 'backend', applicant())).resolves.toEqual({ received: true });
 
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
-    it('writes no row and queues nothing for a Job with no Requirements to score against', async () => {
+    it('writes no row and embeds nothing for a Job with no Requirements to score against', async () => {
       repository.seedJob({ slug: 'backend', cvMode: 'optional' });
 
-      await submitCv({ text: cv, status: 'readable' });
+      await submitCv(readable);
 
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
     it('writes no row for a Job whose current version has an empty list', async () => {
       repository.seedJob({ slug: 'backend', cvMode: 'optional', requirements: { version: 3, list: [] } });
 
-      await submitCv({ text: cv, status: 'readable' });
+      await submitCv(readable);
 
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
+      expect(embedder.calls).toEqual([]);
     });
 
-    it('writes nothing and queues nothing while Layer 3 is off', async () => {
+    it.each([
+      ['readable', readable],
+      ['unreadable', { text: 'scan', status: 'unreadable' as const }],
+    ])('writes no row for a %s CV while Layer 3 is off', async (_name, cvText) => {
       seedWithRequirements();
-      matchScoring.enabled = false;
+      service = serviceWith(null);
 
-      await expect(submitCv({ text: cv, status: 'readable' })).resolves.toEqual({ received: true });
+      await expect(submitCv(cvText)).resolves.toEqual({ received: true });
 
       expect(repository.applications).toHaveLength(1);
       expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
     });
 
-    it('writes no not-scored row for an unreadable CV while Layer 3 is off', async () => {
-      seedWithRequirements();
-      matchScoring.enabled = false;
+    it.each([
+      ['fails', () => (embedder.down = true)],
+      ['is paused at its daily limit', () => (embedder.pausedUntil = new Date('2099-01-01T00:00:00Z'))],
+    ])('answers the same and ends as not scored when the embedder %s', async (_name, breakIt) => {
+      seedWithRequirements(2);
+      breakIt();
 
-      await expect(submitCv({ text: 'scan', status: 'unreadable' })).resolves.toEqual({ received: true });
-
-      expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
-    });
-
-    it('still succeeds, keeping the pending row, when the queue refuses the job', async () => {
-      seedWithRequirements();
-      matchScoring.failEnqueue = true;
-
-      await expect(submitCv({ text: cv, status: 'readable' })).resolves.toEqual({ received: true });
+      await expect(submitCv(readable)).resolves.toEqual({ received: true });
 
       expect(repository.applications).toHaveLength(1);
+      expect(repository.matchScores).toMatchObject([embedderFailed]);
+    });
+
+    it.each(['findCvText', 'saveRequirementVectors', 'replaceChunkVectors', 'saveScore'] as const)(
+      'answers the same, logs it and ends as not scored when the database fails in %s',
+      async (call) => {
+        seedWithRequirements(2);
+        const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+        scores.failing.add(call);
+
+        await expect(submitCv(readable)).resolves.toEqual({ received: true });
+
+        expect(repository.applications).toHaveLength(1);
+        expect(repository.matchScores).toMatchObject([embedderFailed]);
+        expect(error.mock.calls).toEqual([
+          ['Scoring failed for application application-1: the database dropped the connection'],
+        ]);
+      },
+    );
+
+    it('answers the same when even the failure cannot be written, and leaves the row pending', async () => {
+      seedWithRequirements(2);
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      scores.failing.add('saveScore').add('failPendingScore');
+
+      await expect(submitCv(readable)).resolves.toEqual({ received: true });
+
       expect(repository.matchScores).toMatchObject([{ status: 'pending', applicationId: 'application-1' }]);
+      expect(error).toHaveBeenCalledTimes(2);
     });
 
-    it('queues nothing when the submit is refused', async () => {
+    describe('in time', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        // The real one runs on a timer of Node's own, which fake timers don't move.
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), ms);
+          return controller.signal;
+        });
+      });
+
+      /** Submits a readable CV and lets `ms` pass. Null while the Applicant is still waiting. */
+      async function answerWithin(ms: number): Promise<unknown> {
+        let answer: unknown = null;
+        void submitCv(readable).then(
+          (value) => (answer = value),
+          (error: unknown) => (answer = error),
+        );
+        await vi.advanceTimersByTimeAsync(ms);
+        return answer;
+      }
+
+      it('waits for an embedder that needs 4 seconds in all, and scores', async () => {
+        seedWithRequirements(2);
+        embedder.takesMs = 2_000;
+
+        expect(await answerWithin(3_900)).toBeNull();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(repository.matchScores).toMatchObject([{ status: 'scored' }]);
+      });
+
+      it('gives all embedder calls 5 seconds together, not each: two of 3 seconds end as not scored', async () => {
+        seedWithRequirements(2);
+        embedder.takesMs = 3_000;
+
+        expect(await answerWithin(5_000)).toEqual({ received: true });
+
+        expect(embedder.calls).toEqual(['query', 'document']);
+        expect(repository.matchScores).toMatchObject([embedderFailed]);
+      });
+
+      it('answers after 5 seconds when the database is what is slow, and still ends the row later', async () => {
+        seedWithRequirements(2);
+        scores.cvTextTakesMs = 8_000;
+
+        expect(await answerWithin(5_000)).toEqual({ received: true });
+        expect(repository.matchScores).toMatchObject([{ status: 'pending' }]);
+
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(repository.matchScores).toMatchObject([embedderFailed]);
+      });
+
+      it('leaves alone what a Re-check scored while a submit was still stuck', async () => {
+        seedWithRequirements(2);
+        scores.cvTextTakesMs = 8_000;
+        await answerWithin(5_000);
+        const rechecked = { ...repository.matchScores[0]!, status: 'scored' } as StoredMatchScore;
+        repository.matchScores[0] = rechecked;
+
+        await vi.advanceTimersByTimeAsync(3_000);
+
+        expect(repository.matchScores).toEqual([rechecked]);
+      });
+
+      it('leaves no timer running after a quick score', async () => {
+        seedWithRequirements(2);
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => new AbortController().signal);
+
+        expect(await answerWithin(0)).toEqual({ received: true });
+
+        expect(vi.getTimerCount()).toBe(0);
+      });
+    });
+
+    it('embeds nothing when the submit is refused or a duplicate', async () => {
       seedWithRequirements();
       const fileId = await uploadCv(samplePdf());
-      const body = applicant({ cvFileId: fileId, cvText: { text: cv, status: 'readable' } });
-      await service.submit('acme', 'backend', body);
-      matchScoring.enqueued.length = 0;
-      repository.matchScores.length = 0;
-
+      const body = applicant({ cvFileId: fileId, cvText: readable });
+      repository.raceOnFile = fileId;
       await expect(service.submit('acme', 'backend', body)).rejects.toBeInstanceOf(ConflictException);
+      expect(embedder.calls).toEqual([]);
 
-      expect(repository.matchScores).toEqual([]);
-      expect(matchScoring.enqueued).toEqual([]);
-    });
+      repository.raceOnFile = null;
+      await service.submit('acme', 'backend', body);
+      embedder.calls.length = 0;
+      const again = applicant({ cvFileId: await uploadCv(samplePdf()), cvText: readable });
+      await expect(service.submit('acme', 'backend', again)).rejects.toBeInstanceOf(ConflictException);
 
-    it('returns no score, status or queue detail from the submit', async () => {
-      seedWithRequirements();
-
-      const body = JSON.stringify(await submitCv({ text: cv, status: 'readable' }));
-
-      expect(body).not.toMatch(/score|pending|queue|application-1/i);
+      expect(repository.matchScores).toHaveLength(1);
+      expect(embedder.calls).toEqual([]);
     });
   });
 
