@@ -4,7 +4,7 @@ For reviews: what no tool checks. Lint, types, tests and the Prisma contract are
 
 ## Tests
 
-- **A fake refuses whatever the real one refuses.** A hand-written repository, queue or store in `apps/api/src/testing/` returns or throws what Postgres, BullMQ or storage would for a duplicate, a locked job, a missing row. A kinder fake hides the bug: two sign-ups with one email, and two Re-checks started together, both passed their unit tests and gave a 500 for real.
+- **A fake refuses whatever the real one refuses.** A hand-written repository or store in `apps/api/src/testing/` returns or throws what Postgres or storage would for a duplicate, a changed row, a missing row. A kinder fake hides the bug: two sign-ups with one email, and two Re-checks started together, both passed their unit tests and gave a 500 for real.
 - **A test can fail.** The change says what was broken on purpose to see it red. Look hardest at a test that something is absent, unchanged or cached: it also passes when the thing never happened.
 - **The expected result is the exact right one**, not "anything but today's wrong one".
 

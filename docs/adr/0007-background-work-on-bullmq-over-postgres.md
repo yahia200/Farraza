@@ -1,6 +1,6 @@
 # Background work runs on BullMQ over our own Postgres
 
-Status: superseded by [ADR-0010](0010-workers-ai-in-production-and-scoring-inside-requests.md) (2026-12-30). The code described here stays until the tickets in `.scratch/workers-ai/` are built.
+Status: superseded by [ADR-0010](0010-workers-ai-in-production-and-scoring-inside-requests.md) (2026-12-30). The code described here was removed the same day, so file paths and the "now" below are history.
 
 Re-checking Applications against a Job's Requirements (candidate matching, Layer 2) is the first work that must outlive a request, and Layers 3 and 4 will need the same. We use `@nestjs/bullmq` with `bullmq`'s PostgreSQL backend (`createPostgresBackend`), running the worker inside the API process and keeping the queue tables in BullMQ's own `bullmq` schema in the existing database. BullMQ creates and migrates that schema itself at boot, so it sits outside the Prisma contract.
 

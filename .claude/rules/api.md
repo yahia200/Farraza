@@ -15,7 +15,7 @@ Loaded when you work in `apps/api` or `packages/shared`. The shared facts and co
 |---|---|
 | The schema, a query, a repository | `.claude/rules/api/database.md` |
 | Email verification, password reset, Google sign-in, sessions, mail | `.claude/rules/api/auth.md` |
-| The background queue, or Re-check | `.claude/rules/api/background-work.md` |
+| Re-check | `.claude/rules/api/recheck.md` |
 | Embedding match (Layer 3) and re-embedding | `.claude/rules/api/embedding-match.md` |
 | The company overview | `.claude/rules/api/overview.md` |
 | Companies and the logo | `.claude/rules/api/companies.md` |
@@ -51,9 +51,9 @@ A service spec on a fake repository cannot fail on a wrong query. Where the SQL 
 | Pure logic in `packages/shared` | `*.test.ts` beside it |
 | A business rule, a policy's roles, an error's status and text, a body's validation | Service spec on the fake repository |
 | Which SQL is sent | `*.repository.spec.ts` |
-| It is only right if Postgres, the guards, the queue, storage or email do their part | **E2E test** (`apps/e2e`, `e2e` skill) |
+| It is only right if Postgres, the guards, storage or email do their part | **E2E test** (`apps/e2e`, `e2e` skill) |
 
-The last row in practice: a filter that decides who sees or counts what, a conditional write or unique index that settles two calls at once, a new role rule on a route, a rate limit, a background job, an email link. Write the spec too when there is a rule to test: it is faster and names the broken rule.
+The last row in practice: a filter that decides who sees or counts what, a conditional write or unique index that settles two calls at once, a new role rule on a route, a rate limit, an email link. Write the spec too when there is a rule to test: it is faster and names the broken rule.
 
 For a new or changed **route**, run `@separation` and `@roles`: they read every controller, so they call it without being told. They fail until a route that changes something has its allowed roles (`tests/roles.spec.ts`), until a public route or a company route without an id of its own is in the lists of `tests/company-separation.spec.ts`, and until its body is in `support/valid-bodies.ts`.
 

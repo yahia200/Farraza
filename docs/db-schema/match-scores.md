@@ -17,7 +17,7 @@ The vector of one **Requirement**'s sentence for one Job and Requirements versio
 | `vector` | `vector` | `real[]` | NOT NULL (declared `Float4[]` in the contract; `Float[]` would be `float8[]`: ADR-0008, gate result) |
 | `created_at` | `createdAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
 
-- UNIQUE (`job_id`, `version`, `requirement_id`): the key insert-or-ignore (`createAndCount(..., { onConflict: 'skip' })`) watches, so two workers embedding the same Requirement cannot clash and the first writer's vector is the one every run then reads back. INDEX (`company_id`), INDEX (`job_id`) (Prisma adds one for every FK).
+- UNIQUE (`job_id`, `version`, `requirement_id`): the key insert-or-ignore (`createAndCount(..., { onConflict: 'skip' })`) watches, so two runs embedding the same Requirement cannot clash and the first writer's vector is the one every run then reads back. INDEX (`company_id`), INDEX (`job_id`) (Prisma adds one for every FK).
 - CHECK `requirement_embeddings_version_positive`: `version > 0`. CHECK `requirement_embeddings_dimensions_positive`: `dimensions > 0`. Prisma also adds `CHECK (array_position(vector, NULL) IS NULL)` to every list column (no NULL elements).
 - **The database does not check that `array_length(vector, 1) = dimensions`**; `EmbeddingMatchService` does before it writes (a vector of another length is "embedder failed"). The `real[]` column stores single precision: the driver returns the shortest decimal that identifies each `real`, so compare stored vectors through `Math.fround`.
 - A Requirements version is immutable, so its vectors are too. A changed model leaves the old rows in place and the Application ends "not scored (model changed)" until a deliberate re-embed (ticket 11). Deleted with the Job or company.

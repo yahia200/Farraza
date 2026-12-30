@@ -1,19 +1,13 @@
 ---
-description: The Re-check batches, and what is left of BullMQ
+description: Re-check, one short batch per request of the open page
 paths:
   - "apps/api/src/recheck/**"
   - "apps/api/src/embedding-match/**"
 ---
 
-# Background work and Re-check
+# Re-check
 
-Nothing runs in the background any more: the API only gets CPU while it handles a request (ADR-0010), so scoring happens inside the submit (`embedding-match.md`) and a Re-check inside the requests of the open page (below). BullMQ still connects at boot, but no job is queued and there is no worker.
-
-`@nestjs/bullmq` + `bullmq` on its PostgreSQL backend, queue tables in BullMQ's own `bullmq` schema (not in the contract; `docs/db-schema.md`). `RecheckModule` calls `setDefaultBackendFactory(createPostgresBackend)` in the `BullModule.forRootAsync` factory, because `@nestjs/bullmq` has no per-queue backend option and builds queues with `new Queue(name, options)`; the connection is `{ connectionString: QUEUE_DATABASE_URL ?? DATABASE_URL, migrate: true }` (BullMQ pins `search_path` with a startup option, which a pooled connection string such as Neon's `-pooler` host refuses with `unsupported startup parameter`, so behind a pooler `QUEUE_DATABASE_URL` is the direct one) (without `migrate: true` BullMQ only checks the schema, never creates it). The options type only models Redis, hence the `as never`. `RECHECK_QUEUE` is the queue name; only the health check and `QueueStartup` still use it. `QueueStartup` (`recheck/queue-startup.ts`) stops the boot when the queue is not connected within 30 s, because BullMQ never retries a failed first connection.
-
-## Re-check
-
-A run is a chain of short requests from the open page. The API stores nothing about it.
+A run is a chain of short requests from the open page. The API stores nothing about it, and nothing runs between requests: the API only gets CPU while it handles one (ADR-0010). Scoring a new Application happens inside its submit for the same reason (`embedding-match.md`).
 
 Routes under `companies/:companySlug/jobs/:jobSlug/recheck` (`RecheckController`, `CompanyMemberGuard`, so a foreign tenant's Job is 404). The shapes are in `@repo/shared` `recheck-progress.ts`.
 

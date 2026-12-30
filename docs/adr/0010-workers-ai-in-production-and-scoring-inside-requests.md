@@ -1,6 +1,6 @@
 # Production embeddings come from Cloudflare Workers AI, and scoring runs inside requests
 
-Status: accepted (2026-12-30; not built yet, and no live Workers AI call has been made)
+Status: accepted (2026-12-30; built the same day, except the privacy notice, which waits in `docs/feature-backlog.md`; no live Workers AI call has been made yet)
 
 Supersedes [ADR-0007](0007-background-work-on-bullmq-over-postgres.md). Settles the production embedding service that [ADR-0008](0008-embeddings-behind-an-embedder-interface-and-stored-as-real-arrays.md) left open. Spec: `.scratch/workers-ai/spec.md`.
 

@@ -8,12 +8,12 @@ Remove the packages, the Re-check queue and worker, `QueueStartup`, the queue pa
 
 **Status:** ready-for-agent
 
-- [ ] A search for `bullmq` and `QUEUE_DATABASE_URL` finds only history: old ADRs, `.scratch/`, `.trail/` and migration snapshots
-- [ ] The health check still fails when the app database is unreachable
-- [ ] The production image starts without `pg` as a direct dependency (built and started once)
-- [ ] The re-embed command still runs
-- [ ] `docs/environment.md`, `docs/deploy.md`, `docs/db-schema.md`, `docs/references.md`, `CODING_STANDARDS.md`, the API guides and the `run-dev` skill no longer describe a queue
-- [ ] The backlog's Cloud Tasks item says that the queue is gone, and keeps the option for later work
+- [x] A search for `bullmq` and `QUEUE_DATABASE_URL` finds only history: old ADRs, `.scratch/`, `.trail/` and migration snapshots
+- [x] The health check still fails when the app database is unreachable
+- [x] The production image starts without `pg` as a direct dependency (built and started once)
+- [x] The re-embed command still runs
+- [x] `docs/environment.md`, `docs/deploy.md`, `docs/db-schema.md`, `docs/references.md`, `CODING_STANDARDS.md`, the API guides and the `run-dev` skill no longer describe a queue
+- [x] The backlog's Cloud Tasks item says that the queue is gone, and keeps the option for later work
 
 ## For the owner, in production
 

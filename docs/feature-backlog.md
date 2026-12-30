@@ -22,9 +22,9 @@ The first slice is built (`.scratch/screening-rules/spec.md`, ADR-0005, `docs/db
 
 Check that the CV mentions each Requirement's terms. Shows matched or not matched plus the terms found. Flags a missed must-have, never rejects. Layer 2 reads the CV only: text answers are Layer 1's (word rules on `short_text` and `long_text`).
 
-**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: whether Cloud Run has CPU always allocated (ADR-0007), the legal review, and no filter or sort on the marker yet.
+**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: the legal review, and no filter or sort on the marker yet.
 
-**Designed and ticketed (2026-11-06):** spec and nine tickets in `.scratch/keyword-match/`, background work decided in ADR-0007 (BullMQ over Postgres, with two gates to pass first). Decided: manager-supplied keywords, a pure-function matcher, versioned Requirements, results stored at submit, and a manual Re-check for Applications that need it.
+**Designed and ticketed (2026-11-06):** spec and nine tickets in `.scratch/keyword-match/`, background work decided in ADR-0007 (since replaced by ADR-0010). Decided: manager-supplied keywords, a pure-function matcher, versioned Requirements, results stored at submit, and a manual Re-check for Applications that need it.
 
 - Needs a Requirements list on the Job and CV text extraction (a scanned PDF must read as "unreadable", not "missing").
 - Terms are manager-supplied keywords and synonyms (recommended) or auto-extracted.
@@ -54,7 +54,7 @@ Rank candidates by topical similarity between the CV and each Requirement ("Best
 
 Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md), spec in [`layer3-spec.md`](../.scratch/candidate-matching/layer3-spec.md).
 
-- Needs a background embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
+- Needs an embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
 - An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, Cloudflare Workers AI in production ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).
 - It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application so "Best match" is a plain `ORDER BY`.
 - Build only if Layer 2 does not rank well enough.
@@ -84,28 +84,16 @@ Per-Requirement verdict with an evidence quote and a reason. The only layer that
 - Guardrails: manual by default, cost estimate before a bulk run, monthly caps, results marked stale on Requirement edits, never auto-reject.
 - Build only if reviewers need explanations.
 
-### Re-check may stall when nobody is watching
+### Cloud Tasks, if work ever has to outlive a request
 
-**Settled (2026-12-30):** a Re-check no longer runs in the background. The open page asks for one short batch after the other, and its tooltip says to keep the page open (ADR-0010, `.claude/rules/api/background-work.md`). The text below is how it was.
+**The background queue is gone (2026-12-30, [ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).** Scoring runs inside the submit, and a Re-check inside short requests of the open page, so nothing needs Cloud Tasks today. This stays the first option to look at for work that doesn't fit in a request, such as Layer 4 or an automatic retry of a failed score. Not decided; it needs its own ADR first.
 
-Not yet confirmed: found by reading the code on 2026-12-25, never reproduced. The API on Cloud Run scales to zero and has no CPU between requests, while a Re-check is queued and worked on after its request returns. So a run may only advance while the Settings tab is polling, even though the tooltip says you can keep working. Scoring at submit has the same shape if Layer 3 is on.
-
-- **First, test it:** on the deployed app, start a Re-check with enough Applications that it does not finish at once, leave the tab for a few minutes, then come back.
-- **If it stalls:** options are running small Re-checks inside the request, or CPU always allocated (costs more). Details: [`.scratch/limits-audit/04-overview-background.md`](../.scratch/limits-audit/04-overview-background.md), optimisation 1.
-- Do not slow the status polling before this is settled (ADR-0007).
-
-### Request-based Cloud Run: move background work to Cloud Tasks
-
-Cost idea from the scale and cost session of 2026-11-08. Not decided; to be looked at together before anything is built. It would supersede part of ADR-0007 (`docs/adr/0007-background-work-on-bullmq-over-postgres.md`), so it needs its own ADR first.
-
-- **Why:** the API on Cloud Run with CPU always allocated (instance-based billing) costs about $47 a month for one 1 vCPU / 1 GiB instance, and about $98 for two. That is the largest fixed line at 10 to 50 companies. With request-based billing and minimum instances 0, the API's usage (roughly 70k to 345k requests a month, an estimate) would fit inside Cloud Run's free allowance (180k vCPU-seconds, 360k GiB-seconds, 2M requests a month, shared with the web app if it runs on Firebase App Hosting). That would take a 10, 30 or 50 company total from about $69, $78 and $159 a month to about $22, $32 and $61. Estimates, not measured.
-- **The catch:** under request-based billing an instance gets CPU only while it handles a request. Cloud Run's docs say to use instance-based billing with minimum instances for background work (https://docs.cloud.google.com/run/docs/configuring/billing-settings). So the BullMQ worker of ADR-0007 would stall after the request that queued a job returns: Layer 2's Re-check progress and Layer 3's submit-time scoring would sit at "Scoring…". This is the open question ADR-0007 already lists (is CPU always allocated?), now answered for this option.
-- **Option A (the one to look at):** turn each background job into an HTTP call to an internal route that Cloud Tasks delivers, so the work runs inside a request. Re-check becomes a chain of such calls. Items to settle together: how an internal route is authenticated (Cloud Tasks can attach an OIDC token, from memory, not checked), whether a task name can replace the stable `jobId` (`score-<applicationId>`) for dedupe, how Re-check progress is stored and shown, retry and backoff, and how a stalled run is noticed.
-- **Option B:** Cloud Scheduler calls a "drain the queue" route every minute. Simpler, but jobs wait up to a minute.
-- **Option C:** stay on instance-based billing and keep ADR-0007. No rework; costs about $50 to $100 a month more at these sizes.
-- **Side effects to check:** with no worker polling Postgres all day, Neon compute may scale to zero between requests, which could save about $10 to $20 a month (estimate, Neon's autosuspend settings not verified). The first request after idle pays a cold start (Nest boot, not measured). The in-memory throttler restarts with the instance, so keep max instances at 1 (`.claude/rules/api.md`).
-- **Not verified:** Cloud Tasks and Cloud Scheduler free allowances and prices (from memory), the idle minimum-instance rate, cold-start time, and whether one instance holds the load (never load-tested).
-- **Decide before building:** whether the saving is worth the rework. Start on instance-based and move later is a fair answer.
+- **The catch it solves:** the API uses request-based billing, so an instance gets CPU only while it handles a request. Anything still running after the answer stalls, and nothing says so. Cloud Run's docs say to use instance-based billing with minimum instances for background work (https://docs.cloud.google.com/run/docs/configuring/billing-settings).
+- **Option A (the one to look at):** each job is an HTTP call to an internal route that Cloud Tasks delivers, so the work runs inside a request. To settle: how the internal route is authenticated (Cloud Tasks can attach an OIDC token, from memory, not checked), whether a task name can stop the same job running twice, how progress is stored and shown, retry and backoff, and how a stalled run is noticed.
+- **Option B:** Cloud Scheduler calls a route every minute that works through what is waiting. Simpler, but work waits up to a minute.
+- **Option C:** instance-based billing with one instance always on: about $47 a month for 1 vCPU / 1 GiB, and about $98 for two (estimates from the scale and cost session of 2026-11-08, not measured). A queue inside the API would work again.
+- **Keep max instances at 1** either way: the throttler counts in memory (`.claude/rules/api.md`).
+- **Not verified:** Cloud Tasks and Cloud Scheduler free allowances and prices (from memory), cold-start time, and whether one instance holds the load (never load-tested).
 
 ### Legal pages: privacy, and maybe terms
 

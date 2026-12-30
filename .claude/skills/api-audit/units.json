@@ -44,7 +44,7 @@
     },
     {
       "id": "matching",
-      "flow": "Requirements change, the Re-check queue runs, scores come back",
+      "flow": "Requirements change, the open page runs a Re-check, scores come back",
       "files": [
         "apps/api/src/{recheck,embedding,embedding-match}/**",
         "apps/web/components/dashboard/jobs/settings/{recheck-control,requirements-editor}.tsx",

@@ -5,7 +5,7 @@ description: Start Farraza's dev servers (web on :3000, API on :3001) against th
 
 # Run the dev servers
 
-The API must only ever run against the **local** database. `apps/api/.env` may name a remote one, and the API's background worker starts taking jobs from whatever it connects to, so step 3 is part of starting, not an extra.
+The API must only ever run against the **local** database. `apps/api/.env` may name a remote one, and everything done in the app is then written there, so step 3 is part of starting, not an extra.
 
 ## 1. Prepare
 
@@ -35,7 +35,7 @@ Get-NetTCPConnection -OwningProcess $api -State Established | Where-Object Remot
 
 Done when both pages return 200 and every address listed is `::1` or `127.0.0.1`. An empty list proves nothing: request `/api/public/none` (a 404 is fine) and look again.
 
-**Any other address: stop the API at once**, then tell the owner. `.env` files are theirs to edit: `DATABASE_URL`, and `QUEUE_DATABASE_URL` if it is set, should be `postgres://hiring:hiring@localhost:5432/hiring`.
+**Any other address: stop the API at once**, then tell the owner. `.env` files are theirs to edit: `DATABASE_URL` should be `postgres://hiring:hiring@localhost:5432/hiring`.
 
 This checks the database only. Where uploads go depends on `S3_ENDPOINT` (locally `http://localhost:9000`).
 
