@@ -133,3 +133,33 @@ export function missedMustHave(
       !matches[requirement.id]?.matched,
   );
 }
+
+/** How many Requirements of each tier matched by keyword, as stored with a result. */
+export type MatchedCounts = { mustHavesMatched: number; niceToHavesMatched: number };
+/** How many Requirements of each tier can match by keyword: the most a `MatchedCounts` can hold. */
+export type RequirementTotals = { mustHaves: number; niceToHaves: number };
+
+const countTier = (requirements: readonly Requirement[], tier: RequirementTier): number =>
+  requirements.filter((requirement) => requirement.tier === tier && requirement.keywords.length > 0).length;
+
+/** How many must-haves and nice-to-haves have keywords. One with only its sentence is in neither. */
+export function requirementTotals(requirements: readonly Requirement[]): RequirementTotals {
+  return {
+    mustHaves: countTier(requirements, 'must_have'),
+    niceToHaves: countTier(requirements, 'nice_to_have'),
+  };
+}
+
+/**
+ * How many must-haves and nice-to-haves matched. As in `missedMustHave`, a Requirement with keywords
+ * but no result did not match, and one with no keywords is "not checked" and not counted.
+ */
+export function matchedCounts(
+  requirements: readonly Requirement[],
+  matches: RequirementMatches,
+): MatchedCounts {
+  const { mustHaves, niceToHaves } = requirementTotals(
+    requirements.filter((requirement) => matches[requirement.id]?.matched),
+  );
+  return { mustHavesMatched: mustHaves, niceToHavesMatched: niceToHaves };
+}

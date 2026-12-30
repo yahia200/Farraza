@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'960284d80ed1cd11a8d95e659947e216bf106f2e7f46800196bf107dcd56fb55'>;
+  StorageHashBase<'9e196ed49676353fc5b5b64d106b58e28dad587fdd6b926119561eaa9a677e11'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -582,6 +582,8 @@ export namespace Models {
     id: FieldOutputTypes['public']['ApplicationRequirementResult']['id'];
     jobId: FieldOutputTypes['public']['ApplicationRequirementResult']['jobId'];
     missedMustHave: FieldOutputTypes['public']['ApplicationRequirementResult']['missedMustHave'];
+    mustHavesMatched: FieldOutputTypes['public']['ApplicationRequirementResult']['mustHavesMatched'];
+    niceToHavesMatched: FieldOutputTypes['public']['ApplicationRequirementResult']['niceToHavesMatched'];
     results: FieldOutputTypes['public']['ApplicationRequirementResult']['results'];
     version: FieldOutputTypes['public']['ApplicationRequirementResult']['version'];
     application: public_Application;
@@ -1208,6 +1210,18 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly must_haves_matched: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly nice_to_haves_matched: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly results: {
@@ -4229,6 +4243,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
+              readonly mustHavesMatched: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly niceToHavesMatched: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly results: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
@@ -4283,6 +4305,8 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly jobId: { readonly column: 'job_id' };
                 readonly missedMustHave: { readonly column: 'missed_must_have' };
+                readonly mustHavesMatched: { readonly column: 'must_haves_matched' };
+                readonly niceToHavesMatched: { readonly column: 'nice_to_haves_matched' };
                 readonly results: { readonly column: 'results' };
                 readonly version: { readonly column: 'version' };
               };

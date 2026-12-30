@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuthorizationService } from '@nestjs/authorization';
 import {
+  matchedCounts,
   matchRequirements,
   missedMustHave,
   type RecheckBatchAnswer,
@@ -119,6 +120,7 @@ export class RecheckService {
         version,
         results,
         missedMustHave: missedMustHave(requirements, results),
+        ...matchedCounts(requirements, results),
       });
     }
     // The scoring service stores the outcome (a score, or a "not scored" reason). An error that is

@@ -322,6 +322,8 @@ export class ApplicationsRepository {
             // A spread: RequirementMatches is a Record of interfaces-by-shape, not yet a JsonValue.
             results: { ...input.requirementResult.results },
             missedMustHave: input.requirementResult.missedMustHave,
+            mustHavesMatched: input.requirementResult.mustHavesMatched,
+            niceToHavesMatched: input.requirementResult.niceToHavesMatched,
           });
         }
 

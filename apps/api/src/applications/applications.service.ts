@@ -19,6 +19,7 @@ import {
   checkCvFile,
   fileFormatPhrase,
   evaluateScreeningRules,
+  matchedCounts,
   matchRequirements,
   missedMustHave,
   isMediaContentType,
@@ -345,7 +346,12 @@ export class ApplicationsService {
     if (!found.requirements || cvText?.status !== 'readable') return null;
     const { version, list } = found.requirements;
     const results = matchRequirements(list, cvText.text);
-    return { version, results, missedMustHave: missedMustHave(list, results) };
+    return {
+      version,
+      results,
+      missedMustHave: missedMustHave(list, results),
+      ...matchedCounts(list, results),
+    };
   }
 
   /**

@@ -4,8 +4,10 @@ import {
   REQUIREMENT_KEYWORD_MAX_LENGTH,
   REQUIREMENTS_LIMIT,
   matchRequirements,
+  matchedCounts,
   missedMustHave,
   requirementsSchema,
+  requirementTotals,
   type Requirement,
 } from './requirements.js';
 
@@ -112,6 +114,64 @@ describe('missedMustHave', () => {
 
   it('is false for an empty list', () => {
     expect(missedMustHave([], {})).toBe(false);
+  });
+});
+
+describe('matchedCounts', () => {
+  const list = [
+    req(1, ['Go'], 'must_have'),
+    req(2, ['Postgres'], 'must_have'),
+    req(3, ['Rust'], 'must_have'),
+    req(4, ['Docker'], 'nice_to_have'),
+    req(5, ['Kafka'], 'nice_to_have'),
+  ];
+
+  it('counts the matched must-haves and nice-to-haves apart', () => {
+    expect(matchedCounts(list, matchRequirements(list, 'Go, Postgres and Docker'))).toEqual({
+      mustHavesMatched: 2,
+      niceToHavesMatched: 1,
+    });
+  });
+
+  it('counts a Requirement with keywords but no stored result as not matched', () => {
+    expect(matchedCounts(list, { [id(4)]: { matched: true, terms: ['Docker'] } })).toEqual({
+      mustHavesMatched: 0,
+      niceToHavesMatched: 1,
+    });
+  });
+
+  it('leaves out a Requirement without keywords, whatever was stored for it', () => {
+    const mixed = [req(1, [], 'must_have'), req(2, ['Go'], 'must_have'), req(3, [], 'nice_to_have')];
+    const stored = {
+      [id(1)]: { matched: true, terms: [] },
+      [id(2)]: { matched: true, terms: ['Go'] },
+      [id(3)]: { matched: null, terms: [] },
+    };
+    expect(matchedCounts(mixed, stored)).toEqual({ mustHavesMatched: 1, niceToHavesMatched: 0 });
+  });
+
+  it('ignores a result of a Requirement that is not in the list', () => {
+    expect(matchedCounts([], { [id(9)]: { matched: true, terms: ['Go'] } })).toEqual({
+      mustHavesMatched: 0,
+      niceToHavesMatched: 0,
+    });
+  });
+});
+
+describe('requirementTotals', () => {
+  it('counts the must-haves and nice-to-haves that have keywords', () => {
+    const list = [
+      req(1, ['Go'], 'must_have'),
+      req(2, ['Rust'], 'must_have'),
+      req(3, [], 'must_have'),
+      req(4, ['Docker'], 'nice_to_have'),
+      req(5, [], 'nice_to_have'),
+    ];
+    expect(requirementTotals(list)).toEqual({ mustHaves: 2, niceToHaves: 1 });
+  });
+
+  it('is 0 and 0 for an empty list', () => {
+    expect(requirementTotals([])).toEqual({ mustHaves: 0, niceToHaves: 0 });
   });
 });
 

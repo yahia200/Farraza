@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Requirement, RequirementMatches } from '@repo/shared';
+import type { MatchedCounts, Requirement, RequirementMatches } from '@repo/shared';
 import { bindInt4, bindUuid, START_OF_IDS } from '../common/sql-params.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PENDING_STALE_MINUTES } from './recheck.constants.js';
@@ -220,20 +220,24 @@ export class RecheckRepository {
    * `EmbeddingMatchRepository.saveScore`. `checkedAt` is set here because the column default only
    * applies to inserts.
    */
-  async saveResult(input: {
-    companyId: string;
-    jobId: string;
-    applicationId: string;
-    version: number;
-    results: RequirementMatches;
-    missedMustHave: boolean;
-  }): Promise<void> {
+  async saveResult(
+    input: {
+      companyId: string;
+      jobId: string;
+      applicationId: string;
+      version: number;
+      results: RequirementMatches;
+      missedMustHave: boolean;
+    } & MatchedCounts,
+  ): Promise<void> {
     const { companyId, jobId, applicationId, version } = input;
     const values = {
       version,
       // A spread: RequirementMatches is a Record of interfaces-by-shape, not yet a JsonValue.
       results: { ...input.results },
       missedMustHave: input.missedMustHave,
+      mustHavesMatched: input.mustHavesMatched,
+      niceToHavesMatched: input.niceToHavesMatched,
     };
     const { ApplicationRequirementResult } = this.prisma.db.orm.public;
     const inserted = await ApplicationRequirementResult.createAndCount(

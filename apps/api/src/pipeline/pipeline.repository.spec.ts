@@ -169,6 +169,8 @@ describe('PipelineRepository.findDetail: the Requirements', () => {
     version: 1,
     results: {},
     missed_must_have: true,
+    must_haves_matched: 0,
+    nice_to_haves_matched: 0,
     checked_at: AT,
   };
   const scoreRow = {
