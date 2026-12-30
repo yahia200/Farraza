@@ -188,21 +188,22 @@ export class PipelineRepository {
 
   /**
    * The stored Requirement result of every Application of this Job that has one, by Application id, in
-   * one query by the company and the Job (the result row carries both). The per-Requirement `results`
-   * are not selected. An Application with no row (never checked, or a CV that was not `readable`) has
-   * no entry.
+   * one query by the company and the Job (the result row carries both). An Application with no row
+   * (never checked, or a CV that was not `readable`) has no entry.
    */
   async findRequirementResults(companyId: string, jobId: string): Promise<Map<string, RequirementResultSummary>> {
     const rows = await this.requirementResults
-      .select('applicationId', 'version', 'missedMustHave', 'mustHavesMatched', 'niceToHavesMatched')
+      .select('applicationId', 'version', 'missedMustHave', 'results', 'mustHavesMatched', 'niceToHavesMatched')
       .where({ companyId, jobId })
       .all();
     return new Map(
-      rows.map(({ applicationId, version, missedMustHave, mustHavesMatched, niceToHavesMatched }) => [
+      rows.map(({ applicationId, version, missedMustHave, results, mustHavesMatched, niceToHavesMatched }) => [
         applicationId,
         {
           version,
           missedMustHave,
+          // A CHECKed object, written only by the submit and the Re-check from the matcher.
+          results: results as RequirementMatches,
           // A CHECK allows only both null or neither.
           counts:
             mustHavesMatched === null || niceToHavesMatched === null
@@ -214,24 +215,27 @@ export class PipelineRepository {
   }
 
   /**
-   * The ids of this Job's Applications whose CV text is `readable`, in one query. "Readable CV" is
-   * the join of `RecheckRepository.countNeeding`, so keep the two the same. Raw SQL for the same
-   * reason as there: the contract has no relation from Application to File or CvText. The text itself
-   * is never selected (ADR-0006).
+   * What became of the CV text of each of this Job's Applications with a CV, by Application id, in one
+   * query. An Application without a CV has no entry. A CV with no `cv_texts` row (one from before CVs
+   * were read) counts as `failed`: there is a CV, and no text from it. "Readable CV" means the same as
+   * in `RecheckRepository.countNeeding`, so keep the two the same. Raw SQL for the same reason as
+   * there: the contract has no relation from Application to File or CvText. The text itself is never
+   * selected (ADR-0006).
    */
-  async findReadableCvIds(companyId: string, jobId: string): Promise<Set<string>> {
+  async findCvStates(companyId: string, jobId: string): Promise<Map<string, CvState>> {
     const plan = this.prisma.db.raw.sql`
-      SELECT a.id AS id
+      SELECT a.id AS id, COALESCE(t.status, 'failed') AS cv_state
       FROM applications a
       JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded'
-      JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable'
+      LEFT JOIN cv_texts t ON t.file_id = f.id
       WHERE a.company_id = ${bindUuid(companyId)}
         AND a.job_id = ${bindUuid(jobId)}
     `
-      .returnsRow({ id: 'pg/uuid@1' })
+      .returnsRow({ id: 'pg/uuid@1', cv_state: 'pg/text@1' })
       .build();
     const rows = await this.prisma.db.query(plan);
-    return new Set(rows.map((row) => row.id));
+    // The enum's CHECK on `cv_texts.status` allows only these values.
+    return new Map(rows.map((row) => [row.id, row.cv_state as CvState]));
   }
 
   /**
@@ -430,6 +434,24 @@ export class PipelineRepository {
     if (!cv) return 'none';
     const text = await this.cvTexts.select('status').where({ companyId, fileId: cv.id }).first();
     return text?.status ?? 'none';
+  }
+
+  /**
+   * The Requirements of each of these versions of the Job, by version, in one query; none for no
+   * versions. A version whose row is gone has no entry.
+   */
+  async findRequirementsOfVersions(
+    companyId: string,
+    jobId: string,
+    versions: readonly number[],
+  ): Promise<Map<number, Requirement[]>> {
+    if (versions.length === 0) return new Map();
+    const rows = await this.requirementVersions
+      .select('version', 'requirements')
+      .where({ companyId, jobId })
+      .where((row) => row.version.in(versions))
+      .all();
+    return new Map(rows.map((row) => [row.version, row.requirements as Requirement[]]));
   }
 
   /** The Requirements of this version of the Job, from its immutable row; `[]` if that row is gone. */

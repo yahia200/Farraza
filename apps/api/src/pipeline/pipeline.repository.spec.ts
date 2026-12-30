@@ -243,7 +243,7 @@ describe('PipelineRepository.findDetail: the Requirements and the embedding matc
 // or how the CV text is filtered.
 describe('PipelineRepository: the board’s results, scores and CV state', () => {
   const read = async (
-    method: 'findRequirementResults' | 'findMatchScores' | 'findReadableCvIds',
+    method: 'findRequirementResults' | 'findMatchScores' | 'findCvStates',
     rows: Record<string, unknown>[] = [],
   ) => {
     const db = recordingDb(() => rows);
@@ -251,8 +251,9 @@ describe('PipelineRepository: the board’s results, scores and CV state', () =>
     return { db, found };
   };
 
-  it('reads each result without its per-Requirement part, and empty counts as null, not 0', async () => {
-    const row = { application_id: 'a', version: 2, missed_must_have: true, must_haves_matched: 0, nice_to_haves_matched: 3 };
+  it('reads each result with its matches, and empty counts as null, not 0', async () => {
+    const results = { go: { matched: false, terms: [] } };
+    const row = { application_id: 'a', version: 2, missed_must_have: true, results, must_haves_matched: 0, nice_to_haves_matched: 3 };
     const { db, found } = await read('findRequirementResults', [
       row,
       { ...row, application_id: 'b', must_haves_matched: null, nice_to_haves_matched: null },
@@ -260,12 +261,24 @@ describe('PipelineRepository: the board’s results, scores and CV state', () =>
 
     expect(found).toEqual(
       new Map([
-        ['a', { version: 2, missedMustHave: true, counts: { mustHavesMatched: 0, niceToHavesMatched: 3 } }],
-        ['b', { version: 2, missedMustHave: true, counts: null }],
+        ['a', { version: 2, missedMustHave: true, results, counts: { mustHavesMatched: 0, niceToHavesMatched: 3 } }],
+        ['b', { version: 2, missedMustHave: true, results, counts: null }],
       ]),
     );
     expect(db.statements).toHaveLength(1);
-    expect(db.columnsRead('application_requirement_results')).not.toContain('results');
+  });
+
+  it('reads the Requirements of several versions in one statement, and none for no versions', async () => {
+    const db = recordingDb(() => [{ version: 1, requirements: [] }]);
+    const repository = new PipelineRepository(db.prisma);
+
+    await expect(repository.findRequirementsOfVersions('company-1', 'job-1', [])).resolves.toEqual(new Map());
+    expect(db.statements).toEqual([]);
+
+    await expect(repository.findRequirementsOfVersions('company-1', 'job-1', [1, 2])).resolves.toEqual(new Map([[1, []]]));
+    expect(db.statements).toHaveLength(1);
+    const { values } = db.sent.find(({ sql }) => sql === db.statements[0])!;
+    expect(values).toEqual(expect.arrayContaining(['company-1', 'job-1', 1, 2]));
   });
 
   it('reads the version each score was made against, never the per-Requirement scores', async () => {
@@ -278,12 +291,18 @@ describe('PipelineRepository: the board’s results, scores and CV state', () =>
     expect(db.columnsRead('application_match_scores')).not.toContain('scores');
   });
 
-  it('finds the readable CVs of the Job in one statement that selects only the Application id', async () => {
-    const { db, found } = await read('findReadableCvIds', [{ id: 'a' }, { id: 'b' }]);
+  it('reads the state of each CV of the Job in one statement, never its text', async () => {
+    const { db, found } = await read('findCvStates', [
+      { id: 'a', cv_state: 'readable' },
+      { id: 'b', cv_state: 'failed' },
+    ]);
 
-    expect(found).toEqual(new Set(['a', 'b']));
+    expect(found).toEqual(new Map([['a', 'readable'], ['b', 'failed']]));
     expect(db.statements).toHaveLength(1);
-    expect(db.statements[0]?.trim()).toMatch(/^SELECT a\.id AS id\s+FROM applications a\s/);
+    // A CV with no text row is still a CV, so it must not read as "no CV".
+    expect(db.statements[0]?.trim()).toMatch(
+      /^SELECT a\.id AS id, COALESCE\(t\.status, 'failed'\) AS cv_state\s+FROM applications a\s/,
+    );
     const { values } = db.sent.find(({ sql }) => sql === db.statements[0])!;
     expect(values).toEqual(['company-1', 'job-1']);
   });
@@ -291,17 +310,15 @@ describe('PipelineRepository: the board’s results, scores and CV state', () =>
   // Otherwise the header could ask for a Re-check that finds nothing to do, or stay silent about one.
   it('means by "readable CV" what Re-check means by it', async () => {
     const cvJoins = (db: ReturnType<typeof recordingDb>) =>
-      db.statements[0]!.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('JOIN '));
+      db.statements[0]!.split('\n').map((line) => line.trim()).filter((line) => /JOIN (files|cv_texts) /.test(line));
     const recheck = recordingDb();
     await new RecheckRepository(recheck.prisma).countNeeding('company-1', 'job-1', 1);
-    const { db } = await read('findReadableCvIds');
+    const { db } = await read('findCvStates');
 
-    const readableCv = [
-      "JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded'",
-      "JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable'",
-    ];
-    expect(cvJoins(db)).toEqual(readableCv);
-    expect(cvJoins(recheck)).toEqual(readableCv);
+    const uploadedCv = "JOIN files f ON f.application_id = a.id AND f.purpose = 'cv' AND f.status = 'uploaded'";
+    // The board reads the status that Re-check filters on, of the text of the same file.
+    expect(cvJoins(db)).toEqual([uploadedCv, 'LEFT JOIN cv_texts t ON t.file_id = f.id']);
+    expect(cvJoins(recheck)).toEqual([uploadedCv, "JOIN cv_texts t ON t.file_id = f.id AND t.status = 'readable'"]);
   });
 });
 

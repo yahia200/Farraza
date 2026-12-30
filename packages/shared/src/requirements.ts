@@ -125,19 +125,24 @@ export function matchRequirements(
 }
 
 /**
- * True when a must-have Requirement did not match. A Requirement with keywords but no result counts as
- * not matched; one with no keywords is "not checked" and is never a miss.
+ * The texts of the must-have Requirements that did not match, in the order of the list. A Requirement
+ * with keywords but no result counts as not matched; one with no keywords is "not checked" and is never
+ * a miss.
  */
-export function missedMustHave(
-  requirements: readonly Requirement[],
-  matches: RequirementMatches,
-): boolean {
-  return requirements.some(
-    (requirement) =>
-      requirement.tier === 'must_have' &&
-      requirement.keywords.length > 0 &&
-      !matches[requirement.id]?.matched,
-  );
+export function missedMustHaves(requirements: readonly Requirement[], matches: RequirementMatches): string[] {
+  return requirements
+    .filter(({ id, tier, keywords }) => tier === 'must_have' && keywords.length > 0 && !matches[id]?.matched)
+    .map(({ text }) => text);
+}
+
+/** True when a must-have Requirement did not match (`missedMustHaves`). */
+export function missedMustHave(requirements: readonly Requirement[], matches: RequirementMatches): boolean {
+  return missedMustHaves(requirements, matches).length > 0;
+}
+
+/** The accessible name of the marker that lists these missed must-haves in its tooltip. */
+export function missedMustHaveLabel(missed: readonly string[]): string {
+  return `Missing must-have: ${missed.join('; ')}`;
 }
 
 /** How many Requirements of each tier matched by keyword, as stored with a result. */
