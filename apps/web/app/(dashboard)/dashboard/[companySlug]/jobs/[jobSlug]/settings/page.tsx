@@ -32,7 +32,7 @@ export default function JobSettingsPage({ params }: PageProps<'/dashboard/[compa
 async function Settings({ company, job }: { company: MyCompany; job: LoadedJob }) {
   if (!canManageJobs(company.role)) {
     return (
-      <p className="max-w-3xl rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
+      <p className="mx-auto w-full max-w-3xl rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
         Only admins and recruiters can change a job&apos;s requirements, screening rules and rating criteria.
       </p>
     );
@@ -44,7 +44,7 @@ async function Settings({ company, job }: { company: MyCompany; job: LoadedJob }
     <SettingsSaveProvider>
       {/* Two columns from xl: the rules on the left, the two shorter sections stacked on the right.
           grid-cols-1 lets the one column shrink below its content, so a card header's long text truncates. */}
-      <div className="grid grid-cols-1 gap-16 xl:grid-cols-2 xl:items-start">
+      <div className="grid grid-cols-1 gap-16 xl:grid-cols-2 xl:items-start 2xl:gap-x-24">
         <section aria-labelledby="screening-rules-title" className="flex flex-col gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-1">
@@ -84,20 +84,14 @@ async function Settings({ company, job }: { company: MyCompany; job: LoadedJob }
               companySlug={company.slug}
               jobSlug={job.slug}
               requirementsVersion={job.requirementsVersion}
+              description={`Up to ${REQUIREMENTS_LIMIT} requirements, ${REQUIREMENT_KEYWORDS_LIMIT} keywords each.`}
             >
-              <div className="space-y-1">
-                <div className="flex items-center gap-1">
-                  <h2 id="requirements-title" className="font-heading text-base font-semibold">
-                    Requirements
-                  </h2>
-                  <InfoTooltip label="About requirements">
-                    What a candidate should have, each with optional keywords that count as evidence in their CV. Candidates are checked against these and the result is shown to your team as advice: CV matching never rejects anyone. Editing requirements leaves the results already shown alone until you re-check candidates.
-                  </InfoTooltip>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Up to {REQUIREMENTS_LIMIT} requirements, {REQUIREMENT_KEYWORDS_LIMIT} keywords each.
-                </p>
-              </div>
+              <h2 id="requirements-title" className="font-heading text-base font-semibold">
+                Requirements
+              </h2>
+              <InfoTooltip label="About requirements">
+                What a candidate should have, each with optional keywords that count as evidence in their CV. Candidates are checked against these and the result is shown to your team as advice: CV matching never rejects anyone. Editing requirements leaves the results already shown alone until you re-check candidates.
+              </InfoTooltip>
             </RecheckControl>
             <RequirementsEditor
               key={job.requirementsVersion}
