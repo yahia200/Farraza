@@ -4,8 +4,6 @@ import type { Queue } from 'bullmq';
 import { MatchScoringProcessor } from '../embedding-match/match-scoring.processor.js';
 import { MatchScoringQueue } from '../embedding-match/match-scoring.queue.js';
 import { RECHECK_QUEUE } from './recheck.constants.js';
-import { RecheckProcessor } from './recheck.processor.js';
-import type { RecheckJobData } from './recheck.service.js';
 
 /**
  * How long each connection gets. BullMQ's wait has no limit of its own: a refused connection
@@ -29,9 +27,8 @@ export const QUEUE_STARTUP_TIMEOUT_MS = 30_000;
 @Injectable()
 export class QueueStartup implements OnApplicationBootstrap {
   constructor(
-    @InjectQueue(RECHECK_QUEUE) private readonly recheckQueue: Queue<RecheckJobData>,
+    @InjectQueue(RECHECK_QUEUE) private readonly recheckQueue: Queue,
     private readonly matchScoringQueue: MatchScoringQueue,
-    private readonly recheckProcessor: RecheckProcessor,
     private readonly matchScoringProcessor: MatchScoringProcessor,
   ) {}
 
@@ -39,7 +36,6 @@ export class QueueStartup implements OnApplicationBootstrap {
     await Promise.all([
       connected('Re-check queue', this.recheckQueue.waitUntilReady()),
       connected('match scoring queue', this.matchScoringQueue.waitUntilReady()),
-      connected('Re-check worker', this.recheckProcessor.worker.waitUntilReady()),
       connected('match scoring worker', this.matchScoringProcessor.worker.waitUntilReady()),
     ]);
   }

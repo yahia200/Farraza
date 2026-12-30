@@ -9,7 +9,6 @@ import { JobsModule } from '../jobs/jobs.module.js';
 import { QueueStartup } from './queue-startup.js';
 import { RECHECK_QUEUE } from './recheck.constants.js';
 import { RecheckController } from './recheck.controller.js';
-import { RecheckProcessor } from './recheck.processor.js';
 import { RecheckRepository } from './recheck.repository.js';
 import { RecheckService } from './recheck.service.js';
 
@@ -23,7 +22,7 @@ import { RecheckService } from './recheck.service.js';
   imports: [
     CompaniesModule,
     JobsModule,
-    // The Layer 3 step of a run (`EmbeddingMatchService.score`, ticket 11).
+    // The Layer 3 step of a run (`EmbeddingMatchService.score`).
     EmbeddingMatchModule,
     BullModule.forRootAsync({
       inject: [ConfigService],
@@ -40,6 +39,6 @@ import { RecheckService } from './recheck.service.js';
     BullModule.registerQueue({ name: RECHECK_QUEUE }),
   ],
   controllers: [RecheckController],
-  providers: [RecheckService, RecheckRepository, RecheckProcessor, QueueStartup, JobPolicy],
+  providers: [RecheckService, RecheckRepository, QueueStartup, JobPolicy],
 })
 export class RecheckModule {}

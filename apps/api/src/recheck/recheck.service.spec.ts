@@ -1,25 +1,29 @@
 import { NotFoundException } from '@nestjs/common';
 import { AuthorizationError, AuthorizationModule, AuthorizationService } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
-import { missedMustHave, type Requirement, type RequirementMatches } from '@repo/shared';
-import type { Queue } from 'bullmq';
-import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  missedMustHave,
+  type RecheckBatchAnswer,
+  type RecheckBatchInput,
+  type Requirement,
+  type RequirementMatches,
+} from '@repo/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberRole, Membership } from '../companies/company.js';
 import type { JobWithStages } from '../jobs/job.js';
 import { JobPolicy } from '../jobs/job.policy.js';
 import type { JobsService } from '../jobs/jobs.service.js';
 import type { User } from '../users/user.js';
 import type { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
+import type { Embedder } from '../embedding/embedder.js';
 import type { ScoreOptions, ScoreOutcome, ScoreTarget } from '../embedding-match/embedding-match.js';
 import type { RecheckRepository } from './recheck.repository.js';
 import { PENDING_STALE_MINUTES } from './recheck.constants.js';
 import { RecheckService } from './recheck.service.js';
 
-// Same pattern as jobs.service.spec.ts: the real service and real JobPolicy, with
-// the repository replaced by an in-memory fake and the queue by a fake that
-// behaves like BullMQ for the two calls used (a stable jobId is unique; a
-// finished job stays until removed). The BullMQ Postgres backend and the SQL in
-// RecheckRepository are exercised by a manual run against the dev database.
+// Same pattern as jobs.service.spec.ts: the real service and real JobPolicy, with the repository
+// replaced by an in-memory fake. `runToTheEnd` stands in for the open page, which sends each answer
+// back as the next request. The SQL in RecheckRepository is covered by the end-to-end tests.
 
 type PublicApi<T> = { [K in keyof T]: T[K] };
 
@@ -46,7 +50,8 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
   readonly applications: FakeApplication[] = [];
   private readonly versions = new Map<string, { version: number; requirements: Requirement[] }[]>();
   private afterSave: ((saves: number) => void) | null = null;
-  private saves = 0;
+  /** How many keyword results were written. */
+  saves = 0;
 
   seedVersion(jobId: string, requirements: Requirement[]): number {
     const list = this.versions.get(jobId) ?? [];
@@ -60,7 +65,7 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     this.applications.push({ status: 'active', cv: 'readable', text: '', cvUploaded: true, result: null, score: null, ...input });
   }
 
-  /** Test setup: run `hook` after every save, as another request could between chunks. */
+  /** Test setup: run `hook` after every save, as another request could during a batch. */
   afterEachSave(hook: (saves: number) => void): void {
     this.afterSave = hook;
   }
@@ -71,8 +76,6 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
 
   /** How many times a Requirements list was read (the version alone does not count). */
   requirementReads = 0;
-  /** How many times the Applications needing a Re-check were counted, by either count. */
-  counts = 0;
 
   async findCurrentVersion(_companyId: string, jobId: string) {
     const list = this.versions.get(jobId) ?? [];
@@ -104,9 +107,8 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  async countNeeding(_companyId: string, jobId: string, version: number) {
-    this.counts += 1;
-    return version > 0 ? this.needing(jobId, version).length : 0;
+  async countNeeding(_companyId: string, jobId: string, version: number, after: string | null = null) {
+    return version > 0 ? this.needing(jobId, version).filter(({ id }) => after === null || id > after).length : 0;
   }
 
   async findNeeding(
@@ -116,6 +118,7 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     limit: number,
     after: string | null = null,
   ) {
+    if (version <= 0) return [];
     return this.needing(jobId, version)
       .filter((a) => after === null || a.id > after)
       .slice(0, limit)
@@ -145,9 +148,8 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  async countNeedingWithScores(_companyId: string, jobId: string, version: number) {
-    this.counts += 1;
-    return version > 0 ? this.needingEither(jobId, version).length : 0;
+  async countNeedingWithScores(_companyId: string, jobId: string, version: number, after: string | null = null) {
+    return version > 0 ? this.needingEither(jobId, version).filter(({ id }) => after === null || id > after).length : 0;
   }
 
   async findNeedingWithScores(
@@ -157,6 +159,7 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
     limit: number,
     after: string | null = null,
   ) {
+    if (version <= 0) return [];
     return this.needingEither(jobId, version)
       .filter((a) => after === null || a.id > after)
       .slice(0, limit)
@@ -188,15 +191,23 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
   }
 }
 
+/** The limit of the spec ("Re-check"): no new Application is started after about 2 seconds. */
+const BATCH_MS = 2_000;
+
 /**
  * Stands in for `EmbeddingMatchService`: `score` writes the score row the real service would
- * (`scored` when the embedder is up, `not_scored / embedder_failed` when it is down) so the
- * Application leaves, or stays in, the Re-check selection as it would in the database.
+ * (`scored` when the embedder is up, `not_scored / embedder_failed` when it is down or paused) so
+ * the Application leaves, or stays in, the Re-check selection as it would in the database.
  */
 class FakeEmbeddingMatch implements Pick<EmbeddingMatchService, 'enabled' | 'score'> {
   /** Layer 3 is off unless a spec turns it on: the older specs describe Re-check as it was. */
   enabled = false;
   embedderUp = true;
+  /** How long one scoring takes, on the fake clock. */
+  takesMs = 0;
+  readonly embedder = { model: 'fake', pausedUntil: null as Date | null };
+  /** Test setup: the embedder refuses the n-th call (1-based) because its daily limit is used up. */
+  pauseOnCall: number | null = null;
   readonly scored: string[] = [];
   /** What each `score` call was handed. */
   readonly given: ScoreOptions[] = [];
@@ -209,65 +220,21 @@ class FakeEmbeddingMatch implements Pick<EmbeddingMatchService, 'enabled' | 'sco
   async score(target: ScoreTarget, options: ScoreOptions = {}): Promise<ScoreOutcome> {
     this.given.push(options);
     this.calls += 1;
+    vi.advanceTimersByTime(this.takesMs);
     if (this.throwOnCall === this.calls) throw new Error('killed');
+    if (this.pauseOnCall === this.calls) this.embedder.pausedUntil = new Date('2026-12-31T00:00:00Z');
     const app = this.repo.applications.find((a) => a.id === target.applicationId)!;
     // As the real service: the run's version when it is given one.
     const version =
       options.run?.requirements.version ??
       (await this.repo.findCurrentVersion(target.companyId, target.jobId))!;
     this.scored.push(target.applicationId);
-    if (!this.embedderUp) {
+    if (!this.embedderUp || this.embedder.pausedUntil) {
       app.score = { version, status: 'not_scored', reason: 'embedder_failed' };
       return { outcome: 'not_scored', reason: 'embedder_failed' };
     }
     app.score = { version, status: 'scored' };
     return { outcome: 'scored', overall: 0.5 };
-  }
-}
-
-type FakeState = 'waiting' | 'active' | 'completed' | 'failed';
-interface FakeJob {
-  id: string;
-  data: unknown;
-  progress: unknown;
-  returnvalue: unknown;
-  finishedOn?: number;
-  state: FakeState;
-  getState(): Promise<FakeState>;
-  remove(): Promise<void>;
-}
-
-class FakeQueue {
-  readonly jobs = new Map<string, FakeJob>();
-  addCalls = 0;
-
-  async add(_name: string, data: unknown, opts: { jobId: string }) {
-    this.addCalls += 1;
-    const existing = this.jobs.get(opts.jobId);
-    if (existing) return existing;
-    const job: FakeJob = {
-      id: opts.jobId,
-      data,
-      progress: 0,
-      returnvalue: undefined,
-      state: 'waiting',
-      getState: async () => job.state,
-      remove: async () => {
-        if (!(await this.remove(opts.jobId))) throw new Error(`Job ${opts.jobId} could not be removed`);
-      },
-    };
-    this.jobs.set(opts.jobId, job);
-    return job;
-  }
-
-  async getJob(id: string) {
-    return this.jobs.get(id);
-  }
-
-  /** 1 when it was removed. 0, without an error, when it is gone or a worker is on it. */
-  async remove(id: string): Promise<number> {
-    if (this.jobs.get(id)?.state === 'active') return 0;
-    return this.jobs.delete(id) ? 1 : 0;
   }
 }
 
@@ -287,17 +254,43 @@ const req = (id: string, tier: Requirement['tier'], keywords: string[]): Require
   keywords,
 });
 
+const FIRST: RecheckBatchInput = { after: null, version: null };
+
 describe('RecheckService', () => {
   let repo: InMemoryRecheckRepository;
-  let queue: FakeQueue;
   let embeddingMatch: FakeEmbeddingMatch;
   let service: RecheckService;
+  /** How long reading the Job takes, on the fake clock. */
+  let jobReadMs: number;
   const job = { id: 'job-1', slug: 'backend' } as JobWithStages;
   const slug = job.slug;
+  const owner = membershipWithRole('owner');
+  const go = req('go', 'must_have', ['go']);
+  const rust = req('rust', 'must_have', ['rust']);
+
+  const batch = (input = FIRST) => service.batch(user, owner, slug, input);
+
+  /** Sends batches as the open page does, until one says that the run is done. Returns every answer. */
+  async function runToTheEnd(from = FIRST): Promise<RecheckBatchAnswer[]> {
+    const answers: RecheckBatchAnswer[] = [];
+    let next = from;
+    for (;;) {
+      const answer = await batch(next);
+      answers.push(answer);
+      if (answer.done) return answers;
+      if (answers.length > 50) throw new Error('the run does not end');
+      next = { after: answer.after, version: answer.version };
+    }
+  }
+
+  const seedMany = (ids: string[], rest: Partial<FakeApplication> = {}) => {
+    for (const id of ids) repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust', ...rest });
+  };
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    jobReadMs = 0;
     repo = new InMemoryRecheckRepository();
-    queue = new FakeQueue();
     embeddingMatch = new FakeEmbeddingMatch(repo);
     const moduleRef = await Test.createTestingModule({
       imports: [AuthorizationModule.forRoot()],
@@ -305,19 +298,15 @@ describe('RecheckService', () => {
     }).compile();
 
     // Only company-1 owns job-1, as the real JobsService would answer.
-    const get = async (membership: Membership, jobSlug: string) => {
-      if (membership.company.id !== company.id || jobSlug !== job.slug) {
-        throw new NotFoundException();
-      }
-      return job;
-    };
     const jobs = {
-      get,
       getWithRequirements: async (membership: Membership, jobSlug: string) => {
-        const found = await get(membership, jobSlug);
-        const current = repo.latestVersion(found.id);
+        if (membership.company.id !== company.id || jobSlug !== job.slug) {
+          throw new NotFoundException();
+        }
+        vi.advanceTimersByTime(jobReadMs);
+        const current = repo.latestVersion(job.id);
         return {
-          ...found,
+          ...job,
           requirements: current?.requirements ?? [],
           requirementsVersion: current?.version ?? 0,
         };
@@ -328,20 +317,24 @@ describe('RecheckService', () => {
       jobs,
       repo as unknown as RecheckRepository,
       moduleRef.get(AuthorizationService),
-      queue as unknown as Queue,
       embeddingMatch as unknown as EmbeddingMatchService,
+      embeddingMatch.embedder as unknown as Embedder,
     );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('count', () => {
     it('is zero for a Job with no Requirements version, whatever its Applications', async () => {
-      repo.seedApplication({ id: 'a1', jobId: job.id });
+      seedMany(['a1']);
 
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 0 });
+      expect(await service.count(owner, slug)).toEqual({ count: 0, paused: false });
     });
 
     it('counts only non-rejected Applications with a readable CV and no result or an older one', async () => {
-      const v1 = repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
+      const v1 = repo.seedVersion(job.id, [go]);
       repo.seedApplication({ id: 'new', jobId: job.id });
       repo.seedApplication({ id: 'rejected', jobId: job.id, status: 'rejected' });
       repo.seedApplication({ id: 'unreadable', jobId: job.id, cv: 'unreadable' });
@@ -353,18 +346,18 @@ describe('RecheckService', () => {
         jobId: job.id,
         result: { version: v1, missedMustHave: false, results: {} },
       });
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 1 });
+      expect(await service.count(owner, slug)).toEqual({ count: 1, paused: false });
 
       repo.seedVersion(job.id, [req('go', 'must_have', ['golang'])]);
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 2 });
+      expect(await service.count(owner, slug)).toEqual({ count: 2, paused: false });
     });
 
     it('takes the Requirements from the Job it has just read, not from a second read', async () => {
       embeddingMatch.enabled = true;
-      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
-      repo.seedApplication({ id: 'a1', jobId: job.id });
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1']);
 
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 1 });
+      expect(await service.count(owner, slug)).toEqual({ count: 1, paused: false });
       expect(repo.requirementReads).toBe(0);
     });
 
@@ -375,166 +368,217 @@ describe('RecheckService', () => {
     });
   });
 
-  describe('start', () => {
-    beforeEach(() => {
-      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
-      repo.seedApplication({ id: 'a1', jobId: job.id });
-    });
+  describe('who may run a batch', () => {
+    it('is refused for an interviewer and answers 404 for another tenant, and does nothing', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1']);
 
-    it('enqueues one run with a stable jobId and reports it as running', async () => {
-      const status = await service.start(user, membershipWithRole('owner'), slug);
-
-      expect(queue.jobs.size).toBe(1);
-      expect([...queue.jobs.keys()]).toEqual([`recheck-${job.id}`]);
-      expect(status).toEqual({ state: 'running', processed: 0, total: 1 });
-    });
-
-    it('is a no-op while a run is waiting or active', async () => {
-      await service.start(user, membershipWithRole('owner'), slug);
-      await service.start(user, membershipWithRole('owner'), slug);
-      queue.jobs.get(`recheck-${job.id}`)!.state = 'active';
-      await service.start(user, membershipWithRole('owner'), slug);
-
-      expect(queue.addCalls).toBe(1);
-    });
-
-    it('starts a new run once the previous one finished', async () => {
-      await service.start(user, membershipWithRole('owner'), slug);
-      const first = queue.jobs.get(`recheck-${job.id}`)!;
-      first.state = 'completed';
-      repo.seedVersion(job.id, [req('go', 'must_have', ['golang'])]);
-
-      const status = await service.start(user, membershipWithRole('owner'), slug);
-
-      expect(queue.addCalls).toBe(2);
-      expect(queue.jobs.get(`recheck-${job.id}`)).not.toBe(first);
-      expect(status.state).toBe('running');
-    });
-
-    it('answers both of two starts at the same moment after a finished run', async () => {
-      const owner = membershipWithRole('owner');
-      await service.start(user, owner, slug);
-      queue.jobs.get(`recheck-${job.id}`)!.state = 'completed';
-      repo.seedVersion(job.id, [req('go', 'must_have', ['golang'])]);
-
-      const statuses = await Promise.all([service.start(user, owner, slug), service.start(user, owner, slug)]);
-
-      expect(statuses.map(({ state }) => state)).toEqual(['running', 'running']);
-      expect(queue.jobs.size).toBe(1);
-    });
-
-    it('does not enqueue when nothing needs a Re-check', async () => {
-      repo.applications[0]!.cv = 'unreadable';
-
-      const status = await service.start(user, membershipWithRole('owner'), slug);
-
-      expect(queue.addCalls).toBe(0);
-      expect(status).toEqual({ state: 'idle', lastRun: null, count: 0 });
-      expect(repo.counts).toBe(1);
-    });
-
-    it('is refused for an interviewer and answers 404 for another tenant', async () => {
       await expect(
-        service.start(user, membershipWithRole('interviewer'), slug),
+        service.batch(user, membershipWithRole('interviewer'), slug, FIRST),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
-        service.start(user, membershipWithRole('owner', otherCompany), slug),
+        service.batch(user, membershipWithRole('owner', otherCompany), slug, FIRST),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(queue.addCalls).toBe(0);
+      expect(repo.resultOf('a1')).toBeNull();
     });
   });
 
-  describe('status', () => {
-    it('is idle with no last run before any run, with a count of zero without Requirements', async () => {
-      repo.seedApplication({ id: 'a1', jobId: job.id });
+  describe('a run', () => {
+    it('writes a result on the current version for each Application that needs one, skipping the rest', async () => {
+      const version = repo.seedVersion(job.id, [go]);
+      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'I write Go' });
+      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'I write Rust' });
+      repo.seedApplication({ id: 'rej', jobId: job.id, status: 'rejected', text: 'Go' });
+      repo.seedApplication({ id: 'unread', jobId: job.id, cv: 'unreadable', text: 'Go' });
 
-      expect(await service.status(membershipWithRole('owner'), slug)).toEqual({
-        state: 'idle',
-        lastRun: null,
-        count: 0,
-      });
+      expect(await batch()).toEqual({ done: true, processed: 2, count: 0, paused: false });
+
+      expect(repo.resultOf('a1')).toMatchObject({ version, missedMustHave: false });
+      expect(repo.resultOf('a1')!.results['go']).toEqual({ matched: true, terms: ['go'] });
+      expect(repo.resultOf('a2')).toMatchObject({ version, missedMustHave: true });
+      expect(repo.resultOf('rej')).toBeNull();
+      expect(repo.resultOf('unread')).toBeNull();
+      expect(missedMustHave([go], repo.resultOf('a2')!.results)).toBe(true);
     });
 
-    it('carries the count of Applications needing a Re-check when no run is active', async () => {
-      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
-      repo.seedApplication({ id: 'a1', jobId: job.id });
-      repo.seedApplication({ id: 'a2', jobId: job.id });
+    it('reads a keyword-less Requirement as not checked: no marker, no failure', async () => {
+      const sentenceOnly = req('postgres', 'must_have', []);
+      const version = repo.seedVersion(job.id, [sentenceOnly, go]);
+      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'I write Go' });
+      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'I write Rust' });
 
-      expect(await service.status(membershipWithRole('owner'), slug)).toEqual({
-        state: 'idle',
-        lastRun: null,
-        count: 2,
-      });
+      expect(await batch()).toMatchObject({ done: true, processed: 2, count: 0 });
+
+      expect(repo.resultOf('a1')).toMatchObject({ version, missedMustHave: false });
+      expect(repo.resultOf('a1')!.results['postgres']).toEqual({ matched: null, terms: [] });
+      // Only the must-have that has keywords can be missed.
+      expect(repo.resultOf('a2')).toMatchObject({ version, missedMustHave: true });
     });
 
-    it('counts the Layer 3 work too when it is on', async () => {
+    it('never raises the marker for a Job whose only must-have has no keywords', async () => {
+      repo.seedVersion(job.id, [req('postgres', 'must_have', [])]);
+      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'Anything' });
+
+      await runToTheEnd();
+
+      expect(repo.resultOf('a1')).toMatchObject({ missedMustHave: false });
+    });
+
+    it('is done at once for a Job without a version', async () => {
+      seedMany(['a1']);
+
+      expect(await batch()).toEqual({ done: true, processed: 0, count: 0, paused: false });
+      expect(repo.resultOf('a1')).toBeNull();
+    });
+
+    it('gets through more Applications than one read of the database takes', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(Array.from({ length: 75 }, (_, index) => `a${String(index).padStart(2, '0')}`));
+
+      expect(await batch()).toEqual({ done: true, processed: 75, count: 0, paused: false });
+      expect(repo.saves).toBe(75);
+    });
+  });
+
+  describe('batches (with Layer 3 on)', () => {
+    beforeEach(() => {
       embeddingMatch.enabled = true;
-      const v1 = repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
-      // A current keyword result and no score: only the Layer 3 selection picks it up.
-      repo.seedApplication({
-        id: 'a1',
-        jobId: job.id,
-        result: { version: v1, missedMustHave: false, results: {} },
-      });
-
-      expect(await service.status(membershipWithRole('owner'), slug)).toMatchObject({ count: 1 });
     });
 
-    it('does not count while a run is active', async () => {
-      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
-      repo.seedApplication({ id: 'a1', jobId: job.id });
-      await service.start(user, membershipWithRole('owner'), slug);
-      repo.counts = 0;
-      repo.requirementReads = 0;
+    it('starts no new Application after 2 seconds, and says where to continue and how many are left', async () => {
+      const version = repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2', 'a3', 'a4', 'a5']);
+      embeddingMatch.takesMs = 900;
 
-      for (const state of ['waiting', 'active'] as const) {
-        queue.jobs.get(`recheck-${job.id}`)!.state = state;
-        await service.status(membershipWithRole('owner'), slug);
+      // 0.9 and 1.8 seconds are within the limit, so a third is started; 2.7 is not.
+      expect(await batch()).toEqual({ done: false, processed: 3, after: 'a3', version, left: 2 });
+      expect(await batch({ after: 'a3', version })).toEqual({ done: true, processed: 2, count: 0, paused: false });
+    });
+
+    it('always does at least one, however slow, and each Application once over the whole run', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2', 'a3']);
+      embeddingMatch.takesMs = 5 * BATCH_MS;
+      jobReadMs = BATCH_MS; // the time is up before the first one starts
+
+      const answers = await runToTheEnd();
+
+      expect(answers.map((answer) => [answer.done, answer.processed])).toEqual([
+        [false, 1],
+        [false, 1],
+        [true, 1],
+      ]);
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2', 'a3']);
+      expect(repo.saves).toBe(3);
+    });
+
+    it('starts over on the new version after an edit between two batches', async () => {
+      const v1 = repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2', 'a3']);
+      embeddingMatch.takesMs = BATCH_MS;
+      expect(await batch()).toMatchObject({ processed: 1, after: 'a1', version: v1 });
+
+      const v2 = repo.seedVersion(job.id, [rust]);
+      const answer = await batch({ after: 'a1', version: v1 });
+
+      expect(answer).toEqual({ done: false, processed: 1, after: 'a1', version: v2, left: 2 });
+      expect(repo.resultOf('a1')).toMatchObject({ version: v2 });
+    });
+
+    it('starts over after an edit during the last batch, instead of ending on the old version', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2']);
+      repo.afterEachSave((saves) => {
+        if (saves === 2) repo.seedVersion(job.id, [rust]);
+      });
+
+      const answers = await runToTheEnd();
+
+      expect(answers).toEqual([
+        { done: false, processed: 2, after: null, version: 2, left: 2 },
+        { done: true, processed: 2, count: 0, paused: false },
+      ]);
+      for (const app of repo.applications) {
+        expect(app.result).toMatchObject({ version: 2 });
+        expect(Object.keys(app.result!.results)).toEqual(['rust']);
+        expect(app.score).toEqual({ version: 2, status: 'scored' });
       }
-
-      expect(repo.counts).toBe(0);
-      expect(repo.requirementReads).toBe(0);
     });
 
-    it('shows progress while running and the last run once finished', async () => {
-      repo.seedVersion(job.id, [req('go', 'must_have', ['go'])]);
-      repo.seedApplication({ id: 'a1', jobId: job.id });
-      await service.start(user, membershipWithRole('owner'), slug);
-      const queued = queue.jobs.get(`recheck-${job.id}`)!;
+    it('continues with what is left when a run was cut off and a new one starts', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2', 'a3']);
+      embeddingMatch.takesMs = BATCH_MS;
+      await batch(); // the page is closed after this one
 
-      queued.state = 'active';
-      queued.progress = { processed: 3, total: 7 };
-      expect(await service.status(membershipWithRole('owner'), slug)).toEqual({
-        state: 'running',
-        processed: 3,
-        total: 7,
+      expect(await service.count(owner, slug)).toEqual({ count: 2, paused: false });
+      await runToTheEnd();
+
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2', 'a3']);
+      expect(await service.count(owner, slug)).toEqual({ count: 0, paused: false });
+    });
+
+    it('continues with what is left after a batch that failed halfway', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2', 'a3']);
+      embeddingMatch.throwOnCall = 2;
+      await expect(batch()).rejects.toThrow('killed');
+
+      await runToTheEnd();
+
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2', 'a3']);
+    });
+
+    it('ends while the embedder is down, each Application tried once, and scores them once it is back', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2']);
+      embeddingMatch.takesMs = BATCH_MS;
+      embeddingMatch.embedderUp = false;
+
+      expect(await runToTheEnd()).toEqual([
+        { done: false, processed: 1, after: 'a1', version: 1, left: 1 },
+        // Both still need a score, which the button offers again.
+        { done: true, processed: 1, count: 2, paused: false },
+      ]);
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2']);
+      // The keyword results were written regardless.
+      expect(repo.resultOf('a1')).toMatchObject({ version: 1 });
+
+      embeddingMatch.embedderUp = true;
+      expect((await runToTheEnd()).at(-1)).toMatchObject({ done: true, count: 0 });
+      expect(repo.applications.map((a) => a.score?.status)).toEqual(['scored', 'scored']);
+    });
+
+    it('tries each Application once, even one that is behind again after its turn', async () => {
+      repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2']);
+      embeddingMatch.takesMs = BATCH_MS;
+      // As a submit still on the older version landing after the run wrote its row.
+      repo.afterEachSave((saves) => {
+        if (saves === 1) repo.applications[0]!.result = null;
       });
 
-      queued.state = 'completed';
-      queued.returnvalue = { processed: 7 };
-      queued.finishedOn = Date.parse('2026-01-02T03:04:05Z');
-      expect(await service.status(membershipWithRole('owner'), slug)).toEqual({
-        state: 'idle',
-        lastRun: { finishedAt: '2026-01-02T03:04:05.000Z', processed: 7, failed: false },
-        // The fake run wrote no result, so the one Application still needs a Re-check.
-        count: 1,
-      });
+      expect((await runToTheEnd()).at(-1)).toEqual({ done: true, processed: 1, count: 1, paused: false });
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2']);
+    });
 
-      queued.state = 'failed';
-      queued.returnvalue = undefined;
-      expect(await service.status(membershipWithRole('owner'), slug)).toMatchObject({
-        state: 'idle',
-        lastRun: { failed: true },
-      });
+    it('reads the Requirements list only with the Job, and shares one scoring run in a batch', async () => {
+      repo.seedVersion(job.id, [go]);
+      for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: `${id} Go` });
+
+      await batch();
+
+      expect(repo.requirementReads).toBe(0);
+      expect(new Set(embeddingMatch.given.map((options) => options.run)).size).toBe(1);
+      expect(embeddingMatch.given.map((options) => options.cv)).toEqual([
+        { status: 'readable', text: 'a1 Go', createdAt: new Date(0) },
+        { status: 'readable', text: 'a2 Go', createdAt: new Date(0) },
+        { status: 'readable', text: 'a3 Go', createdAt: new Date(0) },
+      ]);
     });
   });
 
   describe('the Layer 3 stage (embedding match)', () => {
-    const owner = membershipWithRole('owner');
-    const data = { companyId: company.id, jobId: job.id };
-    const go = req('go', 'must_have', ['go']);
-    const sentence = req('postgres', 'must_have', []);
-
     beforeEach(() => {
       embeddingMatch.enabled = true;
     });
@@ -543,20 +587,19 @@ describe('RecheckService', () => {
       const v1 = repo.seedVersion(job.id, [go]);
       const done = { version: v1, missedMustHave: false, results: {} };
       repo.seedApplication({ id: 'missing', jobId: job.id, result: done });
-      // Pending for longer than the submit-time job can still be working: its last attempt died
-      // without writing a result (a database error), so nothing else will ever score it.
+      // Pending for longer than a submit can still be working on it: nothing else will ever score it.
       repo.seedApplication({
         id: 'abandoned',
         jobId: job.id,
         result: done,
         score: { version: v1, status: 'pending', ageMinutes: PENDING_STALE_MINUTES },
       });
-      // Pending for a minute: the submit-time job is still working on it, so Re-check leaves it.
+      // Just written: its submit is still working on it, so Re-check leaves it.
       repo.seedApplication({
         id: 'in-flight',
         jobId: job.id,
         result: done,
-        score: { version: v1, status: 'pending', ageMinutes: 1 },
+        score: { version: v1, status: 'pending', ageMinutes: 0 },
       });
       repo.seedApplication({
         id: 'failed',
@@ -581,11 +624,11 @@ describe('RecheckService', () => {
         score: { version: v1, status: 'not_scored', reason: 'cv_unreadable' },
       });
 
-      expect(await service.count(owner, slug)).toEqual({ count: 4 });
+      expect(await service.count(owner, slug)).toEqual({ count: 4, paused: false });
 
       // A new Requirements version puts every readable Application behind, scored or not.
-      repo.seedVersion(job.id, [go, sentence]);
-      expect(await service.count(owner, slug)).toEqual({ count: 8 });
+      repo.seedVersion(job.id, [go, rust]);
+      expect(await service.count(owner, slug)).toEqual({ count: 8, paused: false });
     });
 
     it('scores an abandoned pending Application in a run and leaves an in-flight one alone', async () => {
@@ -597,340 +640,109 @@ describe('RecheckService', () => {
         result: done,
         score: { version: v1, status: 'pending', ageMinutes: PENDING_STALE_MINUTES },
       });
-      // One minute short of the threshold: still in flight.
       repo.seedApplication({
         id: 'in-flight',
         jobId: job.id,
         result: done,
-        score: { version: v1, status: 'pending', ageMinutes: PENDING_STALE_MINUTES - 1 },
+        score: { version: v1, status: 'pending', ageMinutes: 0 },
       });
 
-      expect(await service.run(data, async () => {})).toEqual({ processed: 1 });
+      expect(await batch()).toMatchObject({ done: true, processed: 1 });
 
       expect(embeddingMatch.scored).toEqual(['abandoned']);
-      expect(repo.applications[0]!.score).toMatchObject({ status: 'scored' });
       expect(repo.applications[1]!.score).toMatchObject({ status: 'pending' });
     });
 
     it('skips rejected Applications, unreadable CVs and unfinished uploads', async () => {
       const v1 = repo.seedVersion(job.id, [go]);
-      const done = { version: v1, missedMustHave: false, results: {} };
-      repo.seedApplication({ id: 'rejected', jobId: job.id, status: 'rejected', result: done });
-      repo.seedApplication({ id: 'unreadable', jobId: job.id, cv: 'unreadable', result: done });
-      repo.seedApplication({ id: 'failed', jobId: job.id, cv: 'failed', result: done });
-      repo.seedApplication({ id: 'nocv', jobId: job.id, cv: null, result: done });
-      repo.seedApplication({ id: 'pending-upload', jobId: job.id, cvUploaded: false, result: done });
+      const result = { version: v1, missedMustHave: false, results: {} };
+      seedMany(['rejected'], { status: 'rejected', result });
+      seedMany(['unreadable'], { cv: 'unreadable', result });
+      seedMany(['failed'], { cv: 'failed', result });
+      seedMany(['nocv'], { cv: null, result });
+      seedMany(['pending-upload'], { cvUploaded: false, result });
 
-      expect(await service.count(owner, slug)).toEqual({ count: 0 });
+      expect(await service.count(owner, slug)).toEqual({ count: 0, paused: false });
     });
 
     it('is zero when Layer 3 is off, even for Applications with no score', async () => {
       const v1 = repo.seedVersion(job.id, [go]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, result: { version: v1, missedMustHave: false, results: {} } });
+      seedMany(['a1'], { result: { version: v1, missedMustHave: false, results: {} } });
       embeddingMatch.enabled = false;
 
-      expect(await service.count(owner, slug)).toEqual({ count: 0 });
-      await service.run(data, async () => {});
+      expect(await service.count(owner, slug)).toEqual({ count: 0, paused: false });
+      await batch();
       expect(embeddingMatch.scored).toEqual([]);
-      expect(repo.applications[0]!.score).toBeNull();
     });
 
     it('is zero for a Job whose current Requirements list is empty (nothing to score against)', async () => {
       const v1 = repo.seedVersion(job.id, []);
-      repo.seedApplication({ id: 'a1', jobId: job.id, result: { version: v1, missedMustHave: false, results: {} } });
+      seedMany(['a1'], { result: { version: v1, missedMustHave: false, results: {} } });
+      // Nor is it paused: a day without a limit would change nothing here.
+      embeddingMatch.embedder.pausedUntil = new Date('2026-12-31T00:00:00Z');
 
-      expect(await service.count(owner, slug)).toEqual({ count: 0 });
-      expect(await service.run(data, async () => {})).toEqual({ processed: 0 });
+      expect(await service.count(owner, slug)).toEqual({ count: 0, paused: false });
+      expect(await batch()).toEqual({ done: true, processed: 0, count: 0, paused: false });
     });
 
-    it('starts a run for an Application that only lacks a score', async () => {
-      const v1 = repo.seedVersion(job.id, [go]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, result: { version: v1, missedMustHave: false, results: {} } });
-
-      expect(await service.start(user, owner, slug)).toEqual({ state: 'running', processed: 0, total: 1 });
-    });
-
-    it('does the keyword step and the scoring step for an Application, and counts it once in the progress', async () => {
+    it('does the keyword step and the scoring step for an Application, and counts it once', async () => {
       repo.seedVersion(job.id, [go]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'Go' });
-      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'Go' });
-      const reports: { processed: number; total: number }[] = [];
+      seedMany(['a1', 'a2']);
 
-      const result = await service.run(data, async (p) => void reports.push(p), 1);
+      expect(await batch()).toEqual({ done: true, processed: 2, count: 0, paused: false });
 
-      expect(result).toEqual({ processed: 2 });
-      expect(reports).toEqual([
-        { processed: 1, total: 2 },
-        { processed: 2, total: 2 },
-      ]);
       expect(embeddingMatch.scored).toEqual(['a1', 'a2']);
       expect(repo.resultOf('a1')).toMatchObject({ version: 1 });
-      expect(repo.applications[0]!.score).toMatchObject({ version: 1, status: 'scored' });
-      expect(await service.count(owner, slug)).toEqual({ count: 0 });
-    });
-
-    it('scores a not-scored Application once the embedder is back, and ends the run while it is down', async () => {
-      repo.seedVersion(job.id, [go]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'Go' });
-      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'Go' });
-      embeddingMatch.embedderUp = false;
-
-      // Down: both end "embedder failed" and the run still finishes (each Application is tried once).
-      expect(await service.run(data, async () => {}, 1)).toEqual({ processed: 2 });
-      expect(repo.applications.map((a) => a.score)).toEqual([
-        { version: 1, status: 'not_scored', reason: 'embedder_failed' },
-        { version: 1, status: 'not_scored', reason: 'embedder_failed' },
-      ]);
-      // The keyword results were written regardless.
-      expect(repo.resultOf('a1')).toMatchObject({ version: 1 });
-      expect(await service.count(owner, slug)).toEqual({ count: 2 });
-
-      embeddingMatch.embedderUp = true;
-      expect(await service.run(data, async () => {}, 1)).toEqual({ processed: 2 });
-      expect(repo.applications.map((a) => a.score?.status)).toEqual(['scored', 'scored']);
-      expect(await service.count(owner, slug)).toEqual({ count: 0 });
-    });
-
-    it('after a restart mid-run only scores what is still missing', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
-      embeddingMatch.throwOnCall = 2;
-      await expect(service.run(data, async () => {}, 1)).rejects.toThrow('killed');
-      expect(embeddingMatch.scored).toEqual(['a1']);
-
-      embeddingMatch.throwOnCall = null;
-      const result = await service.run(data, async () => {}, 1);
-
-      expect(result).toEqual({ processed: 2 });
-      expect(embeddingMatch.scored).toEqual(['a1', 'a2', 'a3']);
-      expect(await service.count(owner, slug)).toEqual({ count: 0 });
-    });
-
-    it('reads the Requirements once per version, however many chunks, and shares one run', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: `${id} Go` });
-
-      await service.run(data, async () => {}, 1);
-
-      expect(repo.requirementReads).toBe(1);
-      expect(new Set(embeddingMatch.given.map((options) => options.run)).size).toBe(1);
-      expect(embeddingMatch.given.map((options) => options.cv)).toEqual([
-        { status: 'readable', text: 'a1 Go', createdAt: new Date(0) },
-        { status: 'readable', text: 'a2 Go', createdAt: new Date(0) },
-        { status: 'readable', text: 'a3 Go', createdAt: new Date(0) },
-      ]);
-    });
-
-    it('reads the Requirements again, and starts a new run, when the version changes mid-run', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2']) repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust' });
-      repo.afterEachSave((saves) => {
-        if (saves === 1) repo.seedVersion(job.id, [req('rust', 'must_have', ['rust'])]);
-      });
-
-      await service.run(data, async () => {}, 1);
-
-      expect(repo.requirementReads).toBe(2);
-      expect([...new Set(embeddingMatch.given.map((options) => options.run?.requirements.version))]).toEqual([1, 2]);
-    });
-
-    it('counts once, and again only after an edit saved mid-run', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust' });
-      repo.afterEachSave((saves) => {
-        if (saves === 2) repo.seedVersion(job.id, [req('rust', 'must_have', ['rust'])]);
-      });
-      const reports: { processed: number; total: number }[] = [];
-
-      await service.run(data, async (p) => void reports.push(p), 1);
-
-      expect(repo.counts).toBe(2);
-      // The two done under the old version are behind again: two done, three still to do.
-      expect(reports).toEqual([
-        { processed: 1, total: 3 },
-        { processed: 2, total: 3 },
-        { processed: 3, total: 5 },
-        { processed: 4, total: 5 },
-        { processed: 5, total: 5 },
-      ]);
-    });
-
-    it('re-scores everything against a Requirements version saved mid-run', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2', 'a3', 'a4']) repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust' });
-      repo.afterEachSave((saves) => {
-        if (saves === 1) repo.seedVersion(job.id, [req('rust', 'must_have', ['rust'])]);
-      });
-
-      await service.run(data, async () => {}, 2);
-
-      for (const app of repo.applications) {
-        expect(app.result).toMatchObject({ version: 2 });
-        expect(app.score).toMatchObject({ version: 2, status: 'scored' });
-      }
-      expect(await service.count(owner, slug)).toEqual({ count: 0 });
+      expect(repo.applications[0]!.score).toEqual({ version: 1, status: 'scored' });
     });
   });
 
-  describe('run (the processor body)', () => {
-    const data = { companyId: company.id, jobId: job.id };
-    const go = req('go', 'must_have', ['go']);
+  describe('while scoring is paused', () => {
+    const until = new Date('2026-12-31T00:00:00Z');
 
-    it('writes a result on the current version for each Application that needs one, skipping the rest', async () => {
-      const version = repo.seedVersion(job.id, [go]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'I write Go' });
-      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'I write Rust' });
-      repo.seedApplication({ id: 'rej', jobId: job.id, status: 'rejected', text: 'Go' });
-      repo.seedApplication({ id: 'unread', jobId: job.id, cv: 'unreadable', text: 'Go' });
-
-      const result = await service.run(data, async () => {});
-
-      expect(result).toEqual({ processed: 2 });
-      expect(repo.resultOf('a1')).toMatchObject({ version, missedMustHave: false });
-      expect(repo.resultOf('a1')!.results['go']).toEqual({ matched: true, terms: ['go'] });
-      expect(repo.resultOf('a2')).toMatchObject({ version, missedMustHave: true });
-      expect(repo.resultOf('rej')).toBeNull();
-      expect(repo.resultOf('unread')).toBeNull();
-      expect(missedMustHave([go], repo.resultOf('a2')!.results)).toBe(true);
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 0 });
+    beforeEach(() => {
+      embeddingMatch.enabled = true;
     });
 
-    it('reads a keyword-less Requirement as not checked: no marker, no failure', async () => {
-      const sentenceOnly = req('postgres', 'must_have', []);
-      const version = repo.seedVersion(job.id, [sentenceOnly, go]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'I write Go' });
-      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'I write Rust' });
+    it('counts and does the keyword checks, and neither counts nor tries a score', async () => {
+      const v1 = repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2']);
+      seedMany(['score-only'], { result: { version: v1, missedMustHave: false, results: {} } });
+      embeddingMatch.embedder.pausedUntil = until;
 
-      const result = await service.run(data, async () => {});
+      expect(await service.count(owner, slug)).toEqual({ count: 2, paused: true });
+      expect(await batch()).toEqual({ done: true, processed: 2, count: 0, paused: true });
 
-      expect(result).toEqual({ processed: 2 });
-      expect(repo.resultOf('a1')).toMatchObject({ version, missedMustHave: false });
-      expect(repo.resultOf('a1')!.results['postgres']).toEqual({ matched: null, terms: [] });
-      // Only the must-have that has keywords can be missed.
-      expect(repo.resultOf('a2')).toMatchObject({ version, missedMustHave: true });
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 0 });
+      expect(repo.resultOf('a1')).toMatchObject({ version: v1 });
+      expect(embeddingMatch.scored).toEqual([]);
+      expect(repo.applications.map(({ score }) => score)).toEqual([null, null, null]);
     });
 
-    it('never raises the marker for a Job whose only must-have has no keywords', async () => {
-      repo.seedVersion(job.id, [req('postgres', 'must_have', [])]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'Anything' });
+    it('finishes the keyword checks when the pause starts mid-run, then says so', async () => {
+      const v1 = repo.seedVersion(job.id, [go]);
+      seedMany(['a1', 'a2']);
+      seedMany(['a3-score-only'], { result: { version: v1, missedMustHave: false, results: {} } });
+      seedMany(['a4']);
+      embeddingMatch.pauseOnCall = 2;
 
-      await service.run(data, async () => {});
+      expect(await runToTheEnd()).toEqual([{ done: true, processed: 3, count: 0, paused: true }]);
 
-      expect(repo.resultOf('a1')).toMatchObject({ missedMustHave: false });
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2']);
+      expect(repo.resultOf('a4')).toMatchObject({ version: v1 });
+      expect(repo.applications.map(({ score }) => score?.status ?? null)).toEqual(['scored', 'not_scored', null, null]);
     });
 
-    it('works in chunks and reports progress after each', async () => {
+    it('scores what was skipped once the pause is over', async () => {
       repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2', 'a3', 'a4', 'a5']) {
-        repo.seedApplication({ id, jobId: job.id, text: 'Go' });
-      }
-      const reports: { processed: number; total: number }[] = [];
+      seedMany(['a1', 'a2']);
+      embeddingMatch.embedder.pausedUntil = until;
+      await runToTheEnd();
 
-      await service.run(data, async (p) => void reports.push(p), 2);
+      embeddingMatch.embedder.pausedUntil = null;
 
-      expect(reports).toEqual([
-        { processed: 2, total: 5 },
-        { processed: 4, total: 5 },
-        { processed: 5, total: 5 },
-      ]);
-    });
-
-    it('counts the total once, however many chunks', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2', 'a3', 'a4', 'a5']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
-
-      await service.run(data, async () => {}, 2);
-
-      expect(repo.counts).toBe(1);
-    });
-
-    it('never reports more processed than the total when an Application turns up mid-run', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
-      repo.afterEachSave((saves) => {
-        if (saves === 1) repo.seedApplication({ id: 'z1', jobId: job.id, text: 'Go' });
-      });
-      const reports: { processed: number; total: number }[] = [];
-
-      await service.run(data, async (p) => void reports.push(p), 1);
-
-      expect(reports).toEqual([
-        { processed: 1, total: 2 },
-        { processed: 2, total: 2 },
-        { processed: 3, total: 3 },
-      ]);
-    });
-
-    it.each([1, 2])(
-      'ends at done when a counted Application is rejected before its turn (chunks of %i)',
-      async (chunkSize) => {
-        repo.seedVersion(job.id, [go]);
-        for (const id of ['a1', 'a2', 'a3']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
-        repo.afterEachSave((saves) => {
-          if (saves === 1) repo.applications[2]!.status = 'rejected';
-        });
-        const reports: { processed: number; total: number }[] = [];
-
-        await service.run(data, async (p) => void reports.push(p), chunkSize);
-
-        expect(reports.at(-1)).toEqual({ processed: 2, total: 2 });
-      },
-    );
-
-    it('tries each Application once, even one that is behind again after its turn', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2']) repo.seedApplication({ id, jobId: job.id, text: 'Go' });
-      // As a submit still on the older version landing after the run wrote its row.
-      repo.afterEachSave((saves) => {
-        if (saves > 3) throw new Error('walked the same Applications again');
-        if (saves === 1) repo.applications[0]!.result = null;
-      });
-
-      expect(await service.run(data, async () => {}, 1)).toEqual({ processed: 2 });
-    });
-
-    it('picks up an edit saved mid-run and ends on the latest version', async () => {
-      repo.seedVersion(job.id, [go]);
-      for (const id of ['a1', 'a2', 'a3', 'a4']) {
-        repo.seedApplication({ id, jobId: job.id, text: 'Go and Rust' });
-      }
-      let latest = 1;
-      repo.afterEachSave((saves) => {
-        if (saves === 1) latest = repo.seedVersion(job.id, [req('rust', 'must_have', ['rust'])]);
-      });
-
-      await service.run(data, async () => {}, 2);
-
-      expect(latest).toBe(2);
-      for (const id of ['a1', 'a2', 'a3', 'a4']) {
-        expect(repo.resultOf(id)).toMatchObject({ version: 2 });
-        expect(Object.keys(repo.resultOf(id)!.results)).toEqual(['rust']);
-      }
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 0 });
-    });
-
-    it('is safe to run again after an interrupted run (idempotent)', async () => {
-      repo.seedVersion(job.id, [go]);
-      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'Go' });
-      repo.seedApplication({ id: 'a2', jobId: job.id, text: 'Go' });
-      repo.afterEachSave((saves) => {
-        if (saves === 1) throw new Error('killed');
-      });
-      await expect(service.run(data, async () => {}, 1)).rejects.toThrow('killed');
-      repo.afterEachSave(() => {});
-
-      const result = await service.run(data, async () => {}, 1);
-
-      expect(result).toEqual({ processed: 1 });
-      expect(await service.count(membershipWithRole('owner'), slug)).toEqual({ count: 0 });
-    });
-
-    it('does nothing for a Job without a version', async () => {
-      repo.seedApplication({ id: 'a1', jobId: job.id, text: 'Go' });
-
-      expect(await service.run(data, async () => {})).toEqual({ processed: 0 });
-      expect(repo.resultOf('a1')).toBeNull();
+      expect(await service.count(owner, slug)).toEqual({ count: 2, paused: false });
+      expect(await batch()).toEqual({ done: true, processed: 2, count: 0, paused: false });
+      expect(embeddingMatch.scored).toEqual(['a1', 'a2']);
     });
   });
 });

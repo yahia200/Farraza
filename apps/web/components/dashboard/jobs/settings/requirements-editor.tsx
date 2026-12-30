@@ -57,8 +57,8 @@ const TIER_ITEM_CLASS = 'text-muted-foreground aria-pressed:text-foreground';
  * (`saveRequirements` runs it), so the editor has no copy of the rules beyond the counters it shows.
  *
  * The Re-check control (`RecheckControl`, ticket 08) is in the section's heading, rendered by the page. It
- * reads the saved version through the API, not this draft; a save changes the version the page keys both on,
- * which makes the control read the count and any run in progress again.
+ * reads the saved version through the API, not this draft; a save changes the version, which makes it read the count
+ * again, and a run in progress start over on the new list.
  */
 export function RequirementsEditor({
   companySlug,

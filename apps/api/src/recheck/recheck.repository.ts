@@ -53,11 +53,16 @@ export class RecheckRepository {
     return row ? { version: row.version, requirements: row.requirements as Requirement[] } : null;
   }
 
-  async countNeeding(companyId: string, jobId: string, version: number): Promise<number> {
-    // The FROM/JOIN/WHERE block must stay identical to the one in findNeeding, apart from its
-    // cursor: the progress total and the chunks must select the same rows. `db.raw.sql` takes
-    // whole queries only (no documented fragment composition; prisma-8 skill,
-    // references/queries.md), so it is repeated.
+  /** How many Applications after `after` (null: all) still need a Re-check. */
+  async countNeeding(
+    companyId: string,
+    jobId: string,
+    version: number,
+    after: string | null = null,
+  ): Promise<number> {
+    // The FROM/JOIN/WHERE block must stay identical to the one in findNeeding: what is left and the
+    // chunks must select the same rows. `db.raw.sql` takes whole queries only (no documented
+    // fragment composition; prisma-8 skill, references/queries.md), so it is repeated.
     if (version <= 0) return 0;
     const plan = this.prisma.db.raw.sql`
       SELECT count(*)::int AS n
@@ -68,6 +73,7 @@ export class RecheckRepository {
       WHERE a.company_id = ${bindUuid(companyId)}
         AND a.job_id = ${bindUuid(jobId)}
         AND a.status <> 'rejected'
+        AND a.id > ${bindUuid(after ?? START_OF_IDS)}
         AND (r.id IS NULL OR r.version < ${bindInt4(version)})
     `
       .returnsRow({ n: 'pg/int4@1' })
@@ -113,8 +119,7 @@ export class RecheckRepository {
    * Re-check with Layer 3 on: how many Applications need the keyword step, the scoring step or
    * both. The FROM/JOIN block is `countNeeding`'s plus a LEFT JOIN of `application_match_scores`
    * (docs/db-schema.md §3.27); the WHERE block must stay identical to the one in
-   * findNeedingWithScores, apart from its cursor. An Application is counted once however many
-   * steps it needs.
+   * findNeedingWithScores. An Application is counted once however many steps it needs.
    *
    * Needs the scoring step: no score row, one computed for an older Requirements version, one
    * still `pending` after `PENDING_STALE_MINUTES` (the submit-time job gave up without writing a
@@ -123,7 +128,12 @@ export class RecheckRepository {
    * purpose: only the re-embed command (ticket 11) clears it, and retrying it here would end the
    * same way. An unreadable CV is not selected at all (the `cv_texts` join).
    */
-  async countNeedingWithScores(companyId: string, jobId: string, version: number): Promise<number> {
+  async countNeedingWithScores(
+    companyId: string,
+    jobId: string,
+    version: number,
+    after: string | null = null,
+  ): Promise<number> {
     if (version <= 0) return 0;
     const plan = this.prisma.db.raw.sql`
       SELECT count(*)::int AS n
@@ -135,6 +145,7 @@ export class RecheckRepository {
       WHERE a.company_id = ${bindUuid(companyId)}
         AND a.job_id = ${bindUuid(jobId)}
         AND a.status <> 'rejected'
+        AND a.id > ${bindUuid(after ?? START_OF_IDS)}
         AND (
           r.id IS NULL OR r.version < ${bindInt4(version)}
           OR m.id IS NULL OR m.requirements_version < ${bindInt4(version)}
