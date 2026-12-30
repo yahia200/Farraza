@@ -41,7 +41,7 @@ class InMemoryPipelineRepository implements Pick<
     jobId: string;
     applicationId: string;
   })[] = [];
-  /** Per call of `findMatchScores`: its length is the query count for the embedding match. */
+  /** Per call of `findMatchScores`: its length is the query count for the scores. */
   readonly matchScoreReads: { companyId: string; jobId: string }[] = [];
 
   seedMatchScore(
@@ -58,7 +58,7 @@ class InMemoryPipelineRepository implements Pick<
     return new Map(
       this.matchScores
         .filter((r) => r.companyId === companyId && r.jobId === jobId)
-        .map(({ applicationId, version, status, reason, score }) => [applicationId, { version, status, reason, score }]),
+        .map(({ applicationId, version, status, score }) => [applicationId, { version, status, score }]),
     );
   }
 
@@ -797,79 +797,6 @@ describe('the pipeline board', () => {
     });
   });
 
-  describe('the embedding match on each card', () => {
-    it('carries the overall number and a state: scored, scoring, or not scored with its reason', async () => {
-      for (const id of ['scored', 'pending', 'unreadable', 'failed', 'changed']) repository.seedApplication({ id });
-      repository.seedMatchScore('scored', { status: 'scored', reason: null, score: 0.61 });
-      repository.seedMatchScore('pending', { status: 'pending', reason: null, score: null });
-      repository.seedMatchScore('unreadable', { status: 'not_scored', reason: 'cv_unreadable', score: null });
-      repository.seedMatchScore('failed', { status: 'not_scored', reason: 'embedder_failed', score: null });
-      repository.seedMatchScore('changed', { status: 'not_scored', reason: 'model_changed', score: null });
-
-      const cards = await cardsOf();
-
-      expect(Object.fromEntries(cards.map((c) => [c.id, [c.matchScore, c.matchState]]))).toEqual({
-        scored: [0.61, { status: 'scored' }],
-        pending: [null, { status: 'scoring' }],
-        unreadable: [null, { status: 'not_scored', reason: 'cv_unreadable' }],
-        failed: [null, { status: 'not_scored', reason: 'embedder_failed' }],
-        changed: [null, { status: 'not_scored', reason: 'model_changed' }],
-      });
-    });
-
-    it('reads as no score and no state for an Application with no row', async () => {
-      repository.seedApplication({ id: 'mona' });
-
-      const [card] = await cardsOf();
-
-      expect(card?.matchScore).toBeNull();
-      expect(card?.matchState).toBeNull();
-    });
-
-    it('carries nothing of the match but the overall number and the state', async () => {
-      repository.seedApplication({ id: 'mona' });
-      repository.seedMatchScore('mona', { status: 'scored', reason: null, score: 0.7 });
-
-      const [card] = await cardsOf();
-
-      expect(Object.keys(card ?? {}).filter((key) => /match|score|band|vector|chunk/i.test(key)).sort()).toEqual([
-        'matchRank',
-        'matchScore',
-        'matchState',
-      ]);
-    });
-
-    it('costs one query for the whole board, with or without Highlighted questions', async () => {
-      publish('version-1', formOf([city]));
-      for (const id of ['a', 'b', 'c']) repository.seedApplication({ id });
-      await cardsOf();
-      highlight(Q.city);
-      await cardsOf();
-
-      expect(repository.matchScoreReads).toEqual([
-        { companyId: 'company-1', jobId: 'job-1' },
-        { companyId: 'company-1', jobId: 'job-1' },
-      ]);
-    });
-
-    it('reads nothing for a Job with no Applications', async () => {
-      await cardsOf();
-
-      expect(repository.matchScoreReads).toEqual([]);
-    });
-
-    it('ignores a row of another company or Job, and reaches an interviewer', async () => {
-      repository.seedApplication({ id: 'mona' });
-      const scored = { status: 'scored', reason: null, score: 0.9 } as const;
-      repository.seedMatchScore('mona', scored, { companyId: 'company-2', jobId: 'job-1' });
-      repository.seedMatchScore('mona', scored, { companyId: 'company-1', jobId: 'job-9' });
-      expect((await cardsOf('interviewer'))[0]?.matchState).toBeNull();
-
-      repository.seedMatchScore('mona', scored);
-      expect((await cardsOf('interviewer'))[0]?.matchScore).toBe(0.9);
-    });
-  });
-
   describe('the Match rank', () => {
     const requirement = (id: string, tier: Requirement['tier'], keywords = [id]): Requirement => ({
       id,
@@ -901,7 +828,7 @@ describe('the pipeline board', () => {
       repository.seedApplication({ id, ...application });
       repository.seedReadableCv(id);
       repository.seedResult(id, { counts: { mustHavesMatched, niceToHavesMatched } });
-      if (score !== null) repository.seedMatchScore(id, { status: 'scored', reason: null, score });
+      if (score !== null) repository.seedMatchScore(id, { status: 'scored', score });
     }
 
     /** Every card's rank number (null for none), by Application id. */
@@ -983,7 +910,7 @@ describe('the pipeline board', () => {
       const counts = { mustHavesMatched: 3, niceToHavesMatched: 2 };
       for (const id of ['unreadable', 'unchecked', 'older', 'not-filled', 'ranked']) {
         repository.seedApplication({ id });
-        repository.seedMatchScore(id, { version: 2, status: 'scored', reason: null, score: 0.9 });
+        repository.seedMatchScore(id, { version: 2, status: 'scored', score: 0.9 });
         if (id !== 'unreadable') repository.seedReadableCv(id);
       }
       repository.seedResult('unreadable', { version: 2, counts });
@@ -1007,15 +934,10 @@ describe('the pipeline board', () => {
         repository.seedReadableCv(id);
         repository.seedResult(id, { version: 2, counts: { mustHavesMatched: 1, niceToHavesMatched: 0 } });
       }
-      repository.seedMatchScore('older-score', { version: 1, status: 'scored', reason: null, score: 0.9 });
-      repository.seedMatchScore('pending', { version: 2, status: 'pending', reason: null, score: null });
-      repository.seedMatchScore('failed', {
-        version: 2,
-        status: 'not_scored',
-        reason: 'embedder_failed',
-        score: null,
-      });
-      repository.seedMatchScore('low', { version: 2, status: 'scored', reason: null, score: 0.1 });
+      repository.seedMatchScore('older-score', { version: 1, status: 'scored', score: 0.9 });
+      repository.seedMatchScore('pending', { version: 2, status: 'pending', score: null });
+      repository.seedMatchScore('failed', { version: 2, status: 'not_scored', score: null });
+      repository.seedMatchScore('low', { version: 2, status: 'scored', score: 0.1 });
 
       await expect(ranks()).resolves.toEqual({ low: 1, 'older-score': 2, pending: 2, failed: 2 });
     });
@@ -1096,6 +1018,8 @@ describe('the pipeline board', () => {
         repository.seedApplication({ id: `result-${id}` });
         repository.seedReadableCv(`result-${id}`);
         repository.seedResult(`result-${id}`, {}, owner);
+        candidate(`score-${id}`, [1, 0]);
+        repository.seedMatchScore(`score-${id}`, { status: 'scored', score: 0.9 }, owner);
       }
 
       await expect(ranks()).resolves.toEqual({
@@ -1104,6 +1028,9 @@ describe('the pipeline board', () => {
         'cv-their-job': null,
         'result-their-company': null,
         'result-their-job': null,
+        // Their scores would put these two before mine.
+        'score-their-company': 2,
+        'score-their-job': 2,
       });
     });
 
@@ -1128,6 +1055,16 @@ describe('the pipeline board', () => {
       expect(repository.resultReads).toEqual([]);
       expect(repository.matchScoreReads).toEqual([]);
       expect(repository.readableCvReads).toEqual([]);
+    });
+
+    it('sends no score or scoring state with it', async () => {
+      requires(threeMustsTwoNices);
+      candidate('mona', [1, 0], 0.7);
+
+      const [card] = await cardsOf();
+
+      expect(Object.keys(card ?? {}).filter((key) => /match|score|band|vector|chunk/i.test(key))).toEqual(['matchRank']);
+      expect(card?.matchRank).toEqual({ rank: 1, mustHavesMatched: 1, niceToHavesMatched: 0 });
     });
 
     it('reaches an interviewer', async () => {

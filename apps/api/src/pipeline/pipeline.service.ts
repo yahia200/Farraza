@@ -35,7 +35,6 @@ import type {
   CvState,
   EmbeddingMatchRow,
   EmbeddingMatchView,
-  MatchScoreSummary,
   MatchState,
   RequirementCheck,
   RequirementCheckRow,
@@ -96,7 +95,7 @@ function highlightedQuestionOf(question: LeafFormField): HighlightedQuestion {
 }
 
 /** A stored status as the web sees it: a `pending` row is "scoring". */
-function matchStateOf(row: Pick<MatchScoreSummary, 'status' | 'reason'>): MatchState {
+function matchStateOf(row: Pick<EmbeddingMatchRow, 'status' | 'reason'>): MatchState {
   if (row.status === 'pending') return { status: 'scoring' };
   if (row.status === 'scored') return { status: 'scored' };
   // CHECK `application_match_scores_reason_iff_not_scored`: a not-scored row always has a reason.
@@ -196,14 +195,13 @@ export class PipelineService {
   }
 
   /**
-   * Adds each card's Average rating, missed must-have marker, Match rank and embedding match, and works
-   * out the board's own `matchRank`. Four queries for the whole board, run together, never one per
+   * Adds each card's Average rating, missed must-have marker and Match rank, and works out the
+   * board's own `matchRank`. Four queries for the whole board, run together, never one per
    * card, and none at all when the Job has no Applications. The CV query is also skipped for a Job
    * without current Requirements, which has no ranks. The rating is a grouped query by the ids of the
    * cards just read (a Rating has no job id); a card whose Application has no Rating gets
    * `{ average: null, count: 0 }`. The marker is the stored result's missed must-have; a card with no
-   * stored result is not marked. The match is the Job's score rows: a card with none has
-   * `matchScore: null` and `matchState: null`, and only a `scored` row gives a number.
+   * stored result is not marked. The scores only break ties in the rank.
    */
   private async withMarkers(
     companyId: string,
@@ -231,17 +229,12 @@ export class PipelineService {
     }));
     const ranks = matchRanks(rankRows, current);
     return {
-      cards: cards.map((card) => {
-        const match = matches.get(card.id);
-        return {
-          ...card,
-          rating: summaries.get(card.id) ?? { average: null, count: 0 },
-          missedMustHave: results.get(card.id)?.missedMustHave ?? false,
-          matchRank: ranks.get(card.id) ?? null,
-          matchScore: match?.status === 'scored' ? match.score : null,
-          matchState: match ? matchStateOf(match) : null,
-        };
-      }),
+      cards: cards.map((card) => ({
+        ...card,
+        rating: summaries.get(card.id) ?? { average: null, count: 0 },
+        missedMustHave: results.get(card.id)?.missedMustHave ?? false,
+        matchRank: ranks.get(card.id) ?? null,
+      })),
       matchRank: boardMatchRank(rankRows, current),
     };
   }

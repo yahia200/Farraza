@@ -236,19 +236,19 @@ export class PipelineRepository {
 
   /**
    * The embedding match of every Application of this Job that has a score row, by Application id, in
-   * one query by the company and the Job (the row carries both). Only the version, status, reason and
-   * overall number are selected, never the per-Requirement `scores`. An Application with no row (never
+   * one query by the company and the Job (the row carries both). Only the version, status and overall
+   * number are selected, never the per-Requirement `scores`. An Application with no row (never
    * scored, or no CV) has no entry.
    */
   async findMatchScores(companyId: string, jobId: string): Promise<Map<string, MatchScoreSummary>> {
     const rows = await this.matchScores
-      .select('applicationId', 'requirementsVersion', 'status', 'reason', 'score')
+      .select('applicationId', 'requirementsVersion', 'status', 'score')
       .where({ companyId, jobId })
       .all();
     return new Map(
       rows.map((row) => [
         row.applicationId,
-        { version: row.requirementsVersion, status: row.status, reason: row.reason, score: row.score },
+        { version: row.requirementsVersion, status: row.status, score: row.score },
       ]),
     );
   }

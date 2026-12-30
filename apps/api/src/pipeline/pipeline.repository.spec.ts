@@ -266,10 +266,10 @@ describe('PipelineRepository: the board’s results, scores and CV state', () =>
 
   it('reads the version each score was made against, never the per-Requirement scores', async () => {
     const { db, found } = await read('findMatchScores', [
-      { application_id: 'a', requirements_version: 2, status: 'scored', reason: null, score: 0.5 },
+      { application_id: 'a', requirements_version: 2, status: 'scored', score: 0.5 },
     ]);
 
-    expect(found).toEqual(new Map([['a', { version: 2, status: 'scored', reason: null, score: 0.5 }]]));
+    expect(found).toEqual(new Map([['a', { version: 2, status: 'scored', score: 0.5 }]]));
     expect(db.statements).toHaveLength(1);
     expect(db.columnsRead('application_match_scores')).not.toContain('scores');
   });

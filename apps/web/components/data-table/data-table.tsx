@@ -34,16 +34,6 @@ const metaOf = (column: { columnDef: { meta?: unknown } }) =>
 type SortableColumn = { getIsSorted?: () => false | 'asc' | 'desc'; toggleSorting?: (desc?: boolean) => void };
 const sortStateOf = (column: unknown) => (column as SortableColumn).getIsSorted?.() ?? false;
 
-/**
- * Only tables that register columnVisibilityFeature give rows `getVisibleCells` and the table
- * `getVisibleLeafColumns`; without it every column is shown. The candidates table hides its
- * "Sort by score" column this way. The all-column APIs would render hidden columns anyway
- * (table-core 9.2.8 `skills/table-features/references/column-visibility.md`, "Rendering hidden
- * cells anyway").
- */
-type VisibilityRow<TCell> = { getVisibleCells?: () => TCell[] };
-type VisibilityTable = { getVisibleLeafColumns?: () => unknown[] };
-
 /** A row that opens when it joins and closes when it leaves; its cells hold their content in `RowHeight`. */
 function AnimatedTableRow({ children }: { children: ReactNode }) {
   const isPresent = useIsPresent();
@@ -75,14 +65,12 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   flush?: boolean;
 }) {
   const rows = table.getRowModel().rows;
-  const columnCount = (table as VisibilityTable).getVisibleLeafColumns?.().length ?? table.getAllLeafColumns().length;
+  const columnCount = table.getAllLeafColumns().length;
 
   const BodyRow = animateRows ? AnimatedTableRow : TableRow;
   const bodyRows = rows.map((row) => (
     <BodyRow key={row.id}>
-      {(
-        (row as VisibilityRow<ReturnType<typeof row.getAllCells>[number]>).getVisibleCells?.() ?? row.getAllCells()
-      ).map((cell) => (
+      {row.getAllCells().map((cell) => (
         <TableCell key={cell.id} className={cn(metaOf(cell.column)?.className, animateRows && 'py-0')}>
           {animateRows ? (
             <RowHeight>
@@ -156,9 +144,11 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
 export function DataTableSortButton<TFeatures extends TableFeatures, TData extends RowData, TValue>({
   column,
   children,
+  'aria-describedby': describedBy,
 }: {
   column: Column<TFeatures, TData, TValue>;
   children: ReactNode;
+  'aria-describedby'?: string;
 }) {
   const sorted = sortStateOf(column);
   const Icon = sorted === 'asc' ? ArrowUpIcon : sorted === 'desc' ? ArrowDownIcon : ArrowUpDownIcon;
@@ -167,6 +157,7 @@ export function DataTableSortButton<TFeatures extends TableFeatures, TData exten
       variant="ghost"
       size="sm"
       className="-ml-2"
+      aria-describedby={describedBy}
       onClick={() => (column as SortableColumn).toggleSorting?.(sorted === 'asc')}
     >
       {children}

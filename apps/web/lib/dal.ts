@@ -11,8 +11,10 @@ import type {
   Highlight,
   HighlightKind,
   LogoSource,
+  MatchedCounts,
   RatingSummary,
   RatingValues,
+  RequirementTotals,
 } from '@repo/shared';
 import { type Requirement, type ScreeningFlag, type ScreeningRule } from '@repo/shared';
 import { apiFetch, applicationPath, hasSessionCookie } from './api';
@@ -330,17 +332,15 @@ export interface ApplicationSummary {
   flags: ScreeningFlag[];
   /** A must-have Requirement did not match the CV text, mirroring ApplicationCard.missedMustHave. False with no stored result (including an unreadable or failed CV). */
   missedMustHave: boolean;
-  /** The embedding match's overall number, for sorting only (never shown), mirroring ApplicationCard.matchScore. Null unless the state is `scored`. */
-  matchScore: number | null;
-  /** The embedding match's state, mirroring ApplicationCard.matchState. Null when there is no score row. */
-  matchState: MatchStateView | null;
+  /** Where it stands among the Job's active Applications, mirroring ApplicationCard.matchRank. Null for "–": it can't be ranked. */
+  matchRank: MatchRank | null;
 }
 
-/** Mirrors MatchState in apps/api/src/pipeline/pipeline.ts: a pending score row reads `scoring`. */
-export type MatchStateView =
-  | { status: 'scoring' }
-  | { status: 'scored' }
-  | { status: 'not_scored'; reason: 'cv_unreadable' | 'embedder_failed' | 'model_changed' };
+/** Mirrors MatchRank in apps/api/src/pipeline/pipeline.ts: 1 for the best, with what it matched by keyword. */
+export type MatchRank = { rank: number } & MatchedCounts;
+
+/** Mirrors BoardMatchRank in apps/api/src/pipeline/pipeline.ts: the most an Application can match, and whether ranks are missing until a Re-check. */
+export type BoardMatchRank = RequirementTotals & { needsRecheck: boolean };
 
 /** Mirrors HighlightedQuestion in apps/api/src/pipeline/pipeline.ts: in form order, with the latest text. */
 export interface HighlightedQuestion {
@@ -364,6 +364,8 @@ export interface PipelineBoardView {
   highlightedQuestions: HighlightedQuestion[];
   /** The picker's choices; null for those who can't manage Jobs, and with no published form. */
   highlightQuestionChoices: HighlightedQuestion[] | null;
+  /** What the table says about its Match ranks; null when the Job has no current Requirements. */
+  matchRank: BoardMatchRank | null;
 }
 
 /**
@@ -392,7 +394,7 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
       name,
       position,
       kind,
-      applications: applications.map(({ id: applicationId, status, submittedAt, candidate, highlights, rating, flags, missedMustHave, matchScore, matchState }) => ({
+      applications: applications.map(({ id: applicationId, status, submittedAt, candidate, highlights, rating, flags, missedMustHave, matchRank: cardRank }) => ({
         id: applicationId,
         status,
         submittedAt,
@@ -401,15 +403,23 @@ export async function getPipelineBoard(companySlug: string, jobSlug: string): Pr
         rating: { average: rating.average, count: rating.count },
         flags,
         missedMustHave: missedMustHave === true,
-        matchScore: matchScore ?? null,
-        matchState: matchState ?? null,
+        matchRank: cardRank && {
+          rank: cardRank.rank,
+          mustHavesMatched: cardRank.mustHavesMatched,
+          niceToHavesMatched: cardRank.niceToHavesMatched,
+        },
       })),
     }))
     .sort((a, b) => a.position - b.position);
   const toQuestion = ({ key, label, kind }: HighlightedQuestion) => ({ key, label, kind });
   const highlightedQuestions = board.highlightedQuestions.map(toQuestion);
   const highlightQuestionChoices = board.highlightQuestionChoices?.map(toQuestion) ?? null;
-  return { columns, highlightedQuestions, highlightQuestionChoices };
+  const matchRank = board.matchRank && {
+    mustHaves: board.matchRank.mustHaves,
+    niceToHaves: board.matchRank.niceToHaves,
+    needsRecheck: board.matchRank.needsRecheck,
+  };
+  return { columns, highlightedQuestions, highlightQuestionChoices, matchRank };
 }
 
 /**

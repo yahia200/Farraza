@@ -54,14 +54,6 @@ export interface ApplicationCard {
    * ranked. A guide for the reviewer: it never rejects, moves or flags anyone.
    */
   matchRank: MatchRank | null;
-  /**
-   * The embedding match's overall number (Layer 3), for sorting only: the web app never shows it. Null
-   * unless the Application is `scored`: no row, scoring and not scored all read null. Per-Requirement
-   * scores, vectors and passages never leave the API on a card.
-   */
-  matchScore: number | null;
-  /** The embedding match's state, or null when the Application has no score row. */
-  matchState: MatchState | null;
 }
 
 /**
@@ -91,18 +83,20 @@ export interface RequirementResultSummary {
   counts: MatchedCounts | null;
 }
 
-/** An `application_match_scores` row as the board reads it, without the per-Requirement scores. */
+/**
+ * An `application_match_scores` row as the board reads it, without the per-Requirement scores. It only
+ * breaks ties in the Match rank and never leaves the API.
+ */
 export interface MatchScoreSummary {
   /** The `job_requirement_versions.version` it was scored against. */
   version: number;
   status: 'pending' | 'scored' | 'not_scored';
-  reason: NotScoredReason | null;
   /** The overall number; null unless `scored` (a CHECK on the table). */
   score: number | null;
 }
 
-/** The part of a card the service adds from other reads: rating, marker, Match rank and embedding match. */
-export type CardAddOns = 'rating' | 'missedMustHave' | 'matchRank' | 'matchScore' | 'matchState';
+/** The part of a card the service adds from other reads: rating, marker and Match rank. */
+export type CardAddOns = 'rating' | 'missedMustHave' | 'matchRank';
 
 /** A card as `PipelineRepository` reads it, before the service adds the Highlighted answers, the rating and the markers. */
 export type CardRow = Omit<ApplicationCard, 'highlights' | CardAddOns>;
