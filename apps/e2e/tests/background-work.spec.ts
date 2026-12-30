@@ -1,4 +1,4 @@
-/** The background queue on real Postgres: match scores after a submit, and Re-checks. The embedder is the fake one. */
+/** Requirement results and match scores on real Postgres: after a submit, and by a Re-check. The embedder is the fake one. */
 import type { Page } from '@playwright/test';
 import { once } from 'node:events';
 import { type AddressInfo, createServer } from 'node:net';
@@ -16,7 +16,7 @@ const TERRAFORM_CV = 'Platform engineer. Has set up servers with Terraform for f
 /** All the browser reads from a scan. */
 const SCANNED_CV = 'Page 1';
 
-/** All tests that run at the same time share one queue, so a score or a Re-check can wait for its turn. */
+/** All tests that run at the same time share one queue, so a score can wait for its turn. */
 const QUEUED = { timeout: 20_000 };
 
 const detail = (job: Job, application: Application) => job.company.owner.api.ok('GET', `${job.path}/applications/${application.id}`);
@@ -36,7 +36,7 @@ async function openRequirements(page: Page, job: Job, application: Application) 
 async function recheck(page: Page, due: number): Promise<void> {
   await expect(recheckButton(page, due)).toBeEnabled();
   await recheckButton(page, due).click();
-  await expect(page.getByText('Re-check finished')).toBeVisible(QUEUED);
+  await expect(page.getByText('Re-check finished')).toBeVisible();
 }
 
 /** A port that nothing listens on. */
@@ -94,6 +94,57 @@ test.describe('background work', { tag: '@background' }, () => {
       const { embeddingMatch } = await detail(job, application);
       expect(embeddingMatch).toMatchObject({ state: { status: 'scored' }, requirements: [{ text: TERRAFORM.text }] });
     }
+  });
+
+  test('leaving the page during a Re-check still puts the results of its last batch on the board', async ({ newVisitor, faults }) => {
+    const acme = await createCompany();
+    const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
+    const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
+    await waitForScore(job, mona);
+
+    const { page, address } = await newVisitor(acme.owner);
+    const card = page.getByRole('region', { name: 'Applied', exact: true }).getByRole('listitem').filter({ hasText: mona.name });
+    await page.goto(`${jobPage(job)}/candidates?view=board`);
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Missing must-have')).toHaveCount(0);
+
+    await saveRequirements(job, [TERRAFORM]);
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect(recheckButton(page, 1)).toBeEnabled();
+    // Long enough for the board to be on screen before the batch starts.
+    const batches = await faults.delay({ visitor: address, method: 'POST', path: /\/recheck$/ }, 3_000);
+    await recheckButton(page, 1).click();
+    await expect(page.getByRole('button', { name: 'Re-checking… 0 / 1' })).toBeDisabled();
+    await page.getByRole('tab', { name: 'Candidates' }).click();
+    await page.getByRole('tab', { name: 'Board' }).click();
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Missing must-have')).toBeVisible({ timeout: 10_000 });
+    expect(await batches.settled()).toHaveLength(1);
+  });
+
+  test('a Re-check whose request fails stops with a message, and can be started again', async ({ newVisitor, faults }) => {
+    const acme = await createCompany();
+    const job = await createJob(acme, { cvMode: 'required', requirements: [POSTGRES] });
+    const mona = await apply(job, { name: 'Mona Ali', cvText: POSTGRES_CV });
+    await waitForScore(job, mona);
+    await saveRequirements(job, [TERRAFORM]);
+
+    const { page, address } = await newVisitor(acme.owner);
+    await page.goto(`${jobPage(job)}/settings`);
+    await expect(recheckButton(page, 1)).toBeEnabled();
+    // Every call, because reading the page again would now replace it with the error page.
+    const down = await faults.refuse({ visitor: address });
+    await recheckButton(page, 1).click();
+    const checkAgain = page.getByRole('button', { name: 'Check again' });
+    await expect(checkAgain).toBeVisible();
+    const batches = (await down.settled()).filter((call) => call.startsWith('POST '));
+    expect(batches, 'it did not try again by itself').toEqual([`POST ${job.path}/recheck`]);
+    await expect(checkAgain).toBeVisible();
+
+    await down.remove();
+    await checkAgain.click();
+    await recheck(page, 1);
+    await expect(checkAgain).toHaveCount(0);
   });
 
   test('a CV that cannot be read is marked so and does not hold up a Re-check', async ({ newVisitor }) => {

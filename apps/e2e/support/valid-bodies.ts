@@ -39,6 +39,7 @@ const VALID_BODIES: Record<string, (job: Job) => object | Promise<object>> = {
       })),
   }),
   [`PUT ${JOB}/requirements`]: () => ({ requirements: [requirement('Knows PostgreSQL', 'postgresql')] }),
+  [`POST ${JOB}/recheck`]: () => ({ after: null, version: null }),
   [`POST ${APPLICATION}/move`]: (job) => ({ stageId: job.stages[1]!.id }),
   [`POST ${APPLICATION}/notes`]: () => ({ body: 'A note' }),
   [`PUT ${APPLICATION}/rating`]: () => ({ overall: 4 }),

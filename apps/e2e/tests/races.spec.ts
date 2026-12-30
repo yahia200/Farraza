@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { expect, test } from '@playwright/test';
 import { ApiClient, type Answer } from '../support/api.ts';
 import {
@@ -10,6 +9,7 @@ import {
   createUser,
   question,
   requirement,
+  runRecheck,
   saveRequirements,
   submission,
   uploadCv,
@@ -35,7 +35,7 @@ const succeeded = ({ status }: Answer) => status < 300;
 
 const CVS = 3;
 
-/** A Job with three CVs that were never checked against its Requirements, and two people who may start a Re-check. */
+/** A Job with three CVs that were never checked against its Requirements, and two people who may Re-check it. */
 async function jobToRecheck(): Promise<{ job: Job; people: Person[] }> {
   const company = await createCompany({ members: ['recruiter'] });
   const job = await createJob(company, { cvMode: 'required' });
@@ -44,27 +44,17 @@ async function jobToRecheck(): Promise<{ job: Job; people: Person[] }> {
   return { job, people: [company.owner, company.recruiter] };
 }
 
-/** The status once no run is waiting or active. */
-async function finishedRecheck({ company: { owner }, path }: Job): Promise<any> {
-  let status: any;
-  await expect(async () => {
-    status = await owner.api.ok('GET', `${path}/recheck/status`);
-    expect(status.state).toBe('idle');
-  }).toPass({ timeout: 20_000 });
-  return status;
-}
-
-async function startTogether({ job, people }: { job: Job; people: Person[] }): Promise<void> {
-  const answers = await Promise.all(people.map(({ api }) => api.call('POST', `${job.path}/recheck`)));
-  expect.soft(statusesOf(answers)).toEqual([202, 202]);
-  // The run takes about 50 ms, so the second call can arrive after it. That call finds nothing left to do,
-  // answers `nothingToDo`, and has removed the record of the run.
-  const nothingToDo = { state: 'idle', lastRun: null, count: 0 };
-  const cameLate = answers.filter(({ body }) => isDeepStrictEqual(body, nothingToDo));
-  expect.soft(cameLate.length, 'one of the two started the run').toBeLessThan(2);
-  const status = await finishedRecheck(job);
-  if (cameLate.length) expect.soft(status).toEqual(nothingToDo);
-  else expect.soft(status).toMatchObject({ count: 0, lastRun: { processed: CVS, failed: false } });
+async function recheckTogether({ job, people }: { job: Job; people: Person[] }): Promise<void> {
+  const done = await Promise.all(people.map((person) => runRecheck(job, person)));
+  // Both may do the same Application, or one finds it done by the other. Between them they do each one.
+  expect.soft(done[0]! + done[1]!, 'every Application was checked').toBeGreaterThanOrEqual(CVS);
+  const { api } = job.company.owner;
+  expect.soft(await api.ok('GET', `${job.path}/recheck`)).toEqual({ count: 0, paused: false });
+  for (const { id } of (await boardOf(job)).cards) {
+    const { requirementCheck, embeddingMatch } = await api.ok('GET', `${job.path}/applications/${id}`);
+    expect.soft(requirementCheck).toMatchObject({ results: [{ text: 'Knows PostgreSQL', matched: false }] });
+    expect.soft(embeddingMatch.state).toEqual({ status: 'scored' });
+  }
 }
 
 test.describe('two calls at once', { tag: '@races' }, () => {
@@ -275,18 +265,8 @@ test.describe('two calls at once', { tag: '@races' }, () => {
     );
   });
 
-  test('starting the first Re-check runs it once', async () => {
-    await raceTenTimes(jobToRecheck, startTogether);
-  });
-
-  test('starting a Re-check after an earlier one runs it once', async () => {
-    await raceTenTimes(async () => {
-      const data = await jobToRecheck();
-      await data.job.company.owner.api.ok('POST', `${data.job.path}/recheck`);
-      await finishedRecheck(data.job);
-      await saveRequirements(data.job, [requirement('Knows Docker', 'docker')]);
-      return data;
-    }, startTogether);
+  test('two Re-checks of one Job both finish and leave every Application up to date', async () => {
+    await raceTenTimes(jobToRecheck, recheckTogether);
   });
 
   test('two sign-ups with the same email make one account', async () => {

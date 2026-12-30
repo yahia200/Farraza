@@ -131,6 +131,18 @@ export async function saveRequirements(job: Pick<Job, 'path' | 'company'>, requi
   await job.company.owner.api.ok('PUT', `${job.path}/requirements`, { requirements });
 }
 
+/** Sends one batch of a Re-check after the other, as the open Settings tab does. Returns how many Applications it did. */
+export async function runRecheck(job: Job, person: Person = job.company.owner): Promise<number> {
+  let processed = 0;
+  let next = { after: null, version: null };
+  for (;;) {
+    const { done, after, version, ...answer } = await person.api.ok('POST', `${job.path}/recheck`, next);
+    processed += answer.processed;
+    if (done) return processed;
+    next = { after, version };
+  }
+}
+
 /** A Job with a published form. It is open unless the test asks otherwise. */
 export async function createJob(
   company: Company,

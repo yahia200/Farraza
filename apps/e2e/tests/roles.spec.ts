@@ -88,7 +88,7 @@ test.describe('roles', { tag: '@roles' }, () => {
     test(`${name}: only ${allowed.join(', ')}`, async () => {
       const route = companyRoutes.find((candidate) => nameOf(candidate) === name)!;
       const company = await createCompany({ members: MEMBERS });
-      // The refused roles first: an allowed Re-check goes on in the background, and would change what they read.
+      // The refused roles first, while no allowed call has changed this Company yet.
       for (const role of ['interviewer', 'recruiter', 'admin', 'owner'] as const) {
         await test.step(role, async () => {
           const person = company[role];

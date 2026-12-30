@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { PDF_CV } from '../support/cvs.ts';
-import { addMember, apply, boardOf, createCompany, createJob, question, requirement, saveRequirements, type Application } from '../support/data.ts';
+import { addMember, apply, boardOf, createCompany, createJob, question, requirement, runRecheck, saveRequirements, type Application } from '../support/data.ts';
 import { startOutage } from '../support/embedder.ts';
 import { openFinding } from '../support/open-finding.ts';
 import { applyPage, fillContact, jobPage, next, openApplyForm, send, shown, toast, uploadAndReadCv } from '../support/pages.ts';
@@ -186,9 +186,7 @@ test.describe('open findings', { tag: '@findings' }, () => {
     const before = await matches();
     expect(before, 'the change alone leaves the scores').toMatchObject(applications.map(() => ({ state: { status: 'scored' } })));
 
-    await api.ok('POST', `${job.path}/recheck`);
-    // A run that ends with an error is tried twice more, 5 and 10 seconds later.
-    await expect.poll(async () => (await api.ok('GET', `${job.path}/recheck/status`)).state, { timeout: 30_000 }).toBe('idle');
+    await runRecheck(job);
     const after = await matches();
     await outage.end();
 
