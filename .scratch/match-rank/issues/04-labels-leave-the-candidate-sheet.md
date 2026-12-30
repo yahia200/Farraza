@@ -21,3 +21,10 @@
 - **Shared.** The sheet's keyword wording is `keywordResultText` in `packages/shared/src/requirements.ts`. `match-sort.ts` is untouched.
 - **Left for ticket 05:** the band sentence in ADR-0008, and the cutoffs in the backlog's Layer 3 item. ADR-0010's sentence that an Application reads "Not scored" is already changed.
 - The end-to-end tests were type-checked and linted, not run.
+
+**Broken on purpose, 2026-12-30** (after the code review; one break at a time, each undone): 7 breaks.
+
+- "Not checked" worded as not matched, the found keywords not named: `requirements.test.ts` went red.
+- The detail sending the stored row, a `pending` row read as scored: `pipeline.detail.spec.ts`.
+- The detail reading `scores`, or the Requirements of an Application that was never checked: `pipeline.repository.spec.ts`.
+- The Requirements of the version that was scored instead of checked: no test caught it. The spec in `pipeline.repository.spec.ts` now looks at the version it asks for, and goes red.

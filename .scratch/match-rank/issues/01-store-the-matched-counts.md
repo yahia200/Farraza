@@ -30,3 +30,12 @@
 - 500 of them written again with the real `RecheckRepository.saveResult`: the same counts. 200 writes of an older version changed nothing.
 
 **After a rollback, running the script again is not enough** (the spec's release step 4 says it is). A Re-check by the old API replaces `results` and `version` of a row that already has counts and leaves the old counts, so the row is wrong but not empty. The script changes only empty rows, as the spec asks; its header has the one statement that empties all counts first. Ticket 05 should put that in the release order.
+
+**Broken on purpose, 2026-12-30** (after the code review; one break at a time, each undone): 15 breaks, all caught.
+
+- The rule in `requirements.ts` (a miss or a missing result counted, a keyword-less Requirement counted, the tiers swapped, the counts left out, the marker turned round): `requirements.test.ts` went red.
+- The submit or the Re-check storing 0 nice-to-haves, the Re-check storing no marker: `applications.service.spec.ts`, `recheck.service.spec.ts`.
+- A count left out of a write, or the two swapped: `applications.repository.spec.ts`, `recheck.repository.spec.ts`.
+- A total on the public Job page, a count in the answer to a submit: `applications.service.spec.ts`.
+
+Since the review, the submit and the Re-check both take the whole result from `checkRequirements` in `@repo/shared`.

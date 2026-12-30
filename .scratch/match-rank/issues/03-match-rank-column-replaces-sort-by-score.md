@@ -24,4 +24,17 @@
 - `.claude/rules/web/candidates.md`, `.claude/rules/api/pipeline.md` and `docs/db-schema/match-scores.md` are updated. The backlog's items are not.
 - No end-to-end test used the toggle or the card's score, so none changed.
 
-**Not checked:** nobody has looked at the column in a browser yet: both tooltips on hover and on keyboard focus, and the table at 375px.
+**Looked at in a browser, 2026-12-30** (by the main session: the built-in browser, demo data, dark theme, 1280x800 and 375x812):
+
+- Ranks 1, 2, 2, 4 and "–". The first click sorts best first, the second worst first, "–" last both times.
+- The number's tooltip on hover, and the header's on keyboard focus.
+- "Requirements changed" on a Job with older results. No column on a Job without Requirements.
+- No sideways scrolling of the page at 375px. The sheet with keyword results only.
+
+Not looked at: light theme, the stage filter, hiding the column, the board view.
+
+**Broken on purpose, 2026-12-30** (after the code review; one break at a time, each undone): 9 breaks, all caught.
+
+- The texts (a half with total 0 kept, for each tier; a half that matched nothing left out; an empty text instead of none; the halves in the other order; everyone told to run a Re-check; the header always saying that the Requirements changed): `match-rank-display.test.ts` went red.
+- A card that sends its score, a board without its totals: `pipeline.board.spec.ts`.
+- Not broken: the column itself (sorting, "–" last, no column without Requirements). The web app has no unit tests, and the end-to-end tests were not run.
