@@ -446,6 +446,39 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
         await page.goBack();
         await expect(page.getByRole('link', { name: 'Person 10', exact: true })).toBeVisible();
       }), 'coming back from another page').toEqual([lists]);
+
+      expect(await callsOf(async () => {
+        await page.getByRole('button', { name: 'Mark all as seen' }).click();
+        await expect(page.getByText('No new applications.')).toBeVisible();
+      }), 'marking everyone as seen').toEqual([lists, `POST ${acme.path}/overview/seen-all`]);
+
+      await apply(job, { name: 'Person 13' });
+      await page.reload();
+      await page.getByRole('link', { name: 'Person 13', exact: true }).click();
+      await ready(13);
+      expect(await callsOf(async () => {
+        await sheetOf(13).getByRole('button', { name: 'Finish' }).click();
+        await expect(page.getByRole('dialog', { name: "You're all caught up" })).toBeVisible();
+      }), 'finishing a review').toEqual([`POST ${acme.path}/overview/finish-review`]);
+
+      expect(await callsOf(async () => {
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }), 'closing it with the button').toEqual([lists]);
+    });
+
+    test('"Mark all as seen" that fails says so and keeps everyone listed', async ({ newVisitor, faults }) => {
+      const acme = await createCompany();
+      await applyInOrder(await createJob(acme), ['One', 'Two']);
+      const { page, address } = await newVisitor(acme.owner);
+      await page.goto(`/dashboard/${acme.slug}`);
+      await expect(page.getByRole('link', { name: 'Two', exact: true })).toBeVisible();
+
+      await faults.refuse({ visitor: address, path: /\/seen-all$/ });
+      await page.getByRole('button', { name: 'Mark all as seen' }).click();
+      await expect(toast(page, "Couldn't mark them as seen")).toBeVisible();
+      await expect(page.getByRole('link', { name: 'One', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Two', exact: true })).toBeVisible();
     });
   });
 

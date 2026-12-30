@@ -1,7 +1,6 @@
 'use server';
 
 import type { CandidateRef } from '@repo/shared';
-import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { ActionFailure } from '@/lib/action-failure';
 import { apiFetch, applicationPath, failureFromResponse } from '@/lib/api';
@@ -23,9 +22,8 @@ export type MarkAllSeenResult = ActionFailure<never> & { ok?: boolean };
 
 /**
  * "Mark all as seen" for the signed-in Member, calling
- * POST /api/companies/:companySlug/overview/seen-all. `refresh()` re-renders whichever page the
- * button is on in the same response (node_modules/next/dist/docs/app/api-reference/functions/refresh.md);
- * the overview is read uncached, so there is no cache to revalidate.
+ * POST /api/companies/:companySlug/overview/seen-all. It revalidates nothing, so the overview is not
+ * read again: the browser empties the table and then calls `reloadApplications`.
  */
 export async function markAllApplicationsSeen(companySlug: string): Promise<MarkAllSeenResult> {
   const response = await apiFetch(`${overviewPath(companySlug)}/seen-all`, { method: 'POST' });
@@ -38,7 +36,6 @@ export async function markAllApplicationsSeen(companySlug: string): Promise<Mark
     });
   }
 
-  refresh();
   return { ok: true };
 }
 

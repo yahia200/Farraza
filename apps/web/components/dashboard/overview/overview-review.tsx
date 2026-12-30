@@ -11,6 +11,7 @@ import {
   replaceLists,
   reviewCount,
   reviewStepOf,
+  seeEveryone,
   startOverviewReview,
   waitingShown,
   type AddressedCandidate,
@@ -32,7 +33,13 @@ import {
   useTransition,
   type ReactNode,
 } from 'react';
-import { finishReview, openApplication, reloadApplications } from '@/app/actions/overview';
+import {
+  finishReview,
+  markAllApplicationsSeen,
+  openApplication,
+  reloadApplications,
+  type MarkAllSeenResult,
+} from '@/app/actions/overview';
 import { CandidateSheetHostProvider, type UnsavedWork } from '@/components/dashboard/candidates/candidate-sheet-host';
 import { markBoardOutdated } from '@/components/dashboard/candidates/outdated-board';
 import { RefreshWhenShownAgain } from '@/components/dashboard/overview/refresh-when-shown-again';
@@ -66,6 +73,7 @@ interface Review {
 
 const ListsContext = createContext<OverviewApplications | null>(null);
 const ReviewContext = createContext<Review | null>(null);
+const MarkAllSeenContext = createContext<(() => Promise<MarkAllSeenResult>) | null>(null);
 
 /** The application lists as they are now, without the people opened or rated since they were read. */
 export function useOverviewLists(): OverviewApplications {
@@ -78,6 +86,13 @@ export function useReview(): Review {
   const review = useContext(ReviewContext);
   if (!review) throw new Error('useReview needs an OverviewReviewProvider.');
   return review;
+}
+
+/** "Mark all as seen": empties the New applications once the API has done it, or returns what went wrong. */
+export function useMarkAllSeen(): () => Promise<MarkAllSeenResult> {
+  const markAllSeen = useContext(MarkAllSeenContext);
+  if (!markAllSeen) throw new Error('useMarkAllSeen needs an OverviewReviewProvider.');
+  return markAllSeen;
 }
 
 /** For calls nobody waits for: all that still throws is a redirect to sign-in, which the router follows. */
@@ -186,6 +201,21 @@ export function OverviewReviewProvider({
     },
     [companySlug, send],
   );
+
+  const markAllSeen = useCallback(async (): Promise<MarkAllSeenResult> => {
+    let result: MarkAllSeenResult;
+    try {
+      result = await markAllApplicationsSeen(companySlug);
+    } catch (error) {
+      // The action returns API failures, but a dropped connection or a server error still throws.
+      return { formError: callFailedMessage(error) };
+    }
+    if (!result.ok) return result;
+    setState(seeEveryone);
+    // Whoever applied meanwhile, and an interviewer's list, which left out the people in the table.
+    reload().catch(ignoreRedirect);
+    return result;
+  }, [companySlug, reload]);
 
   const onSeen = useCallback(
     (id: string, jobSlug: string) => {
@@ -331,13 +361,15 @@ export function OverviewReviewProvider({
   return (
     <CandidateSheetHostProvider value={host}>
       <ListsContext.Provider value={lists}>
-        <ReviewContext.Provider value={review}>
-          {children}
-          <RefreshWhenShownAgain
-            payload={applications}
-            onShownAgain={() => reload({ restart: true }).catch(ignoreRedirect)}
-          />
-        </ReviewContext.Provider>
+        <MarkAllSeenContext.Provider value={markAllSeen}>
+          <ReviewContext.Provider value={review}>
+            {children}
+            <RefreshWhenShownAgain
+              payload={applications}
+              onShownAgain={() => reload({ restart: true }).catch(ignoreRedirect)}
+            />
+          </ReviewContext.Provider>
+        </MarkAllSeenContext.Provider>
       </ListsContext.Provider>
     </CandidateSheetHostProvider>
   );

@@ -9,6 +9,7 @@ import {
   replaceLists,
   reviewCount,
   reviewStepOf,
+  seeEveryone,
   startOverviewReview,
   waitingShown,
 } from './overview-review.js';
@@ -80,6 +81,20 @@ describe('the New applications table', () => {
     expect(ids(state.feed.items)).not.toContain('a2');
     expect(state.feed.last).toBe('a2');
     expect(missingRows(state)).toBe(1);
+  });
+
+  it('is empty once everyone is marked as seen, and asks for no more rows', () => {
+    const state = seeEveryone(twelve());
+
+    expect(state.feed).toEqual({ items: [], total: 0, more: false });
+    expect(missingRows(state)).toBe(0);
+  });
+
+  it('lists who applied after everyone was marked as seen', () => {
+    const state = replaceLists(seeEveryone(twelve()), { newApplications: { items: rows(13), total: 1 } });
+
+    expect(ids(state.feed.items)).toEqual(['a13']);
+    expect(state.feed.total).toBe(1);
   });
 
   it('counts someone down once, however often they are opened', () => {

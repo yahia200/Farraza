@@ -129,6 +129,13 @@ export function openCandidate<New extends ListedApplication, Waiting extends Lis
   };
 }
 
+/** "Mark all as seen" went through: nobody is New to this Member any more. */
+export function seeEveryone<New extends ListedApplication, Waiting extends ListedApplication>(
+  state: OverviewReview<New, Waiting>,
+): OverviewReview<New, Waiting> {
+  return { ...state, feed: { items: [], total: 0, more: false } };
+}
+
 /** The Member has rated someone: they leave Waiting for your rating. */
 export function rateCandidate<New extends ListedApplication, Waiting extends ListedApplication>(
   state: OverviewReview<New, Waiting>,

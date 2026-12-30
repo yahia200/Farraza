@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { FLUSH_FRAME } from '@/components/data-table/frame';
-import { APPLICATION_ROW, NARROW_ONLY, WIDE_ONLY } from '@/components/dashboard/overview/list-classes';
+import { APPLICATION_ROW, CANDIDATE_WIDTH, JOB_WIDTH, NARROW_ONLY, WIDE_ONLY } from '@/components/dashboard/overview/list-classes';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -253,10 +253,10 @@ export function NewApplicationsTableSkeleton({ rows }: { rows: number }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>
+              <TableHead className={CANDIDATE_WIDTH}>
                 <Skeleton className="h-4 w-16" />
               </TableHead>
-              <TableHead className={WIDE_ONLY}>
+              <TableHead className={`${WIDE_ONLY} ${JOB_WIDTH}`}>
                 <Skeleton className="h-4 w-10" />
               </TableHead>
               <TableHead className={WIDE_ONLY}>

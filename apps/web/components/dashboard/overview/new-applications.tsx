@@ -18,7 +18,7 @@ const ACTION = `${HEADER_ACTION} empty:hidden max-sm:col-span-full max-sm:col-st
 /**
  * The Member's Unseen Applications on the company overview: the newest ten and the total ("99+" above
  * 99). Someone who is opened leaves, and the next one joins the end (`OverviewReviewProvider`). The
- * section stays when there are none. The table's rows fade in and out (`DataTable`'s `animateRows`).
+ * section stays when there are none. The table's rows open and close (`DataTable`'s `animateRows`).
  */
 export function NewApplications({ companySlug }: { companySlug: string }) {
   const { items, total } = useOverviewLists().newApplications;
@@ -34,7 +34,7 @@ export function NewApplications({ companySlug }: { companySlug: string }) {
           <AnimatePresence initial={false}>
             {total > 0 && (
               <Fade key="mark-all-seen">
-                <MarkAllSeenButton companySlug={companySlug} />
+                <MarkAllSeenButton />
               </Fade>
             )}
           </AnimatePresence>

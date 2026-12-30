@@ -12,8 +12,8 @@ import { useOverviewLists } from '@/components/dashboard/overview/overview-revie
 
 /**
  * The Applications an Interviewer still has to rate: the oldest few and the total, without anyone the
- * New applications table lists. Hidden when there are none, and for the other roles. The `AnimatePresence`s let the card, and a row a refresh removes, fade out with
- * Animate UI's `Fade`.
+ * New applications table lists. Hidden when there are none, and for the other roles. The card fades with
+ * Animate UI's `Fade`, and its rows open and close (`ApplicationRow`), except those it appears with.
  */
 export function WaitingForRating({ companySlug }: { companySlug: string }) {
   const { items, total } = useOverviewLists().waitingForRating ?? { items: [], total: 0 };
@@ -31,7 +31,7 @@ export function WaitingForRating({ companySlug }: { companySlug: string }) {
             </CardHeader>
             <CardContent>
               <ul>
-                <AnimatePresence>
+                <AnimatePresence initial={false}>
                   {items.map((application) => (
                     <ApplicationRow key={application.id} companySlug={companySlug} application={application} />
                   ))}

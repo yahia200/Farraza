@@ -2,27 +2,21 @@
 
 import { Button as AnimateButton } from '@animate-ui/react/primitives/buttons/button';
 import { useTransition } from 'react';
-import { markAllApplicationsSeen, type MarkAllSeenResult } from '@/app/actions/overview';
+import { useMarkAllSeen } from '@/components/dashboard/overview/overview-review';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
-import { callFailedMessage } from '@/lib/action-failure';
 
-/** Empties the signed-in Member's New applications; the page it is on re-renders with the result. */
-export function MarkAllSeenButton({ companySlug }: { companySlug: string }) {
+/** Empties the signed-in Member's New applications, without reading the rest of the overview again. */
+export function MarkAllSeenButton() {
+  const markAllSeen = useMarkAllSeen();
   const [pending, startTransition] = useTransition();
 
   function markAll() {
     startTransition(async () => {
-      let result: MarkAllSeenResult;
-      try {
-        result = await markAllApplicationsSeen(companySlug);
-      } catch (error) {
-        // The action returns API failures, but a dropped connection or a server error still throws.
-        result = { formError: callFailedMessage(error) };
-      }
-      if (result.formError) {
-        toast.add({ type: 'error', title: "Couldn't mark them as seen", description: result.formError });
+      const { formError } = await markAllSeen();
+      if (formError) {
+        toast.add({ type: 'error', title: "Couldn't mark them as seen", description: formError });
       }
     });
   }
