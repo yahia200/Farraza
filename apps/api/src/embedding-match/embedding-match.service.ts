@@ -151,6 +151,7 @@ export class EmbeddingMatchService {
       model: chunkVectors[0]!.model,
       scores: scored.requirements,
       overall: scored.overall,
+      chunkerVersion: CHUNKER_VERSION,
       companyId,
       jobId,
       applicationId,

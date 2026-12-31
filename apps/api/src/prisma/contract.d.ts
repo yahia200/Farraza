@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'9e196ed49676353fc5b5b64d106b58e28dad587fdd6b926119561eaa9a677e11'>;
+  StorageHashBase<'bff92994e4d66e256f780bbf9b255e59223028bb9547e478a9487b9674df1540'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -560,6 +560,7 @@ export namespace Models {
   };
   export type public_ApplicationMatchScore = {
     applicationId: FieldOutputTypes['public']['ApplicationMatchScore']['applicationId'];
+    chunkerVersion: FieldOutputTypes['public']['ApplicationMatchScore']['chunkerVersion'];
     companyId: FieldOutputTypes['public']['ApplicationMatchScore']['companyId'];
     id: FieldOutputTypes['public']['ApplicationMatchScore']['id'];
     jobId: FieldOutputTypes['public']['ApplicationMatchScore']['jobId'];
@@ -1037,6 +1038,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly chunker_version: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly company_id: {
@@ -4117,6 +4124,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly chunkerVersion: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly companyId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -4201,6 +4212,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly applicationId: { readonly column: 'application_id' };
+                readonly chunkerVersion: { readonly column: 'chunker_version' };
                 readonly companyId: { readonly column: 'company_id' };
                 readonly id: { readonly column: 'id' };
                 readonly jobId: { readonly column: 'job_id' };
