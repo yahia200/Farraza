@@ -128,6 +128,31 @@ test.describe('who may create a Company', { tag: '@auth' }, () => {
   });
 });
 
+// On the second API, where the number of Companies is 0. The web app doesn't use it, so these have no page.
+test.describe('when the Beta is full', { tag: '@auth' }, () => {
+  test('nobody new can create a Company', async () => {
+    const user = await createUser('Salma Adel', { verified: true });
+    const onFullBeta = user.api.onFullBeta();
+
+    expect(await onFullBeta.ok('GET', '/company-creation')).toEqual({ refusal: 'beta_full' });
+    const refused = await onFullBeta.call('POST', '/companies', { name: `Riverbank ${user.id.slice(0, 8)}` });
+    expect(refused).toMatchObject({ status: 409, body: { errorCode: 'beta_full' } });
+    expect(await slugsOf(user)).toEqual([]);
+    // The number is what stops them: the main API has places left.
+    expect(await refusalFor(user)).toBeNull();
+  });
+
+  test('joining a Company still works', async () => {
+    const [acme, user] = await Promise.all([createCompany(), createUser('Omar Said')]);
+
+    await acme.owner.api.onFullBeta().ok('POST', `${acme.path}/members`, { email: user.email, role: 'recruiter' });
+
+    const onFullBeta = user.api.onFullBeta();
+    expect(await onFullBeta.ok('GET', '/companies')).toMatchObject([{ slug: acme.slug, role: 'recruiter' }]);
+    await onFullBeta.ok('GET', `${acme.path}/jobs`);
+  });
+});
+
 test.describe('the web address of a new Company', { tag: '@auth' }, () => {
   type NewVisitor = (signedInAs: Person) => Promise<Visitor>;
 

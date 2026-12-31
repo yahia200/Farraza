@@ -29,6 +29,7 @@ If the test shows that the app is wrong, the expected result stays: report the f
 | Two people, or two tabs | `newVisitor(company.recruiter)` for each person; `context.newPage()` for a tab |
 | Two calls at once | `Promise.all`, ten races in one test (`tests/races.spec.ts`). A pass makes a race bug unlikely, it doesn't rule one out. Under load the second call can arrive after the first one's work is done, so state the right result for that order too |
 | A public page that must change at once | `fillCache` (`support/public-pages.ts`) before the change: it proves that the page comes from the cache |
+| The Beta being full | `person.api.onFullBeta()` (`support/api.ts`): the same person on the second API, where the number of Companies is 0. The web app doesn't use that API, so there is no page to look at. For a command of the API, `fullApiServer()` and `systemEnv()` (`setup/servers.ts`) give its folder and settings |
 | The embedder failing | `startOutage()` (`support/embedder.ts`) |
 | Every route of the API | `support/routes.ts` reads them from the controllers, for `@separation` and `@roles`. What a new route needs there: `.claude/rules/api.md`, "Which test a change needs" |
 
