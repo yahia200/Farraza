@@ -108,8 +108,7 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     return (
       (row.model !== null && row.model !== model) ||
       (row.status === 'not_scored' && row.reason === 'model_changed') ||
-      (row.status === 'scored' &&
-        this.chunkVectors.some((c) => c.applicationId === row.applicationId && c.chunkerVersion !== chunkerVersion))
+      (row.status === 'scored' && row.chunkerVersion !== chunkerVersion)
     );
   }
 
@@ -289,8 +288,12 @@ describe('ReembedService.run', () => {
   });
 
   describe('after the chunking changed (same model)', () => {
-    /** Make `id`'s stored chunk vectors look like the previous chunker version's. */
+    /** The chunker version on `id`'s score row; `null` is a row from before the number was stored. */
+    const setScoreVersion = (id: string, chunkerVersion: number | null) =>
+      store.scores.set(id, { ...store.scores.get(id)!, chunkerVersion } as MatchScoreInput);
+    /** Make `id`'s score and chunk vectors look like the previous chunker version's. */
     const makeOld = (id: string) => {
+      setScoreVersion(id, CHUNKER_VERSION - 1);
       for (const chunk of store.chunkVectors) if (chunk.applicationId === id) chunk.chunkerVersion = CHUNKER_VERSION - 1;
     };
     const versionsOf = (id: string) =>
@@ -304,7 +307,7 @@ describe('ReembedService.run', () => {
       makeOld('a1');
     });
 
-    it('scores again an Application whose chunk vectors were cut by an older version, and only that one', async () => {
+    it('scores again an Application whose score was made by an older version, and only that one', async () => {
       const a2Before = JSON.stringify(store.chunkVectors.filter((c) => c.applicationId === 'a2'));
 
       const report = await service.run();
@@ -313,7 +316,25 @@ describe('ReembedService.run', () => {
       // Same model, so no Requirement or chunk vector was "cleared" as another model's: scoring replaced the set.
       expect(report).toMatchObject({ requirementVectorsCleared: 0, chunkVectorsCleared: 0 });
       expect(new Set(versionsOf('a1'))).toEqual(new Set([CHUNKER_VERSION]));
+      expect(store.scores.get('a1')).toMatchObject({ status: 'scored', chunkerVersion: CHUNKER_VERSION });
       expect(JSON.stringify(store.chunkVectors.filter((c) => c.applicationId === 'a2'))).toBe(a2Before);
+    });
+
+    it('scores again an Application whose score has no version, even with chunk vectors of the current one', async () => {
+      setScoreVersion('a1', CHUNKER_VERSION);
+      setScoreVersion('a2', null);
+
+      const report = await service.run();
+
+      expect(report).toMatchObject({ found: 1, touched: 1, scored: 1 });
+      expect(store.scores.get('a2')).toMatchObject({ status: 'scored', chunkerVersion: CHUNKER_VERSION });
+      expect(await service.run()).toMatchObject({ found: 0, touched: 0 });
+    });
+
+    it('leaves a score of the current version alone, whatever chunk vectors are stored', async () => {
+      setScoreVersion('a1', CHUNKER_VERSION);
+
+      expect(await service.run()).toMatchObject({ found: 0, touched: 0 });
     });
 
     it('counts it in a dry run and writes nothing', async () => {
@@ -330,7 +351,7 @@ describe('ReembedService.run', () => {
       expect(await service.run()).toMatchObject({ found: 0, touched: 0 });
     });
 
-    it('does not call a not-scored row stale just because it has no chunk vectors of the current version', async () => {
+    it('does not call a not-scored row stale just because it has no version', async () => {
       store.seedApplication('short', JOB, { status: 'unreadable', text: '' });
       await scoreAll(['short']);
 

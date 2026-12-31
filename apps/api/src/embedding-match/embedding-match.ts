@@ -50,6 +50,8 @@ export type MatchScoreInput = {
       /** Requirement id to its best dot product over the CV's chunks. */
       scores: Record<string, number>;
       overall: number;
+      /** `CHUNKER_VERSION` when the score was made: what the re-embed command finds old scores by. */
+      chunkerVersion: number;
     }
   | { status: 'not_scored'; reason: NotScoredReason; model: string | null }
 );

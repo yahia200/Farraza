@@ -162,6 +162,7 @@ export class EmbeddingMatchRepository {
             // A spread: a Record<string, number> is not yet a JsonValue.
             scores: { ...input.scores },
             score: input.overall,
+            chunkerVersion: input.chunkerVersion,
           }
         : {
             status: 'not_scored' as const,
@@ -169,6 +170,7 @@ export class EmbeddingMatchRepository {
             model: input.model,
             scores: {},
             score: null,
+            chunkerVersion: null,
           };
     const { ApplicationMatchScore } = this.prisma.db.orm.public;
     const inserted = await ApplicationMatchScore.createAndCount(

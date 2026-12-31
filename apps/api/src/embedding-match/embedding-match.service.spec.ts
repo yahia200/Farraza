@@ -273,6 +273,19 @@ describe('EmbeddingMatchService.score', () => {
     expect(chunks.every((c) => !('text' in c))).toBe(true);
   });
 
+  it('saves the chunker version with a score, and a row that ends not scored after it has none', async () => {
+    repository.seedVersion(JOB, [postgres]);
+    repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
+    await service.score(target('a1'));
+    expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored', chunkerVersion: CHUNKER_VERSION });
+
+    repository.replaceCv('a1', { status: 'unreadable', text: '' });
+    await service.score(target('a1'));
+
+    expect(repository.scoreOf('a1')).toMatchObject({ status: 'not_scored', reason: 'cv_unreadable' });
+    expect(repository.scoreOf('a1')).not.toHaveProperty('chunkerVersion');
+  });
+
   it.each(['unreadable', 'failed'] as const)(
     'ends a %s CV as not scored (CV unreadable) without calling the embedder',
     async (status) => {
