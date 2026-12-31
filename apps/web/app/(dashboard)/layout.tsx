@@ -9,7 +9,6 @@ import { VerifyEmailReminder } from '@/components/dashboard/verify-email-reminde
 import { SidebarInset } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { contactEmail } from '@/lib/contact';
 import { getCurrentUser, getMyCompanies } from '@/lib/dal';
 
 /**
@@ -39,7 +38,7 @@ export default function DashboardLayout({ children }: LayoutProps<'/'>) {
           }
           footer={
             <>
-              <NavFeedback email={contactEmail()} />
+              <NavFeedback />
               <Suspense fallback={<AccountSkeleton />}>
                 <NavUserSlot />
               </Suspense>

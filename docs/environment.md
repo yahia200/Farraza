@@ -23,7 +23,7 @@ A missing variable, one of the other provider, or any of them without `EMBEDDING
 
 ## Web
 
-`apps/web/.env.local` needs `API_URL` and the same `INTERNAL_API_SECRET` (a long random string, different per environment), and `CONTACT_EMAIL`, the address people write to, e.g. `beta@example.com`: "Send feedback" in the dashboard uses it, and "Add company" and `/onboarding` show it when the Beta is full. All three are required: without `CONTACT_EMAIL` the build, every dashboard page and `/onboarding` fail with a message that names it. The address is public, and it is part of the prerendered pages, so a new one needs a new build (`apps/web/node_modules/next/dist/docs/app/guides/environment-variables.md`, "Runtime Environment Variables").
+`apps/web/.env.local` needs `API_URL` and the same `INTERNAL_API_SECRET` (a long random string, different per environment), and `CONTACT_EMAIL`, the address people write to, e.g. `beta@example.com`: "Add company" and `/onboarding` show it when the Beta is full. All three are required: without `CONTACT_EMAIL` those two pages fail with a message that names it, but the build does not, because both read it for each request (`apps/web/node_modules/next/dist/docs/app/guides/environment-variables.md`, "Runtime Environment Variables"). The address is public.
 
 ## Variables and outputs in Turborepo
 

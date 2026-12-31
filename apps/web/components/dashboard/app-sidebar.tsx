@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Badge } from '@/components/ui/badge';
 import {
   Sidebar,
   SidebarContent,
@@ -32,10 +31,7 @@ export function AppSidebar({ header, footer }: { header: ReactNode; footer: Reac
       {/* Shared by the switcher (in `header`) and NavMain; see active-company.tsx. */}
       <ActiveCompanyProvider>
         <Sidebar variant="floating" collapsible={SIDEBAR_COLLAPSIBLE}>
-          <SidebarHeader>
-            <BetaLabel />
-            {header}
-          </SidebarHeader>
+          <SidebarHeader>{header}</SidebarHeader>
           <SidebarContent>
             <NavMain />
           </SidebarContent>
@@ -46,24 +42,6 @@ export function AppSidebar({ header, footer }: { header: ReactNode; footer: Reac
       {/* After the sidebar in the HTML, so the element exists when it runs. */}
       <SidebarStateScript />
     </>
-  );
-}
-
-/**
- * Says that Farraza is a beta. With its name, because a badge beside the company switcher would read as
- * a label of the company. The collapsed sidebar has room for the badge alone, a little smaller.
- */
-function BetaLabel() {
-  return (
-    <div className="flex h-6 items-center gap-2 px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-      <span className="text-sm font-bold tracking-tight group-data-[collapsible=icon]:hidden">Farraza</span>
-      <Badge
-        variant="secondary"
-        className="group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:text-[0.625rem]"
-      >
-        Beta
-      </Badge>
-    </div>
   );
 }
 
