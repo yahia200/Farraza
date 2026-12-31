@@ -416,6 +416,19 @@ export function ApplyForm({
   }
 
   /**
+   * Skip on a file question whose upload failed leaves it without the file, or the next Send would try
+   * that file again. Any other picked file stays. The questionnaire calls this before it skips, which
+   * on the last step submits at once.
+   */
+  function dropFailedFile() {
+    const failed = pickedFiles.list().find((file) => file.failure && stepOfFile(file) === item);
+    if (!failed) return;
+    pickedFiles.remove(failed.id);
+    answer(pathFor(item), null);
+    if (item === CV_STEP) autofill.pick(null);
+  }
+
+  /**
    * Every press of Send. In the capture phase, because the questionnaire checks its steps first and
    * doesn't call `onSubmit` when a required one has no answer.
    */
@@ -653,7 +666,7 @@ export function ApplyForm({
 
             <QuestionnaireActions>
               <QuestionnairePrevious />
-              <QuestionnaireSkip disabled={preparing} />
+              <QuestionnaireSkip disabled={preparing} onClick={dropFailedFile} />
               <QuestionnaireNext disabled={preparing} />
               <QuestionnaireSubmit disabled={pending || preparing}>
                 {pending && <Spinner data-icon="inline-start" />}

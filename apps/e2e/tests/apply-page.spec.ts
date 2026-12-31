@@ -35,8 +35,8 @@ async function pickFirstOfMarch2027(page: Page, title: string): Promise<void> {
   await expect(page.getByRole('button', { name: `${title}: March 1, 2027` })).toBeVisible();
 }
 
-const fileQuestion = (label: string) =>
-  question('file', label, { required: true, config: { kinds: ['document'], maxSizeMb: 5, maxDurationSeconds: null } });
+const fileQuestion = (label: string, required = true) =>
+  question('file', label, { required, config: { kinds: ['document'], maxSizeMb: 5, maxDurationSeconds: null } });
 const certificate = () => fileQuestion('Certificate');
 const smallPdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n') });
 
@@ -596,6 +596,59 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await send(page);
       await expectSent(page, job);
       expect(await uploads.settled()).toHaveLength(3);
+    });
+
+    test('Skip on an optional question whose upload failed sends without that file, and keeps a file that is fine', async ({ page, newVisitor, visitorAddress, faults }) => {
+      const acme = await createCompany({ members: ['recruiter'] });
+      const job = await createJob(acme, { questions: [fileQuestion('Certificate', false), fileQuestion('Portfolio', false)] });
+      const applicant = newApplicant();
+      const uploads = await faults.watch({ visitor: visitorAddress, path: /\/uploads$/ });
+      await loseUpload(page, 2);
+      await openApplyForm(page, job);
+      await fillContact(page, applicant);
+      await next(page);
+      await pickFile(page, 'Certificate (optional)', smallPdf('diploma.pdf'));
+      await page.getByRole('button', { name: 'Skip' }).click();
+      await pickFile(page, 'Portfolio (optional)', smallPdf('drawings.pdf'));
+      await send(page);
+      await expect(uploadRow(page, 'drawings.pdf')).toContainText(NOT_UPLOADED);
+      await page.getByRole('button', { name: 'Back to my answers' }).click();
+      await expect(step(page, 'Portfolio (optional)').getByText(NOT_UPLOADED)).toBeVisible();
+
+      // On the last step Skip sends the application.
+      await page.getByRole('button', { name: 'Skip' }).click();
+      await expectSent(page, job);
+      expect(await uploads.settled(), 'one for each file, at the first Send').toHaveLength(2);
+
+      const sheet = await openCandidate((await newVisitor(acme.recruiter)).page, job, applicant.name);
+      await expect(sheet.getByRole('button', { name: 'Download diploma.pdf' })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: /^Download / })).toHaveCount(1);
+    });
+
+    test('Skip on an optional CV whose upload failed sends without it, and what it filled in goes with it', async ({ page, newVisitor, visitorAddress, faults }) => {
+      const acme = await createCompany({ members: ['recruiter'] });
+      const job = await createJob(acme, { cvMode: 'optional' });
+      const applicant = newApplicant();
+      const uploads = await faults.watch({ visitor: visitorAddress, path: /\/uploads$/ });
+      await loseUpload(page, 1);
+      await openApplyForm(page, job);
+      await pickFile(page, 'Upload your CV (optional)', PDF_CV.path);
+      await expect(page.getByRole('status').filter({ hasText: 'Filled from your CV' })).toBeVisible();
+      await passSteps(page, 3);
+      await send(page);
+      await expect(uploadRow(page, PDF_CV.fileName)).toContainText(NOT_UPLOADED);
+      await page.getByRole('button', { name: 'Back to my answers' }).click();
+      await expect(step(page, 'Upload your CV (optional)').getByText(NOT_UPLOADED)).toBeVisible();
+
+      await page.getByRole('button', { name: 'Skip' }).click();
+      await expect(page.getByRole('textbox', { name: "What's your full name?" })).toHaveValue('');
+      await fillContact(page, applicant);
+      await send(page);
+      await expectSent(page, job);
+      expect(await uploads.settled(), 'the one of the first Send').toHaveLength(1);
+
+      const sheet = await openCandidate((await newVisitor(acme.recruiter)).page, job, applicant.name);
+      await expect(sheet.getByText('No CV attached.')).toBeVisible();
     });
 
     test('going back in the middle of an upload keeps the answers and the finished file, and a replaced file is the one sent', async ({ page, newVisitor, visitorAddress, faults }) => {

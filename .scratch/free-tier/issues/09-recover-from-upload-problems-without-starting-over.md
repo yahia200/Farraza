@@ -26,3 +26,4 @@
 - "Back to my answers" is gone from "Sending your application…" on, also during what may be left of the 5 seconds for the CV text.
 - From the browser check of ticket 08: an upload's failure no longer names a status code, and its reason wraps on a phone.
 - A CV text that is ready before the uploads are done is used, also after the 5 seconds (ADR-0006).
+- After the code review (2026-12-31): Skip on an optional question whose upload failed leaves it without the file, so the next Send neither uploads nor sends it. With an optional CV, the answers it filled in and nobody changed go too, as with Remove. A picked file that didn't fail stays when Skip is pressed.
