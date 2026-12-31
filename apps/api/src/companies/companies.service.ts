@@ -1,11 +1,14 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import {
+  COMPANY_CREATION_REFUSALS,
   companyLogoKey,
   isLogoContentType,
   LOGO_MAX_UPLOAD_BYTES,
   LOGO_REFUSED_MESSAGE,
   RESERVED_COMPANY_SLUGS,
+  type CompanyCreation,
+  type CompanyCreationRefusal,
 } from '@repo/shared';
 import { isUniqueViolation } from '../common/db-errors.js';
 import { slugify } from '../common/slugify.js';
@@ -30,10 +33,24 @@ export class CompaniesService {
     private readonly storage: StorageService,
   ) { }
 
-  async create(userId: string, CreateCompanyDto: CreateCompanyDto): Promise<CompanyWithRole> {
+  /**
+   * Whether the User may create a Company, and why not: the first reason that applies. `create`
+   * asks this too, so what the web app shows before the form is what the API then decides.
+   */
+  async creation(user: User): Promise<CompanyCreation> {
+    if (await this.companies.ownsCompany(user.id)) return { refusal: 'already_owner' };
+    if (!user.emailVerified) return { refusal: 'email_not_verified' };
+    return { refusal: null };
+  }
+
+  async create(user: User, CreateCompanyDto: CreateCompanyDto): Promise<CompanyWithRole> {
+    const { refusal } = await this.creation(user);
+    if (refusal) throw creationRefused(refusal);
     const slug = await this.availableSlug(CreateCompanyDto.name);
     try {
-      const company = await this.companies.createWithOwner({ name: CreateCompanyDto.name, slug, ownerId: userId });
+      const company = await this.companies.createWithOwner({ name: CreateCompanyDto.name, slug, ownerId: user.id });
+      // Another request of theirs created one since the check above.
+      if (!company) throw creationRefused('already_owner');
       return { ...company, role: 'owner' };
     } catch (error) {
       // Someone took the slug between the check and the insert (same handling as JobsService.create).
@@ -111,4 +128,10 @@ export class CompaniesService {
       ? `${base}-${randomBytes(2).toString('hex')}`
       : base;
   }
+}
+
+/** The refusal with its code, which the web app matches on. */
+function creationRefused(refusal: CompanyCreationRefusal): ConflictException | ForbiddenException {
+  const Refusal = refusal === 'email_not_verified' ? ForbiddenException : ConflictException;
+  return new Refusal(COMPANY_CREATION_REFUSALS[refusal], { errorCode: refusal });
 }

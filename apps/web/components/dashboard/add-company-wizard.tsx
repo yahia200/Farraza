@@ -4,8 +4,9 @@ import { useLayoutEffect, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createCompanySchema, type CreateCompanyInput } from '@repo/shared';
+import { createCompanySchema, type CompanyCreationRefusal, type CreateCompanyInput } from '@repo/shared';
 import { addCompany, type AddCompanyResult } from '@/app/actions/companies';
+import { CompanyCreationRefused } from '@/components/company-creation-refused';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -32,9 +33,14 @@ interface CreatedCompany {
  * "Add company" in two steps. Step 1 creates the company; step 2 sets its
  * logo and color, or is skipped (they can be set later in Settings).
  * Each step follows the form pattern in https://ui.shadcn.com/docs/forms/react-hook-form
+ *
+ * `refusal` is why the user may not create one. Step 1 itself makes them an Owner, and its action
+ * draws the page again with that refusal, possibly before the new company is known here. So it only
+ * counts while nothing is being created, or it would take the place of step 2.
  */
-export function AddCompanyWizard() {
+export function AddCompanyWizard({ refusal, email }: { refusal: CompanyCreationRefusal | null; email: string }) {
   const [company, setCompany] = useState<CreatedCompany>();
+  const [creating, setCreating] = useState(false);
 
   // Next.js keeps this page mounted but hidden (Activity) after you leave it,
   // state included. Start over at step 1 whenever it's hidden, so coming back
@@ -42,8 +48,24 @@ export function AddCompanyWizard() {
   // as the page is hidden, so there's no flash of step 1 before navigating
   // (02-guides/preserving-ui-state.md, "Expandable UI").
   useLayoutEffect(() => {
-    return () => setCompany(undefined);
+    return () => {
+      setCompany(undefined);
+      setCreating(false); // still set when the action led to sign-in
+    };
   }, []);
+
+  if (refusal && !company && !creating) {
+    return (
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle>Add a company</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CompanyCreationRefused refusal={refusal} email={email} />
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="w-full max-w-md">
@@ -57,13 +79,19 @@ export function AddCompanyWizard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {company ? <BrandingStep company={company} /> : <NameStep onCreated={setCompany} />}
+        {company ? <BrandingStep company={company} /> : <NameStep onCreated={setCompany} onCreatingChange={setCreating} />}
       </CardContent>
     </Card>
   );
 }
 
-function NameStep({ onCreated }: { onCreated: (company: CreatedCompany) => void }) {
+function NameStep({
+  onCreated,
+  onCreatingChange,
+}: {
+  onCreated: (company: CreatedCompany) => void;
+  onCreatingChange: (creating: boolean) => void;
+}) {
   const [formError, setFormError] = useState<string>();
   const form = useForm<CreateCompanyInput>({
     resolver: zodResolver(createCompanySchema),
@@ -73,13 +101,15 @@ function NameStep({ onCreated }: { onCreated: (company: CreatedCompany) => void 
   async function onSubmit(values: CreateCompanyInput) {
     setFormError(undefined);
     let result: AddCompanyResult;
+    onCreatingChange(true);
     try {
       result = await addCompany(values);
     } catch (error) {
       unstable_rethrow(error); // a redirect to sign-in must not be swallowed
-      // The reply was lost, so the company may exist: trying again could make a second one.
+      // The reply was lost, so the company may exist: trying again would then be refused.
       result = { formError: MAY_HAVE_WORKED_MESSAGE };
     }
+    onCreatingChange(false); // in one update with what follows
     if (result.slug) {
       onCreated({ slug: result.slug, name: values.name });
       return;

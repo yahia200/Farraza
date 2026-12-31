@@ -241,6 +241,22 @@ test.describe('two calls at once', { tag: '@races' }, () => {
     );
   });
 
+  test('one User creating two Companies gets one', async () => {
+    await raceTenTimes(
+      () => createUser('Test Owner', { verified: true }),
+      async ({ id, api }) => {
+        // Two names, so that only the User is the same: a taken address would settle it otherwise.
+        const names = ['First', 'Second'].map((name) => `${name} ${id.slice(0, 8)}`);
+        const answers = await Promise.all(names.map((name) => api.call('POST', '/companies', { name })));
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+        expect.soft(answers.find(({ status }) => status === 409)?.body.errorCode).toBe('already_owner');
+
+        const companies = await api.ok('GET', '/companies');
+        expect.soft(companies.map(({ slug, role }: any) => [slug, role])).toEqual([[answers.find(succeeded)?.body.slug, 'owner']]);
+      },
+    );
+  });
+
   test('two Companies with the same name never share an address or an owner', async () => {
     await raceTenTimes(
       () => Promise.all([createUser('Test Owner', { verified: true }), createUser('Test Owner', { verified: true })]),

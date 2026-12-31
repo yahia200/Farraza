@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CompaniesService } from './companies.service.js';
 import { CompaniesController } from './companies.controller.js';
 import { CompaniesRepository } from './companies.repository.js';
+import { CompanyCreationController } from './company-creation.controller.js';
 import { CompanyController } from './company.controller.js';
 import { CompanyPolicy } from './company.policy.js';
 import { CompanyMemberGuard } from './company-member.guard.js';
@@ -14,7 +15,7 @@ import { UsersModule } from '../users/users.module.js';
 
 @Module({
   imports: [UsersModule],
-  controllers: [CompaniesController, CompanyController, MembersController],
+  controllers: [CompaniesController, CompanyCreationController, CompanyController, MembersController],
   providers: [CompaniesService, CompaniesRepository, CompanyPolicy, CompanyMemberGuard, MembersService, MembershipsRepository, MemberPolicy],
   exports: [CompaniesRepository]
 })

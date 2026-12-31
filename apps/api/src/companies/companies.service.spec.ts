@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { AuthorizationError, AuthorizationModule, AuthorizationService } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
 import { companyLogo, LOGO_MAX_UPLOAD_BYTES } from '@repo/shared';
@@ -28,11 +28,20 @@ interface Row {
   brandColor: string | null;
 }
 
+interface MembershipRow {
+  userId: string;
+  companyId: string;
+  role: MemberRole;
+}
+
 /** Maps rows to Companies with the same `companyLogo` the real repository uses. */
 class InMemoryCompaniesRepository implements PublicApi<CompaniesRepository> {
   readonly rows: Row[] = [
     { id: COMPANY_ID, name: 'Acme', slug: 'acme', logoUrl: null, logoUploadedAt: null, brandColor: null },
   ];
+
+  readonly memberships: MembershipRow[] = [];
+  private nextId = 2;
 
   private toCompany({ logoUrl, logoUploadedAt, ...row }: Row): Company {
     return { ...row, ...companyLogo({ publicUrl: PUBLIC_URL, companyId: row.id, logoUrl, logoUploadedAt }) };
@@ -47,12 +56,26 @@ class InMemoryCompaniesRepository implements PublicApi<CompaniesRepository> {
     return row ? this.toCompany(row) : null;
   }
 
-  async createWithOwner(): Promise<Company> {
-    throw new Error('not used here');
+  /** The UNIQUE slug, and one Company per Owner however many calls arrive together. */
+  async createWithOwner({ name, slug, ownerId }: { name: string; slug: string; ownerId: string }) {
+    if (this.memberships.some(({ userId, role }) => userId === ownerId && role === 'owner')) return null;
+    if (this.rows.some((row) => row.slug === slug)) {
+      throw Object.assign(new Error('duplicate slug'), { sqlState: '23505' });
+    }
+    const row: Row = { id: `company-${this.nextId++}`, name, slug, logoUrl: null, logoUploadedAt: null, brandColor: null };
+    this.rows.push(row);
+    this.memberships.push({ userId: ownerId, companyId: row.id, role: 'owner' });
+    return this.toCompany(row);
   }
 
-  async findAllForUser(): Promise<CompanyWithRole[]> {
-    return [];
+  async ownsCompany(userId: string) {
+    return this.memberships.some((row) => row.userId === userId && row.role === 'owner');
+  }
+
+  async findAllForUser(userId: string): Promise<CompanyWithRole[]> {
+    return this.memberships
+      .filter((membership) => membership.userId === userId)
+      .map(({ companyId, role }) => ({ ...this.toCompany(this.rows.find(({ id }) => id === companyId)!), role }));
   }
 
   async findMembership(): Promise<null> {
@@ -102,7 +125,8 @@ const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.from([20, 0, 0, 0]), Buf
 const GIF = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00', 'latin1');
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
 
-const user: User = { id: 'user-1' } as User;
+const user: User = { id: 'user-1', name: 'Salma Adel', email: 'salma@example.com', emailVerified: true };
+const unverified: User = { ...user, emailVerified: false };
 const fileOf = (buffer: Buffer) => ({ buffer, size: buffer.length });
 
 let repository: InMemoryCompaniesRepository;
@@ -130,6 +154,89 @@ async function membershipAs(role: MemberRole): Promise<Membership> {
 
 const current = async () => service.findBySlug('acme');
 const key = `${COMPANY_ID}/logo`;
+
+describe('creating a Company', () => {
+  /** Someone else's Company, or one the User made before the Beta. */
+  function addCompany(slug: string, role: MemberRole) {
+    const id = `existing-${slug}`;
+    repository.rows.push({ id, name: slug, slug, logoUrl: null, logoUploadedAt: null, brandColor: null });
+    repository.memberships.push({ userId: user.id, companyId: id, role });
+  }
+  const slugsOf = async () => (await service.listForUser(user.id)).map(({ slug }) => slug);
+
+  it('makes a verified User its Owner', async () => {
+    expect(await service.creation(user)).toEqual({ refusal: null });
+
+    const company = await service.create(user, { name: 'River Bank' });
+
+    expect(company).toMatchObject({ name: 'River Bank', slug: 'river-bank', role: 'owner' });
+    expect(await service.listForUser(user.id)).toEqual([company]);
+  });
+
+  it('refuses an unverified email with a 403 and its code', async () => {
+    expect(await service.creation(unverified)).toEqual({ refusal: 'email_not_verified' });
+
+    const refused = service.create(unverified, { name: 'River Bank' });
+
+    await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(refused).rejects.toMatchObject({
+      response: { errorCode: 'email_not_verified', message: 'Verify your email first.' },
+    });
+    expect(await slugsOf()).toEqual([]);
+  });
+
+  it('refuses a second Company with a 409 and its code', async () => {
+    await service.create(user, { name: 'River Bank' });
+    expect(await service.creation(user)).toEqual({ refusal: 'already_owner' });
+
+    const refused = service.create(user, { name: 'Another One' });
+
+    await expect(refused).rejects.toBeInstanceOf(ConflictException);
+    await expect(refused).rejects.toMatchObject({
+      response: { errorCode: 'already_owner', message: 'Each account can own one company during the beta.' },
+    });
+    expect(await slugsOf()).toEqual(['river-bank']);
+  });
+
+  it('tells an unverified Owner about the Company first: verifying would not help', async () => {
+    addCompany('old-one', 'owner');
+
+    expect(await service.creation(unverified)).toEqual({ refusal: 'already_owner' });
+    await expect(service.create(unverified, { name: 'Another One' })).rejects.toMatchObject({
+      response: { errorCode: 'already_owner' },
+    });
+  });
+
+  it('leaves an Owner of several all of them, and adds no other', async () => {
+    addCompany('old-one', 'owner');
+    addCompany('old-two', 'owner');
+
+    await expect(service.create(user, { name: 'Old Three' })).rejects.toBeInstanceOf(ConflictException);
+    expect(await slugsOf()).toEqual(['old-one', 'old-two']);
+  });
+
+  it.each(['admin', 'recruiter', 'interviewer'] as const)('lets a Member who is only %s elsewhere create one', async (role) => {
+    addCompany('elsewhere', role);
+
+    expect(await service.creation(user)).toEqual({ refusal: null });
+    await service.create(user, { name: 'River Bank' });
+
+    expect(await slugsOf()).toEqual(['elsewhere', 'river-bank']);
+  });
+
+  it('makes one Company of two requests at once, and refuses the other as a second one', async () => {
+    const results = await Promise.allSettled([
+      service.create(user, { name: 'River Bank' }),
+      service.create(user, { name: 'River Bank' }),
+    ]);
+
+    expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find(({ status }) => status === 'rejected')).toMatchObject({
+      reason: { response: { errorCode: 'already_owner' } },
+    });
+    expect(await slugsOf()).toEqual(['river-bank']);
+  });
+});
 
 describe('uploadLogo', () => {
   it.each([

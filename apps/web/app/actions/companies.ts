@@ -5,15 +5,17 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
   checkLogoPick,
+  COMPANY_CREATION_REFUSALS,
   contentTypeOf,
   createCompanySchema,
+  isCompanyCreationRefusal,
   LOGO_REFUSED_MESSAGE,
   updateCompanySchema,
   type CreateCompanyInput,
   type UpdateCompanyInput,
 } from '@repo/shared';
 import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
-import { apiFetch, apiFetchOrNoReply, failureFromResponse } from '@/lib/api';
+import { apiFetch, apiFetchOrNoReply, failureFromResponse, readApiError } from '@/lib/api';
 import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 import { expireCompanyPages, refreshAfterCompanyChange } from '@/lib/public-jobs';
 
@@ -53,10 +55,17 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
     redirect('/sign-in');
   }
   if (response.status >= 500) {
-    // A gateway's timeout, say, can hide a company that was created: trying again could make a second one.
+    // A gateway's timeout, say, can hide a company that was created: trying again would then be refused.
     return { formError: MAY_HAVE_WORKED_MESSAGE };
   }
   if (!response.ok) {
+    const { errorCode } = await readApiError(response.clone());
+    if (isCompanyCreationRefusal(errorCode)) {
+      // Something changed since the page asked (another tab, or a company whose reply was lost). Draw
+      // it again, so it says why instead of offering the form, or leads on to the dashboard.
+      revalidatePath(DASHBOARD_ROUTE, 'layout');
+      return { formError: COMPANY_CREATION_REFUSALS[errorCode] };
+    }
     return failureFromResponse(response, ['name']);
   }
 
