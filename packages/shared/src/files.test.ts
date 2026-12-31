@@ -204,9 +204,9 @@ describe('Attachment rules', () => {
 
   describe('size limits per kind', () => {
     it.each([
-      ['document', 5, 20],
-      ['image', 10, 20],
-      ['video', 100, 100],
+      ['document', 5, 10],
+      ['image', 10, 10],
+      ['video', 25, 25],
       ['audio', 10, 25],
     ] as const)('suggests %s questions %i MB and allows up to %i MB', (kind, suggested, max) => {
       expect(suggestedMaxSizeMb(kind)).toBe(suggested);

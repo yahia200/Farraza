@@ -159,9 +159,9 @@ describe('parseFormFields', () => {
     );
 
     describe.each([
-      ['document', 20, 'documents'],
-      ['image', 20, 'images'],
-      ['video', 100, 'video'],
+      ['document', 10, 'documents'],
+      ['image', 10, 'images'],
+      ['video', 25, 'video'],
       ['audio', 25, 'audio'],
     ])('the size limit of a %s question', (kind, max, noun) => {
       const config = (maxSizeMb: number) => ({
@@ -216,7 +216,7 @@ describe('parseFormFields', () => {
       });
 
       it.each([0, -5, 1.5, Number.NaN])('refuses the length limit %s', (maxDurationSeconds) => {
-        const config = { kinds: ['video'], maxSizeMb: 100, maxDurationSeconds };
+        const config = { kinds: ['video'], maxSizeMb: 25, maxDurationSeconds };
         const result = parseFormFields([fileQuestion(config)]);
         expect(result).toMatchObject({ ok: false, errors: [{ path: '0.config.maxDurationSeconds' }] });
       });

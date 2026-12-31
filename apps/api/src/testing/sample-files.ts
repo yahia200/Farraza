@@ -125,9 +125,9 @@ export function sampleDocx(options: { extraBytes?: number } = {}): Buffer {
 /**
  * A DOCX whose `[Content_Types].xml` starts 200 bytes before `cutAt` and ends after it, so the
  * first `cutAt` bytes hold only part of it. LibreOffice writes that entry last, so where it falls
- * depends on the size of the document.
+ * depends on the size of the document. `extraBytes` adds an incompressible part after it.
  */
-export function sampleDocxCutInContentTypes(cutAt: number): Buffer {
+export function sampleDocxCutInContentTypes(cutAt: number, options: { extraBytes?: number } = {}): Buffer {
   const upToPicture = (data: Buffer): ZipEntry[] => [
     ...DOCX_CONTENT,
     { name: 'word/media/image1.png', data, stored: true },
@@ -135,10 +135,14 @@ export function sampleDocxCutInContentTypes(cutAt: number): Buffer {
   // Where the entries end and the central directory starts: the last-but-one field of the zip.
   const withoutPicture = zip(upToPicture(Buffer.alloc(0)));
   const before = withoutPicture.readUInt32LE(withoutPicture.length - 6);
-  return zip([
+  const entries: ZipEntry[] = [
     ...upToPicture(randomBytes(cutAt - 200 - before)),
     { name: '[Content_Types].xml', data: text(CONTENT_TYPES_DOCX), stored: true },
-  ]);
+  ];
+  if (options.extraBytes) {
+    entries.push({ name: 'word/media/image2.png', data: randomBytes(options.extraBytes), stored: true });
+  }
+  return zip(entries);
 }
 
 /** A zip that is not a Word document (what a renamed archive looks like), at least `extraBytes` big. */
