@@ -8,6 +8,7 @@
  *   await openBoth(applicant, { ...job, title: 'The new title' });
  */
 import { expect, type Page } from '@playwright/test';
+import { LOGO_URL } from '../setup/settings.ts';
 import type { Company, Job } from './data.ts';
 import type { Faults } from './faults.ts';
 import { applyPage, shown } from './pages.ts';
@@ -19,6 +20,12 @@ import { applyPage, shown } from './pages.ts';
 export const REFRESHED = { timeout: 5_000 };
 
 export const companyPage = ({ slug }: Pick<Company, 'slug'>) => `/${slug}`;
+
+/** The logo has no name of its own (`alt=""`), and it is only drawn once its image has loaded. */
+export const logo = (page: Page) => page.locator(`img[src^="${LOGO_URL}/"]`).filter({ visible: true });
+
+/** What the Company's color fills. */
+export const coloredFrame = (page: Page) => page.locator('[data-public-layout]').filter({ visible: true });
 
 export const watchPublicReads = (faults: Faults, company: Company) => faults.watch({ company: company.slug, path: /^\/public\// });
 

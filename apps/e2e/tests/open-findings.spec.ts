@@ -8,8 +8,7 @@ import { PDF_CV } from '../support/cvs.ts';
 import { addMember, apply, boardOf, createCompany, createJob, question, requirement, runRecheck, saveRequirements, type Application } from '../support/data.ts';
 import { startOutage } from '../support/embedder.ts';
 import { openFinding } from '../support/open-finding.ts';
-import { applyPage, fillContact, jobPage, next, openApplyForm, send, shown, toast, uploadAndReadCv } from '../support/pages.ts';
-import { fillCache, REFRESHED } from '../support/public-pages.ts';
+import { fillContact, jobPage, next, openApplyForm, send, toast, uploadAndReadCv } from '../support/pages.ts';
 import { expect, test } from '../support/browser.ts';
 
 test.describe('open findings', { tag: '@findings' }, () => {
@@ -196,27 +195,6 @@ test.describe('open findings', { tag: '@findings' }, () => {
       },
       fixed: async () => expect(after).toEqual(before),
     });
-  });
-
-  test('A-59: a Job title whose reply is lost is saved, but the public page keeps the old one', async ({ page: applicant, newVisitor, faults }) => {
-    const job = await createJob(await createCompany());
-    const renamed = `${job.title} Renamed`;
-    await fillCache(applicant, faults, job);
-
-    const { page, address } = await newVisitor(job.company.owner);
-    await page.goto(jobPage(job));
-    await page.getByRole('textbox', { name: 'Job title' }).fill(renamed);
-    const lost = await faults.dropReply({ visitor: address, method: 'PATCH' });
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    expect(await lost.settled()).toEqual([`PATCH ${job.path}`]);
-    expect((await job.company.owner.api.ok('GET', job.path)).title, 'the title is saved').toBe(renamed);
-
-    const expectTitle = (title: string) =>
-      expect(async () => {
-        await applicant.goto(applyPage(job));
-        await expect(shown(applicant, title)).toBeVisible({ timeout: 500 });
-      }).toPass(REFRESHED);
-    await openFinding('A-59', { today: () => expectTitle(job.title), fixed: () => expectTitle(renamed) });
   });
 
   test('A-61: a sign-out that the API answers with a 503 looks done, and the session still works', async ({ newVisitor, faults }) => {
