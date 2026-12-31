@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { psql } from '../../../scripts/local-db.mjs';
-import { makeEmailLinkOlder, makeJobOlder } from './ageing.ts';
+import { makeEmailLinkOlder, makeJobOlder, makeWaitLonger } from './ageing.ts';
 
 // Nothing here may reach a database, also when the guard is broken on purpose.
 vi.mock('../../../scripts/local-db.mjs', async (original) => ({ ...(await original<object>()), psql: vi.fn() }));
@@ -64,5 +64,27 @@ describe('makeEmailLinkOlder', () => {
     expect(psql).toHaveBeenCalledExactlyOnceWith('farraza_e2e', expect.stringContaining(createHash('sha256').update(token).digest('base64url')));
     expect(vi.mocked(psql).mock.calls[0]![1]).toContain('24 hours');
     expect(vi.mocked(psql).mock.calls[0]![1]).not.toContain(token);
+  });
+});
+
+describe('makeWaitLonger', () => {
+  beforeEach(() => vi.mocked(psql).mockReset());
+
+  it('refuses any other database, and anything but a User id', () => {
+    expect(() => makeWaitLonger({ id: randomUUID() }, { days: 1 }, 'hiring')).toThrow(/only change farraza_e2e/);
+    expect(() => makeWaitLonger({ id: "' OR true --" }, { days: 1 })).toThrow(/not a User id/);
+    expect(psql).not.toHaveBeenCalled();
+  });
+
+  it('says so when the User is not on the list', () => {
+    vi.mocked(psql).mockReturnValue('');
+    expect(() => makeWaitLonger({ id: randomUUID() }, { days: 1 })).toThrow(/not on the Waiting list/);
+  });
+
+  it('writes to farraza_e2e, for this User only', () => {
+    const id = randomUUID();
+    vi.mocked(psql).mockReturnValue(id);
+    makeWaitLonger({ id }, { days: 2 });
+    expect(psql).toHaveBeenCalledExactlyOnceWith('farraza_e2e', expect.stringMatching(new RegExp(`48 hours.*user_id = '${id}'`)));
   });
 });

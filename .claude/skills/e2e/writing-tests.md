@@ -6,7 +6,7 @@ Tests are `apps/e2e/tests/*.spec.ts`. The comment at the top of each file in `ap
 
 1. **Own data.** Each test makes its own Company, Users and Jobs through the API (`support/data.ts`), with random names. Nothing is shared or cleaned up, so any order and any number of workers works.
 2. **Own visitor.** Sign-up and submit allow 5 calls per 10 minutes per visitor address. `ApiClient`, `page` and `newVisitor()` each have their own. Anything else that calls the API needs one from `support/visitor.ts`.
-3. **Found as a person finds it, checked as a person sees it.** `getByRole` with the visible name; then a page, a response, an email (`support/mail.ts`) or a downloaded file. The database is written by two helpers only, `support/ageing.ts`, for rules that wait for hours or days, and `support/fill-job.ts`, for a Job with up to 100 Applications, and read by one, `support/stored-vectors.ts`, for rows that no page or route shows.
+3. **Found as a person finds it, checked as a person sees it.** `getByRole` with the visible name; then a page, a response, an email (`support/mail.ts`) or a downloaded file. The database is written by two helpers only, `support/ageing.ts`, for rules about hours or days and for who waits longest on the Waiting list, and `support/fill-job.ts`, for a Job with up to 100 Applications, and read by one, `support/stored-vectors.ts`, for rows that no page or route shows.
 4. **Wait for a result, never for a time.** `expect(locator)` waits by itself; for the API use `expect.poll`, or `toPass` with a `timeout`: without one it goes on until the test's 30 seconds are over, and hides a result that came too late.
 5. **Invented people only.** CVs come from `support/cvs.ts`. `test/cvs/` holds real people's CVs: never open it.
 6. **One tag**, the area's: `{ tag: '@apply' }`. `@smoke` is the main journey alone. A new tag needs a line in the list of areas in `SKILL.md`; a unit test compares them.
@@ -29,7 +29,7 @@ If the test shows that the app is wrong, the expected result stays: report the f
 | Two people, or two tabs | `newVisitor(company.recruiter)` for each person; `context.newPage()` for a tab |
 | Two calls at once | `Promise.all`, ten races in one test (`tests/races.spec.ts`). A pass makes a race bug unlikely, it doesn't rule one out. Under load the second call can arrive after the first one's work is done, so state the right result for that order too |
 | A public page that must change at once | `fillCache` (`support/public-pages.ts`) before the change: it proves that the page comes from the cache |
-| The Beta being full | `person.api.onFullBeta()` (`support/api.ts`): the same person on the second API, where the number of Companies is 0. The web app doesn't use that API, so there is no page to look at. For a command of the API, `fullApiServer()` and `systemEnv()` (`setup/servers.ts`) give its folder and settings |
+| The Beta being full | `person.api.onFullBeta()` (`support/api.ts`): the same person on the second API, where the number of Companies is 0. The web app doesn't use that API, so there is no page to look at. The command that lets people in: `letIn('1')` (`support/let-in.ts`), after `makeWaitLonger`, because the list is one for all tests. Repeat such a test with `--workers=1` |
 | The embedder failing | `startOutage()` (`support/embedder.ts`) |
 | Every route of the API | `support/routes.ts` reads them from the controllers, for `@separation` and `@roles`. What a new route needs there: `.claude/rules/api.md`, "Which test a change needs" |
 

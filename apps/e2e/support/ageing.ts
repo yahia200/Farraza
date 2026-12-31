@@ -1,12 +1,12 @@
 /**
- * Makes a Job or an email link older, for rules that wait for hours or days. With `fill-job.ts` it is
- * the only helper that writes to the database (spec, D11), and only to `farraza_e2e`. A test names a Job
- * or a link and an age, never SQL, and still checks the result through a page or the API.
+ * Makes a Job, an email link or a wait on the Waiting list older, for rules about hours or days. With `fill-job.ts` it is
+ * the only helper that writes to the database (spec, D11), and only to `farraza_e2e`. A test names a Job,
+ * a link or a User and an age, never SQL, and still checks the result through a page or the API.
  */
 import { createHash } from 'node:crypto';
 import { psql } from '../../../scripts/local-db.mjs';
 import { DATABASE } from '../setup/settings.ts';
-import type { Job } from './data.ts';
+import type { Job, Person } from './data.ts';
 
 export interface Age {
   days?: number;
@@ -47,9 +47,24 @@ export function makeEmailLinkOlder(link: string, age: Age, database = DATABASE):
   if (!changed) throw new Error(`This link is no longer in the database: ${link}`);
 }
 
+/**
+ * As if the User had joined the Waiting list this much earlier. The list is one for all tests, and the
+ * command lets in whoever waits longest, so this is how a test makes that its own people.
+ */
+export function makeWaitLonger(person: Pick<Person, 'id'>, age: Age, database = DATABASE): void {
+  if (!UUID.test(person.id)) throw new Error(`Refused: "${person.id}" is not a User id.`);
+  const changed = write(
+    database,
+    `UPDATE waiting_list SET joined_at = joined_at - interval '${wholeHours(age)} hours' WHERE user_id = '${person.id}' RETURNING user_id`,
+  );
+  if (!changed) throw new Error(`This User is not on the Waiting list: ${person.id}`);
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** Before an id goes into a statement. */
 export function assertJobId(id: string): void {
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error(`Refused: "${id}" is not a Job id.`);
+  if (!UUID.test(id)) throw new Error(`Refused: "${id}" is not a Job id.`);
 }
 
 /** Every change a helper makes goes through here. Returns what the statement returns. */

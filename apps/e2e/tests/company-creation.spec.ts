@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
-import { expect, test, type Visitor } from '../support/browser.ts';
+import { makeWaitLonger } from '../support/ageing.ts';
+import { expect, signIn, test, type Visitor } from '../support/browser.ts';
 import { createCompany, createUser, type Person } from '../support/data.ts';
-import { linkIn, waitForEmail } from '../support/mail.ts';
+import { letIn } from '../support/let-in.ts';
+import { emailsTo, linkIn, waitForEmail } from '../support/mail.ts';
 import { nameCompany, shownSlug, webAddress } from '../support/pages.ts';
 
 const ONE_COMPANY = 'Each account can own one company during the beta.';
@@ -194,6 +196,59 @@ test.describe('when the Beta is full', { tag: '@auth' }, () => {
     for (const { api } of [unverified, acme.owner, verified]) {
       expect((await api.ok('GET', '/company-creation')).onWaitingList).toBe(false);
     }
+  });
+
+  // The only test that runs the command, because the list is one for all of them. Two copies of it at
+  // once would let in each other's people: repeat it with `--repeat-each=10 --workers=1`.
+  test('people are let in from the Waiting list by how long they wait, each with an email and a place', async ({ page }) => {
+    const [first, second, acme] = await Promise.all([
+      createUser('Salma Adel', { verified: true }),
+      createUser('Omar Said', { verified: true }),
+      createCompany(),
+    ]);
+    // The second one joins before the first, whose date is then moved further back.
+    for (const [person, days] of [[second, 1000], [first, 2000]] as const) {
+      await person.api.onFullBeta().ok('POST', '/waiting-list');
+      makeWaitLonger(person, { days });
+    }
+    // Being a Member meanwhile must not lead the link of the email anywhere else.
+    await acme.owner.api.ok('POST', `${acme.path}/members`, { email: first.email, role: 'recruiter' });
+    const SUBJECT = 'Your place in Farraza is ready';
+    const create = ({ id, api }: Person) => api.onFullBeta().call('POST', '/companies', { name: `Riverbank ${id.slice(0, 8)}` });
+
+    const misspelled = await letIn('--dryrun', '1');
+    expect(misspelled).toMatchObject({ code: 1, output: expect.stringContaining('Say how many people') });
+    const dryRun = await letIn('--dry-run', '2');
+    expect(dryRun.code, dryRun.output).toBe(0);
+    expect(dryRun.output.indexOf(first.email)).toBeGreaterThan(-1);
+    expect(dryRun.output.indexOf(second.email)).toBeGreaterThan(dryRun.output.indexOf(first.email));
+    expect(await create(first)).toMatchObject({ status: 409, body: { errorCode: 'beta_full' } });
+
+    const run = await letIn('1');
+    expect(run.code, run.output).toBe(0);
+    const email = await waitForEmail(first.email, SUBJECT);
+    expect(await emailsTo(first.email, SUBJECT)).toHaveLength(1);
+    expect(await emailsTo(second.email, SUBJECT)).toEqual([]);
+
+    // Signed out, and by way of the sign-in page. The web app uses the main API, which has places.
+    await page.goto(linkIn(email));
+    await signIn(page, first);
+    await expect(page).toHaveURL('/companies/new');
+    await expect(companyName(page)).toBeVisible();
+    // Signed in, it opens at once.
+    await page.goto(linkIn(email));
+    await expect(page).toHaveURL('/companies/new');
+    await expect(companyName(page)).toBeVisible();
+
+    expect(await create(first)).toMatchObject({ status: 201 });
+    expect(await create(first)).toMatchObject({ status: 409, body: { errorCode: 'already_owner' } });
+    expect(await create(second)).toMatchObject({ status: 409, body: { errorCode: 'beta_full' } });
+
+    const nextRun = await letIn('1');
+    expect(nextRun.code, nextRun.output).toBe(0);
+    await waitForEmail(second.email, SUBJECT);
+    expect(await create(second)).toMatchObject({ status: 201 });
+    expect(await emailsTo(first.email, SUBJECT)).toHaveLength(1);
   });
 });
 
