@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
+  BETA_HAS_PLACES,
   checkLogoPick,
   COMPANY_ADDRESS_TAKEN_CODE,
   COMPANY_CREATION_REFUSALS,
@@ -103,6 +104,30 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   // Someone may have visited /{slug} before the company existed; drop that cached "not found".
   expireCompanyPages(slug);
   return { slug };
+}
+
+/**
+ * Joining the waiting list, or finding out that they are on it already: the API answers both the same,
+ * so trying again after a lost reply is safe. Success has nothing to return: the page is drawn again
+ * and says it.
+ */
+export async function joinWaitingList(): Promise<ActionFailure<never>> {
+  const response = await apiFetch('/api/waiting-list', { method: 'POST' });
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (response.ok) {
+    revalidatePath(DASHBOARD_ROUTE, 'layout');
+    return {};
+  }
+  const { errorCode } = await readApiError(response.clone());
+  if (isCompanyCreationRefusal(errorCode) || errorCode === BETA_HAS_PLACES.code) {
+    // Something changed since the page asked: a place came free, or another tab created a company.
+    // Drawn again, the page shows the form or the reason in place of the button.
+    revalidatePath(DASHBOARD_ROUTE, 'layout');
+    return { formError: isCompanyCreationRefusal(errorCode) ? COMPANY_CREATION_REFUSALS[errorCode] : BETA_HAS_PLACES.message };
+  }
+  return failureFromResponse(response, []);
 }
 
 /**

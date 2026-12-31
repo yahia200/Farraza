@@ -3,6 +3,7 @@ import { Building2Icon, HourglassIcon, MailWarningIcon } from 'lucide-react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { COMPANY_CREATION_REFUSALS, type CompanyCreationRefusal } from '@repo/shared';
 import { ResendVerificationButton } from '@/components/auth/resend-verification-button';
+import { JoinWaitingListButton } from '@/components/join-waiting-list-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 
@@ -11,18 +12,20 @@ import { buttonVariants } from '@/components/ui/button';
  * create one, and what they can do about it. One `case` for each reason in `COMPANY_CREATION_REFUSALS`.
  */
 export function CompanyCreationRefused(props: CompanyCreationRefusedProps) {
-  return <Fade>{panelFor(props)}</Fade>;
+  // The key makes the panel that comes after joining the waiting list fade in too.
+  return <Fade key={`${props.refusal} ${props.onWaitingList}`}>{panelFor(props)}</Fade>;
 }
 
 interface CompanyCreationRefusedProps {
   refusal: CompanyCreationRefusal;
+  onWaitingList: boolean;
   /** The user's own address. */
   email: string;
   /** Where to write to Farraza: `contactEmail()`, which only the server can read. */
   contact: string;
 }
 
-function panelFor({ refusal, email, contact }: CompanyCreationRefusedProps): React.ReactElement {
+function panelFor({ refusal, onWaitingList, email, contact }: CompanyCreationRefusedProps): React.ReactElement {
   switch (refusal) {
     case 'email_not_verified':
       return (
@@ -53,12 +56,22 @@ function panelFor({ refusal, email, contact }: CompanyCreationRefusedProps): Rea
         </Alert>
       );
     case 'beta_full':
-      return (
+      return onWaitingList ? (
+        <Alert>
+          <HourglassIcon />
+          <AlertTitle>You&apos;re on the waiting list.</AlertTitle>
+          <AlertDescription>We&apos;ll email you when it&apos;s your turn.</AlertDescription>
+        </Alert>
+      ) : (
         <Alert>
           <HourglassIcon />
           <AlertTitle>The beta is full</AlertTitle>
-          <AlertDescription>
-            We can&apos;t add new companies right now. Questions? Write to <a href={`mailto:${contact}`}>{contact}</a>.
+          <AlertDescription className="flex flex-col gap-3">
+            <span>
+              We can&apos;t add new companies right now. Questions? Write to{' '}
+              <a href={`mailto:${contact}`}>{contact}</a>.
+            </span>
+            <JoinWaitingListButton />
           </AlertDescription>
         </Alert>
       );

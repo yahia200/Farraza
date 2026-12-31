@@ -39,10 +39,12 @@ interface CreatedCompany {
  */
 export function AddCompanyWizard({
   refusal,
+  onWaitingList,
   email,
   contact,
 }: {
   refusal: CompanyCreationRefusal | null;
+  onWaitingList: boolean;
   email: string;
   contact: string;
 }) {
@@ -68,7 +70,7 @@ export function AddCompanyWizard({
           <CardTitle>Add a company</CardTitle>
         </CardHeader>
         <CardContent>
-          <CompanyCreationRefused refusal={refusal} email={email} contact={contact} />
+          <CompanyCreationRefused refusal={refusal} onWaitingList={onWaitingList} email={email} contact={contact} />
         </CardContent>
       </Card>
     );

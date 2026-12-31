@@ -116,7 +116,7 @@ export async function getMyCompanies(): Promise<MyCompany[]> {
 }
 
 /**
- * Whether the signed-in user may create a company, and why not. Only the two screens that create one
+ * Whether the signed-in user may create a company, why not, and whether they are on the waiting list. Only the two screens that create one
  * call it (onboarding and "Add company"), so no other page pays for it.
  */
 export async function getCompanyCreation(): Promise<CompanyCreation> {
@@ -133,8 +133,8 @@ export async function getCompanyCreation(): Promise<CompanyCreation> {
     throw new Error(`Could not check if you may create a company (HTTP ${response.status}).`);
   }
 
-  const { refusal } = (await response.json()) as CompanyCreation;
-  return { refusal };
+  const { refusal, onWaitingList } = (await response.json()) as CompanyCreation;
+  return { refusal, onWaitingList };
 }
 
 /**

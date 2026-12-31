@@ -25,8 +25,10 @@ export default function AddCompanyPage() {
 }
 
 async function AddCompany() {
-  const [{ email }, { refusal }] = await Promise.all([getCurrentUser(), getCompanyCreation()]);
-  return <AddCompanyWizard refusal={refusal} email={email} contact={contactEmail()} />;
+  const [{ email }, { refusal, onWaitingList }] = await Promise.all([getCurrentUser(), getCompanyCreation()]);
+  return (
+    <AddCompanyWizard refusal={refusal} onWaitingList={onWaitingList} email={email} contact={contactEmail()} />
+  );
 }
 
 /** Step 1: the step, the title and its note, then one field and its button. */

@@ -34,10 +34,12 @@ type Path = 'owner' | 'employee';
 export function OnboardingChoice({
   email,
   refusal,
+  onWaitingList,
   contact,
 }: {
   email: string;
   refusal: CompanyCreationRefusal | null;
+  onWaitingList: boolean;
   contact: string;
 }) {
   const [path, setPath] = useState<Path>();
@@ -77,7 +79,7 @@ export function OnboardingChoice({
 
       {path === 'owner' &&
         (refusal ? (
-          <CompanyCreationRefused refusal={refusal} email={email} contact={contact} />
+          <CompanyCreationRefused refusal={refusal} onWaitingList={onWaitingList} email={email} contact={contact} />
         ) : (
           <CreateCompanyForm create={createCompany} />
         ))}
