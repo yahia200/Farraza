@@ -189,6 +189,10 @@ function QuestionnaireError({
   )
 }
 
+/**
+ * Filled from the right and wrapped upwards: when the buttons don't fit side by side, "Previous" moves
+ * to a line above, and "Skip" stays left of "Send". Tab still goes left to right, top to bottom.
+ */
 function QuestionnaireActions({
   className,
   ...props
@@ -197,7 +201,7 @@ function QuestionnaireActions({
     <div
       data-slot="questionnaire-actions"
       className={cn(
-        "grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:min-h-9",
+        "flex min-h-11 w-full flex-row-reverse flex-wrap-reverse items-center gap-2 sm:min-h-9",
         className
       )}
       {...props}
@@ -220,7 +224,7 @@ function QuestionnairePrevious({
       data-variant={variant}
       className={cn(
         buttonVariants({ size, variant }),
-        "col-start-1 row-start-1 min-h-11 justify-self-start sm:min-h-0",
+        "order-2 mr-auto min-h-11 sm:min-h-0",
         className
       )}
       {...props}
@@ -245,7 +249,7 @@ function QuestionnaireSkip({
       data-variant={variant}
       className={cn(
         buttonVariants({ size, variant }),
-        "col-start-2 row-start-1 min-h-11 justify-self-end sm:min-h-0",
+        "order-1 min-h-11 sm:min-h-0",
         className
       )}
       {...props}
@@ -270,7 +274,7 @@ function QuestionnaireNext({
       data-variant={variant}
       className={cn(
         buttonVariants({ size, variant }),
-        "col-start-3 row-start-1 min-h-11 justify-self-end sm:min-h-0",
+        "min-h-11 sm:min-h-0",
         className
       )}
       {...props}
@@ -295,7 +299,7 @@ function QuestionnaireSubmit({
       data-variant={variant}
       className={cn(
         buttonVariants({ size, variant }),
-        "col-start-3 row-start-1 min-h-11 justify-self-end sm:min-h-0",
+        "min-h-11 sm:min-h-0",
         className
       )}
       {...props}
