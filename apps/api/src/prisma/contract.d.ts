@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3fa563030be669a90d50dceabaae8554954fe97acfb604956a3bf3c0ff2f97c9'>;
+  StorageHashBase<'f3d6102511fca51e507a59684ed1ab3c37e5df3702826b02f827146d54a16be9'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -667,6 +667,15 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'user';
   };
+  export type public_Feedback = {
+    createdAt: FieldOutputTypes['public']['Feedback']['createdAt'];
+    id: FieldOutputTypes['public']['Feedback']['id'];
+    message: FieldOutputTypes['public']['Feedback']['message'];
+    page: FieldOutputTypes['public']['Feedback']['page'];
+    userId: FieldOutputTypes['public']['Feedback']['userId'];
+    user: public_User | null;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_File = {
     applicationId: FieldOutputTypes['public']['File']['applicationId'];
     companyId: FieldOutputTypes['public']['File']['companyId'];
@@ -904,6 +913,7 @@ export declare const models: {
     CvChunkEmbedding: Models.public_CvChunkEmbedding;
     CvText: Models.public_CvText;
     EmailToken: Models.public_EmailToken;
+    Feedback: Models.public_Feedback;
     File: Models.public_File;
     FormVersion: Models.public_FormVersion;
     Identity: Models.public_Identity;
@@ -2089,6 +2099,69 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'email_tokens';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly feedback: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'gen_random_uuid()';
+                  };
+                  readonly many: false;
+                };
+                readonly message: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly page: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly user_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'feedback_user_id_idx_6c952402';
+                  readonly prefix: 'feedback_user_id_idx';
+                  readonly columns: readonly ['user_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'feedback';
                     readonly columns: readonly ['user_id'];
                   };
                   readonly target: {
@@ -3871,6 +3944,7 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'EmailToken';
     };
+    readonly feedback: { readonly namespace: 'public' & NamespaceId; readonly model: 'Feedback' };
     readonly files: { readonly namespace: 'public' & NamespaceId; readonly model: 'File' };
     readonly form_versions: {
       readonly namespace: 'public' & NamespaceId;
@@ -4831,6 +4905,55 @@ type ContractBase = Omit<
                 readonly fingerprint: { readonly column: 'fingerprint' };
                 readonly id: { readonly column: 'id' };
                 readonly purpose: { readonly column: 'purpose' };
+                readonly userId: { readonly column: 'user_id' };
+              };
+            };
+          };
+          readonly Feedback: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly message: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly page: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'feedback';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly id: { readonly column: 'id' };
+                readonly message: { readonly column: 'message' };
+                readonly page: { readonly column: 'page' };
                 readonly userId: { readonly column: 'user_id' };
               };
             };

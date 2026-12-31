@@ -189,3 +189,17 @@ The Waiting list: users who asked to create a company while the Beta was full. I
 - The PK is what keeps a user on the list at most once: `WaitingListRepository.join` is one `INSERT … ON CONFLICT (user_id)` that sets no date, so two calls at once answer with the same row.
 - `let_in_at` and `email_sent_at` are written only by the command `let-in` (`docs/deploy.md`), through `WaitingListRepository`, in this order and each committed before the next step: `letInNext` sets `let_in_at` where it is still NULL, so two runs never take the same user, and `sendOnce` sends the email and sets `email_sent_at` while it holds the row's lock, so two runs never both send it.
 - A row with `let_in_at` lets its user create a company although the Beta is full (`CompaniesService.creationRefusal`). Using the place changes nothing here; the `owner` row in `memberships` is what stops a second company.
+
+### 3.30 `feedback` (model `Feedback`)
+What people send with "Send feedback" in the dashboard. Nothing in the app reads it: it is read in the database, newest first with `SELECT f.created_at, u.email, f.page, f.message FROM feedback f LEFT JOIN users u ON u.id = f.user_id ORDER BY f.created_at DESC;`.
+
+| Column | Field | Type | Constraints |
+|---|---|---|---|
+| `id` | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |
+| `user_id` | `userId` | `uuid` | NULL, FK → `users.id` ON DELETE SET NULL: the message stays when its sender's account is deleted |
+| `message` | `message` | `text` | NOT NULL, CHECK not blank |
+| `page` | `page` | `text` | NULL when not known; the path of the page they were on, without its query |
+| `created_at` | `createdAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
+
+- INDEX (`user_id`) (Prisma adds one for every FK).
+- No `company_id`: a User without a Company can send feedback too, and `page` names the Company when there is one.

@@ -98,6 +98,22 @@ model WaitingListEntry {
   @@map("waiting_list")
 }
 
+/// What people send with "Send feedback" in the dashboard. Nothing in the app reads it: it is read in the database.
+model Feedback {
+  id        Uuid              @id @default(sql`gen_random_uuid()`)
+  /// Who sent it. NULL once their account is gone: the message is still worth reading.
+  userId    Uuid?             @map("user_id")
+  message   String
+  /// The path of the page they were on, without its query (`/dashboard/acme/jobs`). NULL when it isn't known.
+  page      String?
+  createdAt TimestamptzJsDate @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@check(expression: sql`length(trim(message)) > 0`, name: "feedback_message_not_blank")
+  @@map("feedback")
+}
+
 model Job {
   id          Uuid                       @id @default(sql`gen_random_uuid()`)
   companyId   Uuid                       @map("company_id")
