@@ -6,6 +6,7 @@ import { ResendVerificationButton } from '@/components/auth/resend-verification-
 import { JoinWaitingListButton } from '@/components/join-waiting-list-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 /**
  * In place of the form that creates a company, on onboarding and "Add company": why the user can't
@@ -49,7 +50,7 @@ function panelFor({ refusal, onWaitingList, email, contact }: CompanyCreationRef
           <AlertTitle>{COMPANY_CREATION_REFUSALS.already_owner}</AlertTitle>
           {/* Not in an AlertDescription, which underlines every link in it, also one that looks like a button. */}
           <div className="mt-2">
-            <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Link href="/dashboard" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
               Back to your dashboard
             </Link>
           </div>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BriefcaseIcon } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { cn } from '@/lib/utils';
 
 /** Shown for unknown jobs, and for jobs that are closed or not open yet. */
 export default function JobNotFound() {
@@ -21,7 +22,7 @@ export default function JobNotFound() {
         <EmptyContent>
           {/* A link styled as a button: Base UI's Button is only for buttons
               (node_modules/@base-ui/react/docs/react/components/button.md, "Rendering links as buttons"). */}
-          <Link href="/" className={buttonVariants({ variant: 'outline' })}>
+          <Link href="/" className={cn(buttonVariants({ variant: 'outline' }))}>
             Go to Farraza
           </Link>
         </EmptyContent>
