@@ -62,7 +62,10 @@ export const apiEnv: Record<string, string> = {
   EMBEDDING_MODEL: 'e2e-embedder',
 };
 
-export const webEnv: Record<string, string> = { API_URL: WEB_API_URL, INTERNAL_API_SECRET };
+/** Invented: nobody reads it. */
+export const CONTACT_EMAIL = 'beta@example.com';
+
+export const webEnv: Record<string, string> = { API_URL: WEB_API_URL, INTERNAL_API_SECRET, CONTACT_EMAIL };
 
 export function assertSettingsAreSafe(): void {
   for (const name of [DATABASE, STORAGE.bucket, STORAGE.publicBucket]) assertE2eName(name);
