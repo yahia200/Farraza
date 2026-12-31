@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { NewApplicationsSort, ScreeningFlag } from '@repo/shared';
+import { findJobIdsHolding } from '../common/application-counts.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   NewApplicationRecord,
@@ -366,24 +367,13 @@ export class OverviewRepository {
     }));
   }
 
-  /**
-   * Which of these Jobs hold at least `limit` Applications, whatever their status, in one statement: the
-   * same query as `JobsRepository.findJobIdsHolding` for the job list.
-   */
-  async findJobIdsHolding(
+  /** Which of these Jobs hold at least `limit` Applications, in one statement. */
+  findJobIdsHolding(
     companyId: string,
     jobIds: string[],
     limit: number,
   ): Promise<Set<string>> {
-    if (jobIds.length === 0) return new Set();
-    const rows = await this.prisma.db.orm.public.Application.where({
-      companyId,
-    })
-      .where((application) => application.jobId.in(jobIds))
-      .groupBy('jobId')
-      .having((having) => having.count().gte(limit))
-      .aggregate((aggregate) => ({ held: aggregate.count() }));
-    return new Set(rows.map((row) => row.jobId));
+    return findJobIdsHolding(this.prisma.db, companyId, jobIds, limit);
   }
 
   /**

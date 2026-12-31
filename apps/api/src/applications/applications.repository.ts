@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { companyLogo, type FilePurpose, type FormFields, type Requirement, type ScreeningRule } from '@repo/shared';
+import { countApplicationsUpTo } from '../common/application-counts.js';
 import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -183,17 +184,9 @@ export class ApplicationsRepository {
     };
   }
 
-  /**
-   * How many Applications the job holds, counting no further than `upTo`, whatever their status. The
-   * Application limit reads it; the same query as `JobsRepository.countApplicationsUpTo` for the Edit
-   * limit, which says why it reads ids under a LIMIT.
-   */
-  async countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
-    const rows = await this.prisma.db.orm.public.Application.where({ companyId, jobId })
-      .select('id')
-      .limit(upTo)
-      .all();
-    return rows.length;
+  /** How many Applications the job holds, counting no further than `upTo`. The Application limit reads it. */
+  countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
+    return countApplicationsUpTo(this.prisma.db, companyId, jobId, upTo);
   }
 
   private get files() {

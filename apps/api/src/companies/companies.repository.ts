@@ -32,7 +32,7 @@ export class CompaniesRepository {
 
   /**
    * How many Companies exist, counting no further than `upTo`. It selects ids under a LIMIT instead of
-   * `count(*)`, as `JobsRepository.countApplicationsUpTo` does.
+   * `count(*)`, as `countApplicationsUpTo` (`common/application-counts.ts`) does.
    */
   async countUpTo(upTo: number): Promise<number> {
     const rows = await this.companies.select('id').limit(upTo).all();

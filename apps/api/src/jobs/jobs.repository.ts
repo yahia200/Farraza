@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Requirement, ScreeningRule } from '@repo/shared';
+import { countApplicationsUpTo, findJobIdsHolding } from '../common/application-counts.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DEFAULT_STAGES } from './job.js';
 import type {
@@ -78,32 +79,14 @@ export class JobsRepository {
     return { ...toJob(row), stages: sortStages(row.stages.map(toStage)) };
   }
 
-  /**
-   * How many Applications the job holds, counting no further than `upTo`, whatever their status (a
-   * rejected one still counts, so the number never goes down). The Edit limit reads it. It selects
-   * ids under a LIMIT instead of `count(*)`, which would read every Application of the Job.
-   */
-  async countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
-    const rows = await this.prisma.db.orm.public.Application.where({ companyId, jobId })
-      .select('id')
-      .limit(upTo)
-      .all();
-    return rows.length;
+  /** How many Applications the job holds, counting no further than `upTo`. The Edit limit reads it. */
+  countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
+    return countApplicationsUpTo(this.prisma.db, companyId, jobId, upTo);
   }
 
-  /**
-   * Which of these Jobs hold at least `limit` Applications, whatever their status: one statement for
-   * all of them (`GROUP BY job_id HAVING`). Unlike `countApplicationsUpTo` it reads every Application of
-   * these Jobs, which the Application limit keeps few.
-   */
-  async findJobIdsHolding(companyId: string, jobIds: string[], limit: number): Promise<Set<string>> {
-    if (jobIds.length === 0) return new Set();
-    const rows = await this.prisma.db.orm.public.Application.where({ companyId })
-      .where((application) => application.jobId.in(jobIds))
-      .groupBy('jobId')
-      .having((having) => having.count().gte(limit))
-      .aggregate((aggregate) => ({ held: aggregate.count() }));
-    return new Set(rows.map((row) => row.jobId));
+  /** Which of these Jobs hold at least `limit` Applications, in one statement. */
+  findJobIdsHolding(companyId: string, jobIds: string[], limit: number): Promise<Set<string>> {
+    return findJobIdsHolding(this.prisma.db, companyId, jobIds, limit);
   }
 
   /** The job's current Requirements: its highest `job_requirement_versions.version`, or null. */

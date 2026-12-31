@@ -30,7 +30,7 @@ Choices:
 - **The refresh is `revalidateTag(tag, { expire: 1 })`**, the one already used after a lost reply. `updateTag` renders the sender's page again, and `'max'` would still show the form to the next visitor, however late.
 - **`full` is only in the answer to a submit when it is true**, so the hidden field's answer looks like any other.
 - **The count after a submit comes after the commit** and can't fail the submit. If it fails, the next refused Applicant refreshes the page.
-- **The API counts in `ApplicationsRepository.countApplicationsUpTo`**, a copy of the Edit limit's query in `JobsRepository`: each feature has its own repository, and `JobsModule` exports only its service.
+- **The API counts in `ApplicationsRepository.countApplicationsUpTo`**, a copy of the Edit limit's query in `JobsRepository`: each feature has its own repository, and `JobsModule` exports only its service. (After the review, the query itself is written once, in `common/application-counts.ts`, and both repositories call it.)
 - **The full page leaves out the Job's description**, because the spec names only the title and the sentence.
 - Someone who already applied and sends again to a full Job reads that it is full, not "You've already applied": the check comes first.
 
