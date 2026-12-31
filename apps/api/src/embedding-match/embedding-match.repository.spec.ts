@@ -34,7 +34,7 @@ describe('EmbeddingMatchRepository.failPendingScore', () => {
 
 describe('EmbeddingMatchRepository.saveScore', () => {
   const ids = { companyId: COMPANY, jobId: JOB, applicationId: APPLICATION, requirementsVersion: 2 };
-  const scored: MatchScoreInput = { ...ids, status: 'scored', model: 'm', scores: { r1: 0.5 }, overall: 0.5 };
+  const scored: MatchScoreInput = { ...ids, status: 'scored', model: 'm', scores: { r1: 0.5 }, overall: 0.5, chunkerVersion: 3 };
   const OWN_ROW_OF_NO_NEWER_VERSION =
     `("company_id" = '${COMPANY}' AND "job_id" = '${JOB}' AND "application_id" = '${APPLICATION}')` +
     ` AND "requirements_version" <= 2`;
@@ -55,6 +55,17 @@ describe('EmbeddingMatchRepository.saveScore', () => {
     await new EmbeddingMatchRepository(db.prisma).saveScore(scored);
 
     expect(db.statements).toHaveLength(1);
+  });
+
+  it('writes the chunker version with a score, and empties it on a row that is no longer scored', async () => {
+    const versionSetBy = async (input: MatchScoreInput) => {
+      const db = recordingDb();
+      await new EmbeddingMatchRepository(db.prisma).saveScore(input);
+      return db.valuesSet('application_match_scores', 'chunker_version');
+    };
+
+    expect(await versionSetBy(scored)).toEqual([3]);
+    expect(await versionSetBy({ ...ids, status: 'not_scored', reason: 'cv_unreadable', model: null })).toEqual([null]);
   });
 
   it('replaces the row unless it is of a newer Requirements version', async () => {

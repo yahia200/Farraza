@@ -18,7 +18,8 @@ describe('refreshesPublicPages', () => {
     expect(refreshesPublicPages(null)).toBe(true);
   });
 
-  it.each([400, 401, 403, 404, 413, 429])('leaves the pages alone after a clear refusal (%i)', (status) => {
+  // 414 and 431 answer an address or a cookie that is too long, before anyone checks who is asking.
+  it.each([400, 401, 403, 404, 413, 414, 422, 429, 431])('leaves the pages alone after a clear refusal (%i)', (status) => {
     expect(refreshesPublicPages(status)).toBe(false);
   });
 

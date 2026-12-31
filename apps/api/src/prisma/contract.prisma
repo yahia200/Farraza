@@ -524,6 +524,8 @@ model ApplicationMatchScore {
   scores              Jsonb             @default(json`{}`)
   /// The weighted mean of `scores` (shared `scoreApplication`), kept as a column so a sort is an ordinary ORDER BY. Null unless `scored`. Never displayed.
   score               Float?
+  /// CHUNKER_VERSION when the score was made, so scores of another chunking can be found. Null unless `scored`. Null on a `scored` row: from before the column and not filled in yet (scripts/fill-chunker-versions.sql). No CHECK ties it to `status`: an older API, which doesn't know the column, may turn such a row into `not_scored`.
+  chunkerVersion      Int?              @map("chunker_version")
   updatedAt           TimestamptzJsDate @default(now()) @map("updated_at")
 
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)

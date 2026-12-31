@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CHUNKER_VERSION,
   CV_DOCX_TYPE,
   CV_EXTRACTOR_VERSION,
   CV_PDF_TYPE,
@@ -2901,6 +2902,7 @@ describe('ApplicationsService', () => {
           model: 'fake-model',
           scores: { [postgresId]: 1 },
           overall: 1,
+          chunkerVersion: CHUNKER_VERSION,
           companyId: job.company.id,
           jobId: job.job.id,
           applicationId: 'application-1',

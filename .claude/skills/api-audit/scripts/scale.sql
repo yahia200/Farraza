@@ -164,10 +164,11 @@ SELECT company_id, job_id, id, 1,
         FROM generate_series(1, 5) r),
        roll % 4 = 0, CASE WHEN roll % 4 = 0 THEN 1 ELSE 2 END, 3, submitted_at
 FROM app WHERE has_cv;
-INSERT INTO application_match_scores (company_id, job_id, application_id, status, requirements_version, model, scores, score, updated_at)
+INSERT INTO application_match_scores (company_id, job_id, application_id, status, requirements_version, model, scores, score,
+                                      chunker_version, updated_at)
 SELECT company_id, job_id, id, 'scored', 1, 'scale-model',
        (SELECT jsonb_object_agg(pg_temp.uid('req' || job_id || r), 0.45) FROM generate_series(1, 5) r),
-       0.3 + pg_temp.pick('score' || key, 40) / 100.0, submitted_at
+       0.3 + pg_temp.pick('score' || key, 40) / 100.0, 1, submitted_at
 FROM app WHERE has_cv;
 
 -- Vectors are large, so only company-1's job-1 has them: 5 Requirements, 8 chunks per CV.
