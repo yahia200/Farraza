@@ -1,30 +1,22 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { contentTypeOf, type DeclaredFile, type FieldError } from '@repo/shared';
 import { FileDropzone } from '@/components/file-upload/file-dropzone';
 import { FileUploadItem } from '@/components/file-upload/file-upload-item';
 import { QuestionnaireChoices, QuestionnaireInput } from '@/components/ui/questionnaire';
 import { formatFileSize } from '@/lib/format';
-import { prepareFile } from './prepare-file';
-import { uploadFile } from './upload-file';
-import type { PickedFiles, PickedUpload, UploadTarget } from './use-picked-files';
-
-type Upload =
-  /** A large image being shrunk in the browser before it is sent (ticket 08). */
-  | { file: File; status: 'compressing' }
-  | { picked: PickedUpload; status: 'sending'; percent: number }
-  | { picked: PickedUpload; status: 'failed'; message: string }
-  | { picked: PickedUpload; status: 'sent' };
+import { prepareFile, type PrepareStage } from './prepare-file';
+import type { PickedFiles, UploadTarget } from './use-picked-files';
 
 /**
  * The file picker shared by the CV step and every Attachment step: choosing or dropping a file
- * (`FileDropzone`, one file) checks it in the browser (`prepareFile`), then reports it (`onPick`) and
- * uploads it (`uploadFile`), three separate steps. Only an id made up here goes into the form,
- * through `onChange`; `pickedFiles` links it to the file and to its real id, which Send puts in its
- * place. The file stays in memory and is never saved locally. It is shown as a `FileUploadItem`
- * (a shadcn Attachment).
+ * (`FileDropzone`, one file) checks it in the browser and makes a large image smaller
+ * (`prepareFile`), and reports it (`onPick`). Nothing is uploaded here: Send does that
+ * (`use-file-uploads.ts`). An id made up here goes into the form, through `onChange`; `pickedFiles`
+ * links it to the file and to its real id, which Send puts in its place. The file stays in memory
+ * and is never saved locally. It is shown as a `FileUploadItem` (a shadcn Attachment).
  *
  * The questionnaire's Input has no file type, so this is a custom control inside a regular
  * `QuestionnaireItem` (shadcn Questionnaire: https://ui.shadcn.com/docs/react/questionnaire). The
@@ -32,8 +24,6 @@ type Upload =
  * read-only text input mirrors the id. That is what lets "Next" and "Send" work on the step.
  */
 export function UploadControl({
-  companySlug,
-  jobSlug,
   target,
   accept,
   check,
@@ -42,31 +32,29 @@ export function UploadControl({
   onChange,
   onBusyChange,
   onPick,
-  onTryAgain,
   hideDropzoneWithFile = false,
 }: {
-  companySlug: string;
-  jobSlug: string;
   target: UploadTarget;
   /** The file input's `accept` attribute; it only steers the chooser. */
   accept: string;
-  /** The first problem with the picked file, or null. Runs before any request; its message is shown as is. */
+  /** The first problem with the picked file, or null. Its message is shown as is. */
   check: (file: DeclaredFile) => FieldError | null;
   /** The form's list of picked files (`usePickedFiles`), where this one is kept. */
   pickedFiles: PickedFiles;
   /** The made-up id of the picked file, or null. */
   value: string | null;
   onChange: (id: string | null) => void;
-  /** True while a file is being sent, so the form can hold back Next, Skip and Send. */
-  onBusyChange: (busy: boolean) => void;
   /**
-   * The file that will be uploaded (a File) or no file any more (null: removed, or the new pick was
-   * refused). Not called for "Try again", nor when a drop of several files is refused: that picks
-   * nothing, and a file already there stays. The CV step uses it to start reading the CV's text.
+   * True while a picked file is made ready (a smaller image, the length of a video), so the form can
+   * hold back Next, Skip and Send. Never for a CV: its checks take no time.
+   */
+  onBusyChange?: (busy: boolean) => void;
+  /**
+   * The file that Send will upload (a File) or no file any more (null: removed, or the new pick was
+   * refused). Not called when a drop of several files is refused: that picks nothing, and a file
+   * already there stays. The CV step uses it to start reading the CV's text.
    */
   onPick?: (file: File | null) => void;
-  /** "Try again" was pressed: the file of the last `onPick` is being sent once more. */
-  onTryAgain?: () => void;
   /**
    * The drop zone leaves while a file is shown and comes back when it is removed, so another file
    * can only be picked after Remove. The CV step uses it.
@@ -74,11 +62,10 @@ export function UploadControl({
   hideDropzoneWithFile?: boolean;
 }) {
   const inputId = useId();
-  const [upload, setUpload] = useState<Upload | null>(null);
-  /** Why a chosen file was turned away before any request. */
+  /** The file being made ready: a large image is shrunk, a video's or audio file's length is read. */
+  const [preparing, setPreparing] = useState<{ file: File; stage: PrepareStage } | null>(null);
+  /** Why a chosen file was turned away. */
   const [rejection, setRejection] = useState<string>();
-  /** True while the length of a video or audio file is being read. */
-  const [measuring, setMeasuring] = useState(false);
   const current = useRef<AbortController | null>(null);
   const reduceMotion = useReducedMotion();
   // Both halves of the swap (zone out, file in, and back) share this, so the height in between
@@ -88,28 +75,23 @@ export function UploadControl({
     ease: [0.23, 1, 0.32, 1] as const,
   };
 
-  // Leaving the page (or this step being unmounted) stops a transfer in progress.
-  useEffect(() => () => current.current?.abort(), []);
-
-  // The form can clear the id (the server refused the file): then there is nothing uploaded any more.
-  const shown = upload?.status === 'sent' && value === null ? null : upload;
-  const sending = shown?.status === 'sending' || shown?.status === 'compressing' || measuring;
-
-  function stop() {
-    current.current?.abort();
-    current.current = null;
-  }
+  // Follows the form's value: when the server refused the file, the form clears it and the file goes.
+  const picked = pickedFiles.files.find(({ id }) => id === value);
+  const compressing = preparing?.stage === 'compressing';
+  const shownFile = compressing ? preparing.file : picked?.file;
 
   /** Stops what is going on and clears the step's answer, for a new pick or for none. */
   function clear() {
-    stop();
-    if (upload && upload.status !== 'compressing') pickedFiles.remove(upload.picked.id);
-    setMeasuring(false);
+    current.current?.abort();
+    current.current = null;
+    if (value !== null) pickedFiles.remove(value);
+    setPreparing(null);
     setRejection(undefined);
+    onBusyChange?.(false);
     onChange(null);
   }
 
-  /** A new file: check it, start reading the CV, then upload it. */
+  /** A new file: check it and make it ready, then it is the answer. */
   async function pick(file: File) {
     clear();
     const controller = new AbortController();
@@ -119,80 +101,28 @@ export function UploadControl({
       picked: file,
       check,
       onStage: (stage) => {
-        if (stage === 'compressing') setUpload({ file, status: 'compressing' });
-        else setMeasuring(true);
-        onBusyChange(true);
+        setPreparing({ file, stage });
+        onBusyChange?.(true);
       },
       signal: controller.signal,
     });
     if (!prepared || controller.signal.aborted) return; // removed or replaced meanwhile
-    setMeasuring(false);
+    setPreparing(null);
+    onBusyChange?.(false);
 
     if ('error' in prepared) {
-      setUpload(null);
       onPick?.(null);
-      onBusyChange(false);
       setRejection(prepared.error);
       return;
     }
-
-    const picked = pickedFiles.add(target, prepared);
-    // Reading starts here, beside the upload, and nothing waits for it.
+    onChange(pickedFiles.add(target, prepared).id);
     onPick?.(prepared.file);
-    await send(picked, controller);
-  }
-
-  /** "Try again": the file passed its checks and is already the one to send, so it isn't a new pick. */
-  function tryAgain(picked: PickedUpload) {
-    stop();
-    const controller = new AbortController();
-    current.current = controller;
-    setRejection(undefined);
-    onTryAgain?.();
-    void send(picked, controller);
-  }
-
-  async function send(picked: PickedUpload, { signal }: AbortController) {
-    setUpload({ picked, status: 'sending', percent: 0 });
-    onChange(picked.id);
-    onBusyChange(true);
-    try {
-      const fileId = await uploadFile({
-        companySlug,
-        jobSlug,
-        picked,
-        onProgress: (percent) => setUpload({ picked, status: 'sending', percent }),
-        signal,
-      });
-      pickedFiles.setFileId(picked.id, fileId);
-      setUpload({ picked, status: 'sent' });
-      // Once more: a Send answered meanwhile may have cleared the answer because of the file before this one.
-      onChange(picked.id);
-    } catch (caught) {
-      if (signal.aborted) return;
-      setUpload({
-        picked,
-        status: 'failed',
-        message: caught instanceof Error ? caught.message : 'The upload failed.',
-      });
-      // Until it is uploaded, a failed file is no answer.
-      onChange(null);
-    }
-    // Reached when this upload wasn't replaced or removed meanwhile (those return above).
-    onBusyChange(false);
   }
 
   function remove() {
     clear();
-    setUpload(null);
     onPick?.(null);
-    onBusyChange(false);
   }
-
-  const shownFile = shown?.status === 'compressing' ? shown.file : shown?.picked.file;
-  const reducedFrom = shown?.status === 'compressing' ? undefined : shown?.picked.reducedFrom;
-  const state =
-    shown?.status === 'compressing' ? 'processing' : shown?.status === 'failed' ? 'error' : shown?.status === 'sent' ? 'done' : 'uploading';
 
   return (
     <QuestionnaireChoices className="flex flex-col gap-3">
@@ -203,7 +133,7 @@ export function UploadControl({
           The collapsed bottom margin (-8px, with the -4px top) cancels the column's `gap-3`, so
           nothing jumps when the zone is unmounted. */}
       <AnimatePresence initial={false}>
-        {!(hideDropzoneWithFile && shown) && (
+        {!(hideDropzoneWithFile && shownFile) && (
           <motion.div
             key="dropzone"
             className="-m-1 overflow-hidden"
@@ -215,9 +145,9 @@ export function UploadControl({
             <div className="p-1">
               <FileDropzone
                 accept={accept}
-                disabled={sending}
+                disabled={preparing !== null}
                 aria-describedby={`${inputId}-status`}
-                title={shown ? 'Drop a different file here, or browse' : undefined}
+                title={shownFile ? 'Drop a different file here, or browse' : undefined}
                 onFiles={([file]) => void pick(file)}
                 // Nothing was picked, so only the message shows: a file already there stays, here and in the form.
                 onReject={setRejection}
@@ -228,11 +158,11 @@ export function UploadControl({
       </AnimatePresence>
 
       <div id={`${inputId}-status`} aria-live="polite" className="flex flex-col gap-2">
-        {measuring && <p className="text-sm text-muted-foreground">Checking the length of your file…</p>}
+        {preparing?.stage === 'measuring' && <p className="text-sm text-muted-foreground">Checking the length of your file…</p>}
         {rejection && <p className="text-sm text-destructive">{rejection}</p>}
 
         <AnimatePresence initial={false}>
-          {shown && shownFile && (
+          {shownFile && (
             <motion.div
               key="file"
               className="overflow-hidden"
@@ -245,25 +175,21 @@ export function UploadControl({
                 name={shownFile.name}
                 sizeBytes={shownFile.size}
                 contentType={contentTypeOf(shownFile)}
-                state={state}
-                percent={shown.status === 'sending' ? shown.percent : undefined}
+                state={compressing ? 'processing' : picked?.failure ? 'error' : 'done'}
                 description={
-                  shown.status === 'compressing'
+                  compressing
                     ? 'Reducing the image size…'
-                    : shown.status === 'failed'
-                      ? shown.message
-                      : shown.status === 'sending'
-                        ? undefined // the item's own "Uploading · 42%"
-                        : [
-                            formatFileSize(shownFile.size),
-                            reducedFrom !== undefined && `reduced from ${formatFileSize(reducedFrom)}`,
-                            'uploaded',
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
+                    : (picked?.failure ??
+                      [
+                        formatFileSize(shownFile.size),
+                        picked?.reducedFrom !== undefined && `reduced from ${formatFileSize(picked.reducedFrom)}`,
+                        // Uploaded: at an earlier Send that failed for another reason.
+                        picked?.fileId ? 'uploaded' : 'uploads when you send',
+                      ]
+                        .filter(Boolean)
+                        .join(' · '))
                 }
                 onRemove={remove}
-                onRetry={shown.status === 'failed' ? () => tryAgain(shown.picked) : undefined}
               />
             </motion.div>
           )}
@@ -275,8 +201,7 @@ export function UploadControl({
         tabIndex={-1}
         aria-hidden="true"
         className="sr-only"
-        // Empty while the file is being sent, so the questionnaire doesn't move on or submit yet.
-        value={sending ? '' : (value ?? '')}
+        value={value ?? ''}
         onChange={() => {}}
       />
     </QuestionnaireChoices>

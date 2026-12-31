@@ -98,8 +98,8 @@ Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The gl
 
 Decisions, reasons and a suggested build order, from 2026-12-31: [`.scratch/free-tier/decisions.md`](../.scratch/free-tier/decisions.md). The spec: [`.scratch/free-tier/spec.md`](../.scratch/free-tier/spec.md).
 
-- **To build:** cache public pages for one week together with three missed refreshes, and upload files only on Send, with clear progress.
-- **Done:** the main Neon database is capped at 0.5 CU. A file question allows at most 25 MB for video and 10 MB for documents and images. The vectors of a CV are no longer stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)), nor those of old Requirements versions; freeing the space in production is by hand ([ticket 10](../.scratch/free-tier/issues/10-release-the-vector-change-and-clean-up-production.md)).
+- **To build:** let an Applicant try a failed upload again or go back during the upload (free-tier ticket 09).
+- **Done:** the main Neon database is capped at 0.5 CU. Public pages stay cached for one week, and a save whose reply was lost refreshes them too. A file question allows at most 25 MB for video and 10 MB for documents and images. Files upload only on Send, one after the other, with progress. The vectors of a CV are no longer stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)), nor those of old Requirements versions; freeing the space in production is by hand ([ticket 10](../.scratch/free-tier/issues/10-release-the-vector-change-and-clean-up-production.md)).
 - **Stays as planned:** 200 Applications per Job ("Job tiers and the Application limit" above).
 - **No limit** on open Jobs per Company.
 

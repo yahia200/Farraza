@@ -21,6 +21,14 @@ import { apiUrl } from './api';
  * most visits would miss. On Vercel the remote cache is its Runtime Cache
  * (https://vercel.com/docs/caching/runtime-cache); locally it falls back to memory.
  * Docs: node_modules/next/dist/docs/app/api-reference/directives/use-cache-remote.md
+ *
+ * What was found is kept for a week ('weeks'), so a visit to an unchanged page doesn't wake the
+ * database. Changes made through this app expire the tags right away (refreshAfterCall). A change made
+ * outside it shows once someone saves the Job or the Company in the app. "Not found" is kept for an
+ * hour ('hours'), because the address may be created later. One `cacheLife` runs per read: of two, the
+ * shorter times would win.
+ * Docs: node_modules/next/dist/docs/app/api-reference/functions/cacheLife.md, "Preset cache profiles"
+ * and "Conditional cache lifetimes"
  */
 
 export interface PublicJob {
@@ -49,20 +57,18 @@ const companyJobsTag = (companySlug: string) => `public-company-jobs:${companySl
 export async function getPublicJob(companySlug: string, jobSlug: string): Promise<PublicJob | null> {
   'use cache: remote';
   cacheTag(jobTag(companySlug, jobSlug), companyTag(companySlug));
-  // Changes made through this app expire the tags right away (refreshAfterCall). The lifetime only
-  // covers changes made outside it, which can take up to an hour to show
-  // (node_modules/next/dist/docs/app/api-reference/functions/cacheLife.md, "Preset cache profiles").
-  cacheLife('hours');
 
   const response = await fetch(
     apiUrl(`/api/public/${encodeURIComponent(companySlug)}/${encodeURIComponent(jobSlug)}`),
   );
   if (response.status === 404) {
+    cacheLife('hours');
     return null;
   }
   if (!response.ok) {
     throw new Error(`Could not load the job (HTTP ${response.status}).`);
   }
+  cacheLife('weeks');
   return (await response.json()) as PublicJob;
 }
 
@@ -120,22 +126,23 @@ function refreshAfterCall(status: number | null, tags: string[]) {
  * A company's branding and its open jobs, for the listing page at /{companySlug}.
  * Like getPublicJob it doesn't depend on who's asking, so it's cached once for
  * every visitor with 'use cache: remote' and sent without the session cookie.
- * Tagged for surgical invalidation and bounded by cacheLife as a safety net.
+ * Tagged for surgical invalidation, with the lifetimes explained at the top.
  * null means no company has that slug (the page shows notFound()); a real
  * company with no open jobs is a non-null result with an empty `jobs` list.
  */
 export async function getCompanyJobs(companySlug: string): Promise<PublicCompanyJobs | null> {
   'use cache: remote';
   cacheTag(companyJobsTag(companySlug), companyTag(companySlug));
-  cacheLife('hours');
 
   const response = await fetch(apiUrl(`/api/public/${encodeURIComponent(companySlug)}`));
   if (response.status === 404) {
+    cacheLife('hours');
     return null;
   }
   if (!response.ok) {
     throw new Error(`Could not load the company's jobs (HTTP ${response.status}).`);
   }
+  cacheLife('weeks');
   // Parse at the trust boundary with the same schema the API shaped its reply
   // with (@repo/shared), so the page works against a checked contract.
   return publicCompanyJobsSchema.parse(await response.json());
@@ -155,16 +162,17 @@ export async function getCompanyJobs(companySlug: string): Promise<PublicCompany
 export async function getBranding(companySlug: string): Promise<PublicBranding | null> {
   'use cache: remote';
   cacheTag(companyTag(companySlug));
-  cacheLife('hours');
 
   const response = await fetch(
     apiUrl(`/api/public/${encodeURIComponent(companySlug)}/branding`),
   );
   if (response.status === 404) {
+    cacheLife('hours');
     return null;
   }
   if (!response.ok) {
     throw new Error(`Could not load the company's branding (HTTP ${response.status}).`);
   }
+  cacheLife('weeks');
   return publicBrandingSchema.parse(await response.json());
 }

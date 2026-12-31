@@ -64,7 +64,7 @@ export default async function PublicCompanyLayout({
 /**
  * The color is decoration: when only this read fails, the page must still open so applicants can
  * apply. A failed read isn't stored, so the next visit asks again. Catching inside getBranding would
- * instead cache "no color" for up to an hour.
+ * instead cache "no color" for every visitor.
  *
  * In production the error caught here can carry only a generic message and a `digest`; Next.js logs the original,
  * with the same digest, just before this line.

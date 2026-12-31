@@ -16,7 +16,19 @@
 - [ ] Send waits at most 5 seconds in all for the CV text, beside the uploads. No answer is filled in after Send. The extra read of the CV at "Try again" is gone, and ADR-0006 has a note about it
 - [ ] A screen reader hears when a file starts, finishes or fails, but not each percent. With reduced motion nothing is animated
 - [ ] Without any file, Send works as it does today
-- [ ] End-to-end tests: nothing is uploaded before Send, Autofill works before any upload, the recruiter gets the last picked file, the progress names the file that is uploading, a second Send uploads only what is missing, and a refused file leads back to its question. The shared upload helper and the existing file tests follow the new order. written, type-checked and linted. Not run: the suite runs only before a push to `main`
+- [x] End-to-end tests: nothing is uploaded before Send, Autofill works before any upload, the recruiter gets the last picked file, the progress names the file that is uploading, a second Send uploads only what is missing, and a refused file leads back to its question. The shared upload helper and the existing file tests follow the new order. written, type-checked and linted. Not run: the suite runs only before a push to `main`
 - [ ] The look and motion were checked in the browser pane: a slow connection, a phone width, reduced motion
-- [ ] The guides for the apply page and uploads are updated. The API is not touched
-- [ ] `pnpm check` passes
+- [x] The guides for the apply page and uploads are updated. The API is not touched
+- [x] `pnpm check` passes
+
+## Comments
+
+- The open boxes describe what the running page does. The code and the end-to-end tests for them are written, but nobody has seen them run: the browser pane check is done after the merge, and the suite runs only before a push to `main`. The pure parts (the total, which files need an upload, one more read of the CV) are covered by the shared unit tests.
+- **The message of a failed upload is in the file's row on its question, not an error of the step.** The questionnaire lets nobody past a step with an error, by Next or Send, before its answer changes. With an error there, the same file could never be tried again.
+- The progress screen shows for every Send with a file, also when all of them are uploaded already. The form can't be changed then.
+- A failed file counts as nothing sent in the bar for all files, because the next try sends all of it again.
+- No answer is filled in after Send was pressed, also not when that Send failed. A newly picked CV fills in answers again.
+- The 5 seconds for the CV text start at Send. If the uploads take longer and the read ends after those 5 seconds, the CV still goes without its text.
+- `shouldReadCvAgain` in `@repo/shared` lost its "Try again" moment. A CV is read at most twice.
+- A lost connection while asking for an upload link now says "The upload could not reach the server." instead of the browser's own words.
+- For ticket 09: `useFileUploads` holds the `AbortController` of the running upload and answers `stopped` when it is aborted. `FileUploadItem` still has `onRetry`, which nothing uses until then.

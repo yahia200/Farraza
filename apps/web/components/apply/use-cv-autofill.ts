@@ -17,7 +17,6 @@ import {
   touchGroup,
   undoAutofill,
   type CvLayout,
-  type CvReadRetryMoment,
   type CvText,
   type PublicFormField,
 } from "@repo/shared";
@@ -38,12 +37,12 @@ function groupAt(fields: readonly PublicFormField[], path: string): GroupField |
  * `@repo/shared/src/cv-autofill.ts`, tested there).
  *
  * What it promises the form:
- * - Reading starts at `pick(file)` and runs beside the upload. Only the submit waits for it, for at
- *   most 5 s (`cvTextForSubmit`); Next and Skip never do.
- * - Suggestions only go into values that are empty at the moment reading finishes.
- * - A read that failed for a reason other than the file is made once more at "Try again"
- *   (`tryAgain`) and once more at Send (`cvTextForSubmit`); `shouldReadCvAgain` in `@repo/shared`
- *   has the rule. The one at Send only gives the text: it never writes to the form.
+ * - Reading starts at `pick(file)`. Only Send waits for it, for at most 5 s beside the uploads
+ *   (`cvTextForSubmit`); Next and Skip never do.
+ * - Suggestions only go into values that are empty at the moment reading finishes, and never after
+ *   Send was pressed (`stopFilling`).
+ * - A read that failed for a reason other than the file is made once more at Send
+ *   (`cvTextForSubmit`); `shouldReadCvAgain` in `@repo/shared` has the rule.
  * - `touch(path)` must be called for every change the applicant makes, so that value stops being a
  *   suggestion. (Autofill itself writes with `form.setValue` directly, not through `touch`.)
  */
@@ -63,9 +62,11 @@ export function useCvAutofill(
   // The current CV's read while it runs, and its result once it has finished (for `cvTextForSubmit`).
   const inFlight = useRef<Promise<CvRead> | null>(null);
   const settled = useRef<CvRead | null>(null);
-  // The picked CV, kept for one more read, and the moments that already used theirs.
+  // The picked CV, kept for one more read, and whether that read was made.
   const picked = useRef<File | null>(null);
-  const readAgainAt = useRef<readonly CvReadRetryMoment[]>([]);
+  const readAgain = useRef(false);
+  // Whether a read that finishes may still fill in answers: from the pick until Send.
+  const mayFill = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -132,9 +133,9 @@ export function useCvAutofill(
     setFilled(0);
   }, [fields, form, cardsAt]);
 
-  /** Reads the picked CV. `fill` is whether the result may fill empty values in the form. */
+  /** Reads the picked CV. */
   const startRead = useCallback(
-    (file: File, { fill }: { fill: boolean }) => {
+    (file: File) => {
       const mine = generation.current;
       setCvText(null);
       settled.current = null;
@@ -146,7 +147,7 @@ export function useCvAutofill(
         inFlight.current = null;
         setCvText(result.cv);
         // The layout goes to the extractor only; `cvTextForSubmit` below hands out `cv` alone.
-        if (fill && result.cv.status === "readable") fillFrom(result.cv.text, result.layout);
+        if (mayFill.current && result.cv.status === "readable") fillFrom(result.cv.text, result.layout);
       });
       return read;
     },
@@ -154,12 +155,12 @@ export function useCvAutofill(
   );
 
   /**
-   * The picked CV if its finished read may be made again at this moment, which is then used up;
-   * null otherwise. A removed or replaced CV is never returned: `pick` forgets it.
+   * The picked CV if its finished read may be made once more, which is then used up; null otherwise.
+   * A removed or replaced CV is never returned: `pick` forgets it.
    */
-  const takeReadAgain = useCallback((moment: CvReadRetryMoment): File | null => {
-    if (!shouldReadCvAgain(settled.current?.failure, moment, readAgainAt.current)) return null;
-    readAgainAt.current = [...readAgainAt.current, moment];
+  const takeReadAgain = useCallback((): File | null => {
+    if (!shouldReadCvAgain(settled.current?.failure, readAgain.current)) return null;
+    readAgain.current = true;
     return picked.current;
   }, []);
 
@@ -173,21 +174,24 @@ export function useCvAutofill(
     (file: File | null) => {
       generation.current += 1;
       picked.current = file;
-      readAgainAt.current = [];
+      readAgain.current = false;
+      mayFill.current = true;
       setCvText(null);
       settled.current = null;
       inFlight.current = null;
       clearSuggestions();
-      if (file) void startRead(file, { fill: true });
+      if (file) void startRead(file);
     },
     [startRead, clearSuggestions],
   );
 
-  /** "Try again" on the CV's upload: a read that failed too is made again, like a first read. */
-  const tryAgain = useCallback(() => {
-    const file = takeReadAgain("try_again");
-    if (file) void startRead(file, { fill: true });
-  }, [takeReadAgain, startRead]);
+  /**
+   * Send was pressed: from now on no read fills in an answer, also not after a Send that failed, so
+   * the applicant never sends something they haven't seen. Only a newly picked CV fills in again.
+   */
+  const stopFilling = useCallback(() => {
+    mayFill.current = false;
+  }, []);
 
   /**
    * The CV text to send with the submit. Waits for a read still in progress, and for one more read
@@ -210,9 +214,9 @@ export function useCvAutofill(
         const first = settled.current ?? (await Promise.race([inFlight.current!, timeout]));
         // Removed or replaced while waiting: the refs now belong to another CV.
         if (mine !== generation.current) return first.cv;
-        const file = takeReadAgain("send");
+        const file = takeReadAgain();
         if (!file) return first.cv;
-        return (await Promise.race([startRead(file, { fill: false }), timeout])).cv;
+        return (await Promise.race([startRead(file), timeout])).cv;
       } finally {
         clearTimeout(timer);
       }
@@ -228,5 +232,5 @@ export function useCvAutofill(
     setFilled(autofillCount(next));
   }, []);
 
-  return { cvText, cvTextForSubmit, filled, pick, tryAgain, touch };
+  return { cvText, cvTextForSubmit, filled, pick, stopFilling, touch };
 }

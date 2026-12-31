@@ -45,7 +45,7 @@ If the test shows that the app is wrong, the expected result stays: report the f
 - The board's desktop and phone layouts are both in the DOM, and so is the previous page after a navigation. `getByRole` skips what is hidden; `getByText` and `getByLabel` need `.filter({ visible: true })`.
 - Candidate links need `exact: true`: "Call {name}" and "Email {name}" match too.
 - A toast is a `dialog` named by its title. `alert` also matches the email reminder and Next.js's route announcer, so look for the whole text.
-- The apply page has no headings: use `shown` (`support/pages.ts`).
+- The apply page has no headings, except on the progress screen of a Send: use `shown` (`support/pages.ts`).
 - A closed select's text ends in "▼": use `toContainText`.
 
 **What the app does**
