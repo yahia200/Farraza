@@ -85,11 +85,15 @@ The candidate list returns every Application at once (nothing in `apps/api/src/a
 - Once it lands, the sort by Match rank moves to the database: `must_haves_matched`, then `nice_to_haves_matched` (both in `application_requirement_results`), then `score` (`application_match_scores`), each highest first, and a missing score after every score. A score counts only when it is `scored` and of the current Requirements version.
 - The rank is over all active Applications of the Job, before any filter. So number them first and filter and cut the page afterwards, or the numbers change with the page. Those without a rank stay last in both directions. The rules are in `apps/api/src/pipeline/match-rank.ts`, and whether a Re-check is needed is also a question about the whole Job, not about one page.
 
+### Beta limits and waiting list
+
+Decided on 2026-12-31, not built: [`.scratch/beta/decisions.md`](../.scratch/beta/decisions.md). The spec: [`.scratch/beta/spec.md`](../.scratch/beta/spec.md). One Company per Owner, 20 Companies in total with a waiting list, a verified email before creating a Company, 100 Applications per Job, a "Beta" badge and a feedback link.
+
 ### Job tiers and the Application limit
 
 Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The glossary already defines **Application limit** and **Edit limit**; Layer 3 ships with one fixed edit limit of 100 for every Job (`.scratch/candidate-matching/layer3-spec.md`).
 
-- **Application limit:** the most Applications a Job accepts; at the limit the public apply page closes. Owner's figures: 200 on the standard tier and 500 on a more expensive one.
+- **Application limit:** the most Applications a Job accepts; at the limit the public apply page closes. Owner's figures: 200 on the standard tier and 500 on a more expensive one. During the beta it is 100 for every Job ("Beta limits and waiting list" above).
 - **Edit limit per tier:** the number of Applications after which a Job's Requirements and other cost-driving settings lock. 100 for every tier for now; the owner expects more tier granularity later, so store the numbers on the Job and not as global constants once tiers exist.
 - **Feature gating:** Layer 2 stays on every tier. Whether Layer 3 is limited to the higher tier is a pricing choice, not a cost one (about $0.02 per 500 candidates hosted); Layer 4 is where cost bites (roughly $7 to $14 for 300 candidates on Sonnet or Opus, `layers.md`). Decide gating in one helper function so changing it is a one-line edit.
 - **Open:** how a Job gets its tier, whether it can be upgraded after the edit limit is hit, and where the tier lives (Job or company). Related: "Duplicate a locked Job as a new Job" in Low priority.
@@ -99,7 +103,7 @@ Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The gl
 Decisions, reasons and a suggested build order, from 2026-12-31: [`.scratch/free-tier/decisions.md`](../.scratch/free-tier/decisions.md). The spec: [`.scratch/free-tier/spec.md`](../.scratch/free-tier/spec.md).
 
 - **Done:** the main Neon database is capped at 0.5 CU. Public pages stay cached for one week, and a save whose reply was lost refreshes them too. A file question allows at most 25 MB for video and 10 MB for documents and images. Files upload only on Send, one after the other, with progress, and an Applicant can try a failed upload again or go back. The vectors of a CV are no longer stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)), nor those of old Requirements versions; freeing the space in production is by hand ([ticket 10](../.scratch/free-tier/issues/10-release-the-vector-change-and-clean-up-production.md)).
-- **Stays as planned:** 200 Applications per Job ("Job tiers and the Application limit" above).
+- **Stays as planned after the beta:** 200 Applications per Job ("Job tiers and the Application limit" above). During the beta it is 100.
 - **No limit** on open Jobs per Company.
 
 ### Cloud Tasks, if work ever has to outlive a request
@@ -115,7 +119,7 @@ Decisions, reasons and a suggested build order, from 2026-12-31: [`.scratch/free
 
 ### Legal pages: privacy, and maybe terms
 
-Moved to later by the owner on 2026-12-30, out of the Workers AI work ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)). **Needed before the first real Applicant is scored in production:** their CV text goes to Cloudflare, and nothing tells them so yet.
+Moved to later by the owner on 2026-12-30, out of the Workers AI work ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)). **Needed before the app is marketed** (owner, 2026-12-31; before that, the plan was before the first real Applicant is scored in production). The beta opens without it, so until it is live a real Applicant's CV text can go to Cloudflare and nothing tells them so.
 
 - **A first version of `/privacy` exists in Git.** Commit `0262838` built it: the page, the links on the apply form and in the footer, the reserved company address `privacy`, and tests. To bring it back, run `git revert ff14005`, then check every statement against the code again. Ticket: [`.scratch/workers-ai/issues/05-privacy-page.md`](../.scratch/workers-ai/issues/05-privacy-page.md).
 - **Questions for the owner first:**

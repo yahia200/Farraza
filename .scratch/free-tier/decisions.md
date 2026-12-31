@@ -126,6 +126,8 @@ Picking a file only checks it. All files upload after Send, with clear progress,
 
 ### 7. Keep 200 Applications per Job
 
+**During the beta it is 100** (decided later on 2026-12-31, [beta decisions](../beta/decisions.md)). The 200 stays the plan for afterwards.
+
 The planned limit of the standard tier stays at 200. It is not built yet: today a Job accepts any number. The plan is in the [backlog](../../docs/feature-backlog.md), "Job tiers and the Application limit".
 
 - **Why:** lowering it to 100 was the first idea, to save space. Without the CV vectors, 200 Applications take only about 1.4 MB of the database.

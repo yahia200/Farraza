@@ -12,6 +12,10 @@ _Avoid_: Organization, tenant, account
 A person with access to a company's workspace, holding a role (owner, admin, recruiter, or interviewer).
 _Avoid_: User (a User is the person's login; a Member is that person within one company), employee
 
+**Owner**:
+The Member who created the company, holding its highest role. During the Beta a User can own at most one company, but can be a Member of any number of others. Someone who owned several before the Beta keeps them.
+_Avoid_: Admin (a lower role, which an Owner gives out), creator
+
 **Job**:
 A single open position a company is hiring for, with its own application form and pipeline.
 _Avoid_: Posting, vacancy, role (role is a member's permission level, not a job)
@@ -125,12 +129,22 @@ An open Job that has received no Application for 14 days, counted only once it h
 _Avoid_: Stale, inactive, dead
 
 **Application limit**:
-The most Applications a Job accepts. When a Job reaches it, its public form stops taking new Applications.
+The most Applications a Job accepts. When a Job reaches it, the Job is full: it stays open, but its public form stops taking new Applications. Applications of any status count, rejected ones too.
 _Avoid_: Candidate limit, cap (the Edit limit is a different number)
 
 **Edit limit**:
-The number of Applications a Job can hold before its Requirements, and the other settings that cost money to rank candidates, can no longer be changed. It is lower than the Application limit. Before it is reached the settings stay editable.
+The number of Applications a Job can hold before its Requirements, and the other settings that cost money to rank candidates, can no longer be changed. It is never higher than the Application limit; during the Beta both are the same number. Before it is reached the settings stay editable.
 _Avoid_: Lock, freeze (those name the effect, not the number), Application limit (that one closes the form)
+
+## Release
+
+**Beta**:
+The period in which Farraza is open to real companies and applicants under temporary limits, because all companies share one small budget. Its limits are on how many companies a User can own, how many companies exist, and how many Applications a Job accepts.
+_Avoid_: Trial (a trial ends for one company; the Beta ends for everyone), free tier (the hosting plans Farraza runs on)
+
+**Waiting list**:
+The Users who asked to create a company while the Beta was full, in the order they asked. Letting someone in reserves a place for them, so they can create a company even though the Beta is still full.
+_Avoid_: Queue, sign-ups (a User on the list already has an account)
 
 ## Accounts
 
