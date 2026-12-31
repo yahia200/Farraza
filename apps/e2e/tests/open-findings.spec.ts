@@ -8,7 +8,7 @@ import { PDF_CV } from '../support/cvs.ts';
 import { addMember, apply, boardOf, createCompany, createJob, question, requirement, runRecheck, saveRequirements, type Application } from '../support/data.ts';
 import { startOutage } from '../support/embedder.ts';
 import { openFinding } from '../support/open-finding.ts';
-import { fillContact, jobPage, next, openApplyForm, send, toast, uploadAndReadCv } from '../support/pages.ts';
+import { fillContact, jobPage, next, openApplyForm, pickAndReadCv, send, toast } from '../support/pages.ts';
 import { expect, test } from '../support/browser.ts';
 
 test.describe('open findings', { tag: '@findings' }, () => {
@@ -91,7 +91,7 @@ test.describe('open findings', { tag: '@findings' }, () => {
   test('A-30: an application whose reply is lost, sent again, says that the CV failed', async ({ page, visitorAddress, faults }) => {
     const job = await createJob(await createCompany(), { cvMode: 'required' });
     await openApplyForm(page, job);
-    await uploadAndReadCv(page, PDF_CV.path);
+    await pickAndReadCv(page, PDF_CV.path);
     await next(page);
     await fillContact(page, PDF_CV);
 
