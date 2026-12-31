@@ -92,7 +92,7 @@ async function OverviewSections({
             {overview.hasJobs ? (
               <NewApplications companySlug={companySlug} />
             ) : (
-              <NoJobs canManage={canManage} />
+              <NoJobs companySlug={companySlug} canManage={canManage} />
             )}
             {overview.applications.waitingForRating && <WaitingForRating companySlug={companySlug} />}
           </>
