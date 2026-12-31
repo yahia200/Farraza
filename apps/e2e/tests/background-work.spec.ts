@@ -4,6 +4,7 @@ import { expect, test } from '../support/browser.ts';
 import { apply, createCompany, createJob, requirement, saveRequirements, type Application, type Job } from '../support/data.ts';
 import { startOutage } from '../support/embedder.ts';
 import { jobPage } from '../support/pages.ts';
+import { versionsWithVectors } from '../support/stored-vectors.ts';
 
 const POSTGRES = requirement('Has run PostgreSQL in production', 'postgresql');
 const TERRAFORM = requirement('Has set up servers with Terraform', 'terraform');
@@ -47,6 +48,20 @@ test.describe('background work', { tag: '@background' }, () => {
     const { page } = await newVisitor(acme.owner);
     const requirements = await openRequirements(page, job, mona);
     await expect(requirements.getByText('Keywords: Matched: postgresql')).toBeVisible();
+  });
+
+  test('a change of the Requirements removes the stored vectors of the older version', async () => {
+    const job = await createJob(await createCompany(), { cvMode: 'required', requirements: [POSTGRES] });
+    await apply(job, { cvText: POSTGRES_CV });
+    expect(versionsWithVectors(job), 'the first scoring stored them').toEqual([1]);
+
+    await saveRequirements(job, [TERRAFORM]);
+    expect(versionsWithVectors(job)).toEqual([]);
+    await expectScored(job, await apply(job, { cvText: TERRAFORM_CV }));
+    expect(versionsWithVectors(job)).toEqual([2]);
+
+    await saveRequirements(job, []);
+    expect(versionsWithVectors(job), 'also when the new list is empty').toEqual([]);
   });
 
   test('after a change of the Requirements, a Re-check updates the board without a reload', async ({ newVisitor }) => {

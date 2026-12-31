@@ -265,6 +265,37 @@ test.describe('two calls at once', { tag: '@races' }, () => {
     );
   });
 
+  test('a submit during a change of the Requirements is accepted, and a Re-check brings it up to date', async () => {
+    const company = await createCompany();
+    await raceTenTimes(
+      async () => {
+        const job = await createJob(company, { cvMode: 'required', requirements: [requirement('Knows PostgreSQL', 'postgresql')] });
+        // Scored already, so the change also has vectors to remove from under the submit.
+        await apply(job);
+        return { job, cvFileId: await uploadCv(job) };
+      },
+      async ({ job, cvFileId }) => {
+        const { api } = company.owner;
+        const [saved, submitted] = await Promise.all([
+          api.call('PUT', `${job.path}/requirements`, { requirements: [requirement('Knows Terraform', 'terraform')] }),
+          new ApiClient().call('POST', `${job.publicPath}/applications`, submission({ cvFileId })),
+        ]);
+        expect.soft([saved.status, submitted.status]).toEqual([200, 201]);
+
+        await runRecheck(job);
+        expect.soft(await api.ok('GET', `${job.path}/recheck`)).toEqual({ count: 0, paused: false });
+        const { cards } = await boardOf(job);
+        expect.soft(cards).toHaveLength(2);
+        for (const { id } of cards) {
+          const { requirementCheck, embeddingMatch } = await api.ok('GET', `${job.path}/applications/${id}`);
+          expect.soft(requirementCheck).toMatchObject({ version: 2, results: [{ text: 'Knows Terraform' }] });
+          expect.soft(embeddingMatch).toEqual({ version: 2, state: { status: 'scored' } });
+        }
+        // The stored vectors are not checked: in a very small window a few old ones may stay (free-tier spec).
+      },
+    );
+  });
+
   test('two Re-checks of one Job both finish and leave every Application up to date', async () => {
     await raceTenTimes(jobToRecheck, recheckTogether);
   });
