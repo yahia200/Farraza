@@ -1,12 +1,22 @@
 import Link from 'next/link';
 import { Building2Icon, HourglassIcon, MailWarningIcon } from 'lucide-react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
-import { COMPANY_CREATION_REFUSALS, type CompanyCreationRefusal } from '@repo/shared';
+import { COMPANY_CREATION_REFUSALS, type CompanyCreation, type CompanyCreationRefusal } from '@repo/shared';
 import { ResendVerificationButton } from '@/components/auth/resend-verification-button';
 import { JoinWaitingListButton } from '@/components/join-waiting-list-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+
+/** What a screen that creates a company needs to know. `refusal` is null when the user may create one. */
+export interface CompanyCreationProps extends CompanyCreation {
+  /** The user's own address. */
+  email: string;
+  /** Where to write to Farraza: `contactEmail()`, which only the server can read. */
+  contact: string;
+}
+
+type CompanyCreationRefusedProps = CompanyCreationProps & { refusal: CompanyCreationRefusal };
 
 /**
  * In place of the form that creates a company, on onboarding and "Add company": why the user can't
@@ -15,15 +25,6 @@ import { cn } from '@/lib/utils';
 export function CompanyCreationRefused(props: CompanyCreationRefusedProps) {
   // The key makes the panel that comes after joining the waiting list fade in too.
   return <Fade key={`${props.refusal} ${props.onWaitingList}`}>{panelFor(props)}</Fade>;
-}
-
-interface CompanyCreationRefusedProps {
-  refusal: CompanyCreationRefusal;
-  onWaitingList: boolean;
-  /** The user's own address. */
-  email: string;
-  /** Where to write to Farraza: `contactEmail()`, which only the server can read. */
-  contact: string;
 }
 
 function panelFor({ refusal, onWaitingList, email, contact }: CompanyCreationRefusedProps): React.ReactElement {

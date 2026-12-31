@@ -64,6 +64,11 @@ export async function addCompany(input: CreateCompanyInput): Promise<AddCompanyR
   return postCompany(input);
 }
 
+/** The text of the API's refusal to create a company, undefined for any other error. Not exported, as `postCompany`. */
+function refusalText(errorCode: string | undefined): string | undefined {
+  return isCompanyCreationRefusal(errorCode) ? COMPANY_CREATION_REFUSALS[errorCode] : undefined;
+}
+
 /** Shared by both: not exported, so it is not callable as a Server Action. */
 async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult> {
   // Re-validate: anything can call a Server Action, not only our form.
@@ -86,11 +91,12 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   }
   if (!response.ok) {
     const { errorCode } = await readApiError(response.clone());
-    if (isCompanyCreationRefusal(errorCode)) {
+    const refusal = refusalText(errorCode);
+    if (refusal) {
       // Something changed since the page asked (another tab, or a company whose reply was lost). Draw
       // it again, so it says why instead of offering the form, or leads on to the dashboard.
       revalidatePath(DASHBOARD_ROUTE, 'layout');
-      return { formError: COMPANY_CREATION_REFUSALS[errorCode] };
+      return { formError: refusal };
     }
     if (errorCode === COMPANY_ADDRESS_TAKEN_CODE) {
       return { addressTaken: true };
@@ -121,11 +127,12 @@ export async function joinWaitingList(): Promise<ActionFailure<never>> {
     return {};
   }
   const { errorCode } = await readApiError(response.clone());
-  if (isCompanyCreationRefusal(errorCode) || errorCode === BETA_HAS_PLACES.code) {
+  const reason = errorCode === BETA_HAS_PLACES.code ? BETA_HAS_PLACES.message : refusalText(errorCode);
+  if (reason) {
     // Something changed since the page asked: a place came free, or another tab created a company.
     // Drawn again, the page shows the form or the reason in place of the button.
     revalidatePath(DASHBOARD_ROUTE, 'layout');
-    return { formError: isCompanyCreationRefusal(errorCode) ? COMPANY_CREATION_REFUSALS[errorCode] : BETA_HAS_PLACES.message };
+    return { formError: reason };
   }
   return failureFromResponse(response, []);
 }

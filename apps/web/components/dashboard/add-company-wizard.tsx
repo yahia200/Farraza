@@ -4,9 +4,8 @@ import { useLayoutEffect, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { CompanyCreationRefusal } from '@repo/shared';
 import { addCompany } from '@/app/actions/companies';
-import { CompanyCreationRefused } from '@/components/company-creation-refused';
+import { CompanyCreationRefused, type CompanyCreationProps } from '@/components/company-creation-refused';
 import { CreateCompanyForm } from '@/components/create-company-form';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -37,17 +36,7 @@ interface CreatedCompany {
  * draws the page again with that refusal, possibly before the new company is known here. So it only
  * counts while nothing is being created, or it would take the place of step 2.
  */
-export function AddCompanyWizard({
-  refusal,
-  onWaitingList,
-  email,
-  contact,
-}: {
-  refusal: CompanyCreationRefusal | null;
-  onWaitingList: boolean;
-  email: string;
-  contact: string;
-}) {
+export function AddCompanyWizard({ refusal, ...rest }: CompanyCreationProps) {
   const [company, setCompany] = useState<CreatedCompany>();
   const [creating, setCreating] = useState(false);
 
@@ -70,7 +59,7 @@ export function AddCompanyWizard({
           <CardTitle>Add a company</CardTitle>
         </CardHeader>
         <CardContent>
-          <CompanyCreationRefused refusal={refusal} onWaitingList={onWaitingList} email={email} contact={contact} />
+          <CompanyCreationRefused refusal={refusal} {...rest} />
         </CardContent>
       </Card>
     );

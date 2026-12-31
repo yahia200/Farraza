@@ -26,7 +26,7 @@ export default function OnboardingPage() {
 }
 
 async function Onboarding() {
-  const [user, companies, { refusal, onWaitingList }] = await Promise.all([
+  const [user, companies, creation] = await Promise.all([
     getCurrentUser(),
     getMyCompanies(),
     getCompanyCreation(),
@@ -41,12 +41,7 @@ async function Onboarding() {
       description="One quick step before you start hiring."
       footer={<NotYou name={user.name} />}
     >
-      <OnboardingChoice
-        email={user.email}
-        refusal={refusal}
-        onWaitingList={onWaitingList}
-        contact={contactEmail()}
-      />
+      <OnboardingChoice {...creation} email={user.email} contact={contactEmail()} />
     </AuthCard>
   );
 }

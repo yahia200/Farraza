@@ -3,9 +3,8 @@
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useState } from 'react';
 import { CheckIcon, CircleAlertIcon, CopyIcon } from 'lucide-react';
-import type { CompanyCreationRefusal } from '@repo/shared';
 import { checkMembership, createCompany } from '@/app/actions/companies';
-import { CompanyCreationRefused } from '@/components/company-creation-refused';
+import { CompanyCreationRefused, type CompanyCreationProps } from '@/components/company-creation-refused';
 import { CreateCompanyForm } from '@/components/create-company-form';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -31,17 +30,7 @@ type Path = 'owner' | 'employee';
  * create one now; joining a team works all the same.
  * Choice cards: https://ui.shadcn.com/docs/components/base/field (Choice Card)
  */
-export function OnboardingChoice({
-  email,
-  refusal,
-  onWaitingList,
-  contact,
-}: {
-  email: string;
-  refusal: CompanyCreationRefusal | null;
-  onWaitingList: boolean;
-  contact: string;
-}) {
+export function OnboardingChoice({ refusal, ...rest }: CompanyCreationProps) {
   const [path, setPath] = useState<Path>();
 
   return (
@@ -79,11 +68,11 @@ export function OnboardingChoice({
 
       {path === 'owner' &&
         (refusal ? (
-          <CompanyCreationRefused refusal={refusal} onWaitingList={onWaitingList} email={email} contact={contact} />
+          <CompanyCreationRefused refusal={refusal} {...rest} />
         ) : (
           <CreateCompanyForm create={createCompany} />
         ))}
-      {path === 'employee' && <JoinInstructions email={email} />}
+      {path === 'employee' && <JoinInstructions email={rest.email} />}
     </FieldGroup>
   );
 }
