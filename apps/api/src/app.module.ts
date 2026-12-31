@@ -16,9 +16,8 @@ import { TrustedClientThrottlerGuard } from './common/trusted-client-throttler.g
 import { PipelineModule } from './pipeline/pipeline.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { validateEnv } from './config/env.schema.js';
-import { join } from 'node:path';
-import { FileTemplateEngine, LogMailTransport, MailModule, SmtpTransport } from '@nestjs/mail';
-import { SMTP_TIMEOUTS } from './mail/mail-time-limits.js';
+import { MailModule } from '@nestjs/mail';
+import { mailOptions } from './mail/mail.options.js';
 import { RecheckModule } from './recheck/recheck.module.js';
 import { EmbeddingModule } from './embedding/embedding.module.js';
 import { EmbeddingMatchModule } from './embedding-match/embedding-match.module.js';
@@ -42,23 +41,7 @@ import { oidcOptions } from './auth/oidc.options.js';
       oidc: oidcOptions(config),
     }),
   }),
-  // Real email when SMTP_URL is set; otherwise LogMailTransport prints each
-  // email (links included) to the log, for development and tests (env.schema.ts
-  // refuses to boot in production without SMTP_URL). Bodies are the HTML
-  // templates in src/mail/templates (copied to dist by nest-cli.json assets).
-  // Docs: node_modules/@nestjs/mail/dist/interfaces/mail-module-options.interface.d.ts,
-  // docs/nestjs/auth.md "Verify email addresses".
-  MailModule.forRootAsync({
-    inject: [ConfigService],
-    useFactory: (config: ConfigService) => {
-      const smtpUrl = config.get<string>('SMTP_URL');
-      return {
-        transport: smtpUrl ? new SmtpTransport({ url: smtpUrl, timeouts: SMTP_TIMEOUTS }) : new LogMailTransport(),
-        templates: new FileTemplateEngine({ dir: join(import.meta.dirname, 'mail/templates') }),
-        from: config.getOrThrow<string>('MAIL_FROM'),
-      };
-    },
-  }),
+  MailModule.forRootAsync({ inject: [ConfigService], useFactory: mailOptions }),
   AuthorizationModule.forRoot(),
   ThrottlerModule.forRoot([{ ttl: minutes(1), limit: 100 }]),
     HealthModule, PrismaModule, UsersModule, AuthModule, CompaniesModule, JobsModule, FormsModule, ApplicationsModule, PipelineModule, StorageModule, RecheckModule, EmbeddingModule, EmbeddingMatchModule, OverviewModule],
