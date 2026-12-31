@@ -17,7 +17,7 @@ Release this together with 06. Alone, a full Beta offers people only an email ad
 - [x] An end-to-end test on the second API: creating is refused, and being added as a Member works
 - [x] Service specs: at the limit, one below, 0, and no setting. Specs of the settings: missing in production, not a number, negative
 - [x] The environment docs, the deploy notes and the `e2e` skill mention the setting and the second API
-- [ ] The full screen was checked by hand with the local API's number at 0
+- [x] The full screen was checked by hand with the local API's number at 0
 - [x] `pnpm check` passes
 
 ## Comments

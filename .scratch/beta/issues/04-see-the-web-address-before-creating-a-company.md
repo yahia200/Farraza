@@ -12,11 +12,11 @@
 - [x] If the address was taken in between, the API answers 409 with a code of its own, and the form shows a new address to confirm
 - [x] The address created is always the one shown. People can't type their own
 - [x] The step makes one request when the name is confirmed, not one for every key
-- [ ] Focus moves to the new part of the step, and a screen reader hears the address
+- [x] Focus moves to the new part of the step, and a screen reader hears the address
 - [x] After a lost reply the form says that it may have worked, as today
 - [x] Unit tests for the check of an address. Service specs for a taken and a reserved one, and for no address
 - [x] End-to-end tests written: the address shown is the address created, on both screens. New routes are in the lists for roles, separation and valid bodies
-- [ ] Checked in the browser pane at phone and desktop width, with a taken name and a reserved one
+- [x] Checked in the browser pane at phone and desktop width, with a taken name and a reserved one
 - [x] `pnpm check` passes
 
 ## Comments

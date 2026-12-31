@@ -21,7 +21,7 @@
 
 ## Comments
 
-Built on 2026-12-31. The end-to-end test is written and **not run** (ticket 10). The way from the email's link through sign-in was built but not looked at in a browser: open `/companies/start` signed in, signed out, and signed out as a Member of another Company. All three have to end on "Add company".
+Built on 2026-12-31. The end-to-end test is written and **not run** (ticket 10). The email's link was checked in a browser with a full Beta: signed in, and signed out as a Member of another Company, it ends on "Add company", and the Company can be created. Signing in with Google from that link was not tried.
 
 - **The command** is `pnpm --filter api let-in -- [--dry-run] <number>`. `0` lets in nobody and sends only the emails still due (story 23). Any argument it doesn't know is refused, so a misspelled `--dry-run` lets nobody in.
 - **Its first lines** name the database, the mail server and the link in the email, so that a wrong environment shows in the dry run.

@@ -15,7 +15,7 @@
 - [x] A User on the list can still be added to a Company as a Member
 - [x] Service specs: who may join, and joining twice
 - [x] End-to-end tests on the second API written: joining, joining twice at once, refused when unverified. The new route is in the lists for roles, separation and valid bodies
-- [ ] Every row of the spec's table of situations, except "Let in", was checked by hand at phone and desktop width
+- [x] Every row of the spec's table of situations, except "Let in", was checked by hand at phone and desktop width
 - [x] `pnpm check` passes
 
 ## Comments
