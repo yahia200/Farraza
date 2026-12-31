@@ -18,7 +18,7 @@ Loaded when you work in `apps/api` or `packages/shared`. The shared facts and co
 | Re-check | `.claude/rules/api/recheck.md` |
 | Embedding match (Layer 3) and re-embedding | `.claude/rules/api/embedding-match.md` |
 | The company overview | `.claude/rules/api/overview.md` |
-| Companies and the logo | `.claude/rules/api/companies.md` |
+| Companies: who may create one, and the logo | `.claude/rules/api/companies.md` |
 | Jobs: highlighted questions, Rating Criteria, Screening rules, Requirements | `.claude/rules/api/jobs.md` |
 | Public apply: submitting, CV upload, attachments | `.claude/rules/api/public-apply.md` |
 | The pipeline: moves, ratings, the board and detail payloads | `.claude/rules/api/pipeline.md` |
@@ -70,12 +70,13 @@ A global `ThrottlerGuard` allows 100 requests/min per route. The three public pa
 ## Concurrency and error conventions
 
 - Writes are **conditional**, not read-then-write. Example: `move` updates `where({ id, stageId: from.id })`, job `open`/`close` filter on the current status, and a draft update filters on `publishedAt IS NULL`. When the repository gets back `null`, the service throws `ConflictException` with a "reload and try again" message. The deliberate exceptions are saving a Job's Highlighted questions, a Job's rating Criteria and a Job's Screening rules: one unconditional `UPDATE` replaces the whole list, because each is a preference and last-write-wins loses no data (comments on `JobsRepository.replaceHighlightedQuestionKeys`, `replaceRatingCriteria` and `replaceScreeningRules`). A third is a Member's own Rating (`PipelineRepository.saveRating`): an upsert of the caller's own row, last-write-wins, whose worst case is a slightly wrong `previous` in the event.
+- Where no condition or unique index can settle it, the transaction locks a row first: creating a Company locks its User (`CompaniesRepository.createWithOwner`). Use `forNoKeyUpdate()`, because `forUpdate()` also blocks the foreign-key checks of other writes (`references/queries-postgres.md` in the `prisma-8` skill).
 - Unique-constraint races are caught with `isUniqueViolation()` (`common/db-errors.ts`, SQLSTATE 23505) and turned into `ConflictException`, or into a `'duplicate'` result.
 - Slugs come from `slugify()` (`common/slugify.ts`). On collision, a random 4-hex suffix is appended.
 
 ## Domain flow
 
-1. **Company**: created together with an `owner` membership in one transaction. Members are added and removed under `MemberPolicy` rank rules.
+1. **Company**: created together with an `owner` membership in one transaction, by a User with a verified email who owns none yet (`api/companies.md`). Members are added and removed under `MemberPolicy` rank rules.
 2. **Job**: created in `draft` with six default stages (Applied, Screening, Interview, Offer, Hired, Rejected; see `DEFAULT_STAGES`). Stage `kind` is `normal`, `hired`, or `rejected`.
 3. **Form** (`form_versions`): at most one draft per job, enforced by a partial unique index. Published versions are **immutable**: editing after publish creates a new draft with `version + 1`, and applicants always get the latest published version. A job can't be opened until a published form exists. Each version also has `cv_mode` (off, optional, required; ADR-0002), saved with `fields` (`saveFormSchema` takes both) and part of the public job payload. **Publish is blocked by Screening rules** (ADR-0005, `FormsService.publish`): the Job's stored `screeningRules` are checked against the draft; a dropped question, a changed question type or a removed option a rule uses is a 400 `{ message, errors: [{ path: 'screeningRules.<i>.questionKey' | 'screeningRules.<i>.condition.optionIds.<j>', message }] }` (messages name the rule's question and option; same `BadRequestException` shape as `saveDraft`). Drafts save freely; no rules, no check.
 4. **Public apply** (`GET/POST /api/public/:companySlug/:jobSlug[/applications]`, in `applications/`):

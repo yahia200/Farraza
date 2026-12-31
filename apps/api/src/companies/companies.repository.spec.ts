@@ -91,3 +91,58 @@ describe('CompaniesRepository.findMembership', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('CompaniesRepository.createWithOwner', () => {
+  const input = { name: 'Acme', slug: 'acme', ownerId: 'user-1' };
+  /** A database that answers each statement, where the User owns a Company or not. */
+  const databaseOf = (memberships: Record<string, unknown>[]) =>
+    recordingDb((sql) => {
+      if (sql.includes('FROM "public"."users"')) return [{ id: 'user-1' }];
+      if (sql.startsWith('INSERT INTO "public"."companies"')) return [companyRow];
+      if (sql.startsWith('INSERT INTO "public"."memberships"')) return [membershipRow];
+      if (sql.includes('FROM "public"."memberships"')) return memberships;
+      return [];
+    });
+  const membershipRow = {
+    id: 'membership-1',
+    user_id: 'user-1',
+    company_id: 'company-1',
+    role: 'owner',
+    created_at: '2026-01-01 00:00:00+00',
+    applications_seen_before: '2026-01-01 00:00:00+00',
+  };
+  const tableOf = (sql: string) =>
+    /^(BEGIN|COMMIT|ROLLBACK|SELECT|INSERT)(?:.*?(?:FROM|INTO) "public"\."(\w+)")?/s
+      .exec(sql)
+      ?.slice(1)
+      .filter(Boolean)
+      .join(' ');
+
+  it('locks the User, then looks for a Company of theirs, then inserts, in one transaction', async () => {
+    const db = databaseOf([]);
+
+    await expect(new CompaniesRepository(db.prisma, config).createWithOwner(input)).resolves.toMatchObject({ slug: 'acme' });
+
+    expect(db.statements.map(tableOf)).toEqual([
+      'BEGIN',
+      'SELECT users',
+      'SELECT memberships',
+      'INSERT companies',
+      'INSERT memberships',
+      'COMMIT',
+    ]);
+    const [, lock, owned] = db.statements;
+    // FOR UPDATE would also block the foreign-key check of every row that names this User.
+    expect(lock).toMatch(/ FOR NO KEY UPDATE\b/);
+    expect(db.filterOf(lock!)).toMatch(/^"id" = 'user-1'/);
+    expect(db.filterOf(owned!)).toMatch(/^\(?"user_id" = 'user-1' AND "role" = 'owner'\)?/);
+  });
+
+  it('inserts nothing for a User who owns a Company', async () => {
+    const db = databaseOf([membershipRow]);
+
+    await expect(new CompaniesRepository(db.prisma, config).createWithOwner(input)).resolves.toBeNull();
+
+    expect(db.statements.filter((sql) => sql.startsWith('INSERT'))).toEqual([]);
+  });
+});
