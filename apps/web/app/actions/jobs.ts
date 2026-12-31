@@ -29,7 +29,7 @@ import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-h
 import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
 import { apiFetch, apiFetchOrNoReply, failureFromResponse, readApiError } from '@/lib/api';
 import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
-import { expireCompanyJobs, expirePublicJob, refreshAfterStatusChange } from '@/lib/public-jobs';
+import { refreshAfterJobChange } from '@/lib/public-jobs';
 
 /**
  * Jobs Server Actions, calling apps/api/src/jobs. Each re-validates with the
@@ -88,7 +88,7 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
 
-  const response = await apiFetch(jobsPath(companySlug, jobSlug), {
+  const response = await apiFetchOrNoReply(jobsPath(companySlug, jobSlug), {
     method: 'PATCH',
     // JSON.stringify leaves out an undefined key, and the API leaves a missing field alone.
     body: JSON.stringify({
@@ -96,6 +96,11 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
       description: parsed.data.description === undefined ? undefined : descriptionOrNull(parsed.data.description),
     }),
   });
+  // Before looking at the outcome: the save can have happened behind a lost reply or a 5xx.
+  refreshAfterJobChange(companySlug, jobSlug, response?.status ?? null);
+  if (!response) {
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -104,9 +109,6 @@ export async function updateJob(companySlug: string, jobSlug: string, input: Upd
   }
 
   revalidatePath(DASHBOARD_ROUTE, 'layout');
-  // The public apply page and the company listing both show title/description.
-  expirePublicJob(companySlug, jobSlug);
-  expireCompanyJobs(companySlug);
   return { saved: true };
 }
 
@@ -124,7 +126,7 @@ export async function closeJob(companySlug: string, jobSlug: string): Promise<Jo
 async function changeStatus(companySlug: string, jobSlug: string, action: 'open' | 'close'): Promise<JobStatusResult> {
   const response = await apiFetchOrNoReply(jobsPath(companySlug, jobSlug, action), { method: 'POST' });
   // Before looking at the outcome: the change can have happened behind a lost reply, a 5xx or a 409.
-  refreshAfterStatusChange(companySlug, jobSlug, response?.status ?? null);
+  refreshAfterJobChange(companySlug, jobSlug, response?.status ?? null);
   if (!response) {
     return { formError: MAY_HAVE_WORKED_MESSAGE };
   }

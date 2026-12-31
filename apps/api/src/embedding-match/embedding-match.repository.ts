@@ -1,19 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Requirement } from '@repo/shared';
-import { isUniqueViolation } from '../common/db-errors.js';
 import type { CurrentRequirements } from '../jobs/job.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type {
-  ChunkVector,
-  CvTextRow,
-  MatchScoreInput,
-  RequirementVector,
-  StoredChunkVector,
-} from './embedding-match.js';
+import type { CvTextRow, MatchScoreInput, RequirementVector } from './embedding-match.js';
 
 /**
- * The only layer that touches Prisma for Layer 3 scoring (docs/db-schema.md §3.25 to §3.27). Every
+ * The only layer that touches Prisma for Layer 3 scoring (docs/db-schema.md §3.25 and §3.27). Every
  * read and write carries the company (and Job), copied from the Application by the caller.
  */
 @Injectable()
@@ -31,10 +24,10 @@ export class EmbeddingMatchRepository {
       .where({ companyId, jobId, applicationId, purpose: 'cv', status: 'uploaded' })
       .first();
     if (!file) return null;
-    const row = await CvText.select('status', 'text', 'createdAt')
+    const row = await CvText.select('status', 'text')
       .where({ companyId, jobId, fileId: file.id })
       .first();
-    return row ? { status: row.status, text: row.text, createdAt: row.createdAt } : null;
+    return row ? { status: row.status, text: row.text } : null;
   }
 
   /** The Job's current Requirements: its highest `job_requirement_versions.version`, or null. */
@@ -76,42 +69,26 @@ export class EmbeddingMatchRepository {
   }
 
   /**
-   * Replaces the Application's whole set of chunk vectors, in one transaction. When another run
-   * stored its set between the delete and the insert, UNIQUE (application_id, chunk_index) refuses
-   * this one and the other's stays: both cut the same CV with the same model. Should the model
-   * differ (the re-embed command beside an older API), the next scoring sees that and embeds again.
+   * After storing vectors for `version`: deletes those of every version before the Job's current one,
+   * unless `version` is still that one. A save of the Requirements does the same in its own transaction
+   * (`JobsRepository.createRequirementVersion`), but it can't delete what a scoring stores after it.
+   *
+   * A few can still stay behind, when the vectors are stored after the save's delete and this looks for
+   * the current version before the save commits. That is a very small window, and all they do is take space
+   * until the next save deletes them (accepted in `.scratch/free-tier/spec.md`, "Match scores without
+   * stored vectors"). The two statements need no transaction, because a Job's current version only ever
+   * goes up.
    */
-  async replaceChunkVectors(
-    companyId: string,
-    jobId: string,
-    applicationId: string,
-    rows: ChunkVector[],
-  ): Promise<void> {
-    try {
-      await this.prisma.db.transaction(async (tx) => {
-        const { CvChunkEmbedding } = tx.orm.public;
-        await CvChunkEmbedding.where({ companyId, jobId, applicationId }).deleteAndCount();
-        if (rows.length === 0) return;
-        await CvChunkEmbedding.createAndCount(rows.map((row) => ({ companyId, jobId, applicationId, ...row })));
-      });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-    }
-  }
-
-  /** The Application's stored chunk vectors in chunk order; empty when it was never embedded. */
-  async findChunkVectors(companyId: string, jobId: string, applicationId: string): Promise<StoredChunkVector[]> {
-    const rows = await this.prisma.db.orm.public.CvChunkEmbedding.where({ companyId, jobId, applicationId })
-      .orderBy((c) => c.chunkIndex.asc())
-      .all();
-    return rows.map((row) => ({
-      chunkIndex: row.chunkIndex,
-      chunkerVersion: row.chunkerVersion,
-      model: row.model,
-      dimensions: row.dimensions,
-      vector: row.vector,
-      createdAt: row.createdAt,
-    }));
+  async deleteOutdatedRequirementVectors(companyId: string, jobId: string, version: number): Promise<void> {
+    const { JobRequirementVersion, RequirementEmbedding } = this.prisma.db.orm.public;
+    const current = await JobRequirementVersion.select('version')
+      .where({ companyId, jobId })
+      .orderBy((v) => v.version.desc())
+      .first();
+    if (!current || current.version <= version) return;
+    await RequirementEmbedding.where({ companyId, jobId })
+      .where((row) => row.version.lt(current.version))
+      .deleteAndCount();
   }
 
   /**
@@ -162,6 +139,7 @@ export class EmbeddingMatchRepository {
             // A spread: a Record<string, number> is not yet a JsonValue.
             scores: { ...input.scores },
             score: input.overall,
+            chunkerVersion: input.chunkerVersion,
           }
         : {
             status: 'not_scored' as const,
@@ -169,6 +147,7 @@ export class EmbeddingMatchRepository {
             model: input.model,
             scores: {},
             score: null,
+            chunkerVersion: null,
           };
     const { ApplicationMatchScore } = this.prisma.db.orm.public;
     const inserted = await ApplicationMatchScore.createAndCount(

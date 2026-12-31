@@ -57,7 +57,7 @@ interface ApiError {
 class OutOfCapacityError extends EmbedderError {}
 
 export class CloudflareEmbedder implements Embedder {
-  readonly model: string;
+  private readonly model: string;
   private readonly logger = new Logger(CloudflareEmbedder.name);
   private readonly endpoint: string;
   private readonly apiToken: string;

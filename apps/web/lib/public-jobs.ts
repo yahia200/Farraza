@@ -21,6 +21,14 @@ import { apiUrl } from './api';
  * most visits would miss. On Vercel the remote cache is its Runtime Cache
  * (https://vercel.com/docs/caching/runtime-cache); locally it falls back to memory.
  * Docs: node_modules/next/dist/docs/app/api-reference/directives/use-cache-remote.md
+ *
+ * What was found is kept for a week ('weeks'), so a visit to an unchanged page doesn't wake the
+ * database. Changes made through this app expire the tags right away (refreshAfterCall). A change made
+ * outside it shows once someone saves the Job or the Company in the app. "Not found" is kept for an
+ * hour ('hours'), because the address may be created later. One `cacheLife` runs per read: of two, the
+ * shorter times would win.
+ * Docs: node_modules/next/dist/docs/app/api-reference/functions/cacheLife.md, "Preset cache profiles"
+ * and "Conditional cache lifetimes"
  */
 
 export interface PublicJob {
@@ -49,44 +57,46 @@ const companyJobsTag = (companySlug: string) => `public-company-jobs:${companySl
 export async function getPublicJob(companySlug: string, jobSlug: string): Promise<PublicJob | null> {
   'use cache: remote';
   cacheTag(jobTag(companySlug, jobSlug), companyTag(companySlug));
-  // Changes made through this app expire the tags right away (expirePublicJob). The lifetime only
-  // covers changes made outside it, which can take up to an hour to show
-  // (node_modules/next/dist/docs/app/api-reference/functions/cacheLife.md, "Preset cache profiles").
-  cacheLife('hours');
 
   const response = await fetch(
     apiUrl(`/api/public/${encodeURIComponent(companySlug)}/${encodeURIComponent(jobSlug)}`),
   );
   if (response.status === 404) {
+    cacheLife('hours');
     return null;
   }
   if (!response.ok) {
     throw new Error(`Could not load the job (HTTP ${response.status}).`);
   }
+  cacheLife('weeks');
   return (await response.json()) as PublicJob;
 }
 
 /**
- * Drops the cached public page after a change, so the next visitor gets fresh
- * data. Without `jobSlug`, every job of the company (name, logo or color changed).
- * updateTag only works in Server Actions, which is where all changes happen.
+ * After a Company was created: someone may have visited its address before, and that "not found" is
+ * cached. updateTag only works in Server Actions, which is where all changes happen.
  * Docs: node_modules/next/dist/docs/app/api-reference/functions/updateTag.md
  */
-export function expirePublicJob(companySlug: string, jobSlug?: string) {
-  updateTag(jobSlug ? jobTag(companySlug, jobSlug) : companyTag(companySlug));
+export function expireCompanyPages(companySlug: string) {
+  updateTag(companyTag(companySlug));
 }
 
 /**
- * After a call to open or close a Job: whether its apply page exists, and whether the listing shows
- * it. `status` is the API's HTTP status, `null` when no reply came back.
+ * After a call to open, close or edit a Job: its apply page and the listing show whether it is open,
+ * and its title. `status` is the API's HTTP status, `null` when no reply came back.
  */
-export function refreshAfterStatusChange(companySlug: string, jobSlug: string, status: number | null) {
+export function refreshAfterJobChange(companySlug: string, jobSlug: string, status: number | null) {
   refreshAfterCall(status, [jobTag(companySlug, jobSlug), companyJobsTag(companySlug)]);
 }
 
 /** After a call to publish a Job's form, which only the apply page shows. `status` as above. */
 export function refreshAfterPublish(companySlug: string, jobSlug: string, status: number | null) {
   refreshAfterCall(status, [jobTag(companySlug, jobSlug)]);
+}
+
+/** After a call to save the Company's name, color or logo, which all its public pages show. `status` as above. */
+export function refreshAfterCompanyChange(companySlug: string, status: number | null) {
+  refreshAfterCall(status, [companyTag(companySlug)]);
 }
 
 /**
@@ -116,34 +126,26 @@ function refreshAfterCall(status: number | null, tags: string[]) {
  * A company's branding and its open jobs, for the listing page at /{companySlug}.
  * Like getPublicJob it doesn't depend on who's asking, so it's cached once for
  * every visitor with 'use cache: remote' and sent without the session cookie.
- * Tagged for surgical invalidation and bounded by cacheLife as a safety net.
+ * Tagged for surgical invalidation, with the lifetimes explained at the top.
  * null means no company has that slug (the page shows notFound()); a real
  * company with no open jobs is a non-null result with an empty `jobs` list.
  */
 export async function getCompanyJobs(companySlug: string): Promise<PublicCompanyJobs | null> {
   'use cache: remote';
   cacheTag(companyJobsTag(companySlug), companyTag(companySlug));
-  cacheLife('hours');
 
   const response = await fetch(apiUrl(`/api/public/${encodeURIComponent(companySlug)}`));
   if (response.status === 404) {
+    cacheLife('hours');
     return null;
   }
   if (!response.ok) {
     throw new Error(`Could not load the company's jobs (HTTP ${response.status}).`);
   }
+  cacheLife('weeks');
   // Parse at the trust boundary with the same schema the API shaped its reply
   // with (@repo/shared), so the page works against a checked contract.
   return publicCompanyJobsSchema.parse(await response.json());
-}
-
-/**
- * Drops the cached listing after a change to which jobs are open or their
- * titles (job open/close and edit). Branding changes go through expirePublicJob
- * instead, which busts companyTag — a tag the listing also carries.
- */
-export function expireCompanyJobs(companySlug: string) {
-  updateTag(companyJobsTag(companySlug));
 }
 
 /**
@@ -153,23 +155,24 @@ export function expireCompanyJobs(companySlug: string) {
  * for everyone with 'use cache: remote' and sent without the session cookie.
  *
  * Tagged with `companyTag` (not `companyJobsTag`): branding changes already
- * bust companyTag via expirePublicJob(companySlug) from the company-settings
- * action, so nothing new has to invalidate it. null means no company has that
+ * bust companyTag via refreshAfterCompanyChange from the company-settings
+ * actions, so nothing new has to invalidate it. null means no company has that
  * slug — the layout then renders unthemed and lets the page call notFound().
  */
 export async function getBranding(companySlug: string): Promise<PublicBranding | null> {
   'use cache: remote';
   cacheTag(companyTag(companySlug));
-  cacheLife('hours');
 
   const response = await fetch(
     apiUrl(`/api/public/${encodeURIComponent(companySlug)}/branding`),
   );
   if (response.status === 404) {
+    cacheLife('hours');
     return null;
   }
   if (!response.ok) {
     throw new Error(`Could not load the company's branding (HTTP ${response.status}).`);
   }
+  cacheLife('weeks');
   return publicBrandingSchema.parse(await response.json());
 }

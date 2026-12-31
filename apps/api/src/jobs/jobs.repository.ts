@@ -101,9 +101,15 @@ export class JobsRepository {
   }
 
   /**
-   * Inserts the next version of a job's Requirements in one statement. `version` is the caller's
+   * Inserts the next version of a job's Requirements, and deletes the stored vectors of the older ones
+   * in the same transaction: only the current version's are used again. `version` is the caller's
    * "current + 1"; if another save took that number first, UNIQUE (job_id, version) raises a unique
-   * violation (the service answers 409). Rows are never updated or deleted here.
+   * violation (the service answers 409) and nothing is deleted. The versions themselves are never
+   * updated or deleted here.
+   *
+   * The delete goes last, so that little time passes before the commit: a scoring on an older version
+   * that stores its vectors in that time leaves them behind
+   * (`EmbeddingMatchRepository.deleteOutdatedRequirementVectors`).
    */
   async createRequirementVersion(input: {
     companyId: string;
@@ -111,7 +117,15 @@ export class JobsRepository {
     version: number;
     requirements: Requirement[];
   }): Promise<RequirementVersion> {
-    return toRequirementVersion(await this.requirementVersions.create(input));
+    const { companyId, jobId, version } = input;
+    return this.prisma.db.transaction(async (tx) => {
+      const { JobRequirementVersion, RequirementEmbedding } = tx.orm.public;
+      const created = await JobRequirementVersion.create(input);
+      await RequirementEmbedding.where({ companyId, jobId })
+        .where((row) => row.version.lt(version))
+        .deleteAndCount();
+      return toRequirementVersion(created);
+    });
   }
 
   async update(

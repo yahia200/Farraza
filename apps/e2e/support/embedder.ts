@@ -5,8 +5,8 @@
  * - in one Application's `cvText`: the scoring of that Application only;
  * - in the text of a Requirement: the scoring of every Application of that Job, as if the embedder were down.
  *
- * A call is only made for a text without a stored vector. An Application that already has a score is
- * scored again from its stored CV, so there the word must be in a new Requirement.
+ * A Requirement is only sent once for each version of the Requirements, because its vector is stored. So
+ * a word in a Requirement must be in one that is saved after the outage began. A CV is sent for every scoring.
  */
 import { randomUUID } from 'node:crypto';
 import { EMBEDDER_URL } from '../setup/settings.ts';

@@ -9,8 +9,8 @@ import { ReembedRepository } from './reembed.repository.js';
 import { ReembedService } from './reembed.service.js';
 
 /**
- * The re-embed command: brings Applications up to date after the embedding model changed
- * (ADR-0008, ticket 11). Run it by hand, from `apps/api`, after `pnpm build`:
+ * The re-embed command: brings Applications up to date after the embedding model or
+ * `CHUNKER_VERSION` changed (ADR-0008, ticket 11). Run it by hand, from `apps/api`, after `pnpm build`:
  *
  *   pnpm --filter api reembed -- --dry-run   # count only, writes nothing
  *   pnpm --filter api reembed                # re-embed
@@ -46,9 +46,9 @@ async function main() {
     console.log(
       [
         `Model: ${report.model}${report.dryRun ? ' (dry run: nothing was changed)' : ''}`,
-        `Applications on another model: ${report.found}`,
+        `Applications to score again (another model or chunker version): ${report.found}`,
         `Re-embedded: ${report.touched} (scored ${report.scored}; not scored: CV unreadable ${notScored.cv_unreadable}, model changed ${notScored.model_changed}; embedder failed ${report.failed}; left as they were ${report.unchanged})`,
-        `Cleared: ${report.requirementVectorsCleared} Requirement vectors, ${report.chunkVectorsCleared} CV chunk vectors`,
+        `Cleared: ${report.requirementVectorsCleared} Requirement vectors`,
       ].join('\n'),
     );
     if (report.pausedUntil) {

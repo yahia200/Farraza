@@ -43,7 +43,6 @@ Accepted by the owner on 25 December 2026, as recommended in the [audit report](
 | A-53 | Opening a file loads the whole candidate first | `web/app/(viewer)/dashboard/[companySlug]/jobs/[jobSlug]/candidates/[applicationId]/files/[fileId]/page.tsx`, `web/components/dashboard/candidates/file-viewers.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Later |
 | A-54 | Settings asks for a Re-check status it already knows | `web/components/dashboard/jobs/settings/recheck-control.tsx` | Traced | [audit 2026-12-25](2026-12-25/report.md) | Later |
 | A-55 | Confirming an email address takes 3 requests, not 1 | `web/app/(auth)/verify-email/page.tsx`, `web/app/actions/email-verification.ts` | Measured | [audit 2026-12-25](2026-12-25/report.md) | Later |
-| A-59 | A Job edit or company settings save whose reply is lost leaves the old text on the public pages until their cache expires (the `hours` profile). Before A-47 was fixed, the next sign-in happened to clear it. Fix: the rule Open, Close and Publish use, `refreshesPublicPages` in `shared/public-refresh.ts` | `web/app/actions/jobs.ts`, `web/app/actions/companies.ts`, `web/lib/public-jobs.ts` | Traced. [E2E test](../../apps/e2e/tests/open-findings.spec.ts) "A-59" | [audit fixes, ticket 06](../audit-fixes/issues/06-public-pages-refresh-only-when-they-should.md) | Later |
 | A-05 | Uploads that are never submitted stay in the bucket and in `files` | `storage/`, `docs/db-schema.md` §9 | Traced | both passes | Not set |
 | A-06 | The web app no longer calls `GET .../recheck` (the count); remove it or keep it | `recheck/recheck.controller.ts` | Traced (limits ticket 09) | limits, handoff | Not set (remove the route) |
 | A-20 | "Mark all as seen" also marks Applications that arrived after the page was loaded, and nothing tells the Member | `overview/overview.service.ts` (`markAllSeen`), the overview and "Show all" pages | Measured by replaying the steps in SQL. Built as specified (`.scratch/dashboard-overview/spec.md`), so it is the owner's call. Fix: send back the time the list was read, taken before the queries, and store `GREATEST(stored, LEAST(now, sent))`. Take that time a few seconds early: `submitted_at` is the start of the submit's transaction, so one that commits just after the read would still be hidden (audit 2026-12-25) | trial of this skill, `overview` unit | Not set |
@@ -72,6 +71,7 @@ Accepted by the owner on 25 December 2026, as recommended in the [audit report](
 | A-47 | One sign-in clears every company's cached public pages | Audit fixes ticket 06: `6fbbe70` (26 December 2026) |
 | A-48 | Opening a candidate sends two requests it does not need | Audit fixes ticket 10: `11891f3` (26 December 2026) |
 | A-49 | Back to the overview sends one request too many | Audit fixes ticket 10: `a68f39f` (26 December 2026) |
+| A-59 | A Job edit or company settings save whose reply is lost leaves the public pages old | Free tier ticket 01: `565a28e` (31 December 2026) |
 
 ## Declined
 

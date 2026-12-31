@@ -2,13 +2,7 @@ import { CHUNKER_VERSION, type Requirement } from '@repo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EmbedderError, type EmbedKind, type Embedder, type EmbedResult } from '../embedding/embedder.js';
 import type { CurrentRequirements } from '../jobs/job.js';
-import type {
-  ChunkVector,
-  CvTextRow,
-  MatchScoreInput,
-  RequirementVector,
-  StoredChunkVector,
-} from './embedding-match.js';
+import type { CvTextRow, MatchScoreInput, RequirementVector } from './embedding-match.js';
 import type { EmbeddingMatchRepository } from './embedding-match.repository.js';
 import { EmbeddingMatchService } from './embedding-match.service.js';
 import type { ReembedRepository, StaleTarget } from './reembed.repository.js';
@@ -35,7 +29,6 @@ const POSTGRES_CV = 'Ten years of postgres administration, replication and tunin
 class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<ReembedRepository> {
   readonly cvs = new Map<string, { jobId: string; cv: CvTextRow }>();
   readonly requirementVectors: (RequirementVector & { jobId: string; version: number })[] = [];
-  readonly chunkVectors: (StoredChunkVector & { applicationId: string })[] = [];
   readonly scores = new Map<string, MatchScoreInput>();
   private readonly versions = new Map<string, CurrentRequirements[]>();
 
@@ -47,9 +40,8 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     return version;
   }
 
-  /** Every seeded CV predates every stored vector. */
-  seedApplication(id: string, jobId: string, cv: Pick<CvTextRow, 'status' | 'text'> | null): void {
-    if (cv) this.cvs.set(id, { jobId, cv: { ...cv, createdAt: new Date(0) } });
+  seedApplication(id: string, jobId: string, cv: CvTextRow | null): void {
+    if (cv) this.cvs.set(id, { jobId, cv });
   }
 
   async findCvText(_companyId: string, jobId: string, applicationId: string) {
@@ -78,17 +70,8 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     }
   }
 
-  async replaceChunkVectors(_companyId: string, _jobId: string, applicationId: string, rows: ChunkVector[]) {
-    this.removeChunks((c) => c.applicationId === applicationId);
-    const createdAt = new Date();
-    for (const row of rows) this.chunkVectors.push({ ...structuredClone(row), createdAt, applicationId });
-  }
-
-  async findChunkVectors(_companyId: string, _jobId: string, applicationId: string) {
-    return this.chunkVectors
-      .filter((c) => c.applicationId === applicationId)
-      .map(({ applicationId: _a, ...row }) => structuredClone(row));
-  }
+  /** No Requirements are saved during these runs, so a version is never outdated. */
+  async deleteOutdatedRequirementVectors() {}
 
   async saveScore(input: MatchScoreInput) {
     this.scores.set(input.applicationId, structuredClone(input));
@@ -108,8 +91,7 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     return (
       (row.model !== null && row.model !== model) ||
       (row.status === 'not_scored' && row.reason === 'model_changed') ||
-      (row.status === 'scored' &&
-        this.chunkVectors.some((c) => c.applicationId === row.applicationId && c.chunkerVersion !== chunkerVersion))
+      (row.status === 'scored' && row.chunkerVersion !== chunkerVersion)
     );
   }
 
@@ -138,10 +120,6 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     return this.removeRequirements((r) => r.jobId === jobId && r.model !== model);
   }
 
-  async deleteStaleChunkVectors(_companyId: string, _jobId: string, applicationId: string, model: string) {
-    return this.removeChunks((c) => c.applicationId === applicationId && c.model !== model);
-  }
-
   private removeRequirements(test: (r: (typeof this.requirementVectors)[number]) => boolean) {
     let removed = 0;
     for (let i = this.requirementVectors.length - 1; i >= 0; i--) {
@@ -153,27 +131,11 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     return removed;
   }
 
-  private removeChunks(test: (c: (typeof this.chunkVectors)[number]) => boolean) {
-    let removed = 0;
-    for (let i = this.chunkVectors.length - 1; i >= 0; i--) {
-      if (test(this.chunkVectors[i]!)) {
-        this.chunkVectors.splice(i, 1);
-        removed += 1;
-      }
-    }
-    return removed;
-  }
-
   snapshot() {
     return JSON.stringify({
       requirementVectors: this.requirementVectors,
-      chunkVectors: this.chunkVectors,
       scores: [...this.scores.entries()],
     });
-  }
-
-  chunkModels(applicationId: string) {
-    return this.chunkVectors.filter((c) => c.applicationId === applicationId).map((c) => c.model);
   }
 }
 
@@ -242,7 +204,7 @@ describe('ReembedService.run', () => {
     );
   });
 
-  it('re-embeds Applications scored under another model: old vectors cleared, new ones stored, scored again', async () => {
+  it('re-embeds Applications scored under another model: old Requirement vectors cleared, new ones stored, scored again', async () => {
     store.seedVersion(JOB, [postgres, python]);
     store.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
     store.seedApplication('a2', JOB, { status: 'readable', text: POSTGRES_CV });
@@ -262,11 +224,9 @@ describe('ReembedService.run', () => {
       failed: 0,
       unchanged: 0,
       requirementVectorsCleared: 2,
-      chunkVectorsCleared: 2,
     });
     for (const id of ['a1', 'a2']) {
       expect(store.scores.get(id)).toMatchObject({ status: 'scored', model: 'new-model' });
-      expect(store.chunkModels(id)).toEqual(['new-model']);
     }
     expect(store.requirementVectors.map((r) => r.model)).toEqual(['new-model', 'new-model']);
     expect(store.requirementVectors).toHaveLength(2);
@@ -289,31 +249,45 @@ describe('ReembedService.run', () => {
   });
 
   describe('after the chunking changed (same model)', () => {
-    /** Make `id`'s stored chunk vectors look like the previous chunker version's. */
-    const makeOld = (id: string) => {
-      for (const chunk of store.chunkVectors) if (chunk.applicationId === id) chunk.chunkerVersion = CHUNKER_VERSION - 1;
-    };
-    const versionsOf = (id: string) =>
-      store.chunkVectors.filter((c) => c.applicationId === id).map((c) => c.chunkerVersion);
+    /** The chunker version on `id`'s score row; `null` is a row from before the number was stored. */
+    const setScoreVersion = (id: string, chunkerVersion: number | null) =>
+      store.scores.set(id, { ...store.scores.get(id)!, chunkerVersion } as MatchScoreInput);
 
     beforeEach(async () => {
       store.seedVersion(JOB, [postgres, python]);
       store.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
       store.seedApplication('a2', JOB, { status: 'readable', text: POSTGRES_CV });
       await scoreAll(['a1', 'a2']);
-      makeOld('a1');
+      setScoreVersion('a1', CHUNKER_VERSION - 1);
     });
 
-    it('scores again an Application whose chunk vectors were cut by an older version, and only that one', async () => {
-      const a2Before = JSON.stringify(store.chunkVectors.filter((c) => c.applicationId === 'a2'));
+    it('scores again an Application whose score was made by an older version, and only that one', async () => {
+      const callsBefore = embedder.work().length;
 
       const report = await service.run();
 
       expect(report).toMatchObject({ outcome: 'done', found: 1, touched: 1, scored: 1, failed: 0 });
-      // Same model, so no Requirement or chunk vector was "cleared" as another model's: scoring replaced the set.
-      expect(report).toMatchObject({ requirementVectorsCleared: 0, chunkVectorsCleared: 0 });
-      expect(new Set(versionsOf('a1'))).toEqual(new Set([CHUNKER_VERSION]));
-      expect(JSON.stringify(store.chunkVectors.filter((c) => c.applicationId === 'a2'))).toBe(a2Before);
+      // The same model, so its Requirement vectors are still good: the one call was for a1's CV.
+      expect(report).toMatchObject({ requirementVectorsCleared: 0 });
+      expect(embedder.work().slice(callsBefore).map((call) => call.kind)).toEqual(['document']);
+      expect(store.scores.get('a1')).toMatchObject({ status: 'scored', chunkerVersion: CHUNKER_VERSION });
+    });
+
+    it('scores again an Application whose score has no version', async () => {
+      setScoreVersion('a1', CHUNKER_VERSION);
+      setScoreVersion('a2', null);
+
+      const report = await service.run();
+
+      expect(report).toMatchObject({ found: 1, touched: 1, scored: 1 });
+      expect(store.scores.get('a2')).toMatchObject({ status: 'scored', chunkerVersion: CHUNKER_VERSION });
+      expect(await service.run()).toMatchObject({ found: 0, touched: 0 });
+    });
+
+    it('leaves a score of the current version alone', async () => {
+      setScoreVersion('a1', CHUNKER_VERSION);
+
+      expect(await service.run()).toMatchObject({ found: 0, touched: 0 });
     });
 
     it('counts it in a dry run and writes nothing', async () => {
@@ -330,7 +304,7 @@ describe('ReembedService.run', () => {
       expect(await service.run()).toMatchObject({ found: 0, touched: 0 });
     });
 
-    it('does not call a not-scored row stale just because it has no chunk vectors of the current version', async () => {
+    it('does not call a not-scored row stale just because it has no version', async () => {
       store.seedApplication('short', JOB, { status: 'unreadable', text: '' });
       await scoreAll(['short']);
 
@@ -448,7 +422,6 @@ describe('ReembedService.run', () => {
     const report = await service.run();
 
     expect(report).toMatchObject({ found: 4, touched: 2, scored: 1, failed: 1, pausedUntil });
-    for (const id of ['a3', 'a4']) expect(store.chunkModels(id)).toEqual(['old-model']);
     for (const id of ['a2', 'a3', 'a4']) expect(store.scores.get(id)).toMatchObject({ model: 'old-model' });
 
     embedder.failFromDocument = null;

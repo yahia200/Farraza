@@ -80,8 +80,10 @@ export async function submitApplication(
 export interface CreateUploadResult {
   /** Where to PUT the file, and the id to send with the application. Valid for a few minutes. */
   upload?: { fileId: string; url: string; contentType: string };
-  /** One message the upload control shows as it is. */
+  /** One message, shown as it is. */
   formError?: string;
+  /** The refusal isn't about this file: every other upload would get it too. */
+  refusesAll?: boolean;
 }
 
 /**
@@ -116,9 +118,9 @@ export async function createUpload(
     case 400: // The file broke the job's rules; the message says which.
       return { formError: body.errors?.[0]?.message ?? message };
     case 404:
-      return { formError: 'This job just stopped accepting applications.' };
+      return { formError: 'This job just stopped accepting applications.', refusesAll: true };
     case 429: // ThrottlerGuard: 20 uploads per 10 minutes per visitor.
-      return { formError: 'Too many uploads. Wait a few minutes and try again.' };
+      return { formError: 'Too many uploads. Wait a few minutes and try again.', refusesAll: true };
     default:
       return { formError: GENERIC_FAILURE_MESSAGE };
   }

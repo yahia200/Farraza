@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CHUNKER_VERSION,
   CV_DOCX_TYPE,
   CV_EXTRACTOR_VERSION,
   CV_PDF_TYPE,
@@ -61,7 +62,7 @@ import {
   type Embedder,
   type EmbedResult,
 } from '../embedding/embedder.js';
-import type { ChunkVector, MatchScoreInput, RequirementVector } from '../embedding-match/embedding-match.js';
+import type { MatchScoreInput, RequirementVector } from '../embedding-match/embedding-match.js';
 import type { EmbeddingMatchRepository } from '../embedding-match/embedding-match.repository.js';
 import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import type { ApplicationsRepository } from './applications.repository.js';
@@ -347,7 +348,7 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
     this.answer('findCvText');
     const cv = this.saved.cvTexts.find((row) => this.saved.file(row.fileId)?.applicationId === applicationId);
     if (!cv || this.saved.file(cv.fileId)?.jobId !== jobId) return null;
-    return { status: cv.status, text: cv.text, createdAt: new Date(0) };
+    return { status: cv.status, text: cv.text };
   }
 
   async findCurrentRequirements(_companyId: string, jobId: string) {
@@ -366,13 +367,9 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
     this.requirementVectors.push(...rows);
   }
 
-  async findChunkVectors() {
-    this.answer('findChunkVectors');
-    return [];
-  }
-
-  async replaceChunkVectors(_companyId: string, _jobId: string, _applicationId: string, _rows: ChunkVector[]) {
-    this.answer('replaceChunkVectors');
+  /** No Requirements are saved during these submits, so a version is never outdated. */
+  async deleteOutdatedRequirementVectors() {
+    this.answer('deleteOutdatedRequirementVectors');
   }
 
   async saveScore(input: MatchScoreInput) {
@@ -1865,11 +1862,69 @@ describe('ApplicationsService', () => {
     });
   });
 
+  // A published version is never checked again, so it can allow more than a new form may.
+  describe('a form published when file questions could allow more', () => {
+    const CLIP = 'd1111111-1111-4111-8111-111111111111'; // video, 100 MB
+    const SAMPLE = 'e2222222-2222-4222-8222-222222222222'; // documents, 20 MB
+    const file = (key: string, config: Extract<FormFields[number], { type: 'file' }>['config']) => ({
+      key,
+      type: 'file' as const,
+      label: 'File',
+      helpText: null,
+      required: false,
+      config,
+    });
+
+    beforeEach(() => {
+      repository.seedJob({
+        slug: 'backend',
+        cvMode: 'off',
+        fields: [
+          file(CLIP, { kinds: ['video'], maxSizeMb: 100, maxDurationSeconds: 60 }),
+          file(SAMPLE, { kinds: ['document'], maxSizeMb: 20, maxDurationSeconds: null }),
+        ],
+      });
+    });
+
+    async function upload(fieldKey: string, bytes: Uint8Array, contentType: string, durationSeconds?: number) {
+      const { fileId } = await service.createUpload('acme', 'backend', {
+        purpose: 'answer',
+        fieldKey,
+        originalName: 'file',
+        contentType,
+        sizeBytes: bytes.length,
+        durationSeconds,
+      });
+      storage.put(repository.file(fileId)!.storageKey, bytes);
+      return fileId;
+    }
+
+    it('still takes a video and a document over the limits of new forms', async () => {
+      const clip = await upload(CLIP, sampleMp4({ extraBytes: 26 * MB }), 'video/mp4', 30);
+      const sample = await upload(SAMPLE, sampleDocx({ extraBytes: 12 * MB }), CV_DOCX_TYPE);
+
+      await service.submit('acme', 'backend', applicant({ answers: { [CLIP]: clip, [SAMPLE]: sample } }));
+
+      expect(repository.file(clip)).toMatchObject({ status: 'uploaded', mimeType: 'video/mp4' });
+      expect(repository.file(sample)).toMatchObject({ status: 'uploaded', mimeType: CV_DOCX_TYPE });
+    });
+
+    it.each([12, 19])('accepts a Word file of %i MB that only the whole file shows to be one', async (sizeMb) => {
+      const docx = sampleDocxCutInContentTypes(SNIFF_BYTES, { extraBytes: sizeMb * MB });
+      const sample = await upload(SAMPLE, docx, CV_DOCX_TYPE);
+
+      await service.submit('acme', 'backend', applicant({ answers: { [SAMPLE]: sample } }));
+
+      expect(repository.file(sample)).toMatchObject({ status: 'uploaded', mimeType: CV_DOCX_TYPE });
+      expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES, docx.length]);
+    });
+  });
+
   // Video and audio Attachments (ticket 09): the browser declares the length it read from the file,
   // the server checks it against the question and stores it (it does not re-measure it), and the
   // bytes must be one of the formats the question allows.
   describe('video and audio Attachments', () => {
-    const CLIP = 'a7777777-7777-4777-8777-777777777777'; // video, 100 MB, 60 s
+    const CLIP = 'a7777777-7777-4777-8777-777777777777'; // video, 25 MB, 60 s
     const VOICE = 'b8888888-8888-4888-8888-888888888888'; // audio, 25 MB, 90 s
     const SAMPLE = 'c9999999-9999-4999-8999-999999999999'; // documents and video, 100 MB, 30 s
     const fields: FormFields = [
@@ -1879,7 +1934,7 @@ describe('ApplicationsService', () => {
         label: 'Intro video',
         helpText: null,
         required: false,
-        config: { kinds: ['video'], maxSizeMb: 100, maxDurationSeconds: 60 },
+        config: { kinds: ['video'], maxSizeMb: 25, maxDurationSeconds: 60 },
       },
       {
         key: VOICE,
@@ -2017,7 +2072,7 @@ describe('ApplicationsService', () => {
       });
 
       it('refuses a video over the size limit before looking at its length', async () => {
-        const { errors } = await refusedUpload(request(CLIP, { sizeBytes: 100 * MB + 1, durationSeconds: 5000 }));
+        const { errors } = await refusedUpload(request(CLIP, { sizeBytes: 25 * MB + 1, durationSeconds: 5000 }));
 
         expect(errors).toMatchObject([{ path: 'sizeBytes' }]);
       });
@@ -2130,7 +2185,7 @@ describe('ApplicationsService', () => {
           expect(storage.reads.map((read) => read.length)).toEqual([SNIFF_BYTES]);
         });
 
-        it('does not read a zip whole when it is bigger than any document may be, though the old question takes video too', async () => {
+        it('does not read a zip of more than 20 MB whole, though the old question takes documents and video of that size', async () => {
           // SAMPLE takes documents and video up to 100 MB, as forms published before one kind per question can.
           const fileId = await upload(SAMPLE, sampleZip({ extraBytes: 20 * MB }), { contentType: 'video/mp4', durationSeconds: 20 });
 
@@ -2843,6 +2898,7 @@ describe('ApplicationsService', () => {
           model: 'fake-model',
           scores: { [postgresId]: 1 },
           overall: 1,
+          chunkerVersion: CHUNKER_VERSION,
           companyId: job.company.id,
           jobId: job.job.id,
           applicationId: 'application-1',
@@ -2919,7 +2975,7 @@ describe('ApplicationsService', () => {
       expect(repository.matchScores).toMatchObject([embedderFailed]);
     });
 
-    it.each(['findCvText', 'saveRequirementVectors', 'replaceChunkVectors', 'saveScore'] as const)(
+    it.each(['findCvText', 'saveRequirementVectors', 'deleteOutdatedRequirementVectors', 'saveScore'] as const)(
       'answers the same, logs it and ends as not scored when the database fails in %s',
       async (call) => {
         seedWithRequirements(2);

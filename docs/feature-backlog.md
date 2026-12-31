@@ -54,7 +54,7 @@ Compares the CV with each Requirement by topic. **Built:** the resulting score i
 
 Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md), spec in [`layer3-spec.md`](../.scratch/candidate-matching/layer3-spec.md).
 
-- Needs an embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
+- Needs an embed step and storage for the Requirements' vectors (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears). Those of a CV are not stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)).
 - An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, Cloudflare Workers AI in production ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).
 - It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application, so a sort in the database can use it.
 - Build only if Layer 2 does not rank well enough.
@@ -93,6 +93,14 @@ Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The gl
 - **Edit limit per tier:** the number of Applications after which a Job's Requirements and other cost-driving settings lock. 100 for every tier for now; the owner expects more tier granularity later, so store the numbers on the Job and not as global constants once tiers exist.
 - **Feature gating:** Layer 2 stays on every tier. Whether Layer 3 is limited to the higher tier is a pricing choice, not a cost one (about $0.02 per 500 candidates hosted); Layer 4 is where cost bites (roughly $7 to $14 for 300 candidates on Sonnet or Opus, `layers.md`). Decide gating in one helper function so changing it is a one-line edit.
 - **Open:** how a Job gets its tier, whether it can be upgraded after the edit limit is hit, and where the tier lives (Job or company). Related: "Duplicate a locked Job as a new Job" in Low priority.
+
+### Fit more into the free tier
+
+Decisions, reasons and a suggested build order, from 2026-12-31: [`.scratch/free-tier/decisions.md`](../.scratch/free-tier/decisions.md). The spec: [`.scratch/free-tier/spec.md`](../.scratch/free-tier/spec.md).
+
+- **Done:** the main Neon database is capped at 0.5 CU. Public pages stay cached for one week, and a save whose reply was lost refreshes them too. A file question allows at most 25 MB for video and 10 MB for documents and images. Files upload only on Send, one after the other, with progress, and an Applicant can try a failed upload again or go back. The vectors of a CV are no longer stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)), nor those of old Requirements versions; freeing the space in production is by hand ([ticket 10](../.scratch/free-tier/issues/10-release-the-vector-change-and-clean-up-production.md)).
+- **Stays as planned:** 200 Applications per Job ("Job tiers and the Application limit" above).
+- **No limit** on open Jobs per Company.
 
 ### Cloud Tasks, if work ever has to outlive a request
 
