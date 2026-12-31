@@ -5,12 +5,16 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
   checkLogoPick,
+  COMPANY_ADDRESS_TAKEN_CODE,
   COMPANY_CREATION_REFUSALS,
+  companyAddressQuerySchema,
   contentTypeOf,
   createCompanySchema,
   isCompanyCreationRefusal,
   LOGO_REFUSED_MESSAGE,
   updateCompanySchema,
+  type CompanyAddress,
+  type CompanyAddressQuery,
   type CreateCompanyInput,
   type UpdateCompanyInput,
 } from '@repo/shared';
@@ -22,10 +26,30 @@ import { expireCompanyPages, refreshAfterCompanyChange } from '@/lib/public-jobs
 /** Company Server Actions: onboarding and the dashboard's settings page. */
 
 export type CreateCompanyFailure = ActionFailure<'name'>;
-export type AddCompanyResult = CreateCompanyFailure & { slug?: string };
+/** `addressTaken`: someone else has the address since it was shown, and nothing was created. */
+export type AddCompanyResult = CreateCompanyFailure & { slug?: string; addressTaken?: boolean };
+export type CompanyAddressResult = CreateCompanyFailure & Partial<CompanyAddress>;
+
+/** The web address a company with this name would get, to show before it is created. Reserves nothing. */
+export async function findCompanyAddress(input: CompanyAddressQuery): Promise<CompanyAddressResult> {
+  const parsed = companyAddressQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  }
+
+  const response = await apiFetch(`/api/company-creation/address?${new URLSearchParams(parsed.data)}`);
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (!response.ok) {
+    return failureFromResponse(response, ['name']);
+  }
+  const { slug } = (await response.json()) as CompanyAddress;
+  return { slug };
+}
 
 /** Onboarding: create the company, then go straight to its dashboard. */
-export async function createCompany(input: CreateCompanyInput): Promise<CreateCompanyFailure> {
+export async function createCompany(input: CreateCompanyInput): Promise<AddCompanyResult> {
   const result = await postCompany(input);
   if (!result.slug) {
     return result;
@@ -44,7 +68,8 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   // Re-validate: anything can call a Server Action, not only our form.
   const parsed = createCompanySchema.safeParse(input);
   if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+    const { name, slug } = z.flattenError(parsed.error).fieldErrors;
+    return { fieldErrors: name && { name }, formError: slug?.[0] };
   }
 
   const response = await apiFetch('/api/companies', {
@@ -65,6 +90,9 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
       // it again, so it says why instead of offering the form, or leads on to the dashboard.
       revalidatePath(DASHBOARD_ROUTE, 'layout');
       return { formError: COMPANY_CREATION_REFUSALS[errorCode] };
+    }
+    if (errorCode === COMPANY_ADDRESS_TAKEN_CODE) {
+      return { addressTaken: true };
     }
     return failureFromResponse(response, ['name']);
   }

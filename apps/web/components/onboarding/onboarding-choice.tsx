@@ -2,20 +2,17 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { useActionState, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckIcon, CircleAlertIcon, CopyIcon } from 'lucide-react';
-import { createCompanySchema, type CompanyCreationRefusal, type CreateCompanyInput } from '@repo/shared';
+import type { CompanyCreationRefusal } from '@repo/shared';
 import { checkMembership, createCompany } from '@/app/actions/companies';
 import { CompanyCreationRefused } from '@/components/company-creation-refused';
-import { applyActionFailure } from '@/components/forms/apply-action-failure';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { CreateCompanyForm } from '@/components/create-company-form';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Field,
   FieldContent,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
   FieldLegend,
@@ -25,7 +22,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
-import { MAY_HAVE_WORKED_MESSAGE } from '@/lib/action-failure';
 
 type Path = 'owner' | 'employee';
 
@@ -72,66 +68,9 @@ export function OnboardingChoice({ email, refusal }: { email: string; refusal: C
       </FieldSet>
 
       {path === 'owner' &&
-        (refusal ? <CompanyCreationRefused refusal={refusal} email={email} /> : <CreateCompanyForm />)}
+        (refusal ? <CompanyCreationRefused refusal={refusal} email={email} /> : <CreateCompanyForm create={createCompany} />)}
       {path === 'employee' && <JoinInstructions email={email} />}
     </FieldGroup>
-  );
-}
-
-/** Same pattern as the auth forms: https://ui.shadcn.com/docs/forms/react-hook-form */
-function CreateCompanyForm() {
-  const [formError, setFormError] = useState<string>();
-  const form = useForm<CreateCompanyInput>({
-    resolver: zodResolver(createCompanySchema),
-    defaultValues: { name: '' },
-  });
-
-  async function onSubmit(values: CreateCompanyInput) {
-    setFormError(undefined);
-    try {
-      // Only returns on failure; success redirects to the new company's dashboard.
-      const failure = await createCompany(values);
-      if (failure) {
-        setFormError(applyActionFailure(form, failure));
-      }
-    } catch (error) {
-      unstable_rethrow(error); // success is a redirect, which arrives as a thrown error
-      // The reply was lost, so the company may exist: trying again would then be refused.
-      setFormError(MAY_HAVE_WORKED_MESSAGE);
-    }
-  }
-
-  return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <FieldGroup>
-        {formError && (
-          <Alert variant="destructive">
-            <AlertDescription>{formError}</AlertDescription>
-          </Alert>
-        )}
-        <Controller
-          name="name"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="onboarding-company-name">Company name</FieldLabel>
-              <Input
-                {...field}
-                id="onboarding-company-name"
-                autoComplete="organization"
-                autoFocus
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-        <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting && <Spinner data-icon="inline-start" />}
-          Create company
-        </Button>
-      </FieldGroup>
-    </form>
   );
 }
 
