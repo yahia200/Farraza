@@ -180,11 +180,19 @@ test.describe('public pages', { tag: '@public-pages' }, () => {
     });
 
     await test.step('with a cookie that cannot be sent on, so the API is never asked', async () => {
-      await context.addCookies(company.admin.api.browserCookies().map((cookie) => ({ ...cookie, value: 'a%0Ab' })));
-      await save(page);
-      await expect(jobNotSaved.filter({ hasText: 'Check your connection and try again.' })).toBeVisible();
-      await openBoth(visitor, job);
-      expect(await reads.settled()).toEqual([]);
+      // The web server decodes them: a line break, which `Headers` refuses, and two that only `fetch` does.
+      for (const value of ['a%0Ab', 'a%01b', 'a%7Fb']) {
+        await test.step(value, async () => {
+          await context.addCookies(company.admin.api.browserCookies().map((cookie) => ({ ...cookie, value })));
+          // The toast of the value before may still be there, so wait for the answer to this save.
+          const answered = page.waitForResponse((response) => response.request().method() === 'POST');
+          await save(page);
+          await answered;
+          await expect(jobNotSaved.filter({ hasText: 'Check your connection and try again.' }).first()).toBeVisible();
+          await openBoth(visitor, job);
+          expect(await reads.settled()).toEqual([]);
+        });
+      }
     });
   });
 });

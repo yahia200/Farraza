@@ -15,7 +15,7 @@
 
 ## Comments
 
-**One box is open** ("The existing end-to-end tests"): no test was changed, only a comment in `support/public-pages.ts`, but the suite was not run. It runs only before a push to `main`. The two lifetime boxes are ticked from reading the code against the Next.js docs, as the spec asks.
+**One box is open** ("The existing end-to-end tests"): none of the tests for changes that show at once was changed, but the suite was not run. It runs only before a push to `main`. The two lifetime boxes are ticked from reading the code against the Next.js docs, as the spec asks.
 
 **What the public reads show:** the Company's name, address, logo and color; of its open Jobs the title, address and description; on a Job's page also the CV setting and questions of the latest published form. All of it comes from the rows of the Company, the Job, its stages and its form versions.
 
@@ -42,7 +42,10 @@ No route deletes a Company or a Job, or changes an address.
 
 **Not covered by a refresh:** a call straight to the API, a script or a change in the database; and an action that is stopped before it gets a reply or an error (a host's time limit), because the refresh comes after the call. Saving the Job or the Company in the app shows the change.
 
-**Open: a stranger can still clear a Company's cached pages.** Checked with Node's `fetch`, Next.js's cookie reader and a bare Node server, not in the running apps. Not fixed here:
+**Found and closed: a stranger could clear a Company's cached pages** (story 8), in three ways:
 
-1. **A status that is not on the list of refusals.** `updateJob`, `openJob` or `closeJob` with the Company's address and a made-up Job address of 20,000 characters gets a 431 from Node before any sign-in check. That clears the Company's list. A session cookie of about 16 KB gets the same 431, if the web server's host lets it through, and then clears every public page of the Company. By `refreshesPublicPages`, 405, 414, 415, 421 and 422 refresh too.
-2. **A cookie that `Headers` accepts and `fetch` refuses.** `__Host-sid=a%01b` (also `%7F`) passes `requestOptions`, then `fetch` throws "invalid cookie header" before it sends anything. `apiFetchOrNoReply` takes that for a lost reply. With `updateCompanySettings` it clears every public page of the Company.
+1. **A refusal that was not on the list.** A made-up Job address of 20,000 characters gets a 431 before any sign-in check. `refreshesPublicPages` now takes every 4xx as a refusal except 408 and 409. No API route answers another 4xx after it saved something.
+2. **A cookie that `Headers` accepts and `fetch` refuses,** such as `__Host-sid=a%01b`: it looked like a lost reply. `requestOptions` now checks every header with Node's `validateHeaderValue`, which agreed with `fetch` on all characters tried (0 to 383).
+3. **An address or cookie so long that the API's server hangs up** (70,000 characters did): that looked like a lost reply too. `apiFetchOrNoReply` now throws when address and headers are over 8 KB.
+
+Checked by running the real `lib/api.ts` with Next.js's request functions stubbed, against a bare Node server. The rule has unit tests. The bad-cookie step in `public-pages.spec.ts` now also tries `%01` and `%7F`; it was not run. The long address has no end-to-end test, because no form can send one.
