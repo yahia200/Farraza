@@ -11,19 +11,22 @@ import {
 } from '@/components/ui/questionnaire';
 import type { AnswerInput, ApplyValues } from './apply-values';
 import { UploadControl } from './upload-control';
+import type { PickedFiles } from './use-picked-files';
 
 type FileField = Extract<PublicFormField, { type: 'file' }>;
 
 /**
  * A file question (an Attachment) as a questionnaire step. Same shape as the CV step: the title,
  * help text and the question's own limits (`field.config`) are shown here, and `UploadControl` does
- * the picking, checking against those limits, and sending. The answer is the file's id.
+ * the picking, checking against those limits, and sending. The answer is the id made up for the
+ * picked file, which Send replaces by the real one.
  */
 export function AttachmentStep({
   form,
   field,
   companySlug,
   jobSlug,
+  pickedFiles,
   onAnswer,
   onBusyChange,
 }: {
@@ -31,6 +34,8 @@ export function AttachmentStep({
   field: FileField;
   companySlug: string;
   jobSlug: string;
+  /** The form's list of picked files, where this one is kept. */
+  pickedFiles: PickedFiles;
   /** Sets the value and re-checks the step if it currently shows an error. */
   onAnswer: (path: Path<ApplyValues>, value: AnswerInput) => void;
   /** True while this question's file is being sent, so the form can hold back Next, Skip and Send. */
@@ -56,8 +61,9 @@ export function AttachmentStep({
             target={{ purpose: 'answer', fieldKey: field.key }}
             accept={fileAccept(field.config.kinds)}
             check={(file) => checkAttachmentFile(field.config, file)}
+            pickedFiles={pickedFiles}
             value={typeof input.value === 'string' ? input.value : null}
-            onChange={(fileId) => onAnswer(path, fileId)}
+            onChange={(id) => onAnswer(path, id)}
             onBusyChange={(busy) => {
               setSending(busy);
               onBusyChange(busy);

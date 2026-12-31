@@ -8,7 +8,12 @@ import {
   type Path,
 } from "react-hook-form";
 import { ArrowRightIcon, CircleCheckIcon } from "lucide-react";
-import type { CvMode, FieldError, PublicFormField } from "@repo/shared";
+import {
+  withRealFileIds,
+  type CvMode,
+  type FieldError,
+  type PublicFormField,
+} from "@repo/shared";
 import type { QuestionnaireItemDefinition } from "@shadcn/react/questionnaire";
 import { submitApplication } from "@/app/actions/applications";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -55,6 +60,7 @@ import {
 import { AttachmentStep } from "./attachment-step";
 import { CvStep } from "./cv-step";
 import { useCvAutofill } from "./use-cv-autofill";
+import { usePickedFiles } from "./use-picked-files";
 import { GroupStep } from "./group-step";
 import { QuestionStep } from "./question-step";
 import type { PublicJob } from "@/lib/public-jobs";
@@ -146,7 +152,7 @@ export function ApplyForm({
 }) {
   // Unique ids even if two apply pages stay mounted (Next keeps recent pages alive).
   const idPrefix = useId();
-  // Optional steps that a newer published form requires (applyServerErrors). The page takes that over,
+  // Optional steps that a newer published form requires (applySendErrors). The page takes that over,
   // or the questionnaire would hide the error of a step that was skipped.
   const [nowRequired, setNowRequired] = useState<string[]>([]);
   const cvMode = nowRequired.includes(CV_STEP) ? "required" : loadedCvMode;
@@ -164,6 +170,7 @@ export function ApplyForm({
   });
   // CV autofill: reads the CV beside the upload and fills empty values (use-cv-autofill.ts).
   const autofill = useCvAutofill(form, fields);
+  const pickedFiles = usePickedFiles();
   const [pending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string>();
   const [sent, setSent] = useState(false);
@@ -279,8 +286,8 @@ export function ApplyForm({
     }
   }
 
-  /** Puts the server's errors on their steps; anything else is shown by the buttons. */
-  function applyServerErrors(errors: FieldError[]) {
+  /** Puts errors found at Send, mostly the server's, on their steps; anything else is shown by the buttons. */
+  function applySendErrors(errors: FieldError[]) {
     // Refused without an answer: the step must be required now.
     const { cvFileId, answers } = form.getValues();
     const answered = compactAnswers(answers, fields);
@@ -294,7 +301,7 @@ export function ApplyForm({
     for (const { path, message } of errors) {
       const step = stepOf(path);
       if (path === CV_STEP) {
-        // The API refused this file id, so the upload no longer counts: the step asks for it again.
+        // This file can't be sent, so it no longer counts: the step asks for it again.
         form.setValue("cvFileId", null);
       } else if (fields.some((field) => field.key === path && field.type === "file")) {
         form.setValue(`answers.${path}`, null);
@@ -322,20 +329,32 @@ export function ApplyForm({
     (values) =>
       startTransition(async () => {
         setFormError(undefined);
+        // Before anything that waits: the list still matches these values.
+        const files = withRealFileIds(
+          {
+            cvFileId: cvMode === "off" ? undefined : (values.cvFileId ?? undefined),
+            answers: compactAnswers(values.answers, fields),
+          },
+          fields,
+          pickedFiles.list(),
+        );
+        if (!files.ok) {
+          applySendErrors(files.errors);
+          return;
+        }
         try {
           // A read still running when Send is pressed, or one more read of a CV whose reader failed,
           // gets up to 5 s in all; after that the CV goes as `failed` (use-cv-autofill.ts), so the
           // applicant is never stuck behind a slow reader.
-          const cvText =
-            cvMode !== "off" && values.cvFileId
-              ? ((await autofill.cvTextForSubmit()) ?? undefined)
-              : undefined;
+          const cvText = files.cvFileId
+            ? ((await autofill.cvTextForSubmit()) ?? undefined)
+            : undefined;
           const result = await submitApplication(company.slug, jobSlug, {
             name: values.name,
             email: values.email,
             phone: values.phone,
-            cvFileId: cvMode === "off" ? undefined : (values.cvFileId ?? undefined),
-            answers: compactAnswers(values.answers, fields),
+            cvFileId: files.cvFileId,
+            answers: files.answers,
             cvText,
             website: values.website,
             source,
@@ -345,7 +364,7 @@ export function ApplyForm({
             return;
           }
           if (result.fieldErrors) {
-            applyServerErrors(result.fieldErrors);
+            applySendErrors(result.fieldErrors);
           }
           if (result.formError) {
             setFormError(result.formError);
@@ -454,10 +473,11 @@ export function ApplyForm({
                 <CvStep
                   companySlug={company.slug}
                   jobSlug={jobSlug}
+                  pickedFiles={pickedFiles}
                   required={cvMode === "required"}
                   value={field.value}
                   error={fieldState.error?.message}
-                  onChange={(fileId) => answer("cvFileId", fileId)}
+                  onChange={(id) => answer("cvFileId", id)}
                   onBusyChange={(busy) => setStepUploading(CV_STEP, busy)}
                   onPick={autofill.pick}
                   onTryAgain={autofill.tryAgain}
@@ -511,6 +531,7 @@ export function ApplyForm({
                 field={field}
                 companySlug={company.slug}
                 jobSlug={jobSlug}
+                pickedFiles={pickedFiles}
                 onAnswer={answer}
                 onBusyChange={(busy) => setStepUploading(field.key, busy)}
               />
