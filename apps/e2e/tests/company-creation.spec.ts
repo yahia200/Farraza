@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../support/browser.ts';
+import { expect, test, type Visitor } from '../support/browser.ts';
 import { createCompany, createUser, type Person } from '../support/data.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
+import { nameCompany, shownSlug, webAddress } from '../support/pages.ts';
 
 const ONE_COMPANY = 'Each account can own one company during the beta.';
 
@@ -49,9 +50,10 @@ test.describe('who may create a Company', { tag: '@auth' }, () => {
 
     await verifyWithNewLink(page, user);
     await page.getByRole('radio', { name: "I'm setting up my company" }).click();
-    await companyName(page).fill(name);
+    const slug = await nameCompany(page, name);
     await page.getByRole('button', { name: 'Create company' }).click();
     await expect(companyPage(page, name)).toBeVisible();
+    expect(await slugsOf(user)).toEqual([slug]);
   });
 
   test('a Member who owns none, once their email is verified, and then no other', async ({ newVisitor }) => {
@@ -70,13 +72,13 @@ test.describe('who may create a Company', { tag: '@auth' }, () => {
     await expect(companyPage(page, acme.name)).toBeVisible();
 
     await (await openSwitcher(page, acme.name, 'recruiter')).click();
-    await companyName(page).fill(name);
-    await page.getByRole('button', { name: 'Continue' }).click();
+    const slug = await nameCompany(page, name);
+    await page.getByRole('button', { name: 'Create company' }).click();
     // They are an Owner from here on, which must not take the second step away.
     await expect(page.getByText(`Brand ${name}`)).toBeVisible();
     await page.getByRole('button', { name: 'Skip for now' }).click();
     await expect(companyPage(page, name)).toBeVisible();
-    expect(await slugsOf(acme.recruiter)).toHaveLength(2);
+    expect((await slugsOf(acme.recruiter)).sort()).toEqual([acme.slug, slug].sort());
 
     await expect(await openSwitcher(page, name, 'owner')).toBeDisabled();
   });
@@ -123,5 +125,86 @@ test.describe('who may create a Company', { tag: '@auth' }, () => {
     await addCompany.click();
     await expect(alert(page, 'Verify your email first')).toBeVisible();
     expect(await asked.settled(), '"Add company"').toEqual(['GET /company-creation']);
+  });
+});
+
+test.describe('the web address of a new Company', { tag: '@auth' }, () => {
+  type NewVisitor = (signedInAs: Person) => Promise<Visitor>;
+
+  /** The screens that create a Company, each with someone who may, on the name step. */
+  const SCREENS = {
+    onboarding: async (newVisitor: NewVisitor) => {
+      const user = await createUser('Salma Adel', { verified: true });
+      const visitor = await newVisitor(user);
+      await visitor.page.goto('/onboarding');
+      await visitor.page.getByRole('radio', { name: "I'm setting up my company" }).click();
+      return { user, ...visitor, created: (name: string) => companyPage(visitor.page, name) };
+    },
+    '"Add company"': async (newVisitor: NewVisitor) => {
+      const user = await createUser('Salma Adel', { verified: true });
+      const visitor = await newVisitor(user);
+      await visitor.page.goto('/companies/new');
+      return { user, ...visitor, created: (name: string) => visitor.page.getByText(`Brand ${name}`) };
+    },
+  };
+
+  for (const [screen, open] of Object.entries(SCREENS)) {
+    test(`on ${screen}: asked for once, and a way back keeps the name`, async ({ newVisitor, faults }) => {
+      const { user, page, address, created } = await open(newVisitor);
+      const typo = `Rivrbank ${user.id.slice(0, 8)}`;
+      const name = `Riverbank ${user.id.slice(0, 8)}`;
+      const asked = await faults.watch({ visitor: address, path: /^\/company-creation\/address$/ });
+
+      await companyName(page).pressSequentially(typo);
+      await page.keyboard.press('Enter');
+      expect(await shownSlug(page)).toBe(typo.toLowerCase().replace(' ', '-'));
+      // Read out by a screen reader, and a second Enter creates nothing.
+      await expect(webAddress(page)).toBeFocused();
+      await page.keyboard.press('Enter');
+      expect(await asked.settled()).toEqual(['GET /company-creation/address']);
+      expect(await slugsOf(user)).toEqual([]);
+
+      await page.getByRole('button', { name: 'Back' }).click();
+      await expect(companyName(page)).toHaveValue(typo);
+      await expect(companyName(page)).toBeFocused();
+      const slug = await nameCompany(page, name);
+      expect(slug).toBe(name.toLowerCase().replace(' ', '-'));
+      await page.getByRole('button', { name: 'Create company' }).click();
+      await expect(created(name)).toBeVisible();
+      expect(await slugsOf(user)).toEqual([slug]);
+    });
+
+    test(`on ${screen}: a new one to confirm when someone else took it`, async ({ newVisitor }) => {
+      const { user, page, created } = await open(newVisitor);
+      const other = await createUser('Omar Said', { verified: true });
+      const name = `Riverbank ${user.id.slice(0, 8)}`;
+      const first = await nameCompany(page, name);
+      await other.api.ok('POST', '/companies', { name, slug: first });
+
+      await page.getByRole('button', { name: 'Create company' }).click();
+      await expect(alert(page, 'Someone just took that web address.')).toBeVisible();
+      const second = await shownSlug(page);
+      expect(second).toMatch(new RegExp(`^${first}-[0-9a-f]{4}$`));
+      await expect(webAddress(page)).toBeFocused();
+      expect(await slugsOf(user)).toEqual([]);
+
+      await page.getByRole('button', { name: 'Create company' }).click();
+      await expect(created(name)).toBeVisible();
+      expect(await slugsOf(user)).toEqual([second]);
+    });
+  }
+
+  test('has an ending when the name is taken or belongs to a page of the app', async () => {
+    const [acme, user] = await Promise.all([createCompany(), createUser('Salma Adel', { verified: true })]);
+    const addressFor = async (name: string) => (await user.api.ok('GET', `/company-creation/address?${new URLSearchParams({ name })}`)).slug;
+
+    expect(await addressFor(acme.name)).toMatch(new RegExp(`^${acme.slug}-[0-9a-f]{4}$`));
+    expect(await addressFor('Dashboard')).toMatch(/^dashboard-[0-9a-f]{4}$/);
+
+    const taken = await user.api.call('POST', '/companies', { name: acme.name, slug: acme.slug });
+    expect(taken).toMatchObject({ status: 409, body: { errorCode: 'address_taken' } });
+    const reserved = await user.api.call('POST', '/companies', { name: 'Dashboard', slug: 'dashboard' });
+    expect(reserved).toMatchObject({ status: 400, body: { errors: [{ path: 'slug' }] } });
+    expect(await slugsOf(user)).toEqual([]);
   });
 });

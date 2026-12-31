@@ -15,6 +15,21 @@ export const toast = (page: Page, title: string | RegExp) => page.getByRole('dia
 /** This whole text on screen. For the apply page, where only the progress of a Send has a heading. */
 export const shown = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
 
+/** What onboarding and "Add company" show once the name is confirmed. */
+export const webAddress = (page: Page) => page.getByRole('group', { name: /^Web address for / });
+/** The Company's part of the web address on screen, which has to be one of this web app. */
+export async function shownSlug(page: Page): Promise<string> {
+  const line = webAddress(page).getByText(`${new URL(page.url()).host}/`);
+  await expect(line).toBeVisible();
+  return (await line.innerText()).split('/')[1]!;
+}
+/** Types the name and goes on to the web address, on either screen. Returns the slug that is shown. */
+export async function nameCompany(page: Page, name: string): Promise<string> {
+  await page.getByRole('textbox', { name: 'Company name' }).fill(name);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  return shownSlug(page);
+}
+
 export async function openApplyForm(page: Page, job: JobAddress): Promise<void> {
   await page.goto(applyPage(job));
   await page.getByRole('button', { name: 'Apply now' }).click();

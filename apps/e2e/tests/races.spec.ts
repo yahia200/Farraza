@@ -281,6 +281,19 @@ test.describe('two calls at once', { tag: '@races' }, () => {
     );
   });
 
+  test('a web address that two Users confirmed goes to one of them, and the other is told', async () => {
+    await raceTenTimes(
+      () => Promise.all([createUser('Test Owner', { verified: true }), createUser('Test Owner', { verified: true })]),
+      async (people) => {
+        const slug = `twins-${people[0].id.slice(0, 8)}`;
+        const answers = await Promise.all(people.map(({ api }) => api.call('POST', '/companies', { name: 'Twins', slug })));
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+        expect.soft(answers.find(succeeded)?.body.slug).toBe(slug);
+        expect.soft(answers.find(({ status }) => status === 409)?.body.errorCode).toBe('address_taken');
+      },
+    );
+  });
+
   test('a submit during a change of the Requirements is accepted, and a Re-check brings it up to date', async () => {
     const company = await createCompany();
     await raceTenTimes(
