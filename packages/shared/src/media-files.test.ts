@@ -21,8 +21,9 @@ import {
 const MB = 1024 * 1024;
 
 describe('video and audio Attachments', () => {
-  const video = { kinds: ['video'] as FileKind[], maxSizeMb: 100, maxDurationSeconds: 60 };
+  const video = { kinds: ['video'] as FileKind[], maxSizeMb: 25, maxDurationSeconds: 60 };
   const audio = { kinds: ['audio'] as FileKind[], maxSizeMb: 25, maxDurationSeconds: 90 };
+  // Several kinds and 100 MB: only a form published before today's rules can hold this.
   const mixed = { kinds: ['document', 'video', 'audio'] as FileKind[], maxSizeMb: 100, maxDurationSeconds: 120 };
 
   describe('formats', () => {
@@ -38,7 +39,7 @@ describe('video and audio Attachments', () => {
     });
 
     it('names each format once in messages, though WebM is both video and audio', () => {
-      expect(attachmentHint(video)).toBe('MP4, MOV or WebM, up to 100 MB and 1 minute');
+      expect(attachmentHint(video)).toBe('MP4, MOV or WebM, up to 25 MB and 1 minute');
       expect(attachmentHint(audio)).toBe('MP3, M4A, WAV, OGG or WebM, up to 25 MB and 1 minute 30 seconds');
       expect(attachmentHint({ ...mixed, kinds: ['video', 'audio'] })).toBe(
         'MP4, MOV, WebM, MP3, M4A, WAV or OGG, up to 100 MB and 2 minutes',
@@ -184,7 +185,7 @@ describe('video and audio Attachments', () => {
       expect(checkAttachmentFile(video, { contentType: 'image/png', sizeBytes: MB, durationSeconds: 999 })?.path).toBe(
         'contentType',
       );
-      expect(checkAttachmentFile(video, { ...file, sizeBytes: 101 * MB, durationSeconds: 999 })?.path).toBe(
+      expect(checkAttachmentFile(video, { ...file, sizeBytes: 26 * MB, durationSeconds: 999 })?.path).toBe(
         'sizeBytes',
       );
     });

@@ -180,19 +180,22 @@ describe('FormsService', () => {
     });
   });
 
-  it("refuses a file size limit over the kind's maximum", async () => {
-    await expect(
-      service.saveDraft(user, membership, 'backend', {
-        fields: [
-          fileQuestion({
-            kinds: ['image'],
-            maxSizeMb: 21,
-            maxDurationSeconds: null,
-          }),
-        ],
+  it.each([
+    ['video', 26, 'Set a file size limit from 1 to 25 MB for video.'],
+    ['document', 11, 'Set a file size limit from 1 to 10 MB for documents.'],
+    ['image', 11, 'Set a file size limit from 1 to 10 MB for images.'],
+  ])('refuses a %s question that allows %i MB, with the allowed range on that question', async (kind, maxSizeMb, message) => {
+    const error = await service
+      .saveDraft(user, membership, 'backend', {
+        fields: [fileQuestion({ kinds: [kind], maxSizeMb, maxDurationSeconds: kind === 'video' ? 60 : null })],
         cvMode: 'off',
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      errors: [{ path: '0.config.maxSizeMb', message }],
+    });
   });
 
   describe('Screening rules', () => {
