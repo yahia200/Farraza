@@ -7,8 +7,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 /**
  * Shown at the top of every dashboard page until the user opens the link
- * emailed at sign-up, except on "Add company", which says so itself: creating a
- * company is the one thing that needs a verified email
+ * emailed at sign-up, except on "Add company", which says so itself, because
+ * creating a company needs a verified email
  * (components/company-creation-refused.tsx).
  * The button sits in the description rather than in shadcn's `AlertAction`,
  * which is absolutely positioned and would cover the text on a phone.

@@ -87,7 +87,7 @@ The candidate list returns every Application at once (nothing in `apps/api/src/a
 
 ### Beta limits and waiting list
 
-Decided on 2026-12-31, not built: [`.scratch/beta/decisions.md`](../.scratch/beta/decisions.md). The spec: [`.scratch/beta/spec.md`](../.scratch/beta/spec.md). One Company per Owner, 20 Companies in total with a waiting list, a verified email before creating a Company, 100 Applications per Job, a "Beta" badge and a feedback link.
+Decided on 2026-12-31 ([`.scratch/beta/decisions.md`](../.scratch/beta/decisions.md)) and built on `feat/beta`, not released yet ([ticket 10](../.scratch/beta/issues/10-release-the-beta.md)). The spec: [`.scratch/beta/spec.md`](../.scratch/beta/spec.md). One Company per Owner, 20 Companies in total with a waiting list, a verified email before creating a Company, 100 Applications per Job, a "Beta" badge and a feedback link.
 
 ### Job tiers and the Application limit
 
