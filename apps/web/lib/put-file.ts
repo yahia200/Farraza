@@ -17,8 +17,8 @@ export function putFile({
   url: string;
   file: Blob;
   contentType: string;
-  /** Percent sent, 0 to 100. */
-  onProgress: (percent: number) => void;
+  /** The bytes sent so far. */
+  onProgress: (sentBytes: number) => void;
   signal: AbortSignal;
 }): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -28,14 +28,12 @@ export function putFile({
     const done = () => signal.removeEventListener('abort', abort);
 
     request.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
-      }
+      onProgress(event.loaded);
     };
     request.onload = () => {
       done();
       if (request.status >= 200 && request.status < 300) {
-        onProgress(100);
+        onProgress(file.size);
         resolve();
       } else {
         reject(new Error(`The upload was refused (HTTP ${request.status}).`));

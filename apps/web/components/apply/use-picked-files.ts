@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { PickedFile } from '@repo/shared';
 import type { PreparedFile } from './prepare-file';
 
@@ -10,6 +10,8 @@ export type UploadTarget = { purpose: 'cv' } | { purpose: 'answer'; fieldKey: st
 /** A picked file with everything its upload needs. */
 export interface PickedUpload extends PickedFile, PreparedFile {
   target: UploadTarget;
+  /** Why its upload failed at the last Send, shown on its question. */
+  failure?: string;
 }
 
 export type PickedFiles = ReturnType<typeof usePickedFiles>;
@@ -19,29 +21,45 @@ export type PickedFiles = ReturnType<typeof usePickedFiles>;
  * never enters it; this list links that id to the file and, once uploaded, to its real file id
  * (`picked-files.ts` in `@repo/shared` has the rules, tested there).
  *
- * A ref, because nothing on screen is drawn from the list, and an upload or a Send that is still
- * running must see the latest one, not its render's.
+ * `files` is for drawing. `list()` is the latest list, for a Send that is running: it must see the
+ * real ids it has just stored, not its render's.
  */
 export function usePickedFiles() {
-  const files = useRef<readonly PickedUpload[]>([]);
+  const [files, setFiles] = useState<readonly PickedUpload[]>([]);
+  const latest = useRef(files);
+
+  const change = useCallback((next: readonly PickedUpload[]) => {
+    latest.current = next;
+    setFiles(next);
+  }, []);
 
   /** Adds a file that passed its checks, under a new made-up id. */
-  const add = useCallback((target: UploadTarget, prepared: PreparedFile): PickedUpload => {
-    const picked = { ...prepared, target, id: crypto.randomUUID(), fileId: null };
-    files.current = [...files.current, picked];
-    return picked;
-  }, []);
+  const add = useCallback(
+    (target: UploadTarget, prepared: PreparedFile): PickedUpload => {
+      const picked = { ...prepared, target, id: crypto.randomUUID(), fileId: null };
+      change([...latest.current, picked]);
+      return picked;
+    },
+    [change],
+  );
 
-  const setFileId = useCallback((id: string, fileId: string) => {
-    files.current = files.current.map((file) => (file.id === id ? { ...file, fileId } : file));
-  }, []);
+  /** The outcome of an upload: the real file id, or why it failed. */
+  const setOutcome = useCallback(
+    (id: string, outcome: { fileId: string } | { failure: string }) => {
+      change(latest.current.map((file) => (file.id === id ? { ...file, failure: undefined, ...outcome } : file)));
+    },
+    [change],
+  );
 
-  /** Forgets a file that was removed or replaced. */
-  const remove = useCallback((id: string) => {
-    files.current = files.current.filter((file) => file.id !== id);
-  }, []);
+  /** Forgets a file that was removed, replaced or refused. */
+  const remove = useCallback(
+    (id: string) => {
+      change(latest.current.filter((file) => file.id !== id));
+    },
+    [change],
+  );
 
-  const list = useCallback(() => files.current, []);
+  const list = useCallback(() => latest.current, []);
 
-  return { add, setFileId, remove, list };
+  return { files, add, setOutcome, remove, list };
 }

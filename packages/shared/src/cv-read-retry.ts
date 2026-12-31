@@ -13,18 +13,11 @@
  */
 export type CvReadFailure = 'reader_not_loaded' | 'timed_out' | 'broken_file';
 
-/** The two moments a CV may be read again: "Try again" on a failed upload, and Send. */
-export type CvReadRetryMoment = 'try_again' | 'send';
-
 /**
- * A second read can only help when the file was not the problem. Each moment gets one, so a CV is
- * read at most three times. `used` lists the moments that already read this CV again; `failure` is
+ * Whether Send may read a CV once more after a read that gave no text. A second read can only help
+ * when the file was not the problem, and a CV gets one, so it is read at most twice. `failure` is
  * undefined for a read that worked.
  */
-export function shouldReadCvAgain(
-  failure: CvReadFailure | undefined,
-  moment: CvReadRetryMoment,
-  used: readonly CvReadRetryMoment[],
-): boolean {
-  return (failure === 'reader_not_loaded' || failure === 'timed_out') && !used.includes(moment);
+export function shouldReadCvAgain(failure: CvReadFailure | undefined, alreadyReadAgain: boolean): boolean {
+  return (failure === 'reader_not_loaded' || failure === 'timed_out') && !alreadyReadAgain;
 }

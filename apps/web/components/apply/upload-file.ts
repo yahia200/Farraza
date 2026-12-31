@@ -18,8 +18,8 @@ export async function uploadFile({
   companySlug: string;
   jobSlug: string;
   picked: PickedUpload;
-  /** Percent sent, 0 to 100. */
-  onProgress: (percent: number) => void;
+  /** The bytes sent so far. */
+  onProgress: (sentBytes: number) => void;
   signal: AbortSignal;
 }): Promise<string> {
   const { file, contentType, durationSeconds, target } = picked;
@@ -29,6 +29,9 @@ export async function uploadFile({
     contentType,
     sizeBytes: file.size,
     ...(durationSeconds !== undefined && { durationSeconds }),
+  }).catch(() => {
+    // The action returns API failures, but a dropped connection throws, with the browser's own words.
+    throw new Error('The upload could not reach the server.');
   });
   signal.throwIfAborted();
   if (!created.upload) {

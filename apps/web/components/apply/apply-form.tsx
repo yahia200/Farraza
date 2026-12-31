@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Controller,
   useForm,
@@ -9,6 +9,8 @@ import {
 } from "react-hook-form";
 import { ArrowRightIcon, CircleCheckIcon } from "lucide-react";
 import {
+  filesOf,
+  filesToUpload,
   withRealFileIds,
   type CvMode,
   type FieldError,
@@ -59,7 +61,9 @@ import {
 } from "./apply-values";
 import { AttachmentStep } from "./attachment-step";
 import { CvStep } from "./cv-step";
+import { SendProgress } from "./send-progress";
 import { useCvAutofill } from "./use-cv-autofill";
+import { useFileUploads } from "./use-file-uploads";
 import { usePickedFiles } from "./use-picked-files";
 import { GroupStep } from "./group-step";
 import { QuestionStep } from "./question-step";
@@ -168,24 +172,32 @@ export function ApplyForm({
     resolver,
     defaultValues: emptyValues(fields),
   });
-  // CV autofill: reads the CV beside the upload and fills empty values (use-cv-autofill.ts).
+  // CV autofill: reads the CV once it is picked and fills empty values (use-cv-autofill.ts).
   const autofill = useCvAutofill(form, fields);
   const pickedFiles = usePickedFiles();
-  const [pending, startTransition] = useTransition();
+  const uploads = useFileUploads({ companySlug: company.slug, jobSlug, pickedFiles });
+  // From pressing Send until its outcome. A state, not a transition: updates made in a transition's
+  // action only show when it ends, and the progress has to show meanwhile.
+  const [pending, setPending] = useState(false);
+  // The same for a second press that comes before `pending` is drawn.
+  const sendRunning = useRef(false);
   const [formError, setFormError] = useState<string>();
   const [sent, setSent] = useState(false);
   const [started, setStarted] = useState(false);
-  // The steps (the CV and file questions) whose file is being sent. While any is, the form can't be
-  // left, skipped or submitted. A list rather than a flag, so each upload control only reports its own.
-  const [uploadingSteps, setUploadingSteps] = useState<string[]>([]);
-  const uploading = uploadingSteps.length > 0;
-  function setStepUploading(step: string, busy: boolean) {
-    setUploadingSteps((current) =>
+  // The file questions whose picked file is being made ready (a smaller image, the length of a video).
+  // While any is, the form can't be left, skipped or submitted. A list rather than a flag, so each
+  // upload control only reports its own.
+  const [preparingSteps, setPreparingSteps] = useState<string[]>([]);
+  const preparing = preparingSteps.length > 0;
+  function setStepPreparing(step: string, busy: boolean) {
+    setPreparingSteps((current) =>
       busy
         ? current.includes(step)
           ? current
           : [...current, step]
-        : current.filter((name) => name !== step),
+        : current.includes(step)
+          ? current.filter((name) => name !== step)
+          : current,
     );
   }
 
@@ -230,7 +242,7 @@ export function ApplyForm({
 
   /** Moving forward checks the current step with our rules; moving back is always allowed. */
   async function changeStep(next: string) {
-    if (uploading) {
+    if (preparing) {
       return;
     }
     if (
@@ -302,8 +314,11 @@ export function ApplyForm({
       const step = stepOf(path);
       if (path === CV_STEP) {
         // This file can't be sent, so it no longer counts: the step asks for it again.
+        if (cvFileId) pickedFiles.remove(cvFileId);
         form.setValue("cvFileId", null);
       } else if (fields.some((field) => field.key === path && field.type === "file")) {
+        const id = answers[path];
+        if (typeof id === "string") pickedFiles.remove(id);
         form.setValue(`answers.${path}`, null);
       }
       if (order.includes(step)) {
@@ -325,59 +340,88 @@ export function ApplyForm({
     }
   }
 
-  const onSubmit = form.handleSubmit(
-    (values) =>
-      startTransition(async () => {
-        setFormError(undefined);
-        // Before anything that waits: the list still matches these values.
-        const files = withRealFileIds(
-          {
-            cvFileId: cvMode === "off" ? undefined : (values.cvFileId ?? undefined),
-            answers: compactAnswers(values.answers, fields),
-          },
-          fields,
-          pickedFiles.list(),
+  /**
+   * Sends the application as it was when Send was pressed: uploads the files that have no real id yet,
+   * then submits. `values` is React Hook Form's own copy, and the files are read before anything that
+   * waits, so nothing that happens meanwhile changes what is sent.
+   */
+  async function sendApplication(values: ApplyValues) {
+    setFormError(undefined);
+    const application = {
+      cvFileId: cvMode === "off" ? undefined : (values.cvFileId ?? undefined),
+      answers: compactAnswers(values.answers, fields),
+    };
+    // A read still running when Send is pressed, or one more read of a CV whose reader failed, gets
+    // up to 5 s in all, beside the uploads; after that the CV goes as `failed` (use-cv-autofill.ts),
+    // so the applicant is never stuck behind a slow reader.
+    const cvText = application.cvFileId ? autofill.cvTextForSubmit() : undefined;
+
+    const picked = pickedFiles.list();
+    const files = filesOf(application, fields, picked);
+    if (files.length > 0) {
+      const outcome = await uploads.upload(files, filesToUpload(application, fields, picked));
+      if (outcome === "stopped") return;
+      if (outcome === "failed") {
+        // The reason is on the file itself (`failure`), not an error of the step: the questionnaire
+        // lets nobody past a step with an error before its answer changes, and here the next Send
+        // tries the same file again.
+        const failed = filesOf(application, fields, pickedFiles.list()).find(({ failure }) => failure);
+        if (failed) setItem(failed.target.purpose === "cv" ? CV_STEP : failed.target.fieldKey);
+        return;
+      }
+    }
+
+    const real = withRealFileIds(application, fields, pickedFiles.list());
+    if (!real.ok) {
+      applySendErrors(real.errors);
+      return;
+    }
+    const result = await submitApplication(company.slug, jobSlug, {
+      name: values.name,
+      email: values.email,
+      phone: values.phone,
+      cvFileId: real.cvFileId,
+      answers: real.answers,
+      cvText: (await cvText) ?? undefined,
+      website: values.website,
+      source,
+    });
+    if (result.ok) {
+      setSent(true);
+      return;
+    }
+    if (result.fieldErrors) {
+      applySendErrors(result.fieldErrors);
+    }
+    if (result.formError) {
+      setFormError(result.formError);
+    }
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    if (sendRunning.current || preparing) {
+      event.preventDefault();
+      return;
+    }
+    // At the press, before the answers are checked.
+    autofill.stopFilling();
+    void form.handleSubmit(async (values) => {
+      sendRunning.current = true;
+      setPending(true);
+      try {
+        await sendApplication(values);
+      } catch {
+        // The action returns API failures, but a dropped connection or a server error still throws.
+        setFormError(
+          "We couldn't send your application. Check your connection and try again.",
         );
-        if (!files.ok) {
-          applySendErrors(files.errors);
-          return;
-        }
-        try {
-          // A read still running when Send is pressed, or one more read of a CV whose reader failed,
-          // gets up to 5 s in all; after that the CV goes as `failed` (use-cv-autofill.ts), so the
-          // applicant is never stuck behind a slow reader.
-          const cvText = files.cvFileId
-            ? ((await autofill.cvTextForSubmit()) ?? undefined)
-            : undefined;
-          const result = await submitApplication(company.slug, jobSlug, {
-            name: values.name,
-            email: values.email,
-            phone: values.phone,
-            cvFileId: files.cvFileId,
-            answers: files.answers,
-            cvText,
-            website: values.website,
-            source,
-          });
-          if (result.ok) {
-            setSent(true);
-            return;
-          }
-          if (result.fieldErrors) {
-            applySendErrors(result.fieldErrors);
-          }
-          if (result.formError) {
-            setFormError(result.formError);
-          }
-        } catch {
-          // The action returns API failures, but a dropped connection or a server error still throws.
-          setFormError(
-            "We couldn't send your application. Check your connection and try again.",
-          );
-        }
-      }),
-    showFirstError,
-  );
+      } finally {
+        sendRunning.current = false;
+        setPending(false);
+        uploads.close();
+      }
+    }, showFirstError)(event);
+  }
 
   if (sent) {
     return (
@@ -453,151 +497,147 @@ export function ApplyForm({
     <Card className="w-full">
       {cardHeader()}
       <CardContent className="pt-(--card-spacing)">
-        <Questionnaire
-          items={steps}
-          item={item}
-          onItemChange={(next) => void changeStep(next)}
-          shortcuts="letters"
-          onSubmit={(event) => void onSubmit(event)}
-          // If someone submits before the JavaScript has loaded, the browser's
-          // default GET would put their name, email and phone in the URL.
-          method="post"
-        >
-          <QuestionnaireProgress />
-
-          {cvMode !== "off" && (
-            <Controller
-              name="cvFileId"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <CvStep
-                  companySlug={company.slug}
-                  jobSlug={jobSlug}
-                  pickedFiles={pickedFiles}
-                  required={cvMode === "required"}
-                  value={field.value}
-                  error={fieldState.error?.message}
-                  onChange={(id) => answer("cvFileId", id)}
-                  onBusyChange={(busy) => setStepUploading(CV_STEP, busy)}
-                  onPick={autofill.pick}
-                  onTryAgain={autofill.tryAgain}
-                  filledCount={autofill.filled}
-                />
-              )}
-            />
-          )}
-
-          {CONTACT_STEPS.map((step) => (
-            <Controller
-              key={step.name}
-              name={step.name}
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <QuestionnaireItem
-                  name={step.name}
-                  required
-                  invalid={fieldState.invalid}
-                >
-                  <QuestionnaireTitle>{step.title}</QuestionnaireTitle>
-                  {"description" in step && (
-                    <QuestionnaireDescription>
-                      {step.description}
-                    </QuestionnaireDescription>
-                  )}
-                  <QuestionnaireInput
-                    ref={field.ref}
-                    type={step.type}
-                    autoComplete={step.autoComplete}
-                    aria-label={step.title}
-                    value={field.value}
-                    onChange={(event) => answer(step.name, event.target.value)}
-                    onBlur={field.onBlur}
-                  />
-                  {/* The questionnaire's own "required" message talks about choosing, so text
-                  steps bring their own; our rules' messages take over once they run. */}
-                  <QuestionnaireError>
-                    {fieldState.error?.message ?? step.empty}
-                  </QuestionnaireError>
-                </QuestionnaireItem>
-              )}
-            />
-          ))}
-
-          {fields.map((field) =>
-            field.type === "file" ? (
-              <AttachmentStep
-                key={field.key}
-                form={form}
-                field={field}
-                companySlug={company.slug}
-                jobSlug={jobSlug}
-                pickedFiles={pickedFiles}
-                onAnswer={answer}
-                onBusyChange={(busy) => setStepUploading(field.key, busy)}
-              />
-            ) : field.type === "repeating_group" ? (
-              <GroupStep
-                key={field.key}
-                form={form}
-                field={field}
-                onAnswer={answer}
-              />
-            ) : (
-              <QuestionStep
-                key={field.key}
-                form={form}
-                field={field}
-                onAnswer={answer}
-              />
-            ),
-          )}
-
-          {/* Honeypot. People never see it, so it stays empty; bots that fill in every
-          input give themselves away, and the API quietly drops their application.
-          Off-screen rather than type="hidden" (which bots skip), hidden from screen
-          readers and the Tab key, and named so autofill is unlikely to touch it. */}
-          <div
-            aria-hidden="true"
-            className="absolute left-[-10000px] size-px overflow-hidden"
+        <SendProgress store={uploads.store}>
+          <Questionnaire
+            items={steps}
+            item={item}
+            onItemChange={(next) => void changeStep(next)}
+            shortcuts="letters"
+            onSubmit={onSubmit}
+            // If someone submits before the JavaScript has loaded, the browser's
+            // default GET would put their name, email and phone in the URL.
+            method="post"
           >
-            <Controller
-              name="website"
-              control={form.control}
-              render={({ field }) => (
-                <>
-                  <label htmlFor={`${idPrefix}-hp`}>
-                    Leave this field empty
-                  </label>
-                  <input
-                    id={`${idPrefix}-hp`}
-                    name="farraza-hp"
-                    type="text"
-                    tabIndex={-1}
-                    autoComplete="off"
+            <QuestionnaireProgress />
+
+            {cvMode !== "off" && (
+              <Controller
+                name="cvFileId"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <CvStep
+                    pickedFiles={pickedFiles}
+                    required={cvMode === "required"}
                     value={field.value}
-                    onChange={field.onChange}
+                    error={fieldState.error?.message}
+                    onChange={(id) => answer("cvFileId", id)}
+                    onPick={autofill.pick}
+                    filledCount={autofill.filled}
                   />
-                </>
-              )}
-            />
-          </div>
+                )}
+              />
+            )}
 
-          {formError && (
-            <Alert variant="destructive">
-              <AlertDescription>{formError}</AlertDescription>
-            </Alert>
-          )}
+            {CONTACT_STEPS.map((step) => (
+              <Controller
+                key={step.name}
+                name={step.name}
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <QuestionnaireItem
+                    name={step.name}
+                    required
+                    invalid={fieldState.invalid}
+                  >
+                    <QuestionnaireTitle>{step.title}</QuestionnaireTitle>
+                    {"description" in step && (
+                      <QuestionnaireDescription>
+                        {step.description}
+                      </QuestionnaireDescription>
+                    )}
+                    <QuestionnaireInput
+                      ref={field.ref}
+                      type={step.type}
+                      autoComplete={step.autoComplete}
+                      aria-label={step.title}
+                      value={field.value}
+                      onChange={(event) => answer(step.name, event.target.value)}
+                      onBlur={field.onBlur}
+                    />
+                    {/* The questionnaire's own "required" message talks about choosing, so text
+                    steps bring their own; our rules' messages take over once they run. */}
+                    <QuestionnaireError>
+                      {fieldState.error?.message ?? step.empty}
+                    </QuestionnaireError>
+                  </QuestionnaireItem>
+                )}
+              />
+            ))}
 
-          <QuestionnaireActions>
-            <QuestionnairePrevious />
-            <QuestionnaireSkip disabled={uploading} />
-            <QuestionnaireNext disabled={uploading} />
-            <QuestionnaireSubmit disabled={pending || uploading}>
-              {pending && <Spinner data-icon="inline-start" />}
-              Send application
-            </QuestionnaireSubmit>
-          </QuestionnaireActions>
-        </Questionnaire>
+            {fields.map((field) =>
+              field.type === "file" ? (
+                <AttachmentStep
+                  key={field.key}
+                  form={form}
+                  field={field}
+                  pickedFiles={pickedFiles}
+                  onAnswer={answer}
+                  onBusyChange={(busy) => setStepPreparing(field.key, busy)}
+                />
+              ) : field.type === "repeating_group" ? (
+                <GroupStep
+                  key={field.key}
+                  form={form}
+                  field={field}
+                  onAnswer={answer}
+                />
+              ) : (
+                <QuestionStep
+                  key={field.key}
+                  form={form}
+                  field={field}
+                  onAnswer={answer}
+                />
+              ),
+            )}
+
+            {/* Honeypot. People never see it, so it stays empty; bots that fill in every
+            input give themselves away, and the API quietly drops their application.
+            Off-screen rather than type="hidden" (which bots skip), hidden from screen
+            readers and the Tab key, and named so autofill is unlikely to touch it. */}
+            <div
+              aria-hidden="true"
+              className="absolute left-[-10000px] size-px overflow-hidden"
+            >
+              <Controller
+                name="website"
+                control={form.control}
+                render={({ field }) => (
+                  <>
+                    <label htmlFor={`${idPrefix}-hp`}>
+                      Leave this field empty
+                    </label>
+                    <input
+                      id={`${idPrefix}-hp`}
+                      name="farraza-hp"
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  </>
+                )}
+              />
+            </div>
+
+            {formError && (
+              <Alert variant="destructive">
+                <AlertDescription>{formError}</AlertDescription>
+              </Alert>
+            )}
+
+            <QuestionnaireActions>
+              <QuestionnairePrevious />
+              <QuestionnaireSkip disabled={preparing} />
+              <QuestionnaireNext disabled={preparing} />
+              <QuestionnaireSubmit disabled={pending || preparing}>
+                {pending && <Spinner data-icon="inline-start" />}
+                Send application
+              </QuestionnaireSubmit>
+            </QuestionnaireActions>
+          </Questionnaire>
+        </SendProgress>
       </CardContent>
     </Card>
   );
