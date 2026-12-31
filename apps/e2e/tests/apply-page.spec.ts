@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { STORAGE } from '../setup/settings.ts';
 import { expect, test } from '../support/browser.ts';
 import { DOCX_CV, PDF_CV } from '../support/cvs.ts';
-import { apply, createCompany, createJob, question, submission, type Job, type Question } from '../support/data.ts';
+import { apply, createCompany, createJob, question, requirement, submission, type Job, type Question } from '../support/data.ts';
 import { LOGO } from '../support/logo.ts';
 import { fillContact, jobPage, next, openApplyForm, pickAndReadCv, pickFile, send, shown, step } from '../support/pages.ts';
 
@@ -39,6 +39,31 @@ const fileQuestion = (label: string) =>
   question('file', label, { required: true, config: { kinds: ['document'], maxSizeMb: 5, maxDurationSeconds: null } });
 const certificate = () => fileQuestion('Certificate');
 const smallPdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n') });
+
+/** Next on this many steps that are answered already, for example by the CV. */
+async function passSteps(page: Page, count: number): Promise<void> {
+  for (let passed = 0; passed < count; passed++) await next(page);
+}
+
+/**
+ * Holds the download of the CV reader, which the page makes when a CV is picked, until the test lets it
+ * go. To call when the form is open: from then on the page needs no other script.
+ */
+async function holdCvReader(page: Page) {
+  let asked = 0;
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    asked++;
+    await released;
+    await route.continue();
+  });
+  return {
+    async letGo(): Promise<void> {
+      await expect.poll(() => asked).toBeGreaterThan(0);
+      release();
+    },
+  };
+}
 
 /** Every file on its way to the bucket: https://playwright.dev/docs/api/class-page#page-route */
 const BUCKET = `${STORAGE.endpoint}/${STORAGE.bucket}/**`;
@@ -317,6 +342,55 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await next(page);
       await expect(page.getByRole('textbox', { name: "What's your email address?" })).toHaveValue(PDF_CV.email);
     });
+
+    // The two differ only in the press of Send. The first shows that an answer does come from such a late read.
+    for (const pressed of [false, true]) {
+      test(`a CV read that ends late fills in ${pressed ? 'nothing after a Send, also one that was refused' : 'an answer that is empty'}`, async ({ page, newVisitor }) => {
+        const acme = await createCompany({ members: ['recruiter'] });
+        const job = await createJob(acme, {
+          cvMode: 'required',
+          questions: [question('short_text', 'City', { required: true })],
+          requirements: [requirement('Knows PostgreSQL', 'postgresql')],
+        });
+        const applicant = newApplicant();
+        await openApplyForm(page, job);
+        const reader = await holdCvReader(page);
+        await pickFile(page, 'Upload your CV', PDF_CV.path);
+        await next(page);
+        await fillContact(page, applicant);
+        await next(page);
+        const city = page.getByRole('textbox', { name: 'City' });
+        await expect(city).toBeVisible();
+        if (pressed) {
+          await send(page);
+          await expect(step(page, 'City').getByRole('alert')).toHaveText('This question needs an answer.');
+        }
+
+        await page.getByRole('button', { name: 'Previous' }).click();
+        const phone = page.getByRole('textbox', { name: "What's your phone number?" });
+        await phone.fill('');
+        await reader.letGo();
+        if (!pressed) {
+          await expect(phone).toHaveValue(PDF_CV.phone);
+          return;
+        }
+        // Nothing on the page says that the read is over, so this gives it the time of a few steps.
+        await next(page);
+        await expect(step(page, "What's your phone number?").getByRole('alert')).toHaveText('Enter your phone number.');
+        await page.getByRole('button', { name: 'Previous' }).click();
+        await next(page);
+        await expect(phone).toHaveValue('');
+
+        await phone.fill(applicant.phone);
+        await next(page);
+        await city.fill('Cairo');
+        await send(page);
+        await expectSent(page, job);
+        // The CV was read after all: its text was sent.
+        const sheet = await openCandidate((await newVisitor(acme.recruiter)).page, job, applicant.name);
+        await expect(sheet.getByRole('region', { name: 'Requirements' }).getByText('Keywords: Matched: postgresql')).toBeVisible();
+      });
+    }
   });
 
   test.describe('files', () => {
@@ -345,7 +419,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await pickAndReadCv(page, PDF_CV.path);
       await next(page);
       await expect(page.getByRole('textbox', { name: "What's your full name?" })).toHaveValue(PDF_CV.name);
-      for (let contactStep = 0; contactStep < 3; contactStep++) await next(page);
+      await passSteps(page, 3);
       const city = page.getByRole('textbox', { name: 'City' });
       await expect(city).toBeVisible();
       await send(page);
@@ -364,7 +438,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await faults.delay({ visitor: visitorAddress, path: /\/applications$/ }, 2_000);
       await openApplyForm(page, job);
       await pickAndReadCv(page, PDF_CV.path);
-      for (let contactStep = 0; contactStep < 4; contactStep++) await next(page);
+      await passSteps(page, 4);
       await pickFile(page, 'Certificate', smallPdf('diploma.pdf'));
       await send(page);
 
@@ -401,7 +475,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       expect(await uploads.requests()).toHaveLength(2);
 
       await pickFile(page, 'Upload your CV', PDF_CV.path);
-      for (let contactStep = 0; contactStep < 4; contactStep++) await next(page);
+      await passSteps(page, 4);
       await expect(step(page, 'Certificate').getByText('diploma.pdf')).toBeVisible();
       await send(page);
       await expectSent(page, job);
@@ -458,7 +532,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await next(page);
       // The second CV filled this in, over what the first one had.
       await expect(page.getByRole('textbox', { name: "What's your full name?" })).toHaveValue(DOCX_CV.name);
-      for (let contactStep = 0; contactStep < 3; contactStep++) await next(page);
+      await passSteps(page, 3);
       await pickFile(page, 'Certificate', smallPdf('first.pdf'));
       await pickFile(page, 'Certificate', smallPdf('second.pdf'));
       await expect(step(page, 'Certificate').getByText('second.pdf')).toBeVisible();
@@ -480,7 +554,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await loseUpload(page, 2);
       await openApplyForm(page, job);
       await pickAndReadCv(page, PDF_CV.path);
-      for (let contactStep = 0; contactStep < 4; contactStep++) await next(page);
+      await passSteps(page, 4);
       await pickFile(page, 'Certificate', smallPdf('diploma.pdf'));
       await next(page);
       await pickFile(page, 'Portfolio', smallPdf('drawings.pdf'));
@@ -532,7 +606,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       const held = await holdUploads(page);
       await openApplyForm(page, job);
       await pickAndReadCv(page, PDF_CV.path);
-      for (let contactStep = 0; contactStep < 4; contactStep++) await next(page);
+      await passSteps(page, 4);
       await pickFile(page, 'Certificate', smallPdf('first.pdf'));
       await send(page);
       await held.letNextGo();
@@ -614,7 +688,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await holdUploads(page);
       await openApplyForm(page, job);
       await pickAndReadCv(page, PDF_CV.path);
-      for (let contactStep = 0; contactStep < 3; contactStep++) await next(page);
+      await passSteps(page, 3);
       await send(page);
       await expect(uploadRow(page, PDF_CV.fileName)).toContainText('Uploading');
       const asked: string[] = [];

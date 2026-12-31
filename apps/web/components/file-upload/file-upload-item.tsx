@@ -46,7 +46,7 @@ function FileTypeIcon({ contentType }: { contentType: string }) {
  * a file-type icon, name, a line under it, and Remove (plus Try again when it failed). The
  * Attachment's `state` drives the look: the name shimmers while uploading or processing, and an
  * error is red. An upload reads like the docs' first example: a spinner, the percent and size sent
- * under the name, and with `onRemove` a button that cancels it. There is no progress bar.
+ * under the name. There is no progress bar.
  * Show several in an `AttachmentGroup` or a plain column. It only displays; the consumer owns the
  * upload and passes its progress in (`FileDropzone` is the picker that goes with it).
  */
@@ -70,7 +70,7 @@ export function FileUploadItem({
   sentBytes?: number;
   /** The line under the name; defaults to the upload progress, else the size. An error's message goes here. */
   description?: ReactNode;
-  /** Shows the Remove button (Cancel upload while `state` is `uploading`). */
+  /** Shows the Remove button. */
   onRemove?: () => void;
   /** Shows Try again, only for `state` `error`. */
   onRetry?: () => void;
@@ -109,7 +109,7 @@ export function FileUploadItem({
             </AttachmentAction>
           )}
           {onRemove && (
-            <AttachmentAction size="icon-sm" aria-label={state === 'uploading' ? `Cancel uploading ${name}` : `Remove ${name}`} onClick={onRemove}>
+            <AttachmentAction size="icon-sm" aria-label={`Remove ${name}`} onClick={onRemove}>
               <XIcon />
             </AttachmentAction>
           )}

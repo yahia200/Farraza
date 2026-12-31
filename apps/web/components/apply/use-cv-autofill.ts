@@ -50,8 +50,6 @@ export function useCvAutofill(
   form: UseFormReturn<ApplyValues>,
   fields: readonly PublicFormField[],
 ) {
-  // The reader's result for the CV currently picked: null before a read finishes or with no CV.
-  const [cvText, setCvText] = useState<CvText | null>(null);
   // How many untouched suggestions are in the form; the notice shows while it is above zero.
   const [filled, setFilled] = useState(0);
   // The state itself lives in a ref: an async read finishing must see the latest, not the render's.
@@ -137,7 +135,6 @@ export function useCvAutofill(
   const startRead = useCallback(
     (file: File) => {
       const mine = generation.current;
-      setCvText(null);
       settled.current = null;
       const read = readCv(file);
       inFlight.current = read;
@@ -145,7 +142,6 @@ export function useCvAutofill(
         if (!mounted.current || mine !== generation.current) return;
         settled.current = result;
         inFlight.current = null;
-        setCvText(result.cv);
         // The layout goes to the extractor only; `cvTextForSubmit` below hands out `cv` alone.
         if (mayFill.current && result.cv.status === "readable") fillFrom(result.cv.text, result.layout);
       });
@@ -176,7 +172,6 @@ export function useCvAutofill(
       picked.current = file;
       readAgain.current = false;
       mayFill.current = true;
-      setCvText(null);
       settled.current = null;
       inFlight.current = null;
       clearSuggestions();
@@ -186,8 +181,9 @@ export function useCvAutofill(
   );
 
   /**
-   * Send was pressed: from now on no read fills in an answer, also not after a Send that failed, so
-   * the applicant never sends something they haven't seen. Only a newly picked CV fills in again.
+   * Send was pressed: from now on no read fills in an answer, also not after a Send that failed or was
+   * refused for a missing answer, so the applicant never sends something they haven't seen. Only a
+   * newly picked CV fills in again.
    */
   const stopFilling = useCallback(() => {
     mayFill.current = false;
@@ -196,13 +192,13 @@ export function useCvAutofill(
   /**
    * Call it when Send is pressed; what it returns gives the CV text to send, and can be asked later,
    * after the uploads. It waits for a read still in progress, and for one more read if that one (or an
-   * earlier one) failed, until `timeoutMs` after the press (5 s by default). Later it no longer waits,
+   * earlier one) failed, until `CV_SUBMIT_WAIT_MS` (5 s) after the press. Later it no longer waits,
    * but a read that finished meanwhile still counts. Without a text the CV goes as `failed`, so "not
    * read" stays distinct from "no CV"; `null` when no CV was picked. Reads the refs, not the render's
    * state, so it sees a read that finished while the applicant pressed Send.
    */
   const cvTextForSubmit = useCallback(
-    (timeoutMs: number = CV_SUBMIT_WAIT_MS): (() => Promise<CvText | null>) => {
+    (): (() => Promise<CvText | null>) => {
       if (!settled.current && !inFlight.current) return () => Promise.resolve(null);
       const mine = generation.current;
       let asked = false;
@@ -217,7 +213,7 @@ export function useCvAutofill(
         return again ? (await again).cv : first.cv;
       })();
       const timeout = new Promise<CvText>((resolve) => {
-        setTimeout(() => resolve(CV_READ_FAILED), timeoutMs);
+        setTimeout(() => resolve(CV_READ_FAILED), CV_SUBMIT_WAIT_MS);
       });
       return async () => {
         // `read` comes first: when both are over, `race` takes the first in the list.
@@ -237,5 +233,5 @@ export function useCvAutofill(
     setFilled(autofillCount(next));
   }, []);
 
-  return { cvText, cvTextForSubmit, filled, pick, stopFilling, touch };
+  return { cvTextForSubmit, filled, pick, stopFilling, touch };
 }

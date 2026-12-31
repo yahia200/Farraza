@@ -415,13 +415,19 @@ export function ApplyForm({
     }
   }
 
+  /**
+   * Every press of Send. In the capture phase, because the questionnaire checks its steps first and
+   * doesn't call `onSubmit` when a required one has no answer.
+   */
+  function onSendPressed() {
+    if (!sendRunning.current && !preparing) autofill.stopFilling();
+  }
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     if (sendRunning.current || preparing) {
       event.preventDefault();
       return;
     }
-    // At the press, before the answers are checked.
-    autofill.stopFilling();
     void form.handleSubmit(async (values) => {
       sendRunning.current = true;
       setPending(true);
@@ -520,6 +526,7 @@ export function ApplyForm({
             item={item}
             onItemChange={(next) => void changeStep(next)}
             shortcuts="letters"
+            onSubmitCapture={onSendPressed}
             onSubmit={onSubmit}
             // If someone submits before the JavaScript has loaded, the browser's
             // default GET would put their name, email and phone in the URL.
