@@ -94,6 +94,15 @@ Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The gl
 - **Feature gating:** Layer 2 stays on every tier. Whether Layer 3 is limited to the higher tier is a pricing choice, not a cost one (about $0.02 per 500 candidates hosted); Layer 4 is where cost bites (roughly $7 to $14 for 300 candidates on Sonnet or Opus, `layers.md`). Decide gating in one helper function so changing it is a one-line edit.
 - **Open:** how a Job gets its tier, whether it can be upgraded after the edit limit is hit, and where the tier lives (Job or company). Related: "Duplicate a locked Job as a new Job" in Low priority.
 
+### Fit more into the free tier
+
+Decisions, reasons and a suggested build order, from 2026-12-31: [`.scratch/free-tier/decisions.md`](../.scratch/free-tier/decisions.md). The spec: [`.scratch/free-tier/spec.md`](../.scratch/free-tier/spec.md).
+
+- **To build:** stop storing CV vectors ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)) and delete those of old Requirements versions, cache public pages for one week together with three missed refreshes, lower the file size limits (video 25 MB, documents and images 10 MB), and upload files only on Send, with clear progress.
+- **Done:** the main Neon database is capped at 0.5 CU.
+- **Stays as planned:** 200 Applications per Job ("Job tiers and the Application limit" above).
+- **No limit** on open Jobs per Company.
+
 ### Cloud Tasks, if work ever has to outlive a request
 
 **The background queue is gone (2026-12-30, [ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).** Scoring runs inside the submit, and a Re-check inside short requests of the open page, so nothing needs Cloud Tasks today. This stays the first option to look at for work that doesn't fit in a request, such as Layer 4 or an automatic retry of a failed score. Not decided; it needs its own ADR first.

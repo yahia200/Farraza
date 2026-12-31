@@ -1,6 +1,6 @@
 # Embeddings sit behind an Embedder interface and are stored as plain `real[]` columns
 
-Status: accepted for development (2026-11-08); the production embedding service is Cloudflare Workers AI, [ADR-0010](0010-workers-ai-in-production-and-scoring-inside-requests.md)
+Status: accepted for development (2026-11-08); the production embedding service is Cloudflare Workers AI, [ADR-0010](0010-workers-ai-in-production-and-scoring-inside-requests.md). Storing CV vectors is replaced by [ADR-0011](0011-cv-vectors-are-not-stored.md) (2026-12-31, not built yet); Requirement vectors are still stored as described here
 
 Candidate matching Layer 3 ranks CVs by topical similarity to a Job's Requirements. We call an embedding model through a small `Embedder` interface (`embed(texts, kind)` returning vectors, the model id and the vector length), shaped by what the caller needs and not by any one provider's request. Development and tests use Ollama's `/api/embed` with `qwen3-embedding:0.6b`; production may use the OpenAI API or something else, and moving there is a new implementation of the interface plus a re-embed. Vectors are stored in plain `real[]` columns, each beside its model id and length, and similarity is a dot product in application code (Ollama returns L2-normalised vectors, so the dot product is the cosine). Derived scores are stored per Application, so sorting and later pagination are an ordinary `ORDER BY`.
 
