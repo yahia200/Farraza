@@ -37,7 +37,7 @@ function groupAt(fields: readonly PublicFormField[], path: string): GroupField |
  * `@repo/shared/src/cv-autofill.ts`, tested there).
  *
  * What it promises the form:
- * - Reading starts at `pick(file)`. Only Send waits for it, for at most 5 s beside the uploads
+ * - Reading starts at `pick(file)`. Only Send waits for it, until at most 5 s after it was pressed
  *   (`cvTextForSubmit`); Next and Skip never do.
  * - Suggestions only go into values that are empty at the moment reading finishes, and never after
  *   Send was pressed (`stopFilling`).
@@ -194,32 +194,37 @@ export function useCvAutofill(
   }, []);
 
   /**
-   * The CV text to send with the submit. Waits for a read still in progress, and for one more read
-   * if that one (or an earlier one) failed, for at most `timeoutMs` in all (5 s by default); if there
-   * is no text by then the CV goes as `failed`, so "not read" stays distinct from "no CV". `null`
-   * when no CV was picked. Reads the refs, not the render's state, so it sees a read that finished
-   * while the applicant pressed Send.
+   * Call it when Send is pressed; what it returns gives the CV text to send, and can be asked later,
+   * after the uploads. It waits for a read still in progress, and for one more read if that one (or an
+   * earlier one) failed, until `timeoutMs` after the press (5 s by default). Later it no longer waits,
+   * but a read that finished meanwhile still counts. Without a text the CV goes as `failed`, so "not
+   * read" stays distinct from "no CV"; `null` when no CV was picked. Reads the refs, not the render's
+   * state, so it sees a read that finished while the applicant pressed Send.
    */
   const cvTextForSubmit = useCallback(
-    async (timeoutMs: number = CV_SUBMIT_WAIT_MS): Promise<CvText | null> => {
-      if (!settled.current && !inFlight.current) return null;
+    (timeoutMs: number = CV_SUBMIT_WAIT_MS): (() => Promise<CvText | null>) => {
+      if (!settled.current && !inFlight.current) return () => Promise.resolve(null);
       const mine = generation.current;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<CvRead>((resolve) => {
-        timer = setTimeout(() => resolve({ cv: CV_READ_FAILED }), timeoutMs);
-      });
-      try {
-        // One timer for both reads. `timeout` has no `failure` and leaves `settled` empty, so when it
-        // wins, the read still running is left to finish and nothing is read again.
-        const first = settled.current ?? (await Promise.race([inFlight.current!, timeout]));
-        // Removed or replaced while waiting: the refs now belong to another CV.
-        if (mine !== generation.current) return first.cv;
+      let asked = false;
+      const read = (async () => {
+        const first = settled.current ?? (await inFlight.current!);
+        // Removed or replaced while waiting: the refs now belong to another CV. Asked already: the
+        // application went without it, and the next Send still has its one more read.
+        if (mine !== generation.current || asked) return first.cv;
         const file = takeReadAgain();
-        if (!file) return first.cv;
-        return (await Promise.race([startRead(file), timeout])).cv;
-      } finally {
-        clearTimeout(timer);
-      }
+        // Without a file, an earlier Send that was stopped may have started that read already.
+        const again = file ? startRead(file) : inFlight.current;
+        return again ? (await again).cv : first.cv;
+      })();
+      const timeout = new Promise<CvText>((resolve) => {
+        setTimeout(() => resolve(CV_READ_FAILED), timeoutMs);
+      });
+      return async () => {
+        // `read` comes first: when both are over, `race` takes the first in the list.
+        const text = await Promise.race([read, timeout]);
+        asked = true;
+        return text;
+      };
     },
     [takeReadAgain, startRead],
   );

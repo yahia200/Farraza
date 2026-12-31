@@ -7,7 +7,6 @@ import {
   FileTextIcon,
   FileVideoIcon,
   FileWarningIcon,
-  RotateCcwIcon,
   XIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -91,7 +90,11 @@ export function FileUploadItem({
       <AttachmentContent>
         <AttachmentTitle title={name}>{name}</AttachmentTitle>
         {/* The percent changes many times a second; the caller's live region must not read each one out. */}
-        <AttachmentDescription aria-live={state === 'uploading' ? 'off' : undefined}>
+        <AttachmentDescription
+          aria-live={state === 'uploading' ? 'off' : undefined}
+          // A reason has to be read whole, so it wraps. Everything else is cut, as the name is.
+          className={state === 'error' ? 'whitespace-normal' : undefined}
+        >
           {description ??
             (state === 'uploading'
               ? `Uploading · ${sizeBytes > 0 ? Math.floor((sentBytes / sizeBytes) * 100) : 0}% · ${formatSentSize(sentBytes, sizeBytes)}`
@@ -101,8 +104,8 @@ export function FileUploadItem({
       {(onRemove || (state === 'error' && onRetry)) && (
         <AttachmentActions>
           {state === 'error' && onRetry && (
-            <AttachmentAction size="icon-sm" aria-label={`Try uploading ${name} again`} onClick={onRetry}>
-              <RotateCcwIcon />
+            <AttachmentAction size="sm" variant="outline" aria-label={`Try again: ${name}`} onClick={onRetry}>
+              Try again
             </AttachmentAction>
           )}
           {onRemove && (

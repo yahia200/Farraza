@@ -64,7 +64,7 @@ import { CvStep } from "./cv-step";
 import { SendProgress } from "./send-progress";
 import { useCvAutofill } from "./use-cv-autofill";
 import { useFileUploads } from "./use-file-uploads";
-import { usePickedFiles } from "./use-picked-files";
+import { usePickedFiles, type PickedUpload } from "./use-picked-files";
 import { GroupStep } from "./group-step";
 import { QuestionStep } from "./question-step";
 import type { PublicJob } from "@/lib/public-jobs";
@@ -112,6 +112,10 @@ const pathFor = (step: string) =>
   (step === CV_STEP || CONTACT_NAMES.includes(step)
     ? step
     : `answers.${step}`) as Path<ApplyValues>;
+
+/** The step a picked file is the answer of. */
+const stepOfFile = ({ target }: PickedUpload) =>
+  target.purpose === "cv" ? CV_STEP : target.fieldKey;
 
 const hasError = (errors: FieldErrors<ApplyValues>, step: string) =>
   Boolean(
@@ -352,21 +356,34 @@ export function ApplyForm({
       answers: compactAnswers(values.answers, fields),
     };
     // A read still running when Send is pressed, or one more read of a CV whose reader failed, gets
-    // up to 5 s in all, beside the uploads; after that the CV goes as `failed` (use-cv-autofill.ts),
-    // so the applicant is never stuck behind a slow reader.
+    // 5 s from now, and longer only while the uploads take longer anyway; without a text by then the
+    // CV goes as `failed` (use-cv-autofill.ts), so the applicant is never stuck behind a slow reader.
     const cvText = application.cvFileId ? autofill.cvTextForSubmit() : undefined;
 
     const picked = pickedFiles.list();
     const files = filesOf(application, fields, picked);
     if (files.length > 0) {
       const outcome = await uploads.upload(files, filesToUpload(application, fields, picked));
-      if (outcome === "stopped") return;
-      if (outcome === "failed") {
-        // The reason is on the file itself (`failure`), not an error of the step: the questionnaire
-        // lets nobody past a step with an error before its answer changes, and here the next Send
-        // tries the same file again.
+      if (outcome.kind === "back") {
+        // To the first file that failed, or to where Send was pressed. The reason is on the file itself
+        // (`failure`), not an error of the step: the questionnaire lets nobody past a step with an
+        // error before its answer changes, and here the next Send tries the same file again.
         const failed = filesOf(application, fields, pickedFiles.list()).find(({ failure }) => failure);
-        if (failed) setItem(failed.target.purpose === "cv" ? CV_STEP : failed.target.fieldKey);
+        if (failed) setItem(stepOfFile(failed));
+        return;
+      }
+      if (outcome.kind === "refused") {
+        setFormError(outcome.message);
+        return;
+      }
+      if (outcome.kind === "gone") {
+        applySendErrors(
+          outcome.files.map((file) => ({
+            path: stepOfFile(file),
+            message:
+              "Your file was moved, changed or deleted after you picked it. Pick it again.",
+          })),
+        );
         return;
       }
     }
@@ -382,7 +399,7 @@ export function ApplyForm({
       phone: values.phone,
       cvFileId: real.cvFileId,
       answers: real.answers,
-      cvText: (await cvText) ?? undefined,
+      cvText: (await cvText?.()) ?? undefined,
       website: values.website,
       source,
     });
@@ -497,7 +514,7 @@ export function ApplyForm({
     <Card className="w-full">
       {cardHeader()}
       <CardContent className="pt-(--card-spacing)">
-        <SendProgress store={uploads.store}>
+        <SendProgress uploads={uploads}>
           <Questionnaire
             items={steps}
             item={item}
