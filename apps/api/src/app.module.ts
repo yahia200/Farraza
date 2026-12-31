@@ -22,6 +22,7 @@ import { RecheckModule } from './recheck/recheck.module.js';
 import { EmbeddingModule } from './embedding/embedding.module.js';
 import { EmbeddingMatchModule } from './embedding-match/embedding-match.module.js';
 import { OverviewModule } from './overview/overview.module.js';
+import { FeedbackModule } from './feedback/feedback.module.js';
 import { oidcOptions } from './auth/oidc.options.js';
 @Module({
   // validateEnv stops boot with a list of every missing or malformed variable
@@ -44,7 +45,7 @@ import { oidcOptions } from './auth/oidc.options.js';
   MailModule.forRootAsync({ inject: [ConfigService], useFactory: mailOptions }),
   AuthorizationModule.forRoot(),
   ThrottlerModule.forRoot([{ ttl: minutes(1), limit: 100 }]),
-    HealthModule, PrismaModule, UsersModule, AuthModule, CompaniesModule, JobsModule, FormsModule, ApplicationsModule, PipelineModule, StorageModule, RecheckModule, EmbeddingModule, EmbeddingMatchModule, OverviewModule],
+    HealthModule, PrismaModule, UsersModule, AuthModule, CompaniesModule, JobsModule, FormsModule, ApplicationsModule, PipelineModule, StorageModule, RecheckModule, EmbeddingModule, EmbeddingMatchModule, OverviewModule, FeedbackModule],
   // Counts each visitor (see TrustedClientThrottlerGuard), not the web server.
   providers: [{ provide: APP_GUARD, useClass: TrustedClientThrottlerGuard }]
 })

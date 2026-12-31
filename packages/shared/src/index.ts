@@ -28,6 +28,7 @@ export * from './applications.js';
 export * from './application-limit.js';
 export * from './review-list.js';
 export * from './overview-review.js';
+export * from './feedback.js';
 export * from './files.js';
 export * from './members.js';
 export * from './pipeline.js';
