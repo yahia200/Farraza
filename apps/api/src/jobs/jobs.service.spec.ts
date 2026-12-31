@@ -19,7 +19,7 @@ import {
   type Requirement,
   type ScreeningRule,
 } from '@repo/shared';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toValidationException } from '../common/validation-errors.js';
 import type { MemberRole, Membership } from '../companies/company.js';
 import type { FormVersion } from '../forms/form.js';
@@ -66,6 +66,15 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
   /** Every Application counts, whatever its status; never more than `upTo` (as the real query). */
   async countApplicationsUpTo(_companyId: string, jobId: string, upTo: number): Promise<number> {
     return Math.min(this.applicationStatuses.get(jobId)?.length ?? 0, upTo);
+  }
+
+  /** Which of these Jobs hold at least `limit` Applications of any status. */
+  async findJobIdsHolding(_companyId: string, jobIds: string[], limit: number): Promise<Set<string>> {
+    return new Set(jobIds.filter((id) => (this.applicationStatuses.get(id)?.length ?? 0) >= limit));
+  }
+
+  async findAllForCompany(companyId: string): Promise<Job[]> {
+    return this.jobs.filter((row) => row.companyId === companyId).map(({ job: { stages: _stages, ...job } }) => ({ ...job }));
   }
 
   /** Test setup: a draft job with the default stages. */
@@ -253,9 +262,6 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
     throw new Error('not implemented in this fake');
   }
   createWithStages(): Promise<JobWithRequirements> {
-    throw new Error('not implemented in this fake');
-  }
-  findAllForCompany(): Promise<Job[]> {
     throw new Error('not implemented in this fake');
   }
   update(): Promise<Job | null> {
@@ -1401,6 +1407,78 @@ describe('JobsService', () => {
       jobs.seedApplications(job, REQUIREMENT_EDIT_LIMIT * 3);
 
       expect((await detail(job.slug)).requirementsLocked).toBe(true);
+    });
+  });
+
+  describe('the Application limit', () => {
+    const owner = membershipWithRole('owner');
+    const detail = (slug: string) => service.getDetail(owner, slug);
+    /** An open Job holding `held` Applications. */
+    const openJob = async (title: string, held: number) => {
+      const job = jobs.seedJob(company.id, title);
+      jobs.publishFormFor(job.id);
+      await service.open(user, owner, job.slug);
+      jobs.seedApplications(job, held);
+      return job;
+    };
+
+    it('makes an open Job full at 100 Applications, rejected ones included', async () => {
+      const job = await openJob('Backend Engineer', 99);
+      expect(await detail(job.slug)).toMatchObject({ status: 'open', full: false, applicationCount: 99 });
+
+      jobs.seedApplications(job, 1, 'rejected');
+      expect(await detail(job.slug)).toMatchObject({ status: 'open', full: true, applicationCount: 100 });
+    });
+
+    it('keeps a Job full that went over by one', async () => {
+      const job = await openJob('Backend Engineer', 101);
+
+      expect((await detail(job.slug)).full).toBe(true);
+    });
+
+    it('never calls a draft or closed Job full, and a full Job closes and reopens as before', async () => {
+      const draft = jobs.seedJob(company.id, 'Draft');
+      jobs.seedApplications(draft, 100);
+      expect(await detail(draft.slug)).toMatchObject({ status: 'draft', full: false });
+
+      const job = await openJob('Backend Engineer', 100);
+      await service.close(user, owner, job.slug);
+      expect(await detail(job.slug)).toMatchObject({ status: 'closed', full: false });
+      await service.open(user, owner, job.slug);
+      expect(await detail(job.slug)).toMatchObject({ status: 'open', full: true });
+    });
+
+    describe('in the job list', () => {
+      const fullInList = async () =>
+        Object.fromEntries((await service.list(owner)).map((job) => [job.title, job.full]));
+
+      it('makes an open Job full at 100 Applications, and never a draft or closed one', async () => {
+        await openJob('Almost', 99);
+        const last = await openJob('Full', 99);
+        jobs.seedApplications(last, 1, 'rejected');
+        await openJob('Over', 101);
+        const closed = await openJob('Closed', 100);
+        await service.close(user, owner, closed.slug);
+        jobs.seedApplications(jobs.seedJob(company.id, 'Draft'), 100);
+
+        expect(await fullInList()).toEqual({ Almost: false, Full: true, Over: true, Closed: false, Draft: false });
+      });
+
+      it('is looked up for all Jobs at once', async () => {
+        for (const title of ['One', 'Two', 'Three']) await openJob(title, 100);
+        const lookup = vi.spyOn(jobs, 'findJobIdsHolding');
+
+        expect(await fullInList()).toEqual({ One: true, Two: true, Three: true });
+        expect(lookup).toHaveBeenCalledOnce();
+      });
+    });
+
+    it('is read with the Edit limit in one count', async () => {
+      const job = await openJob('Backend Engineer', 100);
+      const count = vi.spyOn(jobs, 'countApplicationsUpTo');
+
+      expect(await detail(job.slug)).toMatchObject({ full: true, requirementsLocked: true });
+      expect(count).toHaveBeenCalledOnce();
     });
   });
 

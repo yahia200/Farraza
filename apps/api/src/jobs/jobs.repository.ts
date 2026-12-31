@@ -91,6 +91,21 @@ export class JobsRepository {
     return rows.length;
   }
 
+  /**
+   * Which of these Jobs hold at least `limit` Applications, whatever their status: one statement for
+   * all of them (`GROUP BY job_id HAVING`). Unlike `countApplicationsUpTo` it reads every Application of
+   * these Jobs, which the Application limit keeps few.
+   */
+  async findJobIdsHolding(companyId: string, jobIds: string[], limit: number): Promise<Set<string>> {
+    if (jobIds.length === 0) return new Set();
+    const rows = await this.prisma.db.orm.public.Application.where({ companyId })
+      .where((application) => application.jobId.in(jobIds))
+      .groupBy('jobId')
+      .having((having) => having.count().gte(limit))
+      .aggregate((aggregate) => ({ held: aggregate.count() }));
+    return new Set(rows.map((row) => row.jobId));
+  }
+
   /** The job's current Requirements: its highest `job_requirement_versions.version`, or null. */
   async findLatestRequirementVersion(jobId: string): Promise<RequirementVersion | null> {
     const row = await this.requirementVersions
