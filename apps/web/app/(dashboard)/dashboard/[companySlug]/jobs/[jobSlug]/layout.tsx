@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeftIcon } from 'lucide-react';
-import { canManageJobs } from '@repo/shared';
+import { applicationLimitNote, canManageJobs } from '@repo/shared';
 import { CopyJobLinkButton } from '@/components/dashboard/jobs/copy-job-link-button';
 import { JobPage } from '@/components/dashboard/jobs/job-page';
 import { JobStatusActions } from '@/components/dashboard/jobs/job-status-actions';
@@ -30,8 +30,9 @@ export default function JobLayout({ children, params }: LayoutProps<'/dashboard/
               </Link>
               <div className="flex items-center gap-2">
                 <h1 className="font-heading text-xl font-semibold">{job.title}</h1>
-                <JobStatusBadge status={job.status} />
+                <JobStatusBadge status={job.status} full={job.full} />
               </div>
+              {canManageJobs(company.role) && <ApplicationLimitNote applicationCount={job.applicationCount} />}
             </div>
             <div className="flex items-start gap-2">
               {job.status === 'open' && (
@@ -46,6 +47,12 @@ export default function JobLayout({ children, params }: LayoutProps<'/dashboard/
       {children}
     </div>
   );
+}
+
+/** "87 of 100 applications" once the job is nearly full, and nothing before that. */
+function ApplicationLimitNote({ applicationCount }: { applicationCount: number }) {
+  const note = applicationLimitNote(applicationCount);
+  return note && <p className="text-sm text-muted-foreground">{note}</p>;
 }
 
 /**

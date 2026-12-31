@@ -165,6 +165,8 @@ export interface CompanyJob {
   slug: string;
   description: string | null;
   status: JobStatus;
+  /** Whether it is open and takes no more Applications (the Application limit). It stays `open`. */
+  full: boolean;
   openedAt: string | null;
   closedAt: string | null;
   createdAt: string;
@@ -208,8 +210,8 @@ export async function getJobs(companySlug: string): Promise<CompanyJob[]> {
   return ((await response.json()) as CompanyJob[]).map(toCompanyJob);
 }
 
-/** What `getJob` returns: the job with its stages and the Edit limit (API `JobDetail`). */
-export type LoadedJob = CompanyJob & { stages: JobStage[]; requirementsLocked: boolean };
+/** What `getJob` returns: the job with its stages and where it stands against the limits (API `JobDetail`). */
+export type LoadedJob = CompanyJob & { stages: JobStage[]; applicationCount: number; requirementsLocked: boolean };
 
 /** One job with its pipeline stages, or the not-found page. */
 export async function getJob(companySlug: string, jobSlug: string): Promise<LoadedJob> {
@@ -228,7 +230,8 @@ export async function getJob(companySlug: string, jobSlug: string): Promise<Load
   const job = (await response.json()) as LoadedJob;
   return {
     ...toCompanyJob(job),
-    // The Edit limit (API `JobDetail`): only the single-job payload carries it, so it is not on `CompanyJob`.
+    // API `JobDetail`: only the single-job payload carries these, so they are not on `CompanyJob`.
+    applicationCount: job.applicationCount,
     requirementsLocked: job.requirementsLocked,
     stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
   };
@@ -272,6 +275,7 @@ function toCompanyJob({
   slug,
   description,
   status,
+  full,
   openedAt,
   closedAt,
   createdAt,
@@ -287,6 +291,7 @@ function toCompanyJob({
     slug,
     description,
     status,
+    full,
     openedAt,
     closedAt,
     createdAt,
