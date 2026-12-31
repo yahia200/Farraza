@@ -8,7 +8,7 @@ export type UploadResult =
   | { fileId: string }
   /** This file failed; another try can work. The message is shown as it is. */
   | { failure: string }
-  /** No upload is accepted now (too many, or the job is closed), so asking for the next file is no use. */
+  /** No upload is accepted now (too many, or the job is closed or full), so asking for the next file is no use. */
   | { refused: string }
   /** The file can't be read any more, so it has to be picked again. */
   | { gone: true };

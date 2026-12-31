@@ -33,6 +33,8 @@ export interface ApiErrorBody {
   statusCode?: number;
   message: string | string[];
   error?: string;
+  /** Names one refusal among several with the same status, such as `JOB_FULL_CODE` (@repo/shared). */
+  code?: string;
   errors?: FieldError[];
 }
 

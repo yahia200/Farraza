@@ -20,14 +20,7 @@ import type { QuestionnaireItemDefinition } from "@shadcn/react/questionnaire";
 import { submitApplication } from "@/app/actions/applications";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -35,7 +28,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Questionnaire,
   QuestionnaireActions,
@@ -61,6 +53,7 @@ import {
 } from "./apply-values";
 import { AttachmentStep } from "./attachment-step";
 import { CvStep } from "./cv-step";
+import { JobCardHeader } from "./job-card-header";
 import { SendProgress } from "./send-progress";
 import { useCvAutofill } from "./use-cv-autofill";
 import { useFileUploads } from "./use-file-uploads";
@@ -459,10 +452,14 @@ export function ApplyForm({
     }, showFirstError)(event);
   }
 
+  const cardHeader = (
+    <JobCardHeader company={company} title={jobTitle} description={jobDescription} />
+  );
+
   if (sent) {
     return (
       <Card className="w-full">
-        {cardHeader()}
+        {cardHeader}
         <CardContent>
           <Empty className="border">
             <EmptyHeader>
@@ -488,37 +485,10 @@ export function ApplyForm({
     );
   }
 
-  function cardHeader() {
-    return (
-      <CardHeader>
-        {/* The company row is the public company page's header, so the two pages read as one site. */}
-        <div className="flex items-center gap-2">
-          <Avatar>
-            {company.logoUrl ? (
-              <AvatarImage src={company.logoUrl} alt="" />
-            ) : null}
-            <AvatarFallback>
-              {company.name.slice(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <span className="font-heading text-lg font-medium">
-            {company.name}
-          </span>
-        </div>
-        <CardTitle>{jobTitle}</CardTitle>
-        {jobDescription && (
-          <CardDescription className="whitespace-pre-line">
-            {jobDescription}
-          </CardDescription>
-        )}
-      </CardHeader>
-    );
-  }
-
   if (!started) {
     return (
       <Card className="w-full">
-        {cardHeader()}
+        {cardHeader}
         <CardFooter>
           <Button type="button" onClick={() => setStarted(true)}>
             Apply now
@@ -531,7 +501,7 @@ export function ApplyForm({
 
   return (
     <Card className="w-full">
-      {cardHeader()}
+      {cardHeader}
       <CardContent className="pt-(--card-spacing)">
         <SendProgress uploads={uploads}>
           <Questionnaire
