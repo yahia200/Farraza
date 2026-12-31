@@ -134,7 +134,7 @@ test.describe('when the Beta is full', { tag: '@auth' }, () => {
     const user = await createUser('Salma Adel', { verified: true });
     const onFullBeta = user.api.onFullBeta();
 
-    expect(await onFullBeta.ok('GET', '/company-creation')).toEqual({ refusal: 'beta_full' });
+    expect(await onFullBeta.ok('GET', '/company-creation')).toEqual({ refusal: 'beta_full', onWaitingList: false });
     const refused = await onFullBeta.call('POST', '/companies', { name: `Riverbank ${user.id.slice(0, 8)}` });
     expect(refused).toMatchObject({ status: 409, body: { errorCode: 'beta_full' } });
     expect(await slugsOf(user)).toEqual([]);
@@ -150,6 +150,50 @@ test.describe('when the Beta is full', { tag: '@auth' }, () => {
     const onFullBeta = user.api.onFullBeta();
     expect(await onFullBeta.ok('GET', '/companies')).toMatchObject([{ slug: acme.slug, role: 'recruiter' }]);
     await onFullBeta.ok('GET', `${acme.path}/jobs`);
+  });
+
+  test('a User joins the Waiting list, finds themselves on it later, and joining again changes nothing', async () => {
+    const [user, other] = await Promise.all([createUser('Salma Adel', { verified: true }), createUser('Omar Said', { verified: true })]);
+    const onFullBeta = user.api.onFullBeta();
+
+    const first = await onFullBeta.call('POST', '/waiting-list');
+    expect(first).toEqual({ status: 200, body: { joinedAt: expect.any(String) } });
+    expect(await onFullBeta.ok('GET', '/company-creation')).toEqual({ refusal: 'beta_full', onWaitingList: true });
+    // As after a lost reply: the same answer, with the date of the first time.
+    expect(await onFullBeta.call('POST', '/waiting-list')).toEqual(first);
+    expect(await other.api.onFullBeta().ok('GET', '/company-creation')).toEqual({ refusal: 'beta_full', onWaitingList: false });
+
+    // Waiting reserves nothing.
+    const refused = await onFullBeta.call('POST', '/companies', { name: `Riverbank ${user.id.slice(0, 8)}` });
+    expect(refused).toMatchObject({ status: 409, body: { errorCode: 'beta_full' } });
+  });
+
+  test('a User on the Waiting list can still be added to a Company', async () => {
+    const [acme, user] = await Promise.all([createCompany(), createUser('Omar Said', { verified: true })]);
+    const onFullBeta = user.api.onFullBeta();
+    await onFullBeta.ok('POST', '/waiting-list');
+
+    await acme.owner.api.onFullBeta().ok('POST', `${acme.path}/members`, { email: user.email, role: 'recruiter' });
+
+    expect(await onFullBeta.ok('GET', '/companies')).toMatchObject([{ slug: acme.slug, role: 'recruiter' }]);
+    expect(await onFullBeta.ok('GET', '/company-creation')).toEqual({ refusal: 'beta_full', onWaitingList: true });
+  });
+
+  test('the Waiting list refuses an unverified email and an Owner, and everyone while there are places', async () => {
+    const [unverified, verified, acme] = await Promise.all([
+      createUser('Salma Adel'),
+      createUser('Omar Said', { verified: true }),
+      createCompany(),
+    ]);
+    const join = (api: Person['api']) => api.call('POST', '/waiting-list');
+
+    expect(await join(unverified.api.onFullBeta())).toMatchObject({ status: 403, body: { errorCode: 'email_not_verified' } });
+    expect(await join(acme.owner.api.onFullBeta())).toMatchObject({ status: 409, body: { errorCode: 'already_owner' } });
+    // The main API has places left.
+    expect(await join(verified.api)).toMatchObject({ status: 409, body: { errorCode: 'beta_has_places' } });
+    for (const { api } of [unverified, acme.owner, verified]) {
+      expect((await api.ok('GET', '/company-creation')).onWaitingList).toBe(false);
+    }
   });
 });
 

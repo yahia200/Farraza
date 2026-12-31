@@ -257,6 +257,20 @@ test.describe('two calls at once', { tag: '@races' }, () => {
     );
   });
 
+  test('one User joining the Waiting list twice is on it once, with one date', async () => {
+    await raceTenTimes(
+      () => createUser('Test Owner', { verified: true }),
+      async ({ api }) => {
+        const onFullBeta = api.onFullBeta();
+        const answers = await Promise.all([onFullBeta.call('POST', '/waiting-list'), onFullBeta.call('POST', '/waiting-list')]);
+        expect.soft(statusesOf(answers)).toEqual([200, 200]);
+        expect.soft(answers[0]).toEqual(answers[1]);
+        // The date that stayed, too.
+        expect.soft(await onFullBeta.call('POST', '/waiting-list')).toEqual(answers[0]);
+      },
+    );
+  });
+
   test('two Companies with the same name never share an address or an owner', async () => {
     await raceTenTimes(
       () => Promise.all([createUser('Test Owner', { verified: true }), createUser('Test Owner', { verified: true })]),
