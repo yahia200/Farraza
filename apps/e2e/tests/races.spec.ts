@@ -282,10 +282,18 @@ test.describe('two calls at once', { tag: '@races' }, () => {
         ]);
         expect.soft([saved.status, submitted.status]).toEqual([200, 201]);
 
-        await runRecheck(job);
-        expect.soft(await api.ok('GET', `${job.path}/recheck`)).toEqual({ count: 0, paused: false });
         const { cards } = await boardOf(job);
         expect.soft(cards).toHaveLength(2);
+        // The submit hides an error of its scoring from the Applicant and ends as "not scored", which the
+        // Re-check below would repair unseen. In either order it is scored, against the list it saw.
+        for (const { id } of cards) {
+          const { embeddingMatch } = await api.ok('GET', `${job.path}/applications/${id}`);
+          expect.soft(embeddingMatch.state).toEqual({ status: 'scored' });
+          expect.soft([1, 2]).toContain(embeddingMatch.version);
+        }
+
+        await runRecheck(job);
+        expect.soft(await api.ok('GET', `${job.path}/recheck`)).toEqual({ count: 0, paused: false });
         for (const { id } of cards) {
           const { requirementCheck, embeddingMatch } = await api.ok('GET', `${job.path}/applications/${id}`);
           expect.soft(requirementCheck).toMatchObject({ version: 2, results: [{ text: 'Knows Terraform' }] });
