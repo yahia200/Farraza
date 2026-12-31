@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { companyLogo, type FilePurpose, type FormFields, type Requirement, type ScreeningRule } from '@repo/shared';
+import { countApplicationsUpTo } from '../common/application-counts.js';
 import { isUniqueViolation } from '../common/db-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -181,6 +182,11 @@ export class ApplicationsRepository {
       rejectedStageId: rejected.id,
       lastApplicationAt: job.lastApplicationAt,
     };
+  }
+
+  /** How many Applications the job holds, counting no further than `upTo`. The Application limit reads it. */
+  countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
+    return countApplicationsUpTo(this.prisma.db, companyId, jobId, upTo);
   }
 
   private get files() {

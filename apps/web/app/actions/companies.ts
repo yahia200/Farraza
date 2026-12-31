@@ -4,26 +4,53 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
+  BETA_HAS_PLACES,
   checkLogoPick,
+  COMPANY_ADDRESS_TAKEN_CODE,
+  COMPANY_CREATION_REFUSALS,
+  companyAddressQuerySchema,
   contentTypeOf,
   createCompanySchema,
+  isCompanyCreationRefusal,
   LOGO_REFUSED_MESSAGE,
   updateCompanySchema,
+  type CompanyAddress,
+  type CompanyAddressQuery,
   type CreateCompanyInput,
   type UpdateCompanyInput,
 } from '@repo/shared';
 import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
-import { apiFetch, apiFetchOrNoReply, failureFromResponse } from '@/lib/api';
+import { apiFetch, apiFetchOrNoReply, failureFromResponse, readApiError } from '@/lib/api';
 import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 import { expireCompanyPages, refreshAfterCompanyChange } from '@/lib/public-jobs';
 
 /** Company Server Actions: onboarding and the dashboard's settings page. */
 
 export type CreateCompanyFailure = ActionFailure<'name'>;
-export type AddCompanyResult = CreateCompanyFailure & { slug?: string };
+/** `addressTaken`: someone else has the address since it was shown, and nothing was created. */
+export type AddCompanyResult = CreateCompanyFailure & { slug?: string; addressTaken?: boolean };
+export type CompanyAddressResult = CreateCompanyFailure & Partial<CompanyAddress>;
+
+/** The web address a company with this name would get, to show before it is created. Reserves nothing. */
+export async function findCompanyAddress(input: CompanyAddressQuery): Promise<CompanyAddressResult> {
+  const parsed = companyAddressQuerySchema.safeParse(input);
+  if (!parsed.success) {
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  }
+
+  const response = await apiFetch(`/api/company-creation/address?${new URLSearchParams(parsed.data)}`);
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (!response.ok) {
+    return failureFromResponse(response, ['name']);
+  }
+  const { slug } = (await response.json()) as CompanyAddress;
+  return { slug };
+}
 
 /** Onboarding: create the company, then go straight to its dashboard. */
-export async function createCompany(input: CreateCompanyInput): Promise<CreateCompanyFailure> {
+export async function createCompany(input: CreateCompanyInput): Promise<AddCompanyResult> {
   const result = await postCompany(input);
   if (!result.slug) {
     return result;
@@ -37,12 +64,18 @@ export async function addCompany(input: CreateCompanyInput): Promise<AddCompanyR
   return postCompany(input);
 }
 
+/** The text of the API's refusal to create a company, undefined for any other error. Not exported, as `postCompany`. */
+function refusalText(errorCode: string | undefined): string | undefined {
+  return isCompanyCreationRefusal(errorCode) ? COMPANY_CREATION_REFUSALS[errorCode] : undefined;
+}
+
 /** Shared by both: not exported, so it is not callable as a Server Action. */
 async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult> {
   // Re-validate: anything can call a Server Action, not only our form.
   const parsed = createCompanySchema.safeParse(input);
   if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+    const { name, slug } = z.flattenError(parsed.error).fieldErrors;
+    return { fieldErrors: name && { name }, formError: slug?.[0] };
   }
 
   const response = await apiFetch('/api/companies', {
@@ -53,10 +86,21 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
     redirect('/sign-in');
   }
   if (response.status >= 500) {
-    // A gateway's timeout, say, can hide a company that was created: trying again could make a second one.
+    // A gateway's timeout, say, can hide a company that was created: trying again would then be refused.
     return { formError: MAY_HAVE_WORKED_MESSAGE };
   }
   if (!response.ok) {
+    const { errorCode } = await readApiError(response.clone());
+    const refusal = refusalText(errorCode);
+    if (refusal) {
+      // Something changed since the page asked (another tab, or a company whose reply was lost). Draw
+      // it again, so it says why instead of offering the form, or leads on to the dashboard.
+      revalidatePath(DASHBOARD_ROUTE, 'layout');
+      return { formError: refusal };
+    }
+    if (errorCode === COMPANY_ADDRESS_TAKEN_CODE) {
+      return { addressTaken: true };
+    }
     return failureFromResponse(response, ['name']);
   }
 
@@ -66,6 +110,31 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   // Someone may have visited /{slug} before the company existed; drop that cached "not found".
   expireCompanyPages(slug);
   return { slug };
+}
+
+/**
+ * Joining the waiting list, or finding out that they are on it already: the API answers both the same,
+ * so trying again after a lost reply is safe. Success has nothing to return: the page is drawn again
+ * and says it.
+ */
+export async function joinWaitingList(): Promise<ActionFailure<never>> {
+  const response = await apiFetch('/api/waiting-list', { method: 'POST' });
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (response.ok) {
+    revalidatePath(DASHBOARD_ROUTE, 'layout');
+    return {};
+  }
+  const { errorCode } = await readApiError(response.clone());
+  const reason = errorCode === BETA_HAS_PLACES.code ? BETA_HAS_PLACES.message : refusalText(errorCode);
+  if (reason) {
+    // Something changed since the page asked: a place came free, or another tab created a company.
+    // Drawn again, the page shows the form or the reason in place of the button.
+    revalidatePath(DASHBOARD_ROUTE, 'layout');
+    return { formError: reason };
+  }
+  return failureFromResponse(response, []);
 }
 
 /**

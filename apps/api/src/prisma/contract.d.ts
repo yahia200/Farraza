@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'bff92994e4d66e256f780bbf9b255e59223028bb9547e478a9487b9674df1540'>;
+  StorageHashBase<'3fa563030be669a90d50dceabaae8554954fe97acfb604956a3bf3c0ff2f97c9'>;
 export type ExecutionHash =
   ExecutionHashBase<'e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf'>;
 export type ProfileHash =
@@ -882,6 +882,14 @@ export namespace Models {
     memberships: public_Membership[];
     readonly [RelationKeys]?: 'memberships';
   };
+  export type public_WaitingListEntry = {
+    emailSentAt: FieldOutputTypes['public']['WaitingListEntry']['emailSentAt'];
+    joinedAt: FieldOutputTypes['public']['WaitingListEntry']['joinedAt'];
+    letInAt: FieldOutputTypes['public']['WaitingListEntry']['letInAt'];
+    userId: FieldOutputTypes['public']['WaitingListEntry']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
 }
 
 export declare const models: {
@@ -914,6 +922,7 @@ export declare const models: {
     Session: Models.public_Session;
     Stage: Models.public_Stage;
     User: Models.public_User;
+    WaitingListEntry: Models.public_WaitingListEntry;
   };
 };
 
@@ -3703,6 +3712,52 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly waiting_list: {
+              columns: {
+                readonly email_sent_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly joined_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly let_in_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly user_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['user_id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'waiting_list';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
           };
           readonly valueSet: {
             readonly ApplicationEventType: {
@@ -3861,6 +3916,10 @@ type ContractBase = Omit<
     readonly sessions: { readonly namespace: 'public' & NamespaceId; readonly model: 'Session' };
     readonly stages: { readonly namespace: 'public' & NamespaceId; readonly model: 'Stage' };
     readonly users: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+    readonly waiting_list: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'WaitingListEntry';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -6048,6 +6107,56 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
                 readonly passwordHash: { readonly column: 'password_hash' };
                 readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly WaitingListEntry: {
+            readonly fields: {
+              readonly emailSentAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly joinedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly letInAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'waiting_list';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly emailSentAt: { readonly column: 'email_sent_at' };
+                readonly joinedAt: { readonly column: 'joined_at' };
+                readonly letInAt: { readonly column: 'let_in_at' };
+                readonly userId: { readonly column: 'user_id' };
               };
             };
           };

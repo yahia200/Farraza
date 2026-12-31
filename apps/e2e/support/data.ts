@@ -11,6 +11,7 @@
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import { ApiClient } from './api.ts';
+import { linkIn, waitForEmail } from './mail.ts';
 
 export type Role = 'admin' | 'recruiter' | 'interviewer';
 
@@ -82,17 +83,28 @@ export interface Application {
 
 const unique = () => randomUUID().slice(0, 8);
 
-/** A User with no Company, signed in. */
-export async function createUser(name = 'Test User'): Promise<Person> {
+/** A User with no Company, signed in. Their email address isn't verified unless the test asks for it. */
+export async function createUser(name = 'Test User', { verified = false }: { verified?: boolean } = {}): Promise<Person> {
   const api = new ApiClient();
   const account = { name, email: `user-${randomUUID()}@example.test`, password: 'e2e-only-password' };
   const { id } = await api.ok('POST', '/auth/sign-up', account);
-  return { id, ...account, api };
+  const person = { id, ...account, api };
+  if (verified) await verifyEmail(person);
+  return person;
 }
 
-/** A Company with an owner, and one Member of each role named, under that name: `company.recruiter`. */
+/**
+ * Uses the link that sign-up sent, as the web app's verify page does. Asking for another one instead
+ * would count towards the limit of 5 per visitor.
+ */
+async function verifyEmail({ email, api }: Person): Promise<void> {
+  const link = linkIn(await waitForEmail(email, 'Confirm your email address'));
+  await api.ok('POST', '/auth/email/verify', { token: new URL(link).searchParams.get('token') });
+}
+
+/** A Company with an owner, whose email is verified, and one Member of each role named, under that name: `company.recruiter`. */
 export async function createCompany<R extends Role = never>({ members = [] }: { members?: R[] } = {}): Promise<Company & Record<R, Person>> {
-  const owner = await createUser('Test Owner');
+  const owner = await createUser('Test Owner', { verified: true });
   const { id, name, slug } = await owner.api.ok('POST', '/companies', { name: `Company ${unique()}` });
   const company: Company = { id, name, slug, path: `/companies/${slug}`, owner };
   const added = await Promise.all(members.map(async (role) => [role, await addMember(company, role)] as const));

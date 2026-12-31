@@ -6,13 +6,14 @@ import { cn } from '@/lib/utils';
  * (app/auth/oidc/[provider]/login/route.ts). A plain <a>, not next/link: the
  * handler must get a full browser navigation (it redirects to Google), and
  * Link's prefetch would start a login (a stored transaction and a cookie) for
- * every visitor who merely sees the button.
+ * every visitor who merely sees the button. `redirectTo` is where to land instead of /dashboard.
  */
-export function GoogleSignInButton({ children }: { children: React.ReactNode }) {
+export function GoogleSignInButton({ redirectTo, children }: { redirectTo?: string; children: React.ReactNode }) {
   return (
-    // The rule mistakes the Route Handler for a page; see the comment above for why not <Link>.
-    // eslint-disable-next-line @next/next/no-html-link-for-pages
-    <a href="/auth/oidc/google/login" className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
+    <a
+      href={`/auth/oidc/google/login${redirectTo ? `?${new URLSearchParams({ redirectTo })}` : ''}`}
+      className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
+    >
       <GoogleLogo />
       {children}
     </a>

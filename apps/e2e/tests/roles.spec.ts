@@ -59,6 +59,7 @@ const NO_ROLE = [
   'POST /companies',
   'POST /public/:companySlug/:jobSlug/applications',
   'POST /public/:companySlug/:jobSlug/uploads',
+  'POST /waiting-list',
 ];
 
 /** The roles below each role. A recruiter and an interviewer rank the same. */

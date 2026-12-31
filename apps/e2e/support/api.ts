@@ -1,5 +1,5 @@
 /** Calls straight to the API, as one person with a visitor address of their own. */
-import { API_URL, WEB_URL } from '../setup/settings.ts';
+import { API_URL, FULL_API_URL, WEB_URL } from '../setup/settings.ts';
 import { apiVisitorHeaders, newVisitorAddress } from './visitor.ts';
 
 const SESSION_COOKIE = '__Host-sid';
@@ -11,10 +11,23 @@ export interface Answer<T = any> {
 }
 
 export class ApiClient {
-  readonly address = newVisitorAddress();
+  readonly address: string;
   /** The headers of the last answer. Not in `Answer`, which tests compare as a whole. */
   lastHeaders = new Headers();
   private session: string | null = null;
+  private url = API_URL;
+
+  constructor(address = newVisitorAddress()) {
+    this.address = address;
+  }
+
+  /** The same person, signed in, on the second API, for which the Beta is full. Both have the same data. */
+  onFullBeta(): ApiClient {
+    const client = new ApiClient(this.address);
+    client.session = this.session;
+    client.url = FULL_API_URL;
+    return client;
+  }
 
   /**
    * Sends one call and returns the answer, whatever its status. `path` starts after `/api`. The body
@@ -22,7 +35,7 @@ export class ApiClient {
    */
   async call<T = any>(method: string, path: string, body?: unknown): Promise<Answer<T>> {
     const isForm = body instanceof FormData;
-    const response = await fetch(`${API_URL}/api${path}`, {
+    const response = await fetch(`${this.url}/api${path}`, {
       method,
       redirect: 'manual',
       headers: {

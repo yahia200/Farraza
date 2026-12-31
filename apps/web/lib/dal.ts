@@ -5,6 +5,7 @@ import type {
   ActivityNote,
   Answers,
   ApplicationStatus,
+  CompanyCreation,
   CvMode,
   FilePurpose,
   FormFields,
@@ -61,6 +62,11 @@ export async function getCurrentUserOrNull(): Promise<CurrentUser | null> {
   return fetchCurrentUser();
 }
 
+/** For Route Handlers, which have no private cache: asks the API each time. Pages use the reads above. */
+export async function isSignedIn(): Promise<boolean> {
+  return (await fetchCurrentUser()) !== null;
+}
+
 async function fetchCurrentUser(): Promise<CurrentUser | null> {
   if (!(await hasSessionCookie())) {
     return null;
@@ -115,6 +121,28 @@ export async function getMyCompanies(): Promise<MyCompany[]> {
 }
 
 /**
+ * Whether the signed-in user may create a company, why not, and whether they are on the waiting list. Only the two screens that create one
+ * call it (onboarding and "Add company"), so no other page pays for it.
+ */
+export async function getCompanyCreation(): Promise<CompanyCreation> {
+  'use cache: private';
+
+  if (!(await hasSessionCookie())) {
+    redirect('/sign-in');
+  }
+  const response = await apiFetch('/api/company-creation');
+  if (response.status === 401) {
+    redirect('/sign-in');
+  }
+  if (!response.ok) {
+    throw new Error(`Could not check if you may create a company (HTTP ${response.status}).`);
+  }
+
+  const { refusal, onWaitingList } = (await response.json()) as CompanyCreation;
+  return { refusal, onWaitingList };
+}
+
+/**
  * One company the signed-in user belongs to, by slug, or the not-found page.
  * Picked from getMyCompanies(), which the dashboard layout reads too, so a page
  * load asks the API once. The list holds only your memberships, so this doubles
@@ -165,6 +193,8 @@ export interface CompanyJob {
   slug: string;
   description: string | null;
   status: JobStatus;
+  /** Whether it is open and takes no more Applications (the Application limit). It stays `open`. */
+  full: boolean;
   openedAt: string | null;
   closedAt: string | null;
   createdAt: string;
@@ -208,8 +238,8 @@ export async function getJobs(companySlug: string): Promise<CompanyJob[]> {
   return ((await response.json()) as CompanyJob[]).map(toCompanyJob);
 }
 
-/** What `getJob` returns: the job with its stages and the Edit limit (API `JobDetail`). */
-export type LoadedJob = CompanyJob & { stages: JobStage[]; requirementsLocked: boolean };
+/** What `getJob` returns: the job with its stages and where it stands against the limits (API `JobDetail`). */
+export type LoadedJob = CompanyJob & { stages: JobStage[]; applicationCount: number; requirementsLocked: boolean };
 
 /** One job with its pipeline stages, or the not-found page. */
 export async function getJob(companySlug: string, jobSlug: string): Promise<LoadedJob> {
@@ -228,7 +258,8 @@ export async function getJob(companySlug: string, jobSlug: string): Promise<Load
   const job = (await response.json()) as LoadedJob;
   return {
     ...toCompanyJob(job),
-    // The Edit limit (API `JobDetail`): only the single-job payload carries it, so it is not on `CompanyJob`.
+    // API `JobDetail`: only the single-job payload carries these, so they are not on `CompanyJob`.
+    applicationCount: job.applicationCount,
     requirementsLocked: job.requirementsLocked,
     stages: job.stages.map(({ id, name, position, kind }) => ({ id, name, position, kind })),
   };
@@ -272,6 +303,7 @@ function toCompanyJob({
   slug,
   description,
   status,
+  full,
   openedAt,
   closedAt,
   createdAt,
@@ -287,6 +319,7 @@ function toCompanyJob({
     slug,
     description,
     status,
+    full,
     openedAt,
     closedAt,
     createdAt,

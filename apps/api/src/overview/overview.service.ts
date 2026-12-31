@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  APPLICATION_LIMIT,
   canManageJobs,
   NEW_APPLICATIONS_COUNT_LIMIT,
   NEW_APPLICATIONS_SHOWN,
@@ -18,6 +19,7 @@ import {
   type NewApplicationRows,
   type NewApplicationsQuery,
   type NextNewApplications,
+  type OpenJob,
   type OpenJobActivity,
   type Overview,
   type OverviewApplication,
@@ -35,8 +37,11 @@ function lastActivityMs(job: OpenJobActivity): number {
   );
 }
 
-/** The Quiet jobs: nothing has happened for 14 days, the opening (or reopening) included. */
-function findQuietJobs(openJobs: OpenJobActivity[]) {
+/**
+ * The Jobs on which nothing has happened for 14 days, the opening (or reopening) included. They are
+ * Quiet unless they are full.
+ */
+function withoutActivity(openJobs: OpenJob[]) {
   const quietSince = Date.now() - QUIET_AFTER_DAYS * DAY_IN_MS;
   return openJobs
     .filter((job) => lastActivityMs(job) <= quietSince)
@@ -87,7 +92,7 @@ export class OverviewService {
     // The open Jobs, read once: the two Application lists filter on their ids, and the Job
     // sections are made of them.
     const openJobsRead = this.overview.findOpenJobs(companyId);
-    const [applications, openJobs, hasJobs, unfinishedDrafts] =
+    const [applications, openJobs, quiet, hasJobs, unfinishedDrafts] =
       await Promise.all([
         openJobsRead.then((jobs) =>
           this.applicationLists(
@@ -96,6 +101,10 @@ export class OverviewService {
           ),
         ),
         openJobsRead,
+        // Quiet jobs: for Members who manage Jobs.
+        canManage
+          ? openJobsRead.then((jobs) => this.quietJobs(companyId, jobs))
+          : undefined,
         // An open Job answers it already.
         openJobsRead.then(
           (jobs) => jobs.length > 0 || this.overview.hasJobs(companyId),
@@ -104,8 +113,6 @@ export class OverviewService {
         canManage ? this.unfinishedDrafts(companyId) : undefined,
       ]);
 
-    // Quiet jobs: for Members who manage Jobs.
-    const quiet = canManage ? findQuietJobs(openJobs) : undefined;
     const shownQuiet = quiet?.slice(0, QUIET_JOBS_SHOWN) ?? [];
     const quietJobs = quiet && {
       items: shownQuiet.map(({ title, slug }) => ({ title, slug })),
@@ -264,6 +271,20 @@ export class OverviewService {
       WAITING_FOR_RATING_SHOWN,
       () => this.overview.countWaitingForRating(query),
     );
+  }
+
+  /**
+   * The Quiet jobs, longest quiet first. A full Job is quiet for a reason nobody can change, so it is
+   * never one; only the Jobs that would be listed are looked up.
+   */
+  private async quietJobs(companyId: string, openJobs: OpenJob[]) {
+    const inactive = withoutActivity(openJobs);
+    const full = await this.overview.findJobIdsHolding(
+      companyId,
+      inactive.map(({ id }) => id),
+      APPLICATION_LIMIT,
+    );
+    return inactive.filter(({ id }) => !full.has(id));
   }
 
   private unfinishedDrafts(companyId: string) {

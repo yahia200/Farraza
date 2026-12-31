@@ -83,6 +83,21 @@ model Membership {
   @@map("memberships")
 }
 
+/// The Waiting list: a User who asked to create a Company while the Beta was full. The key is the User,
+/// so nobody is on it twice.
+model WaitingListEntry {
+  userId      Uuid               @id @map("user_id")
+  joinedAt    TimestamptzJsDate  @default(now()) @map("joined_at")
+  /// When their place was reserved. NULL while they wait.
+  letInAt     TimestamptzJsDate? @map("let_in_at")
+  /// When the email saying so was sent. NULL beside a `let_in_at` means that it still has to be sent.
+  emailSentAt TimestamptzJsDate? @map("email_sent_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("waiting_list")
+}
+
 model Job {
   id          Uuid                       @id @default(sql`gen_random_uuid()`)
   companyId   Uuid                       @map("company_id")

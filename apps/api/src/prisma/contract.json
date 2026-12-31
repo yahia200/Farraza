@@ -115,6 +115,10 @@
     "users": {
       "model": "User",
       "namespace": "public"
+    },
+    "waiting_list": {
+      "model": "WaitingListEntry",
+      "namespace": "public"
     }
   },
   "domain": {
@@ -3917,6 +3921,74 @@
               "namespaceId": "public",
               "table": "users"
             }
+          },
+          "WaitingListEntry": {
+            "fields": {
+              "emailSentAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
+              "joinedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
+              "letInAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "emailSentAt": {
+                  "column": "email_sent_at"
+                },
+                "joinedAt": {
+                  "column": "joined_at"
+                },
+                "letInAt": {
+                  "column": "let_in_at"
+                },
+                "userId": {
+                  "column": "user_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "waiting_list"
+            }
           }
         }
       }
@@ -7678,6 +7750,63 @@
                   ]
                 }
               ]
+            },
+            "waiting_list": {
+              "columns": {
+                "email_sent_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
+                "joined_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "let_in_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
+                "user_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "waiting_list"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "user_id"
+                ]
+              },
+              "uniques": []
             }
           },
           "valueSet": {
@@ -7805,7 +7934,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "bff92994e4d66e256f780bbf9b255e59223028bb9547e478a9487b9674df1540"
+    "storageHash": "3fa563030be669a90d50dceabaae8554954fe97acfb604956a3bf3c0ff2f97c9"
   },
   "execution": {
     "executionHash": "e9df121d9905f2eebaf0d5a82c507bdc7c2aeef0354bcf0e8a45b4667e55afdf",

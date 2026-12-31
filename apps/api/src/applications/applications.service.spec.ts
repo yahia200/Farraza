@@ -10,6 +10,8 @@ import {
   CV_EXTRACTOR_VERSION,
   CV_PDF_TYPE,
   CV_TEXT_CAP,
+  JOB_FULL_CODE,
+  JOB_FULL_MESSAGE,
   extractContactSuggestions,
   type CvMode,
   type FormFields,
@@ -91,6 +93,11 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
   private readonly files = new Map<string, StoredFile>();
   private readonly applied = new Set<string>();
   private nextApplicationId = 1;
+  /** By job id, how many Applications it held before the test. */
+  private readonly seeded = new Map<string, number>();
+  private counts = 0;
+  /** Test setup: which count fails, as when the database drops the connection. The first is 1. */
+  countFailsAt: number | null = null;
   readonly applications: NewApplication[] = [];
   /** The `cv_texts` table: one row per CV file, written with the Application. */
   readonly cvTexts: NewCvText[] = [];
@@ -158,6 +165,18 @@ class InMemoryApplicationsRepository implements PublicApi<ApplicationsRepository
     });
     if (options.open !== false) this.jobs.push(job);
     return job;
+  }
+
+  /** Test setup: a job that already holds this many Applications. */
+  seedApplications(job: OpenJob, count: number): void {
+    this.seeded.set(job.job.id, count);
+  }
+
+  /** Every Application counts, whatever its status; never more than `upTo` (as the real query). */
+  async countApplicationsUpTo(_companyId: string, jobId: string, upTo: number): Promise<number> {
+    if (++this.counts === this.countFailsAt) throw new Error('connection lost');
+    const sent = this.applications.filter((application) => application.jobId === jobId).length;
+    return Math.min((this.seeded.get(jobId) ?? 0) + sent, upTo);
   }
 
   /** The company's branding and open jobs, or null when no company has that slug (mirrors the SQL). */
@@ -2227,6 +2246,130 @@ describe('ApplicationsService', () => {
 
     it('is left alone when the stored date is newer than that', async () => {
       expect(await submitAfter(new Date(Date.now() - 11 * HOUR))).toBe(false);
+    });
+  });
+
+  describe('a full Job', () => {
+    const FULL = { status: 409, response: { errorCode: JOB_FULL_CODE, message: JOB_FULL_MESSAGE } };
+    const CV = 'c1111111-1111-4111-8111-111111111111';
+
+    /** An open job that already holds this many Applications. */
+    function seedHolding(count: number, options: Partial<Parameters<typeof repository.seedJob>[0]> = {}) {
+      const job = repository.seedJob({ slug: 'backend', cvMode: 'off', ...options });
+      repository.seedApplications(job, count);
+      return job;
+    }
+    const submit = (overrides: Partial<SubmitApplicationDto> = {}) =>
+      service.submit('acme', 'backend', applicant(overrides));
+    const grace = { email: 'grace@example.com', phone: '+201001234568' };
+
+    it('takes the 99th Application without a word about being full', async () => {
+      seedHolding(98);
+
+      await expect(submit()).resolves.toEqual({ received: true });
+      expect(repository.applications).toHaveLength(1);
+    });
+
+    it('takes the 100th and says that the Job is now full', async () => {
+      seedHolding(99);
+
+      await expect(submit()).resolves.toEqual({ received: true, full: true });
+      expect(repository.applications).toHaveLength(1);
+    });
+
+    it('refuses the 101st with a code of its own', async () => {
+      seedHolding(100);
+
+      await expect(submit()).rejects.toMatchObject(FULL);
+      expect(repository.applications).toEqual([]);
+    });
+
+    it('counts a rejected Application like any other', async () => {
+      const question = 'e5555555-5555-4555-8555-555555555555';
+      seedHolding(99, {
+        fields: [{ key: question, type: 'yes_no', label: 'Nights?', helpText: null, required: true, config: {} }],
+        screeningRules: [
+          {
+            id: 'b1111111-1111-4111-8111-111111111111',
+            questionKey: question,
+            outcome: 'reject',
+            condition: { type: 'yes_no', answer: true },
+          },
+        ],
+      });
+
+      await expect(submit({ answers: { [question]: false } })).resolves.toEqual({ received: true, full: true });
+      expect(repository.applications[0]!.status).toBe('rejected');
+      await expect(submit({ ...grace, answers: { [question]: true } })).rejects.toMatchObject(FULL);
+    });
+
+    it('takes both of two that arrive together at 99, and says that the Job is full', async () => {
+      seedHolding(99);
+
+      const answers = await Promise.all([submit(), submit(grace)]);
+
+      expect(repository.applications).toHaveLength(2);
+      expect(answers).toContainEqual({ received: true, full: true });
+      await expect(submit({ email: 'joan@example.com', phone: '+201001234569' })).rejects.toMatchObject(FULL);
+    });
+
+    it('refuses before it looks at the answers or the files', async () => {
+      const job = seedHolding(100, { cvMode: 'required' });
+      repository.seedPendingFile(job.job.id, CV);
+
+      // While there is room, the first is a 400 for the missing CV, and the second for a file that isn't there.
+      await expect(submit()).rejects.toMatchObject(FULL);
+      await expect(submit({ cvFileId: CV })).rejects.toMatchObject(FULL);
+      expect(repository.file(CV)).toMatchObject({ status: 'pending' });
+    });
+
+    it('answers a filled-in hidden field as before, and never says that the Job is full', async () => {
+      seedHolding(100);
+
+      await expect(submit({ website: 'spam.test' })).resolves.toEqual({ received: true });
+      expect(repository.applications).toEqual([]);
+    });
+
+    it('refuses an upload link, before it looks at the file', async () => {
+      seedHolding(100, { cvMode: 'optional' });
+
+      await expect(service.createUpload('acme', 'backend', pdf)).rejects.toMatchObject(FULL);
+      await expect(service.createUpload('acme', 'backend', { ...pdf, sizeBytes: 50 * MB })).rejects.toMatchObject(FULL);
+      expect(storage.requests).toEqual([]);
+    });
+
+    it('still gives an upload link at 99', async () => {
+      seedHolding(99, { cvMode: 'optional' });
+
+      await expect(service.createUpload('acme', 'backend', pdf)).resolves.toHaveProperty('fileId');
+    });
+
+    it.each([
+      [99, false],
+      [100, true],
+      [102, true],
+    ])('says on the public Job whether it is full, at %i Applications', async (count, full) => {
+      seedHolding(count);
+
+      await expect(service.getPublicJob('acme', 'backend')).resolves.toMatchObject({ job: { title: 'backend' }, full });
+    });
+
+    it('stays on the public page of its Company', async () => {
+      seedHolding(100);
+
+      const { jobs } = await service.listCompanyJobs('acme');
+      expect(jobs.map((job) => job.slug)).toEqual(['backend']);
+    });
+
+    it('still says that a saved Application was received when the count after it fails', async () => {
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      seedHolding(99);
+      repository.countFailsAt = 2;
+
+      await expect(submit()).resolves.toEqual({ received: true });
+      expect(repository.applications).toHaveLength(1);
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
     });
   });
 

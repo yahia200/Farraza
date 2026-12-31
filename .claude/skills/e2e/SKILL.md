@@ -5,7 +5,9 @@ description: Farraza's end-to-end suite (`pnpm e2e`, Playwright, `apps/e2e`). Us
 
 # E2E
 
-`pnpm e2e` rebuilds a throwaway database and buckets, builds both apps, runs them for real (production mode, Postgres, RustFS, Mailpit, a fake embedder), runs Playwright against them, and stops what it started. It passes every setting itself and never touches development data: the API and Prisma don't load `apps/api/.env`, and although Next.js loads `apps/web/.env.local`, the only two variables the web app reads (`API_URL`, `INTERNAL_API_SECRET`) are passed, and a passed variable wins. It needs Docker, a finished `pnpm install`, and nothing on port 3001.
+`pnpm e2e` rebuilds a throwaway database and buckets, builds both apps, runs them for real (production mode, Postgres, RustFS, Mailpit, a fake embedder), runs Playwright against them, and stops what it started. It passes every setting itself and never touches development data: the API and Prisma don't load `apps/api/.env`, and although Next.js loads `apps/web/.env.local`, the only variables the web app reads (`API_URL`, `INTERNAL_API_SECRET`, `CONTACT_EMAIL`) are passed, and a passed variable wins. It needs Docker, a finished `pnpm install`, and nothing on port 3001.
+
+Two APIs run on the same database. The main one, which the web app uses, has a number of Companies (`MAX_COMPANIES`) that no run reaches. The second one (`full-api`, port 3111) has 0, so for it the Beta is always full; only tests call it, with `person.api.onFullBeta()`.
 
 Writing or changing a test: read [`writing-tests.md`](writing-tests.md) first.
 
@@ -22,7 +24,7 @@ What to know about them:
 
 - **Areas** are the tags of the tests. Run every area the change can reach:
   - `@smoke`: the main journey, from sign-up to a hired Candidate.
-  - `@auth`: sign-in, sessions, password reset, email verification.
+  - `@auth`: sign-in, sessions, password reset, email verification, who may create a Company.
   - `@apply`: the apply form: every question type, required answers, CV upload and autofill.
   - `@public-pages`: a change shows at once on the cached Company page and apply page.
   - `@lists`: New applications, Unseen, Waiting for your rating, what the board and its counts show.
@@ -57,7 +59,7 @@ Retries are 0 on purpose. A test that fails once in ten is a failure, and a late
 **a. Save the evidence before you run anything again.** The next run empties `apps/e2e/test-results/`, and any worktree's run overwrites the server logs. Copy both to your scratchpad:
 
 - `apps/e2e/test-results/`: `results.json` (each test's error, and the attachments' paths), and a folder per failed test with `trace.zip`, `error-context.md` (what was on the page, as text) and a screenshot per open page.
-- `.e2e/logs/` **in the main checkout**: `api.log` and `web.log`, which are the last run's. Any other file there can be from an older run.
+- `.e2e/logs/` **in the main checkout**: `api.log`, `full-api.log` (the second API) and `web.log`, which are the last run's. Any other file there can be from an older run.
 
 **b. Read it**, in this order: the error in `results.json`, `error-context.md` and the screenshots, the trace, then the server logs. From `apps/e2e`, `pnpm exec playwright trace open <trace.zip>`, then `trace actions`, `trace errors`, `trace requests --failed`, `trace snapshot <action-id>`, and `trace close`. The trace knows only what the browser did, and the server logs hold start-up, warnings and errors, not each call. To see which calls the web app made, run the test again with `faults.watch(...)` in it for a moment.
 

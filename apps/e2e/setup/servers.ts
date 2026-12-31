@@ -5,7 +5,7 @@ import { mkdirSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../../../scripts/local-db.mjs';
 import { isPortInUse, waitUntil } from './ports.ts';
-import { apiEnv, WEB_URL, webEnv } from './settings.ts';
+import { apiEnv, fullApiEnv, WEB_URL, webEnv } from './settings.ts';
 import { sharedFolder } from './shared-folder.ts';
 
 export interface ServerSpec {
@@ -34,6 +34,9 @@ export function apiServer(env: Record<string, string> = {}, name = 'api'): Serve
   return { name, readyUrl: `http://localhost:${all.PORT}/api/health`, args: [join(ROOT, 'apps/api/dist/main.js')], cwd, env: all };
 }
 
+/** The second API, for which the Beta is full. Its `cwd` and `env` also suit a command of the API. */
+export const fullApiServer = (): ServerSpec => apiServer(fullApiEnv, 'full-api');
+
 export function webServer(): ServerSpec {
   const cwd = join(ROOT, 'apps/web');
   const next = join(cwd, 'node_modules/next/dist/bin/next');
@@ -42,7 +45,7 @@ export function webServer(): ServerSpec {
 
 /** What a program needs from this computer. Anything else in the shell could hide a variable that settings.ts forgot. */
 const SYSTEM_VARIABLES = /^(path|pathext|systemroot|systemdrive|windir|comspec|temp|tmp|tmpdir|home|userprofile|appdata|localappdata|lang|tz)$/i;
-const systemEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => SYSTEM_VARIABLES.test(name)));
+export const systemEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => SYSTEM_VARIABLES.test(name)));
 
 /** Resolves once the server answers. Otherwise throws with its last log lines. */
 export async function startServer(spec: ServerSpec): Promise<RunningServer> {

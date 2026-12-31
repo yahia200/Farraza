@@ -33,6 +33,11 @@ export interface ApiErrorBody {
   statusCode?: number;
   message: string | string[];
   error?: string;
+  /**
+   * Names one refusal among several with the same status, so that nobody has to read the message:
+   * `COMPANY_CREATION_REFUSALS`, `JOB_FULL_CODE` and the Google sign-in one (all in @repo/shared).
+   */
+  errorCode?: string;
   errors?: FieldError[];
 }
 

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { apply, applyInOrder, createCompany, createJob, createUser } from '../support/data.ts';
 import { LOGO } from '../support/logo.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
-import { applyPage, jobPage, openApplyForm, shown, toast } from '../support/pages.ts';
+import { applyPage, jobPage, nameCompany, openApplyForm, shown, shownSlug, toast } from '../support/pages.ts';
 import { coloredFrame, companyPage, fillCache, logo, REFRESHED } from '../support/public-pages.ts';
 import { expect, newUser, signUp, test } from '../support/browser.ts';
 
@@ -81,6 +81,25 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       await page.reload();
       await expect(page.getByRole('button', { name: 'Which city do you live in?' })).toBeVisible();
       await expect(page.getByText('Draft has unpublished changes')).toBeVisible();
+    });
+
+    test('the name of a new Company', async ({ newVisitor, faults }) => {
+      const user = await createUser('Salma Adel', { verified: true });
+      const { page, address } = await newVisitor(user);
+      const name = `Riverbank ${user.id.slice(0, 8)}`;
+      await page.goto('/companies/new');
+      const companyName = page.getByRole('textbox', { name: 'Company name' });
+      await companyName.fill(name);
+
+      const down = await faults.refuse({ visitor: address, path: /^\/company-creation\/address$/ });
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await expect(alert(page, CONNECTION)).toBeVisible();
+      await expect(companyName).toHaveValue(name);
+
+      await down.remove();
+      await page.getByRole('button', { name: 'Continue' }).click();
+      expect(await shownSlug(page)).toBe(name.toLowerCase().replace(' ', '-'));
+      await expect(alert(page, CONNECTION)).toHaveCount(0);
     });
 
     test('Company settings', async ({ newVisitor, faults }) => {
@@ -225,22 +244,23 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
   test.describe('a lost reply', () => {
     test('to creating a Company says that it may have worked, and it did, once', async ({ newVisitor, faults }) => {
-      const user = await createUser('Salma Adel');
+      const user = await createUser('Salma Adel', { verified: true });
       const { page, address } = await newVisitor(user);
       const name = `Riverbank ${user.id.slice(0, 8)}`;
       await page.goto('/onboarding');
       await page.getByRole('radio', { name: "I'm setting up my company" }).click();
-      const companyName = page.getByRole('textbox', { name: 'Company name' });
-      await companyName.fill(name);
+      const slug = await nameCompany(page, name);
 
       const lost = await faults.dropReply({ visitor: address, method: 'POST' });
       await page.getByRole('button', { name: 'Create company' }).click();
       await expect(alert(page, MAY_HAVE_WORKED)).toBeVisible();
-      await expect(companyName).toHaveValue(name);
+      expect(await shownSlug(page)).toBe(slug);
       expect(await lost.settled()).toEqual(['POST /companies']);
 
       expect((await user.api.ok('GET', '/companies')).map((company: { name: string }) => company.name)).toEqual([name]);
-      await page.goto('/dashboard');
+      // Whoever presses again anyway gets no second one, and is led to the first.
+      await lost.remove();
+      await page.getByRole('button', { name: 'Create company' }).click();
       await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     });
 

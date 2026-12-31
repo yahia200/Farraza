@@ -18,7 +18,11 @@ const VARIANTS = {
  * taking applications. Draft is the grey `secondary` badge: not public yet, so
  * it should not draw the eye. Closed is `destructive`: the job has stopped
  * accepting applications, which is the state a manager most needs to notice.
+ *
+ * A full Job (only ever an open one) says "Full" instead of "Open", in the `warning` colour: nobody new
+ * can apply, although it was not closed.
  */
-export function JobStatusBadge({ status }: { status: JobStatus }) {
+export function JobStatusBadge({ status, full }: { status: JobStatus; full: boolean }) {
+  if (full) return <Badge variant="warning">Full</Badge>;
   return <Badge variant={VARIANTS[status]}>{JOB_STATUS_LABELS[status]}</Badge>;
 }

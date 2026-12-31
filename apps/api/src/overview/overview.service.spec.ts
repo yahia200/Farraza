@@ -42,6 +42,7 @@ interface SeededJob extends OverviewDraft {
   /** When it was last opened; null for a draft. */
   openedAt: Date | null;
   lastApplicationAt: Date | null;
+  applicationCount: number;
 }
 
 /** The order of New applications: newest submitted first, the higher id first at the same instant. */
@@ -127,15 +128,17 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       createdAt: new Date(createdAt),
       openedAt: status === 'draft' ? null : new Date(createdAt),
       lastApplicationAt: null,
+      applicationCount: 0,
     });
   }
 
-  /** Test setup: an open Job, when it was (re)opened and when its last Application arrived. */
+  /** Test setup: an open Job, when it was (re)opened, when its last Application arrived and how many it holds. */
   seedOpenJob(
     companyId: string,
     title: string,
     openedAt: string,
     lastApplicationAt: string | null = null,
+    applicationCount = lastApplicationAt ? 1 : 0,
   ): void {
     this.jobs.push({
       companyId,
@@ -145,6 +148,7 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
       createdAt: new Date(openedAt),
       openedAt: new Date(openedAt),
       lastApplicationAt: lastApplicationAt ? new Date(lastApplicationAt) : null,
+      applicationCount,
     });
   }
 
@@ -382,6 +386,20 @@ class InMemoryOverviewRepository implements PublicApi<OverviewRepository> {
         openedAt: job.openedAt ?? job.createdAt,
         lastApplicationAt: job.lastApplicationAt,
       }));
+  }
+
+  async findJobIdsHolding(
+    companyId: string,
+    jobIds: string[],
+    limit: number,
+  ): Promise<Set<string>> {
+    return new Set(
+      this.jobs
+        .filter((job) => job.companyId === companyId)
+        .filter((job) => job.applicationCount >= limit)
+        .map((job) => `job-${job.slug}`)
+        .filter((id) => jobIds.includes(id)),
+    );
   }
 
   private unseen({
@@ -1565,6 +1583,43 @@ describe('OverviewService', () => {
       );
 
       await expect(quietTitles()).resolves.toEqual([]);
+    });
+
+    it('never takes a full Job, which nobody can apply to', async () => {
+      const seed = (title: string, held: number) =>
+        repository.seedOpenJob(
+          'acme',
+          title,
+          '2026-01-01T00:00:00Z',
+          '2026-02-01T00:00:00Z',
+          held,
+        );
+      seed('Almost full', 99);
+      seed('Full', 100);
+      seed('Over', 101);
+
+      const { quietJobs, recentJobs } = await service.get(member('olivia'));
+
+      expect(quietJobs).toEqual({
+        items: [{ title: 'Almost full', slug: 'almost-full' }],
+        total: 1,
+      });
+      expect(recentJobs.map((job) => job.title)).toEqual(['Full', 'Over']);
+    });
+
+    it('looks up which Jobs are full only among those that would be quiet, all at once', async () => {
+      repository.seedOpenJob('acme', 'Due', '2026-02-01T00:00:00Z');
+      repository.seedOpenJob('acme', 'Due too', '2026-02-02T00:00:00Z');
+      repository.seedOpenJob('acme', 'Busy', '2026-03-19T00:00:00Z');
+      const lookup = vi.spyOn(repository, 'findJobIdsHolding');
+
+      await service.get(member('olivia', 'interviewer'));
+      expect(lookup).not.toHaveBeenCalled();
+
+      await service.get(member('olivia'));
+      expect(lookup.mock.calls).toEqual([
+        ['acme', ['job-due', 'job-due-too'], 100],
+      ]);
     });
 
     it('shows the 5 longest quiet first and counts all of them', async () => {

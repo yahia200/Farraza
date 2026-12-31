@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { PDF_CV } from '../support/cvs.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
-import { fillContact, jobPage, next, openApplyForm, pickAndReadCv, send } from '../support/pages.ts';
+import { fillContact, jobPage, nameCompany, next, openApplyForm, pickAndReadCv, send } from '../support/pages.ts';
 import { expect, newUser, signUp, test } from '../support/browser.ts';
 
 test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, async ({ page, newVisitor }) => {
@@ -23,7 +23,7 @@ test('a Company goes from sign-up to a hired Candidate', { tag: '@smoke' }, asyn
 
   await test.step('create a Company', async () => {
     await page.getByRole('radio', { name: "I'm setting up my company" }).click();
-    await page.getByRole('textbox', { name: 'Company name' }).fill(company);
+    await nameCompany(page, company);
     await page.getByRole('button', { name: 'Create company' }).click();
     await expect(page.getByRole('heading', { name: company, level: 1 })).toBeVisible();
   });

@@ -30,8 +30,32 @@ export class CompaniesRepository {
     return row ? this.toCompany(row) : null;
   }
 
-  async createWithOwner(input: { name: string; slug: string; ownerId: string }): Promise<Company> {
+  /**
+   * How many Companies exist, counting no further than `upTo`. It selects ids under a LIMIT instead of
+   * `count(*)`, as `countApplicationsUpTo` (`common/application-counts.ts`) does.
+   */
+  async countUpTo(upTo: number): Promise<number> {
+    const rows = await this.companies.select('id').limit(upTo).all();
+    return rows.length;
+  }
+
+  /** Whether the User is the Owner of any Company. */
+  async ownsCompany(userId: string): Promise<boolean> {
+    return (await this.memberships.where({ userId, role: 'owner' }).first()) !== null;
+  }
+
+  /**
+   * Null when the User owns a Company already, also one that another request of theirs is creating
+   * now: the lock on their row makes the second request wait here until the first has committed, and
+   * its next statement then sees that Company. No unique index does this, because Owners of several
+   * from before the Beta keep them. `forNoKeyUpdate`, not `forUpdate`, which would also hold up the
+   * foreign-key check of every row that names this User (Prisma's `queries-postgres.md`, pitfall 13).
+   */
+  async createWithOwner(input: { name: string; slug: string; ownerId: string }): Promise<Company | null> {
     return this.prisma.db.transaction(async (tx) => {
+      await tx.orm.public.User.select('id').where({ id: input.ownerId }).forNoKeyUpdate().first();
+      const owned = await tx.orm.public.Membership.where({ userId: input.ownerId, role: 'owner' }).first();
+      if (owned) return null;
       const row = await tx.orm.public.Company.create({
         name: input.name,
         slug: input.slug,

@@ -24,7 +24,7 @@ import { OLD_COMPANY_VARIABLE } from '../setup/old-company.ts';
 import { isPortInUse, waitUntil } from '../setup/ports.ts';
 import { keepCopy, prepareUpgradedDatabase, recordRelease, releaseStatus } from '../setup/release.ts';
 import { RUN_PID_VARIABLE } from '../setup/run-lifetime.ts';
-import { API_URL, assertSettingsAreSafe, DATABASE, EMBEDDER_URL, PROXY_URL, WEB_URL, webEnv } from '../setup/settings.ts';
+import { API_URL, assertSettingsAreSafe, DATABASE, EMBEDDER_URL, FULL_API_URL, PROXY_URL, WEB_URL, webEnv } from '../setup/settings.ts';
 import { sharedFolder } from '../setup/shared-folder.ts';
 
 const E2E_DIR = join(ROOT, 'apps/e2e');
@@ -66,7 +66,7 @@ async function check(): Promise<void> {
   if (await isPortInUse(DEV_API_PORT)) {
     throw new Error(`Something is running on port ${DEV_API_PORT}, probably the dev API. Stop \`pnpm dev\`, then try again.`);
   }
-  for (const url of [WEB_URL, API_URL, PROXY_URL, EMBEDDER_URL]) {
+  for (const url of [WEB_URL, API_URL, PROXY_URL, EMBEDDER_URL, FULL_API_URL]) {
     const port = Number(new URL(url).port);
     // The servers of a killed run end by themselves within a second.
     await waitUntil(`port ${port} is still in use by another program`, async () => !(await isPortInUse(port)), 10_000);

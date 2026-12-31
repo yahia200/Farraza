@@ -60,6 +60,20 @@ describe('OverviewRepository lists', () => {
     expect(db.columnsRead('jobs')).toEqual(['id']);
   });
 
+  it('looks up which Jobs are full in one statement, and none without a Job', async () => {
+    const db = recordingDb();
+    const repository = new OverviewRepository(db.prisma);
+
+    await repository.findJobIdsHolding('company-1', [], 100);
+    expect(db.statements).toEqual([]);
+
+    await repository.findJobIdsHolding('company-1', ['job-1', 'job-2'], 100);
+    expect(db.statements).toHaveLength(1);
+    expect(db.filterOf(db.statements[0]!)).toBe(
+      `("company_id" = 'company-1' AND "job_id" IN ('job-1', 'job-2')) GROUP BY "job_id" HAVING COUNT(*) >= 100`,
+    );
+  });
+
   it('looks up the interview Stages among the given Jobs, without reading the Jobs', async () => {
     const db = recordingDb((sql) =>
       sql.includes('FROM "public"."stages"') ? [{ id: 'stage-1' }] : [],

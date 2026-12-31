@@ -125,7 +125,7 @@ An Application's place among a Job's active Applications, 1 for the closest matc
 _Avoid_: Score, rating (a Rating is given by a Member), grade
 
 **Quiet job**:
-An open Job that has received no Application for 14 days, counted only once it has been open that long, so a newly opened Job is never quiet.
+An open Job that has received no Application for 14 days, counted only once it has been open that long, so a newly opened Job is never quiet. A full Job is never quiet either: nobody can apply to it.
 _Avoid_: Stale, inactive, dead
 
 **Application limit**:

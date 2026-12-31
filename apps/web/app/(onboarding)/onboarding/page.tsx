@@ -6,7 +6,8 @@ import { OnboardingChoice } from '@/components/onboarding/onboarding-choice';
 import { Spinner } from '@/components/ui/spinner';
 
 
-import { getCurrentUser, getMyCompanies } from '@/lib/dal';
+import { contactEmail } from '@/lib/contact';
+import { getCompanyCreation, getCurrentUser, getMyCompanies } from '@/lib/dal';
 import { AuthCard } from '@/components/auth/auth-card';
 
 export const metadata: Metadata = { title: 'Get started · Farraza' };
@@ -25,7 +26,11 @@ export default function OnboardingPage() {
 }
 
 async function Onboarding() {
-  const [user, companies] = await Promise.all([getCurrentUser(), getMyCompanies()]);
+  const [user, companies, creation] = await Promise.all([
+    getCurrentUser(),
+    getMyCompanies(),
+    getCompanyCreation(),
+  ]);
   if (companies.length > 0) {
     redirect('/dashboard');
   }
@@ -36,7 +41,7 @@ async function Onboarding() {
       description="One quick step before you start hiring."
       footer={<NotYou name={user.name} />}
     >
-      <OnboardingChoice email={user.email} />
+      <OnboardingChoice {...creation} email={user.email} contact={contactEmail()} />
     </AuthCard>
   );
 }
