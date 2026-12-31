@@ -28,7 +28,7 @@
 - The progress screen shows for every Send with a file, also when all of them are uploaded already. The form can't be changed then.
 - A failed file counts as nothing sent in the bar for all files, because the next try sends all of it again.
 - No answer is filled in after Send was pressed, also not when that Send failed. A newly picked CV fills in answers again.
-- The 5 seconds for the CV text start at Send. If the uploads take longer and the read ends after those 5 seconds, the CV still goes without its text.
+- The 5 seconds for the CV text start at Send. If the uploads take longer and the read ends after those 5 seconds, the CV still goes without its text. Changed by ticket 09: the text now counts when it is there before the uploads are done.
 - `shouldReadCvAgain` in `@repo/shared` lost its "Try again" moment. A CV is read at most twice.
 - A lost connection while asking for an upload link now says "The upload could not reach the server." instead of the browser's own words.
 - For ticket 09: `useFileUploads` holds the `AbortController` of the running upload and answers `stopped` when it is aborted. `FileUploadItem` still has `onRetry`, which nothing uses until then.
