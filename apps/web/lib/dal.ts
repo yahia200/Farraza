@@ -62,6 +62,11 @@ export async function getCurrentUserOrNull(): Promise<CurrentUser | null> {
   return fetchCurrentUser();
 }
 
+/** For Route Handlers, which have no private cache: asks the API each time. Pages use the reads above. */
+export async function isSignedIn(): Promise<boolean> {
+  return (await fetchCurrentUser()) !== null;
+}
+
 async function fetchCurrentUser(): Promise<CurrentUser | null> {
   if (!(await hasSessionCookie())) {
     return null;

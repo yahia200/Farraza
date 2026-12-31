@@ -29,8 +29,9 @@ export function SignInForm() {
   async function onSubmit(values: SignInInput) {
     setFormError(undefined);
     try {
-      // Only returns on failure; success redirects to /dashboard.
-      const failure = await signIn(values);
+      // Only returns on failure; success redirects. `next` is read here and not with useSearchParams(),
+      // which would take the form out of the page's static shell.
+      const failure = await signIn(values, new URLSearchParams(window.location.search).get('next'));
       if (failure) {
         setFormError(applyActionFailure(form, failure));
       }

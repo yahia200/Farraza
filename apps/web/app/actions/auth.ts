@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { signInSchema, signUpSchema, type SignInInput, type SignUpInput } from '@repo/shared';
 import type { ActionFailure } from '@/lib/action-failure';
+import { afterSignIn } from '@/lib/after-sign-in';
 import { apiFetch, clearSessionCookie, failureFromResponse, relaySessionCookie } from '@/lib/api';
 import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
 
@@ -41,7 +42,8 @@ export async function signUp(input: SignUpInput): Promise<AuthFailure> {
   redirect('/onboarding');
 }
 
-export async function signIn(input: SignInInput): Promise<AuthFailure> {
+/** `next` is the one in the page's address, which anyone can write: see `afterSignIn`. */
+export async function signIn(input: SignInInput, next?: string | null): Promise<AuthFailure> {
   const parsed = signInSchema.safeParse(input);
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
@@ -57,7 +59,7 @@ export async function signIn(input: SignInInput): Promise<AuthFailure> {
 
   await relaySessionCookie(response);
   revalidatePath(DASHBOARD_ROUTE, 'layout');
-  redirect('/dashboard');
+  redirect(afterSignIn(next));
 }
 
 export async function signOut(): Promise<void> {
