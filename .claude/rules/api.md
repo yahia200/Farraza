@@ -18,7 +18,7 @@ Loaded when you work in `apps/api` or `packages/shared`. The shared facts and co
 | Re-check | `.claude/rules/api/recheck.md` |
 | Embedding match (Layer 3) and re-embedding | `.claude/rules/api/embedding-match.md` |
 | The company overview | `.claude/rules/api/overview.md` |
-| Companies: who may create one, and the logo | `.claude/rules/api/companies.md` |
+| Companies: who may create one, the Waiting list, and the logo | `.claude/rules/api/companies.md` |
 | Jobs: highlighted questions, Rating Criteria, Screening rules, Requirements | `.claude/rules/api/jobs.md` |
 | Public apply: submitting, CV upload, attachments | `.claude/rules/api/public-apply.md` |
 | The pipeline: moves, ratings, the board and detail payloads | `.claude/rules/api/pipeline.md` |

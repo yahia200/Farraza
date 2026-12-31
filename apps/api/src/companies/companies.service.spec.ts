@@ -4,6 +4,7 @@ import type { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { companyLogo, createCompanySchema, LOGO_MAX_UPLOAD_BYTES } from '@repo/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { InMemoryWaitingListRepository } from '../testing/in-memory-waiting-list.repository.js';
 import { samplePdf } from '../testing/sample-files.js';
 import type { StorageService } from '../storage/storage.service.js';
 import type { User } from '../users/user.js';
@@ -11,6 +12,7 @@ import type { CompaniesRepository } from './companies.repository.js';
 import { CompaniesService } from './companies.service.js';
 import type { Company, CompanyWithRole, MemberRole, Membership } from './company.js';
 import { CompanyPolicy } from './company.policy.js';
+import type { WaitingListRepository } from './waiting-list/waiting-list.repository.js';
 
 // The pattern of jobs.service.spec.ts: the real service and the real CompanyPolicy, with only the
 // repository and the bucket swapped for in-memory fakes.
@@ -156,6 +158,7 @@ beforeEach(async () => {
     moduleRef.get(AuthorizationService),
     storage as unknown as StorageService,
     { get: (name: string) => (name === 'MAX_COMPANIES' ? maxCompanies : undefined) } as unknown as ConfigService,
+    new InMemoryWaitingListRepository() as unknown as WaitingListRepository,
   );
 });
 
@@ -177,7 +180,7 @@ describe('creating a Company', () => {
   const slugsOf = async () => (await service.listForUser(user.id)).map(({ slug }) => slug);
 
   it('makes a verified User its Owner', async () => {
-    expect(await service.creation(user)).toEqual({ refusal: null });
+    expect(await service.creation(user)).toMatchObject({ refusal: null });
 
     const company = await service.create(user, { name: 'River Bank' });
 
@@ -186,7 +189,7 @@ describe('creating a Company', () => {
   });
 
   it('refuses an unverified email with a 403 and its code', async () => {
-    expect(await service.creation(unverified)).toEqual({ refusal: 'email_not_verified' });
+    expect(await service.creation(unverified)).toMatchObject({ refusal: 'email_not_verified' });
 
     const refused = service.create(unverified, { name: 'River Bank' });
 
@@ -199,7 +202,7 @@ describe('creating a Company', () => {
 
   it('refuses a second Company with a 409 and its code', async () => {
     await service.create(user, { name: 'River Bank' });
-    expect(await service.creation(user)).toEqual({ refusal: 'already_owner' });
+    expect(await service.creation(user)).toMatchObject({ refusal: 'already_owner' });
 
     const refused = service.create(user, { name: 'Another One' });
 
@@ -213,7 +216,7 @@ describe('creating a Company', () => {
   it('tells an unverified Owner about the Company first: verifying would not help', async () => {
     addCompany('old-one', 'owner');
 
-    expect(await service.creation(unverified)).toEqual({ refusal: 'already_owner' });
+    expect(await service.creation(unverified)).toMatchObject({ refusal: 'already_owner' });
     await expect(service.create(unverified, { name: 'Another One' })).rejects.toMatchObject({
       response: { errorCode: 'already_owner' },
     });
@@ -230,7 +233,7 @@ describe('creating a Company', () => {
   it.each(['admin', 'recruiter', 'interviewer'] as const)('lets a Member who is only %s elsewhere create one', async (role) => {
     addCompany('elsewhere', role);
 
-    expect(await service.creation(user)).toEqual({ refusal: null });
+    expect(await service.creation(user)).toMatchObject({ refusal: null });
     await service.create(user, { name: 'River Bank' });
 
     expect(await slugsOf()).toEqual(['elsewhere', 'river-bank']);
@@ -253,7 +256,7 @@ describe('creating a Company', () => {
   describe('when the number of Companies is limited', () => {
     it('refuses with a 409 and its code once that many exist', async () => {
       maxCompanies = 1;
-      expect(await service.creation(user)).toEqual({ refusal: 'beta_full' });
+      expect(await service.creation(user)).toMatchObject({ refusal: 'beta_full' });
 
       const refused = service.create(user, { name: 'River Bank' });
 
@@ -266,31 +269,31 @@ describe('creating a Company', () => {
 
     it('lets the last one in, and nobody after', async () => {
       maxCompanies = 2;
-      expect(await service.creation(user)).toEqual({ refusal: null });
+      expect(await service.creation(user)).toMatchObject({ refusal: null });
 
       await service.create(user, { name: 'River Bank' });
 
       expect(await slugsOf()).toEqual(['river-bank']);
-      expect(await service.creation({ ...user, id: 'user-2' })).toEqual({ refusal: 'beta_full' });
+      expect(await service.creation({ ...user, id: 'user-2' })).toMatchObject({ refusal: 'beta_full' });
     });
 
     it('lets nobody in at 0, also when no Company exists', async () => {
       maxCompanies = 0;
       repository.rows.length = 0;
 
-      expect(await service.creation(user)).toEqual({ refusal: 'beta_full' });
+      expect(await service.creation(user)).toMatchObject({ refusal: 'beta_full' });
     });
 
     it('has no limit without the setting, and counts nothing', async () => {
-      expect(await service.creation(user)).toEqual({ refusal: null });
+      expect(await service.creation(user)).toMatchObject({ refusal: null });
       expect(repository.counts).toEqual([]);
     });
 
     it('gives the two other reasons first, without counting', async () => {
       maxCompanies = 0;
-      expect(await service.creation(unverified)).toEqual({ refusal: 'email_not_verified' });
+      expect(await service.creation(unverified)).toMatchObject({ refusal: 'email_not_verified' });
       addCompany('old-one', 'owner');
-      expect(await service.creation(user)).toEqual({ refusal: 'already_owner' });
+      expect(await service.creation(user)).toMatchObject({ refusal: 'already_owner' });
       expect(repository.counts).toEqual([]);
     });
 

@@ -25,6 +25,7 @@ import { CompanyPolicy } from './company.policy.js';
 import type { Membership } from './company.js';
 import { StorageService } from '../storage/storage.service.js';
 import { sniffFileType } from '../storage/file-sniff.js';
+import { WaitingListRepository } from './waiting-list/waiting-list.repository.js';
 
 @Injectable()
 export class CompaniesService {
@@ -35,17 +36,24 @@ export class CompaniesService {
     private readonly authorization: AuthorizationService,
     private readonly storage: StorageService,
     private readonly config: ConfigService,
+    private readonly waitingList: WaitingListRepository,
   ) { }
 
-  /**
-   * Whether the User may create a Company, and why not: the first reason that applies. `create`
-   * asks this too, so what the web app shows before the form is what the API then decides.
-   */
+  /** What the web app asks before it shows the form: may the User create a Company, and are they on the Waiting list. */
   async creation(user: User): Promise<CompanyCreation> {
-    if (await this.companies.ownsCompany(user.id)) return { refusal: 'already_owner' };
-    if (!user.emailVerified) return { refusal: 'email_not_verified' };
-    if (await this.isBetaFull()) return { refusal: 'beta_full' };
-    return { refusal: null };
+    const [refusal, onWaitingList] = await Promise.all([this.creationRefusal(user), this.waitingList.has(user.id)]);
+    return { refusal, onWaitingList };
+  }
+
+  /**
+   * Why the User may not create a Company: the first reason that applies, or null when they may.
+   * `create` asks this too, so what the web app shows before the form is what the API then decides.
+   */
+  async creationRefusal(user: User): Promise<CompanyCreationRefusal | null> {
+    if (await this.companies.ownsCompany(user.id)) return 'already_owner';
+    if (!user.emailVerified) return 'email_not_verified';
+    if (await this.isBetaFull()) return 'beta_full';
+    return null;
   }
 
   /**
@@ -65,7 +73,7 @@ export class CompaniesService {
   }
 
   async create(user: User, CreateCompanyDto: CreateCompanyDto): Promise<CompanyWithRole> {
-    const { refusal } = await this.creation(user);
+    const refusal = await this.creationRefusal(user);
     if (refusal) throw creationRefused(refusal);
     // An address that was sent is the one the User saw, so it is used as it is or refused.
     const slug = CreateCompanyDto.slug ?? (await this.availableSlug(CreateCompanyDto.name));
@@ -155,7 +163,7 @@ export class CompaniesService {
 }
 
 /** The refusal with its code, which the web app matches on. */
-function creationRefused(refusal: CompanyCreationRefusal): ConflictException | ForbiddenException {
+export function creationRefused(refusal: CompanyCreationRefusal): ConflictException | ForbiddenException {
   const Refusal = refusal === 'email_not_verified' ? ForbiddenException : ConflictException;
   return new Refusal(COMPANY_CREATION_REFUSALS[refusal], { errorCode: refusal });
 }

@@ -21,7 +21,26 @@ export function isCompanyCreationRefusal(code: string | undefined): code is Comp
 export interface CompanyCreation {
   /** Null when they may. */
   refusal: CompanyCreationRefusal | null;
+  /** Whether the caller joined the Waiting list, whatever `refusal` says. */
+  onWaitingList: boolean;
 }
+
+/**
+ * The answer of `POST /api/waiting-list`, the same however often the caller joins. `Joined` is a `Date`
+ * in the API and the ISO string it becomes in JSON.
+ */
+export interface WaitingListEntry<Joined = string> {
+  joinedAt: Joined;
+}
+
+/**
+ * The API's 409 for joining the Waiting list while the caller may create a Company: its `errorCode`
+ * and its text. Everyone else who can't join gets the refusal from `COMPANY_CREATION_REFUSALS`.
+ */
+export const BETA_HAS_PLACES = {
+  code: 'beta_has_places',
+  message: 'The beta still has places. You can create your company now.',
+} as const;
 
 /** The answer of `GET /api/company-creation/address`: a free web address for a name. Nothing is reserved. */
 export interface CompanyAddress {
