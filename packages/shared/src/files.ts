@@ -97,9 +97,9 @@ export function kindsNeedDuration(kinds: readonly FileKind[]): boolean {
  */
 export const MIN_FILE_SIZE_MB = 1;
 const FILE_SIZE_MB: Record<FileKind, { suggested: number; max: number; noun: string }> = {
-  document: { suggested: 5, max: 20, noun: 'documents' },
-  image: { suggested: 10, max: 20, noun: 'images' },
-  video: { suggested: 100, max: 100, noun: 'video' },
+  document: { suggested: 5, max: 10, noun: 'documents' },
+  image: { suggested: 10, max: 10, noun: 'images' },
+  video: { suggested: 25, max: 25, noun: 'video' },
   audio: { suggested: 10, max: 25, noun: 'audio' },
 };
 
