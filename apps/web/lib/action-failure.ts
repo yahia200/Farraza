@@ -6,7 +6,7 @@ export const GENERIC_FAILURE_MESSAGE = 'Something went wrong. Please try again.'
 
 /**
  * For a call that failed before an answer came back (or, for a create, with a 5xx), when the person
- * should look before trying again: a create (sending it again would make a second company or Job),
+ * should look before trying again: a create (sending it again would make a second Job, or be refused for a company),
  * opening, closing, publishing or editing a Job, and saving a Company's settings or logo. "Reload",
  * because what is on screen can be old.
  */

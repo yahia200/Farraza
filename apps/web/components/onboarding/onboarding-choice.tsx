@@ -5,8 +5,9 @@ import { useActionState, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckIcon, CircleAlertIcon, CopyIcon } from 'lucide-react';
-import { createCompanySchema, type CreateCompanyInput } from '@repo/shared';
+import { createCompanySchema, type CompanyCreationRefusal, type CreateCompanyInput } from '@repo/shared';
 import { checkMembership, createCompany } from '@/app/actions/companies';
+import { CompanyCreationRefused } from '@/components/company-creation-refused';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -30,10 +31,11 @@ type Path = 'owner' | 'employee';
 
 /**
  * The whole onboarding step on one page: pick a path, then either name the
- * company or get told how to be added to one.
+ * company or get told how to be added to one. `refusal` is why they may not
+ * create one now; joining a team works all the same.
  * Choice cards: https://ui.shadcn.com/docs/components/base/field (Choice Card)
  */
-export function OnboardingChoice({ email }: { email: string }) {
+export function OnboardingChoice({ email, refusal }: { email: string; refusal: CompanyCreationRefusal | null }) {
   const [path, setPath] = useState<Path>();
 
   return (
@@ -69,7 +71,8 @@ export function OnboardingChoice({ email }: { email: string }) {
         </RadioGroup>
       </FieldSet>
 
-      {path === 'owner' && <CreateCompanyForm />}
+      {path === 'owner' &&
+        (refusal ? <CompanyCreationRefused refusal={refusal} email={email} /> : <CreateCompanyForm />)}
       {path === 'employee' && <JoinInstructions email={email} />}
     </FieldGroup>
   );
@@ -93,7 +96,7 @@ function CreateCompanyForm() {
       }
     } catch (error) {
       unstable_rethrow(error); // success is a redirect, which arrives as a thrown error
-      // The reply was lost, so the company may exist: trying again could make a second one.
+      // The reply was lost, so the company may exist: trying again would then be refused.
       setFormError(MAY_HAVE_WORKED_MESSAGE);
     }
   }
