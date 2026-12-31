@@ -22,7 +22,6 @@ import {
   evaluateScreeningRules,
   isMediaContentType,
   matchAllowedType,
-  maxFileSizeMb,
   parseAnswers,
   publicBrandingSchema,
   publicCompanyJobsSchema,
@@ -518,6 +517,12 @@ const SCORING_LIMIT_MS = 5_000;
 /** When the embedder is cut off. The rest of the 5 seconds is for writing "not scored". */
 const EMBEDDER_LIMIT_MS = 4_500;
 
+/**
+ * The biggest file read whole at submit to see whether a zip is a DOCX (`mayBeDocxFurtherOn`). Not
+ * `maxFileSizeMb('document')`: forms published when that was 20 MB still take documents of that size.
+ */
+const WHOLE_DOCX_READ_MAX_BYTES = 20 * 1024 * 1024;
+
 /** Waits for `work`, which must not reject, for at most `ms`. False when it was not done by then. */
 async function settlesWithin(work: Promise<void>, ms: number): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined;
@@ -543,8 +548,8 @@ type FileOutcome = { mimeType: string } | { message: string; found?: string | nu
  * DOCX, and there is more of it to read. `file-type` needs a DOCX's list of contents to know it,
  * and not every program writes that first (see `SNIFF_BYTES`).
  *
- * The whole file goes into memory, so it must be within the slot's own limit, and within what any
- * document may be: an old form's question can take documents and video together, up to 100 MB.
+ * The whole file goes into memory, so it must be within the slot's own limit and within
+ * `WHOLE_DOCX_READ_MAX_BYTES`: an old form's question can take documents and video together, up to 100 MB.
  */
 function mayBeDocxFurtherOn(look: FileOutcome, wanted: WantedFile, row: FileToVerify): boolean {
   return (
@@ -552,7 +557,7 @@ function mayBeDocxFurtherOn(look: FileOutcome, wanted: WantedFile, row: FileToVe
     look.found === 'application/zip' &&
     wanted.allowedTypes.includes(CV_DOCX_TYPE) &&
     row.sizeBytes > SNIFF_BYTES &&
-    row.sizeBytes <= Math.min(wanted.maxSizeBytes, maxFileSizeMb('document') * 1024 * 1024)
+    row.sizeBytes <= Math.min(wanted.maxSizeBytes, WHOLE_DOCX_READ_MAX_BYTES)
   );
 }
 
