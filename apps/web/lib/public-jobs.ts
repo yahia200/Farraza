@@ -25,8 +25,8 @@ import { apiUrl } from './api';
  * What was found is kept for a week ('weeks'), so a visit to an unchanged page doesn't wake the
  * database. Changes made through this app expire the tags right away (refreshAfterCall). A change made
  * outside it shows once someone saves the Job or the Company in the app. "Not found" is kept for an
- * hour ('hours'), because the address may be created later. One `cacheLife` runs per read: of two, the
- * shorter times would win.
+ * hour ('hours'), because the address may be created later, and so is a full Job, so that a raised
+ * Application limit shows soon. One `cacheLife` runs per read: of two, the shorter times would win.
  * Docs: node_modules/next/dist/docs/app/api-reference/functions/cacheLife.md, "Preset cache profiles"
  * and "Conditional cache lifetimes"
  */
@@ -42,6 +42,8 @@ export interface PublicJob {
   cvMode: CvMode;
   /** Retired reject settings of old form versions already removed by the API (toPublicFields). */
   fields: PublicFormField[];
+  /** The Job holds as many Applications as it accepts: its page says so instead of showing the form. */
+  full: boolean;
 }
 
 const jobTag = (companySlug: string, jobSlug: string) => `public-job:${companySlug}/${jobSlug}`;
@@ -68,8 +70,13 @@ export async function getPublicJob(companySlug: string, jobSlug: string): Promis
   if (!response.ok) {
     throw new Error(`Could not load the job (HTTP ${response.status}).`);
   }
-  cacheLife('weeks');
-  return (await response.json()) as PublicJob;
+  const job = (await response.json()) as PublicJob;
+  if (job.full) {
+    cacheLife('hours');
+  } else {
+    cacheLife('weeks');
+  }
+  return job;
 }
 
 /**
@@ -100,13 +107,23 @@ export function refreshAfterCompanyChange(companySlug: string, status: number | 
 }
 
 /**
+ * After the API said that a Job is full: its apply page has to say so instead of offering the form. Only
+ * for that answer, because anyone can send an application with any address, and nothing else may clear a page.
+ *
+ * Always the refresh that leaves the person's screen alone (see `refreshAfterCall`): `updateTag` would
+ * render the page they are on again, and the person who sent the last Application would read that the
+ * Job is full instead of "Application sent".
+ */
+export function refreshFullJob(companySlug: string, jobSlug: string) {
+  refreshBehindTheScreen(jobTag(companySlug, jobSlug));
+}
+
+/**
  * `refreshesPublicPages` (@repo/shared) decides whether to refresh; this decides how.
  *
  * `updateTag` also renders the page the person is on again, in the action's own response. With no
  * reply or a 5xx the API may be down, and that render would fail and replace the failure message (and
- * an open form builder) with an error page. A `revalidateTag` whose `expire` isn't 0 leaves the
- * person's screen alone, and nobody is served the old public page for longer than that one second.
- * Docs: node_modules/next/dist/docs/app/api-reference/functions/revalidateTag.md, "Client cache behavior"
+ * an open form builder) with an error page.
  */
 function refreshAfterCall(status: number | null, tags: string[]) {
   if (!refreshesPublicPages(status)) {
@@ -117,9 +134,18 @@ function refreshAfterCall(status: number | null, tags: string[]) {
     if (apiAnswered) {
       updateTag(tag);
     } else {
-      revalidateTag(tag, { expire: 1 });
+      refreshBehindTheScreen(tag);
     }
   }
+}
+
+/**
+ * A `revalidateTag` whose `expire` isn't 0 leaves the person's screen alone, and nobody is served the
+ * old public page for longer than that one second.
+ * Docs: node_modules/next/dist/docs/app/api-reference/functions/revalidateTag.md, "Client cache behavior"
+ */
+function refreshBehindTheScreen(tag: string) {
+  revalidateTag(tag, { expire: 1 });
 }
 
 /**

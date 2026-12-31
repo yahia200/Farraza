@@ -19,8 +19,8 @@ A missing variable, one of the other provider, or any of them without `EMBEDDING
 
 ## Web
 
-`apps/web/.env.local` needs `API_URL` and the same `INTERNAL_API_SECRET` (a long random string, different per environment).
+`apps/web/.env.local` needs `API_URL` and the same `INTERNAL_API_SECRET` (a long random string, different per environment), and `CONTACT_EMAIL`, the address that "Send feedback" in the dashboard writes to, e.g. `beta@example.com`. All three are required: without `CONTACT_EMAIL` the build and every dashboard page fail with a message that names it. The address is public, and it is part of the prerendered pages, so a new one needs a new build (`apps/web/node_modules/next/dist/docs/app/guides/environment-variables.md`, "Runtime Environment Variables").
 
 ## Variables and outputs in Turborepo
 
-Turborepo runs in strict env mode, so any variable the web build reads must also be listed in the `build.env` array in `turbo.json` (currently `API_URL`, `INTERNAL_API_SECRET`); otherwise Vercel warns and the build may not see it (docs: `node_modules/turbo/docs/crafting-your-repository/using-environment-variables.mdx`). Likewise, a build output folder other than `.next/` must be in `build.outputs` (`dist/**` covers `@repo/shared`), or a turbo cache hit restores nothing.
+Turborepo runs in strict env mode, so any variable the web build reads must also be listed in the `build.env` array in `turbo.json` (currently `API_URL`, `INTERNAL_API_SECRET`, `CONTACT_EMAIL`); otherwise Vercel warns and the build may not see it (docs: `node_modules/turbo/docs/crafting-your-repository/using-environment-variables.mdx`). Likewise, a build output folder other than `.next/` must be in `build.outputs` (`dist/**` covers `@repo/shared`), or a turbo cache hit restores nothing.

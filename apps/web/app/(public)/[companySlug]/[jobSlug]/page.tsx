@@ -3,10 +3,14 @@ export const instant = false;
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { BriefcaseIcon } from 'lucide-react';
+import { JOB_FULL_MESSAGE } from '@repo/shared';
 import { ApplyForm } from '@/components/apply/apply-form';
-import { Card, CardFooter, CardHeader } from '@/components/ui/card';
+import { JobCardHeader } from '@/components/apply/job-card-header';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getPublicJob } from '@/lib/public-jobs';
+import { getPublicJob, type PublicJob } from '@/lib/public-jobs';
 
 /**
  * The public apply page, /{companySlug}/{jobSlug} (the URL in docs/db-schema.md).
@@ -55,22 +59,45 @@ async function Apply({ params, searchParams }: PageProps<'/[companySlug]/[jobSlu
   if (!data) {
     notFound();
   }
-  const { company, job, cvMode, fields } = data;
+  const { company, job, cvMode, fields, full } = data;
   const { utm_source } = await searchParams;
 
   return (
     // Same frame as the company page (/{companySlug}).
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:py-14">
-      <ApplyForm
-        company={company}
-        jobSlug={jobSlug}
-        jobTitle={job.title}
-        jobDescription={job.description}
-        cvMode={cvMode}
-        fields={fields}
-        source={typeof utm_source === 'string' ? utm_source : undefined}
-      />
+      {full ? (
+        <FullJob company={company} title={job.title} />
+      ) : (
+        <ApplyForm
+          company={company}
+          jobSlug={jobSlug}
+          jobTitle={job.title}
+          jobDescription={job.description}
+          cvMode={cvMode}
+          fields={fields}
+          source={typeof utm_source === 'string' ? utm_source : undefined}
+        />
+      )}
     </main>
+  );
+}
+
+/** In place of the form of a Job that is full. Not the not-found page: the link is right and the Job is open. */
+function FullJob({ company, title }: { company: PublicJob['company']; title: string }) {
+  return (
+    <Card className="w-full">
+      <JobCardHeader company={company} title={title} />
+      <CardContent>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <BriefcaseIcon />
+            </EmptyMedia>
+            <EmptyTitle>{JOB_FULL_MESSAGE}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      </CardContent>
+    </Card>
   );
 }
 

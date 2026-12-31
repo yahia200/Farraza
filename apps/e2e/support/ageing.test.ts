@@ -10,7 +10,7 @@ describe('makeJobOlder', () => {
   beforeEach(() => vi.mocked(psql).mockReset());
 
   it.each(['hiring', 'postgres', 'farraza_e2e_copy', ''])('refuses the database "%s"', (database) => {
-    expect(() => makeJobOlder({ id: randomUUID() }, { days: 14 }, database)).toThrow(/only changes farraza_e2e/);
+    expect(() => makeJobOlder({ id: randomUUID() }, { days: 14 }, database)).toThrow(/only change farraza_e2e/);
     expect(psql).not.toHaveBeenCalled();
   });
 
@@ -44,7 +44,7 @@ describe('makeEmailLinkOlder', () => {
   beforeEach(() => vi.mocked(psql).mockReset());
 
   it('refuses any other database', () => {
-    expect(() => makeEmailLinkOlder(link, { hours: 1 }, 'hiring')).toThrow(/only changes farraza_e2e/);
+    expect(() => makeEmailLinkOlder(link, { hours: 1 }, 'hiring')).toThrow(/only change farraza_e2e/);
     expect(psql).not.toHaveBeenCalled();
   });
 
