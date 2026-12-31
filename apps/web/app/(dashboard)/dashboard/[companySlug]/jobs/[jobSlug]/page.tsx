@@ -6,7 +6,7 @@ import { JobPage } from '@/components/dashboard/jobs/job-page';
 import { JobOverviewSkeleton } from '@/components/dashboard/skeletons';
 import { LocalDate } from '@/components/local-time';
 
-export const metadata: Metadata = { title: 'Job · Farraza' };
+export const metadata: Metadata = { title: 'Job' };
 
 /** Overview: edit the title and description; see the dates. */
 export default function JobOverviewPage({ params }: PageProps<'/dashboard/[companySlug]/jobs/[jobSlug]'>) {

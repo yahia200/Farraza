@@ -34,11 +34,11 @@ export async function generateMetadata({ params }: PageProps<'/[companySlug]/[jo
   const { companySlug, jobSlug } = await params;
   const data = await loadJob(companySlug, jobSlug);
   if (!data) {
-    return { title: 'Job not found · Farraza' };
+    return { title: 'Job not found' };
   }
   const { company, job } = data;
   return {
-    title: `${job.title} at ${company.name}`,
+    title: { absolute: `${job.title} at ${company.name}` },
     description: job.description?.slice(0, 160) ?? `Apply for ${job.title} at ${company.name}.`,
   };
 }

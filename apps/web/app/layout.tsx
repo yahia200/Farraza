@@ -17,8 +17,11 @@ const thunder = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Farraza",
-  description: "Work in progress",
+  // Pages set only their own part ("Sign in"). The public pages of a company use
+  // `title.absolute`, which leaves the ending off.
+  title: { template: "%s | Farraza", default: "Farraza" },
+  description:
+    "The applicant tracking system for small teams. Post a job, build its application form, share one link, and move every candidate through your pipeline.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

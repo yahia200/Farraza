@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { contactEmail } from '@/lib/contact';
 import { getCompanyCreation, getCurrentUser } from '@/lib/dal';
 
-export const metadata: Metadata = { title: 'Add company · Farraza' };
+export const metadata: Metadata = { title: 'Add company' };
 
 /**
  * /companies/new, not /dashboard/new: under /dashboard, "new" would be read as

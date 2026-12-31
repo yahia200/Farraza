@@ -3,7 +3,7 @@ import { CompanyPage, PageTitle } from '@/components/dashboard/company-page';
 import { FormSkeleton, PageTitleSkeleton, SkeletonGroup } from '@/components/dashboard/skeletons';
 import { CompanySettingsForm } from '@/components/dashboard/company-settings-form';
 
-export const metadata: Metadata = { title: 'Settings · Farraza' };
+export const metadata: Metadata = { title: 'Settings' };
 
 export default function SettingsPage({ params }: PageProps<'/dashboard/[companySlug]/settings'>) {
   return (

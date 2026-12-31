@@ -10,7 +10,7 @@ import { contactEmail } from '@/lib/contact';
 import { getCompanyCreation, getCurrentUser, getMyCompanies } from '@/lib/dal';
 import { AuthCard } from '@/components/auth/auth-card';
 
-export const metadata: Metadata = { title: 'Get started · Farraza' };
+export const metadata: Metadata = { title: 'Get started' };
 
 /** Shown until the user belongs to a company. The session read streams in behind <Suspense>. */
 export default function OnboardingPage() {

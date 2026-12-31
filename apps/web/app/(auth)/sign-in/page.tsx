@@ -8,7 +8,7 @@ import { SignInForm } from '@/components/auth/sign-in-form';
 import { FieldSeparator } from '@/components/ui/field';
 import { afterSignIn } from '@/lib/after-sign-in';
 
-export const metadata: Metadata = { title: 'Sign in · Farraza' };
+export const metadata: Metadata = { title: 'Sign in' };
 
 export default function SignInPage({ searchParams }: PageProps<'/sign-in'>) {
   return (

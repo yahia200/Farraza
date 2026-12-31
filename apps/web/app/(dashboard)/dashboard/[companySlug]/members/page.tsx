@@ -7,7 +7,7 @@ import { MembersTable } from '@/components/dashboard/members/members-table';
 import { PageHeaderSkeleton, SkeletonGroup, TableSkeleton } from '@/components/dashboard/skeletons';
 import { getCurrentUser, getMembers, type MyCompany } from '@/lib/dal';
 
-export const metadata: Metadata = { title: 'Members · Farraza' };
+export const metadata: Metadata = { title: 'Members' };
 
 export default function MembersPage({ params }: PageProps<'/dashboard/[companySlug]/members'>) {
   return (
