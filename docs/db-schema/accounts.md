@@ -175,3 +175,16 @@ Failed second-factor attempts, counted inside the lockout window.
 
 - INDEX (`user_id`, `at`) for counting a user's recent failures; INDEX (`at`) for the global prune; INDEX (`user_id`) (Prisma adds one for every FK).
 - Recording a failure deletes every user's failures older than the window, so the table stays bounded even for users who never return.
+
+### 3.29 `waiting_list` (model `WaitingListEntry`)
+The Waiting list: users who asked to create a company while the Beta was full. It is a table of its own, not columns on `users`, so that it is easy to remove after the Beta (`.scratch/beta/decisions.md`, 10).
+
+| Column | Field | Type | Constraints |
+|---|---|---|---|
+| `user_id` | `userId` | `uuid` | PK, FK → `users.id` ON DELETE CASCADE |
+| `joined_at` | `joinedAt` | `timestamptz` | NOT NULL, DEFAULT `now()`: when they first joined. Joining again keeps it |
+| `let_in_at` | `letInAt` | `timestamptz` | NULL while they wait; set when a place is reserved for them |
+| `email_sent_at` | `emailSentAt` | `timestamptz` | NULL until the email about it was sent, so NULL beside a `let_in_at` means that it still has to be sent |
+
+- The PK is what keeps a user on the list at most once: `WaitingListRepository.join` is one `INSERT … ON CONFLICT (user_id)` that sets no date, so two calls at once answer with the same row.
+- Nothing writes or reads `let_in_at` and `email_sent_at` yet. The command that lets people in will (`.scratch/beta/issues/07-let-people-in-from-the-waiting-list.md`).
