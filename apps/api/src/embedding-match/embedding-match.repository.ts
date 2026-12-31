@@ -69,6 +69,29 @@ export class EmbeddingMatchRepository {
   }
 
   /**
+   * After storing vectors for `version`: deletes those of every version before the Job's current one,
+   * unless `version` is still that one. A save of the Requirements does the same in its own transaction
+   * (`JobsRepository.createRequirementVersion`), but it can't delete what a scoring stores after it.
+   *
+   * A few can still stay behind, when the vectors are stored after the save's delete and this looks for
+   * the current version before the save commits. That is a very small window, and all they do is take space
+   * until the next save deletes them (accepted in `.scratch/free-tier/spec.md`, "Match scores without
+   * stored vectors"). The two statements need no transaction, because a Job's current version only ever
+   * goes up.
+   */
+  async deleteOutdatedRequirementVectors(companyId: string, jobId: string, version: number): Promise<void> {
+    const { JobRequirementVersion, RequirementEmbedding } = this.prisma.db.orm.public;
+    const current = await JobRequirementVersion.select('version')
+      .where({ companyId, jobId })
+      .orderBy((v) => v.version.desc())
+      .first();
+    if (!current || current.version <= version) return;
+    await RequirementEmbedding.where({ companyId, jobId })
+      .where((row) => row.version.lt(current.version))
+      .deleteAndCount();
+  }
+
+  /**
    * Deletes the Application's score row only while it is `pending` (the status is part of the
    * filter, so a `scored` or `not_scored` row is never touched). Returns how many rows went (0 or 1).
    */

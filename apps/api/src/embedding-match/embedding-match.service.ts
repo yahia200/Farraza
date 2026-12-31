@@ -120,7 +120,8 @@ export class EmbeddingMatchService {
         case 'no_chunks':
           return notScored('cv_unreadable', null);
         case 'missing_requirement_vector':
-          // ensureRequirementVectors returned a vector for every Requirement, so this is a bug.
+          // ensureRequirementVectors returns a vector for every Requirement, also when a save deleted
+          // the stored ones meanwhile, so this is a bug.
           throw new Error(`No vector for a Requirement of job ${jobId} version ${requirementsVersion}`);
       }
     }
@@ -151,10 +152,14 @@ export class EmbeddingMatchService {
   }
 
   /**
-   * The stored vectors of every Requirement of the version. Missing ones are embedded as queries
+   * The vectors of every Requirement of the version. Missing ones are embedded as queries
    * in one call and written insert-or-ignore, then everything is read back: if another run
    * stored the same Requirement first, its row is the one used, so both runs score against the
    * same vectors and neither fails.
+   *
+   * A save of the Requirements can land at any point in here, and deletes the stored vectors of this
+   * version. The run then ends with the vectors it has in memory, and leaves none behind. Its score is
+   * one of the older version, so a Re-check scores the Application again.
    */
   private async ensureRequirementVectors(
     companyId: string,
@@ -175,18 +180,18 @@ export class EmbeddingMatchService {
       'query',
       signal,
     );
-    await this.repository.saveRequirementVectors(
-      companyId,
-      jobId,
-      version,
-      missing.map((requirement, index) => ({
-        requirementId: requirement.id,
-        model: embedded.model,
-        dimensions: embedded.dimensions,
-        vector: embedded.vectors[index]!,
-      })),
-    );
-    return this.repository.findRequirementVectors(companyId, jobId, version);
+    const made = missing.map((requirement, index) => ({
+      requirementId: requirement.id,
+      model: embedded.model,
+      dimensions: embedded.dimensions,
+      vector: embedded.vectors[index]!,
+    }));
+    await this.repository.saveRequirementVectors(companyId, jobId, version, made);
+    const readBack = await this.repository.findRequirementVectors(companyId, jobId, version);
+    await this.repository.deleteOutdatedRequirementVectors(companyId, jobId, version);
+    // Later ones win: what the database holds goes before what this run has in memory.
+    const byRequirement = new Map([...stored, ...made, ...readBack].map((row) => [row.requirementId, row]));
+    return [...byRequirement.values()];
   }
 
   /**

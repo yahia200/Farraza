@@ -453,7 +453,7 @@ enum MatchScoreReason {
   ModelChanged   = "model_changed"
 }
 
-/// The embedding of one Requirement's sentence, per Job and Requirements version (embedding match, Layer 3, ADR-0008). Written insert-or-ignore, never updated: versions are immutable, and a model change is a deliberate re-embed.
+/// The embedding of one Requirement's sentence, per Job and Requirements version (embedding match, Layer 3, ADR-0008). Written insert-or-ignore, never updated: versions are immutable, and a model change is a deliberate re-embed. Deleted when a newer version of the Job's Requirements is saved.
 model RequirementEmbedding {
   id            Uuid              @id @default(sql`gen_random_uuid()`)
   companyId     Uuid              @map("company_id")

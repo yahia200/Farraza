@@ -53,6 +53,7 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
   requirementReads = 0;
   private readonly publishedFormJobIds = new Set<string>();
   private readonly requirementVersions: RequirementVersion[] = [];
+  private requirementVectors: { jobId: string; version: number }[] = [];
   private readonly applicationStatuses = new Map<string, string[]>();
   private nextId = 1;
 
@@ -129,6 +130,16 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
     });
   }
 
+  /** Test setup: an Application was scored against this version, which stores its vectors. */
+  seedVectors(job: JobWithStages, version: number): void {
+    this.requirementVectors.push({ jobId: job.id, version });
+  }
+
+  /** Assertions: the Requirements versions of a job that have stored vectors. */
+  versionsWithVectors(job: JobWithStages): number[] {
+    return this.requirementVectors.filter((row) => row.jobId === job.id).map((row) => row.version);
+  }
+
   private beforeInsert: (() => void) | null = null;
 
   /** Test setup: run `hook` once, just before the next version insert (a racing save). */
@@ -152,7 +163,10 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
     return latest ? structuredClone(latest) : null;
   }
 
-  /** Mirrors UNIQUE (job_id, version): a taken number is a unique violation. */
+  /**
+   * Mirrors UNIQUE (job_id, version): a taken number is a unique violation. The older vectors go with
+   * the insert or not at all, as in the real transaction.
+   */
   async createRequirementVersion(input: {
     companyId: string;
     jobId: string;
@@ -174,6 +188,9 @@ class InMemoryJobsRepository implements PublicApi<JobsRepository> {
       createdAt: new Date('2026-01-03T00:00:00Z'),
     };
     this.requirementVersions.push(row);
+    this.requirementVectors = this.requirementVectors.filter(
+      ({ jobId, version }) => jobId !== input.jobId || version >= input.version,
+    );
     return structuredClone(row);
   }
 
@@ -1249,6 +1266,49 @@ describe('JobsService', () => {
       await expect(save(job.slug, [req(1)])).rejects.toBeInstanceOf(
         ConflictException,
       );
+    });
+
+    describe('the vectors of older versions', () => {
+      it.each([
+        ['a changed list', [req(1), req(2)]],
+        ['an empty list', []],
+      ])('are removed when %s is saved, and the versions themselves stay', async (_name, next) => {
+        const job = jobs.seedJob(company.id, 'Backend Engineer');
+        const other = jobs.seedJob(company.id, 'Designer');
+        await save(job.slug, [req(1)]);
+        jobs.seedVectors(job, 1);
+        jobs.seedVectors(other, 1);
+
+        await save(job.slug, next);
+
+        expect(jobs.versionsWithVectors(job)).toEqual([]);
+        expect(jobs.versionsWithVectors(other)).toEqual([1]);
+        expect(jobs.versionsOf(job.id).map(({ requirements }) => requirements)).toEqual([[req(1)], next]);
+      });
+
+      it('stay when the list is the same as before', async () => {
+        const job = jobs.seedJob(company.id, 'Backend Engineer');
+        await save(job.slug, [req(1)]);
+        jobs.seedVectors(job, 1);
+
+        await save(job.slug, [req(1)]);
+
+        expect(jobs.versionsWithVectors(job)).toEqual([1]);
+      });
+
+      it('stay when someone else saved first, and when the Edit limit refuses the save', async () => {
+        const job = jobs.seedJob(company.id, 'Backend Engineer');
+        await save(job.slug, [req(1)]);
+        jobs.seedVectors(job, 1);
+
+        jobs.beforeNextVersionInsert(() => jobs.seedVersion(job, [req(9)]));
+        await expect(save(job.slug, [req(2)])).rejects.toBeInstanceOf(ConflictException);
+        expect(jobs.versionsWithVectors(job)).toEqual([1]);
+
+        jobs.seedApplications(job, REQUIREMENT_EDIT_LIMIT);
+        await expect(save(job.slug, [req(2)])).rejects.toBeInstanceOf(ConflictException);
+        expect(jobs.versionsWithVectors(job)).toEqual([1]);
+      });
     });
   });
 

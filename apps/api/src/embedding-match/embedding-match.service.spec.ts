@@ -41,13 +41,37 @@ interface FakeApplication {
 
 class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchRepository> {
   readonly applications: FakeApplication[] = [];
-  readonly requirementVectors: (RequirementVector & { jobId: string; version: number })[] = [];
+  requirementVectors: (RequirementVector & { jobId: string; version: number })[] = [];
   readonly scores = new Map<string, MatchScoreInput>();
   /** Applications whose row is the `pending` one the submit transaction writes. */
   readonly pending = new Set<string>();
   private readonly versions = new Map<string, CurrentRequirements[]>();
 
   readonly reads = { cvText: 0, requirements: 0, requirementVectors: 0 };
+
+  /** Test setup: what another request does just before the next call of this kind, once. */
+  readonly beforeNext = new Map<keyof EmbeddingMatchRepository, () => void>();
+
+  private meanwhile(call: keyof EmbeddingMatchRepository): void {
+    const other = this.beforeNext.get(call);
+    this.beforeNext.delete(call);
+    other?.();
+  }
+
+  /** As `JobsRepository.createRequirementVersion`: a new version, and the vectors of the older ones are gone. */
+  saveRequirements(jobId: string, requirements: Requirement[]): number {
+    const version = this.seedVersion(jobId, requirements);
+    this.removeVectorsBefore(jobId, version);
+    return version;
+  }
+
+  private removeVectorsBefore(jobId: string, version: number): void {
+    this.requirementVectors = this.requirementVectors.filter((r) => r.jobId !== jobId || r.version >= version);
+  }
+
+  versionsWithVectors(jobId: string): number[] {
+    return [...new Set(this.requirementVectors.filter((r) => r.jobId === jobId).map((r) => r.version))];
+  }
 
   seedVersion(jobId: string, requirements: Requirement[]): number {
     const list = this.versions.get(jobId) ?? [];
@@ -80,6 +104,7 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
   }
 
   async findRequirementVectors(_companyId: string, jobId: string, version: number) {
+    this.meanwhile('findRequirementVectors');
     this.reads.requirementVectors += 1;
     return this.requirementVectors
       .filter((r) => r.jobId === jobId && r.version === version)
@@ -88,12 +113,19 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
 
   /** Insert-or-ignore on UNIQUE (job, version, requirement): a second writer loses silently. */
   async saveRequirementVectors(_companyId: string, jobId: string, version: number, rows: RequirementVector[]) {
+    this.meanwhile('saveRequirementVectors');
     for (const row of rows) {
       const exists = this.requirementVectors.some(
         (r) => r.jobId === jobId && r.version === version && r.requirementId === row.requirementId,
       );
       if (!exists) this.requirementVectors.push({ ...structuredClone(row), jobId, version });
     }
+  }
+
+  async deleteOutdatedRequirementVectors(_companyId: string, jobId: string, version: number) {
+    this.meanwhile('deleteOutdatedRequirementVectors');
+    const latest = this.versions.get(jobId)?.length ?? 0;
+    if (latest > version) this.removeVectorsBefore(jobId, latest);
   }
 
   /** One row per Application: a later save replaces the earlier one, unless that one is better. */
@@ -492,6 +524,24 @@ describe('EmbeddingMatchService.score', () => {
       expect(repository.scoreOf('a2')).toMatchObject({ status: 'scored' });
     });
 
+    it('are the ones that another run stored first, when there are any', async () => {
+      const version = repository.seedVersion(JOB, [postgres]);
+      repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
+      repository.beforeNext.set('saveRequirementVectors', () =>
+        repository.requirementVectors.push({
+          jobId: JOB,
+          version,
+          requirementId: POSTGRES,
+          model: 'fake-model',
+          dimensions: 3,
+          vector: [0, 1, 0],
+        }),
+      );
+
+      // 0 . 0.8 + 1 . 0.6 + 0 . 0, where this run's own vector would give 0.8.
+      expect(await service.score(target('a1'))).toEqual({ outcome: 'scored', overall: 0.6 });
+    });
+
     it('are embedded again for a newer version of the Requirements', async () => {
       repository.seedVersion(JOB, [postgres]);
       repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
@@ -503,6 +553,107 @@ describe('EmbeddingMatchService.score', () => {
       expect(repository.requirementVectors.filter((r) => r.version === newer)).toHaveLength(2);
       expect(repository.requirementVectors).toHaveLength(3);
       expect(repository.scoreOf('a1')).toMatchObject({ requirementsVersion: newer });
+    });
+  });
+
+  describe('while the Requirements are saved', () => {
+    let older: number;
+
+    beforeEach(() => {
+      older = repository.seedVersion(JOB, [postgres, python]);
+      repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
+      repository.seedApplication('a2', JOB, { status: 'readable', text: POSTGRES_CV });
+    });
+
+    /** `a1` ends with the score of the older version, no old vector is left, and it can be scored again. */
+    const expectNormalEnd = async (scoring: Promise<unknown>) => {
+      expect(await scoring).toEqual({ outcome: 'scored', overall: expect.closeTo(0.727273, 5) });
+      // Behind the current version, which is what a Re-check looks for.
+      expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored', requirementsVersion: older });
+      expect(repository.versionsWithVectors(JOB)).toEqual([]);
+
+      await service.score(target('a1'));
+      expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored', requirementsVersion: older + 1 });
+      expect(repository.versionsWithVectors(JOB)).toEqual([older + 1]);
+    };
+    const saveNow = () => void repository.saveRequirements(JOB, [postgres]);
+    const onEmbed = (kind: EmbedKind, other: () => void | Promise<void>) => {
+      embedder.beforeAnswer = async () => {
+        if (embedder.calls.at(-1)!.kind !== kind) return;
+        embedder.beforeAnswer = null;
+        await other();
+      };
+    };
+
+    it.each<[string, () => void]>([
+      ['before it reads the vectors', () => repository.beforeNext.set('findRequirementVectors', saveNow)],
+      ['while it embeds the Requirements', () => onEmbed('query', saveNow)],
+      ['just before it stores the vectors', () => repository.beforeNext.set('saveRequirementVectors', saveNow)],
+      [
+        'between storing the vectors and reading them back',
+        () =>
+          repository.beforeNext.set('saveRequirementVectors', () =>
+            repository.beforeNext.set('findRequirementVectors', saveNow),
+          ),
+      ],
+      ['after it has read them back', () => repository.beforeNext.set('deleteOutdatedRequirementVectors', saveNow)],
+      ['while it embeds the CV', () => onEmbed('document', saveNow)],
+    ])('a first scoring ends normally when the save lands %s', async (_when, arrange) => {
+      arrange();
+
+      await expectNormalEnd(service.score(target('a1')));
+    });
+
+    it.each<[string, () => void]>([
+      ['before it reads them', () => repository.beforeNext.set('findRequirementVectors', saveNow)],
+      ['while it embeds the CV', () => onEmbed('document', saveNow)],
+    ])('a scoring that finds stored vectors ends normally when they are gone %s', async (_when, arrange) => {
+      await service.score(target('a2'));
+      expect(repository.versionsWithVectors(JOB)).toEqual([older]);
+      arrange();
+
+      await expectNormalEnd(service.score(target('a1')));
+    });
+
+    it('a scoring leaves no vectors behind when the Requirements were emptied', async () => {
+      onEmbed('query', () => void repository.saveRequirements(JOB, []));
+
+      expect(await service.score(target('a1'))).toMatchObject({ outcome: 'scored' });
+
+      expect(repository.versionsWithVectors(JOB)).toEqual([]);
+    });
+
+    it('a scoring that failed after it stored them leaves none behind either', async () => {
+      onEmbed('query', saveNow);
+      repository.beforeNext.set('deleteOutdatedRequirementVectors', () => (embedder.failWith = new EmbedderError('down')));
+
+      expect(await service.score(target('a1'))).toEqual({ outcome: 'not_scored', reason: 'embedder_failed' });
+
+      expect(repository.versionsWithVectors(JOB)).toEqual([]);
+    });
+
+    it('a late score of the older version does not replace the newer one', async () => {
+      onEmbed('document', async () => {
+        saveNow();
+        await service.score(target('a1'));
+      });
+
+      await service.score(target('a1'));
+
+      expect(embedder.callsOfKind('document')).toHaveLength(2);
+      expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored', requirementsVersion: older + 1 });
+      expect(repository.versionsWithVectors(JOB)).toEqual([older + 1]);
+    });
+
+    it('a Re-check goes on with the vectors it has, and stores no older ones', async () => {
+      const run = { requirements: { version: older, requirements: [postgres, python] } };
+      await service.score(target('a1'), { run });
+      saveNow();
+
+      expect(await service.score(target('a2'), { run })).toMatchObject({ outcome: 'scored' });
+
+      expect(repository.versionsWithVectors(JOB)).toEqual([]);
+      expect(embedder.callsOfKind('query')).toHaveLength(1);
     });
   });
 

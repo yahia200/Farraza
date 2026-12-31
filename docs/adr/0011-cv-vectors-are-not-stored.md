@@ -17,7 +17,7 @@ We stop storing the vectors of a CV (`cv_chunk_embeddings`). Scoring makes them,
 
 - The CV file and its text (`cv_texts`).
 - The keyword result and the score of each Application.
-- The vectors of a Job's current Requirements. They are few, and every new Application is compared with them. Those of older versions are deleted in the same change ([decision 4](../../.scratch/free-tier/decisions.md)).
+- The vectors of a Job's current Requirements. They are few, and every new Application is compared with them. Those of older versions are deleted when a new one is saved ([decision 4](../../.scratch/free-tier/decisions.md)).
 
 ## Considered options
 
@@ -35,7 +35,7 @@ We stop storing the vectors of a CV (`cv_chunk_embeddings`). Scoring makes them,
 
 ## What the build had to handle
 
-1. The re-embed command finds scores made by old chunking through `cv_chunk_embeddings.chunker_version`. Each score now has the number itself (`application_match_scores.chunker_version`), and `apps/api/scripts/fill-chunker-versions.sql` copies it for existing rows. That must happen **before** the table is emptied, or old scores can no longer be told apart. `apps/api/scripts/empty-cv-vectors.sql` refuses until it has.
+1. The re-embed command found scores made by old chunking through `cv_chunk_embeddings.chunker_version`. Each score now has the number itself (`application_match_scores.chunker_version`), and `apps/api/scripts/fill-chunker-versions.sql` copies it for existing rows. That must happen **before** the table is emptied, or old scores can no longer be told apart. `apps/api/scripts/empty-cv-vectors.sql` refuses until it has.
 2. Drop the table only once no older API version can still start, because that version reads and writes it.
 3. What only served stored vectors is gone: `replaceChunkVectors`, `findChunkVectors`, `deleteStaleChunkVectors` and `isStillCurrent`.
 4. Dropping a table is destructive, so `prisma db update` asks for confirmation (`apps/api/node_modules/@prisma/orm-postgres/skills/prisma-8/references/contract.md`; seen in ADR-0008's gate result).

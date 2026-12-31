@@ -70,6 +70,9 @@ class InMemoryStore implements PublicApi<EmbeddingMatchRepository>, PublicApi<Re
     }
   }
 
+  /** No Requirements are saved during these runs, so a version is never outdated. */
+  async deleteOutdatedRequirementVectors() {}
+
   async saveScore(input: MatchScoreInput) {
     this.scores.set(input.applicationId, structuredClone(input));
   }

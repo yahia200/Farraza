@@ -3,7 +3,7 @@
 Part of [the database schema](../db-schema.md). Section numbers are the same everywhere, so "`docs/db-schema.md` §3.5" is found through the table there.
 
 ### 3.25 `requirement_embeddings` (model `RequirementEmbedding`)
-The vector of one **Requirement**'s sentence for one Job and Requirements version (embedding match, Layer 3; `.scratch/candidate-matching/layer3-spec.md` "Database", ADR-0008). Embedded as a *query* (with `REQUIREMENT_QUERY_INSTRUCTION` in front, inside the Ollama embedder). Written by `EmbeddingMatchService` the first time a version is scored, **insert-or-ignore**, and never updated. **Never read by a route.**
+The vector of one **Requirement**'s sentence for one Job and Requirements version (embedding match, Layer 3; `.scratch/candidate-matching/layer3-spec.md` "Database", ADR-0008). Embedded as a *query* (with `REQUIREMENT_QUERY_INSTRUCTION` in front, inside the Ollama embedder). Written by `EmbeddingMatchService` the first time a version is scored, **insert-or-ignore**, and never updated. **Only those of the Job's current version are kept.** **Never read by a route.**
 
 | Column | Field | Type | Constraints |
 |---|---|---|---|
@@ -20,6 +20,7 @@ The vector of one **Requirement**'s sentence for one Job and Requirements versio
 - UNIQUE (`job_id`, `version`, `requirement_id`): the key insert-or-ignore (`createAndCount(..., { onConflict: 'skip' })`) watches, so two runs embedding the same Requirement cannot clash and the first writer's vector is the one every run then reads back. INDEX (`company_id`), INDEX (`job_id`) (Prisma adds one for every FK).
 - CHECK `requirement_embeddings_version_positive`: `version > 0`. CHECK `requirement_embeddings_dimensions_positive`: `dimensions > 0`. Prisma also adds `CHECK (array_position(vector, NULL) IS NULL)` to every list column (no NULL elements).
 - **The database does not check that `array_length(vector, 1) = dimensions`**; `EmbeddingMatchService` does before it writes (a vector of another length is "embedder failed"). The `real[]` column stores single precision: the driver returns the shortest decimal that identifies each `real`, so compare stored vectors through `Math.fround`.
+- **Deleted when a newer version is saved**, for every older version of the Job and also when the new list is empty: `JobsRepository.createRequirementVersion`, in the transaction of the insert, so a refused save deletes nothing. The versions themselves (§3.23) and the scores stay. A scoring that stores vectors of a version that is no longer current deletes them again (`EmbeddingMatchRepository.deleteOutdatedRequirementVectors`). In a very small window, between the save's delete and its commit, it can't see that yet, and those vectors stay until the next save. Older ones from before 2026-12-31 are deleted by hand with `apps/api/scripts/delete-old-requirement-vectors.sql`.
 - A Requirements version is immutable, so its vectors are too. A changed model leaves the old rows in place and the Application ends "not scored (model changed)" until a deliberate re-embed (ticket 11). Deleted with the Job or company.
 
 ### 3.26 `cv_chunk_embeddings` (model `CvChunkEmbedding`)

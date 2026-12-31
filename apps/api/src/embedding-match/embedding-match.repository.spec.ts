@@ -84,6 +84,29 @@ describe('EmbeddingMatchRepository.saveScore', () => {
   });
 });
 
+describe('EmbeddingMatchRepository.deleteOutdatedRequirementVectors', () => {
+  /** Runs it for version 2 while `current` is the Job's highest one. Returns the statements. */
+  async function whenCurrentIs(current: number) {
+    const db = recordingDb((sql) => (sql.startsWith('SELECT') && !sql.includes('set_config') ? [{ version: current }] : []));
+    await new EmbeddingMatchRepository(db.prisma).deleteOutdatedRequirementVectors(COMPANY, JOB, 2);
+    return db;
+  }
+
+  it('deletes nothing while the version is the current one', async () => {
+    const { statements } = await whenCurrentIs(2);
+
+    expect(statements).toEqual([expect.stringMatching(/^SELECT .* FROM "public"\."job_requirement_versions" /)]);
+  });
+
+  it('deletes the vectors of every version before the current one', async () => {
+    const db = await whenCurrentIs(4);
+
+    expect(db.statements).toHaveLength(2);
+    expect(db.statements[1]).toMatch(/^DELETE FROM "public"\."requirement_embeddings" /);
+    expect(db.filterOf(db.statements[1]!)).toBe(`(("company_id" = '${COMPANY}' AND "job_id" = '${JOB}') AND "version" < 4)`);
+  });
+});
+
 // Reads nothing either: the run and the CV text are given, as a Re-check does.
 describe('one scoring', () => {
   it('writes the score and nothing of the CV', async () => {

@@ -367,6 +367,11 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
     this.requirementVectors.push(...rows);
   }
 
+  /** No Requirements are saved during these submits, so a version is never outdated. */
+  async deleteOutdatedRequirementVectors() {
+    this.answer('deleteOutdatedRequirementVectors');
+  }
+
   async saveScore(input: MatchScoreInput) {
     this.answer('saveScore');
     const index = this.indexOf(input.applicationId);
@@ -2970,7 +2975,7 @@ describe('ApplicationsService', () => {
       expect(repository.matchScores).toMatchObject([embedderFailed]);
     });
 
-    it.each(['findCvText', 'saveRequirementVectors', 'saveScore'] as const)(
+    it.each(['findCvText', 'saveRequirementVectors', 'deleteOutdatedRequirementVectors', 'saveScore'] as const)(
       'answers the same, logs it and ends as not scored when the database fails in %s',
       async (call) => {
         seedWithRequirements(2);
