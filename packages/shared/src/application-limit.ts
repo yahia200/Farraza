@@ -11,3 +11,15 @@ export const JOB_FULL_CODE = 'job_full';
 
 /** What an Applicant reads about a full Job: on its page, and at Send when it filled up meanwhile. */
 export const JOB_FULL_MESSAGE = "This job isn't taking more applications.";
+
+/** From this many Applications on, a manager is told how close the Job is to the Application limit. */
+const LIMIT_NOTE_FROM = 80;
+
+/**
+ * What a manager reads on a Job that is nearly full, such as "87 of 100 applications", or null while the
+ * limit is far away. Never a number above the limit: a Job can go over it by one or two.
+ */
+export function applicationLimitNote(held: number): string | null {
+  if (held < LIMIT_NOTE_FROM) return null;
+  return `${Math.min(held, APPLICATION_LIMIT)} of ${APPLICATION_LIMIT} applications`;
+}

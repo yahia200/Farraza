@@ -10,10 +10,10 @@
 - [x] Being full is worked out and never stored. The Job stays open, so a higher limit opens it again by itself
 - [x] The API refuses both an upload link and a submit with a 409 and a code of its own, before looking at the answers or files. The hidden field against bots answers as before
 - [x] Going over by one or two at the same moment is accepted, and submits to one Job don't wait for each other
-- [ ] A full Job's page shows its title and "This job isn't taking more applications." The page for closed and unknown Jobs stays as it is, and the Company's page still lists the Job
-- [ ] At Send the form shows the same sentence, also from the upload screen, and tries no other upload. The answers stay
+- [x] A full Job's page shows its title and "This job isn't taking more applications." The page for closed and unknown Jobs stays as it is, and the Company's page still lists the Job
+- [x] At Send the form shows the same sentence, also from the upload screen, and tries no other upload. The answers stay
 - [x] The answer to a submit says if the Job is now full, and the web app then refreshes the Job's page. A refusal because it is full refreshes it too
-- [ ] The Applicant who fills the Job still sees "Application sent". So the refresh is the one that leaves the person's own screen alone
+- [x] The Applicant who fills the Job still sees "Application sent". So the refresh is the one that leaves the person's own screen alone
 - [x] A stranger can't clear another page this way: only an answer of the API that says "full" refreshes, and only that Job's page. The calls stay under today's limits per visitor
 - [x] A full Job's page is cached for hours, not a week, and exactly one lifetime is set per read
 - [x] Service specs: the 99th, 100th and 101st Application, rejected ones count, the upload link, and when a submit reports "full"

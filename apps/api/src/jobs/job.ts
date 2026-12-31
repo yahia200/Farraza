@@ -39,6 +39,12 @@ export interface Job {
   screeningRules: ScreeningRule[];
 }
 
+/** A Job as the job list returns it. */
+export interface ListedJob extends Job {
+  /** Whether it is open and takes no more Applications. A draft or closed Job is never full. */
+  full: boolean;
+}
+
 /**
  * One immutable version of a Job's Requirements (`job_requirement_versions`). The Job's current
  * version is its highest `version`; a version is never edited, and an empty list is a valid one.
@@ -76,10 +82,14 @@ export function currentRequirementsOf(job: JobWithRequirements): CurrentRequirem
 
 /**
  * The Job as the manager-facing `GET .../jobs/:jobSlug` returns it: the Job with its stages and
- * current Requirements, plus whether the Requirements are locked by the Edit limit (the Job holds
- * `REQUIREMENT_EDIT_LIMIT` or more Applications, of any status). Never part of a public payload.
+ * current Requirements, plus where it stands against the two limits. Never part of a public payload.
  */
 export interface JobDetail extends JobWithRequirements {
+  /** Whether it is open and takes no more Applications. A draft or closed Job is never full. */
+  full: boolean;
+  /** Its Applications of any status, counted no further than the higher of the two limits. */
+  applicationCount: number;
+  /** The Edit limit: the Job holds `REQUIREMENT_EDIT_LIMIT` or more Applications, of any status. */
   requirementsLocked: boolean;
 }
 

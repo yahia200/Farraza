@@ -367,6 +367,26 @@ export class OverviewRepository {
   }
 
   /**
+   * Which of these Jobs hold at least `limit` Applications, whatever their status, in one statement: the
+   * same query as `JobsRepository.findJobIdsHolding` for the job list.
+   */
+  async findJobIdsHolding(
+    companyId: string,
+    jobIds: string[],
+    limit: number,
+  ): Promise<Set<string>> {
+    if (jobIds.length === 0) return new Set();
+    const rows = await this.prisma.db.orm.public.Application.where({
+      companyId,
+    })
+      .where((application) => application.jobId.in(jobIds))
+      .groupBy('jobId')
+      .having((having) => having.count().gte(limit))
+      .aggregate((aggregate) => ({ held: aggregate.count() }));
+    return new Set(rows.map((row) => row.jobId));
+  }
+
+  /**
    * One Member's Unseen Applications: on an open Job, submitted after `submittedAfter`, with no
    * `application_views` row for this membership, and active or (with `includeAutoRejected`) still
    * where a Screening rule put them. The rows and the count share it.

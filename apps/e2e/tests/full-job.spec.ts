@@ -1,15 +1,17 @@
 /**
  * A Job that holds 100 Applications takes no more, and its page says so although the web server keeps it
- * (support/public-pages.ts). Nobody saves anything in the app here: the Applicants' own Sends refresh it.
+ * (support/public-pages.ts). Nobody saves anything in the app there: the Applicants' own Sends refresh it.
+ * Its managers see that it is full, and that a Job is getting full.
  */
 import type { Page } from '@playwright/test';
 import { STORAGE } from '../setup/settings.ts';
+import { makeJobOlder } from '../support/ageing.ts';
 import { ApiClient } from '../support/api.ts';
 import { expect, test } from '../support/browser.ts';
 import { PDF_CV } from '../support/cvs.ts';
-import { createCompany, createJob, question, submission, type Job } from '../support/data.ts';
+import { apply, createCompany, createJob, question, submission, type Job } from '../support/data.ts';
 import { fillJob } from '../support/fill-job.ts';
-import { applyPage, fillContact, next, openApplyForm, pickAndReadCv, pickFile, send, shown, step } from '../support/pages.ts';
+import { applyPage, fillContact, jobPage, next, openApplyForm, pickAndReadCv, pickFile, send, shown, step } from '../support/pages.ts';
 import { companyPage, fillCache, openBoth, REFRESHED, watchPublicReads } from '../support/public-pages.ts';
 
 const LIMIT = 100;
@@ -115,5 +117,60 @@ test.describe('a full Job', { tag: '@apply' }, () => {
     await openBoth(visitor, job);
     // The submit itself is a public route too.
     expect(await reads.settled()).toEqual([`POST ${job.publicPath}/applications`]);
+  });
+});
+
+test.describe('a full Job in the dashboard', { tag: '@lists' }, () => {
+  test('shows "Full" instead of "Open" in the job list, and is not a Quiet job', async ({ newVisitor }) => {
+    const company = await createCompany();
+    const [full, almost] = [await createJob(company), await createJob(company)];
+    fillJob(full, LIMIT);
+    fillJob(almost, LIMIT - 1);
+    // Both had their last Application long enough ago to be Quiet.
+    for (const job of [full, almost]) makeJobOlder(job, { days: 20 });
+
+    const { page } = await newVisitor(company.owner);
+    // A full Job counts as open in the filter.
+    await page.goto(`/dashboard/${company.slug}/jobs?status=open`);
+    const label = (job: Job, text: string) => page.getByRole('row').filter({ hasText: job.title }).getByText(text, { exact: true });
+    await expect(label(full, 'Full')).toBeVisible();
+    await expect(label(full, 'Open')).toHaveCount(0);
+    await expect(label(almost, 'Open')).toBeVisible();
+    await expect(label(almost, 'Full')).toHaveCount(0);
+
+    const { quietJobs, recentJobs } = await company.owner.api.ok('GET', `${company.path}/overview`);
+    expect(quietJobs).toEqual({ items: [{ title: almost.title, slug: almost.slug }], total: 1 });
+    expect(recentJobs.map(({ slug }: { slug: string }) => slug)).toEqual([full.slug]);
+  });
+
+  test('says how close it is to the limit from 80 Applications on, and closes and reopens as before', async ({ newVisitor }) => {
+    const job = await createJob(await createCompany());
+    fillJob(job, 79);
+    const { page } = await newVisitor(job.company.owner);
+    const status = (text: string) => page.getByText(text, { exact: true }).filter({ visible: true });
+
+    await page.goto(jobPage(job));
+    await expect(status('Open')).toBeVisible();
+    await expect(page.getByText('of 100 applications')).toHaveCount(0);
+
+    await apply(job);
+    await page.reload();
+    await expect(status('80 of 100 applications')).toBeVisible();
+    await expect(status('Open')).toBeVisible();
+
+    // One over the limit, as when two people send at the same moment.
+    fillJob(job, LIMIT + 1);
+    await page.reload();
+    await expect(status('100 of 100 applications')).toBeVisible();
+    await expect(status('Full')).toBeVisible();
+    await expect(status('Open')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Close job' }).click();
+    await page.getByRole('alertdialog', { name: 'Close this job?' }).getByRole('button', { name: 'Close job' }).click();
+    const reopen = page.getByRole('button', { name: 'Reopen job' });
+    await expect(reopen).toBeVisible();
+    await expect(status('Full')).toHaveCount(0);
+    await reopen.click();
+    await expect(status('Full')).toBeVisible();
   });
 });
