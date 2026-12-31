@@ -30,6 +30,14 @@ function Hero() {
             Take a step
           </Link>
         </div>
+        {/* What users are promised (.scratch/beta/decisions.md, 12). No date and no future price. */}
+        <p className="max-w-md text-sm text-center text-balance text-muted-foreground">
+          <strong className="font-medium text-foreground">
+            Free during the beta.
+          </strong>{" "}
+          We&apos;ll email you before any limits or prices change, and your data
+          stays when the beta ends.
+        </p>
       </div>
 
       {/* Product shot anchored at the bottom, fading into the hero background.

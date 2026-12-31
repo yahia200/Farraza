@@ -5,7 +5,7 @@ description: Farraza's end-to-end suite (`pnpm e2e`, Playwright, `apps/e2e`). Us
 
 # E2E
 
-`pnpm e2e` rebuilds a throwaway database and buckets, builds both apps, runs them for real (production mode, Postgres, RustFS, Mailpit, a fake embedder), runs Playwright against them, and stops what it started. It passes every setting itself and never touches development data: the API and Prisma don't load `apps/api/.env`, and although Next.js loads `apps/web/.env.local`, the only two variables the web app reads (`API_URL`, `INTERNAL_API_SECRET`) are passed, and a passed variable wins. It needs Docker, a finished `pnpm install`, and nothing on port 3001.
+`pnpm e2e` rebuilds a throwaway database and buckets, builds both apps, runs them for real (production mode, Postgres, RustFS, Mailpit, a fake embedder), runs Playwright against them, and stops what it started. It passes every setting itself and never touches development data: the API and Prisma don't load `apps/api/.env`, and although Next.js loads `apps/web/.env.local`, the only variables the web app reads (`API_URL`, `INTERNAL_API_SECRET`, `CONTACT_EMAIL`) are passed, and a passed variable wins. It needs Docker, a finished `pnpm install`, and nothing on port 3001.
 
 Writing or changing a test: read [`writing-tests.md`](writing-tests.md) first.
 

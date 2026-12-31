@@ -2,12 +2,14 @@ import { Suspense } from 'react';
 import { AccountSkeleton, AppSidebar } from '@/components/dashboard/app-sidebar';
 import { CompanySwitcher } from '@/components/dashboard/company-switcher';
 import { DashboardHeader } from '@/components/dashboard/dashboard-header';
+import { NavFeedback } from '@/components/dashboard/nav-feedback';
 import { NavUser } from '@/components/dashboard/nav-user';
 import { PersistentSidebarProvider } from '@/components/dashboard/persistent-sidebar';
 import { VerifyEmailReminder } from '@/components/dashboard/verify-email-reminder';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { Toaster } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { contactEmail } from '@/lib/contact';
 import { getCurrentUser, getMyCompanies } from '@/lib/dal';
 
 /**
@@ -36,9 +38,12 @@ export default function DashboardLayout({ children }: LayoutProps<'/'>) {
             </Suspense>
           }
           footer={
-            <Suspense fallback={<AccountSkeleton />}>
-              <NavUserSlot />
-            </Suspense>
+            <>
+              <NavFeedback email={contactEmail()} />
+              <Suspense fallback={<AccountSkeleton />}>
+                <NavUserSlot />
+              </Suspense>
+            </>
           }
         />
         {/* `min-w-0`: SidebarInset is a flex item beside the sidebar, and a flex item can't shrink below
