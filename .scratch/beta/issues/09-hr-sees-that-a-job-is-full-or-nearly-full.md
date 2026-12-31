@@ -16,7 +16,7 @@
 - [x] The number and "Full" are right after the next load. They don't have to change on an open screen
 - [x] Unit tests for the rule at 79, 80, 100 and 101. Service specs for the job list, the Job and Quiet jobs
 - [x] An end-to-end test written: a full Job shows "Full" in the list and is missing from Quiet jobs
-- [ ] Checked in the browser pane at phone and desktop width, with 79, 80 and 100 Applications
+- [x] Checked in the browser pane at phone and desktop width, with 79, 80 and 100 Applications
 - [x] The guides for jobs and the overview describe it
 - [x] `pnpm check` passes
 
