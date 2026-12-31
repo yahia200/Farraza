@@ -1,6 +1,6 @@
 /**
- * Which Requirements versions of a Job have stored vectors. No route and no page shows them, so this is
- * the one helper that reads the database, and only `farraza_e2e`. A test names a Job, never SQL.
+ * Which Requirements versions of a Job have stored vectors. No route and no page shows them, so this
+ * reads the database, and only `farraza_e2e`. A test names a Job, never SQL.
  */
 import { psql } from '../../../scripts/local-db.mjs';
 import { DATABASE } from '../setup/settings.ts';

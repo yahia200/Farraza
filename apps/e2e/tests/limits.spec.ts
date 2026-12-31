@@ -53,6 +53,16 @@ const LIMITS: Limit[] = [
     }),
   },
   {
+    route: 'feedback',
+    limit: 10,
+    allowed: 204,
+    prepare: async () => ({
+      call: (visitor) => visitor.call('POST', '/feedback', { message: 'The board is slow' }),
+      visitor: (await createUser()).api,
+      other: (await createUser()).api,
+    }),
+  },
+  {
     route: 'uploads',
     limit: 20,
     allowed: 201,
