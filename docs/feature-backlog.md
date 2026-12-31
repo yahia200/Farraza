@@ -54,7 +54,7 @@ Compares the CV with each Requirement by topic. **Built:** the resulting score i
 
 Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md), spec in [`layer3-spec.md`](../.scratch/candidate-matching/layer3-spec.md).
 
-- Needs an embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
+- Needs an embed step and storage for the Requirements' vectors (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears). Those of a CV are not stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)).
 - An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, Cloudflare Workers AI in production ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).
 - It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application, so a sort in the database can use it.
 - Build only if Layer 2 does not rank well enough.

@@ -32,7 +32,7 @@ export const CHUNK_OVERLAP_CHARS = CHUNK_OVERLAP_TOKENS * CHARS_PER_TOKEN;
  */
 export const SCORED_CV_CHARS = 6_000;
 /**
- * Stored with every score and beside every chunk vector. Bump it whenever `chunkCvText` would cut the same text
+ * Stored with every score. Bump it whenever `chunkCvText` would cut the same text
  * differently (size, overlap, blank rule, `SCORED_CV_CHARS`) OR the way `scoreApplication` combines chunk scores changes,
  * so stored scores made the old way can be told apart (the re-embed command re-scores them). Version 1
  * was 1600-character windows scored by the best chunk; 2 is 200-character windows scored by the mean
@@ -78,7 +78,7 @@ export const SCORE_TOP_CHUNKS = 2;
 export const REQUIREMENT_QUERY_INSTRUCTION =
   "Instruct: Given a job requirement, retrieve resume passages that satisfy it\nQuery:";
 
-/** A stored vector with the model that made it. Its length is `vector.length`. */
+/** A vector with the model that made it: a stored one of a Requirement, or one just made of a CV. Its length is `vector.length`. */
 export type EmbeddedVector = { model: string; vector: readonly number[] };
 
 /** The part of a Requirement the scorer needs. */

@@ -15,9 +15,9 @@ export type EmbedKind = 'query' | 'document';
 export interface EmbedResult {
   /** One vector per non-blank input text, in the same order (blank texts have no vector). */
   vectors: number[][];
-  /** The model that produced the vectors, stored beside them. */
+  /** The model that produced the vectors. Stored with a Requirement's vector and with a score. */
   model: string;
-  /** Length of every vector, stored beside them. */
+  /** Length of every vector. Stored with a Requirement's vector. */
   dimensions: number;
 }
 

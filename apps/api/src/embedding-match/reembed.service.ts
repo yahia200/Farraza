@@ -33,8 +33,8 @@ export type ReembedReport =
       /** Never `embedder_failed`: see `failed`. */
       notScored: Record<Exclude<NotScoredReason, 'embedder_failed'>, number>;
       /**
-       * The embedder failed for these. Their previous score row was kept (it names the old model,
-       * so the next run finds them again), not overwritten by "not scored (embedder failed)".
+       * The embedder failed for these. Their previous score row was kept (it is still stale, so
+       * the next run finds them again), not overwritten by "not scored (embedder failed)".
        */
       failed: number;
       /** Scoring wrote nothing (no CV left, or the Job has no Requirements any more): still stale. */
