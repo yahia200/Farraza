@@ -123,3 +123,18 @@ describe('ApplicationsRepository.submit', () => {
     expect(db.statements.join('\n')).not.toContain('FOR UPDATE');
   });
 });
+
+describe('ApplicationsRepository.countApplicationsUpTo', () => {
+  it('reads the ids of the Applications of any status, and no more than it was asked for', async () => {
+    const db = recordingDb(() => [{ id: 'one' }, { id: 'two' }]);
+    const config = { getOrThrow: () => 'https://logos.example.com' } as unknown as ConfigService;
+    const repository = new ApplicationsRepository(db.prisma, config);
+    const [company, job] = ['c1111111-1111-4111-8111-111111111111', 'b1111111-1111-4111-8111-111111111111'];
+
+    await expect(repository.countApplicationsUpTo(company, job, 100)).resolves.toBe(2);
+
+    expect(db.statements).toHaveLength(1);
+    expect(db.columnsRead('applications')).toEqual(['id']);
+    expect(db.filterOf(db.statements[0]!)).toBe(`("company_id" = '${company}' AND "job_id" = '${job}') LIMIT 100`);
+  });
+});

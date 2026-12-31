@@ -183,6 +183,19 @@ export class ApplicationsRepository {
     };
   }
 
+  /**
+   * How many Applications the job holds, counting no further than `upTo`, whatever their status. The
+   * Application limit reads it; the same query as `JobsRepository.countApplicationsUpTo` for the Edit
+   * limit, which says why it reads ids under a LIMIT.
+   */
+  async countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
+    const rows = await this.prisma.db.orm.public.Application.where({ companyId, jobId })
+      .select('id')
+      .limit(upTo)
+      .all();
+    return rows.length;
+  }
+
   private get files() {
     return this.prisma.db.orm.public.File;
   }
