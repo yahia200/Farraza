@@ -1,12 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { changedFields, updateJobSchema, type UpdateJobInput } from '@repo/shared';
 import { updateJob, type UpdateJobResult } from '@/app/actions/jobs';
 import { applyActionFailure } from '@/components/forms/apply-action-failure';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -28,22 +26,22 @@ export function JobDetailsForm({
   job: { slug: string; title: string; description: string | null };
   canEdit: boolean;
 }) {
-  const [formError, setFormError] = useState<string>();
   const form = useForm<UpdateJobInput>({
     resolver: zodResolver(updateJobSchema),
     defaultValues: { title: job.title, description: job.description ?? '' },
   });
 
   async function onSubmit(values: UpdateJobInput) {
-    setFormError(undefined);
+    // A toast, not an alert above the fields: a long description puts that alert off the screen.
+    const sayItFailed = (description: string) =>
+      toast.add({ type: 'error', title: "Couldn't save the job", description });
     let result: UpdateJobResult;
     try {
       // Only what was changed since the form loaded or last saved, so a colleague's edit to the other field survives.
       result = await updateJob(companySlug, job.slug, changedFields(form.formState.defaultValues ?? {}, values));
     } catch (error) {
       // The action returns API failures, but a dropped connection or a server error still throws.
-      // A toast, not the alert above the fields: a long description puts that alert off the screen.
-      toast.add({ type: 'error', title: "Couldn't save the job", description: callFailedMessage(error) });
+      sayItFailed(callFailedMessage(error));
       return;
     }
     if (result.saved) {
@@ -52,18 +50,14 @@ export function JobDetailsForm({
       toast.add({ type: 'success', title: 'Job saved' });
       return;
     }
-    setFormError(applyActionFailure(form, result));
+    const formError = applyActionFailure(form, result);
+    if (formError) sayItFailed(formError);
   }
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="max-w-2xl">
       <FieldSet disabled={!canEdit}>
         <FieldGroup>
-          {formError && (
-            <Alert variant="destructive">
-              <AlertDescription>{formError}</AlertDescription>
-            </Alert>
-          )}
           <Controller
             name="title"
             control={form.control}

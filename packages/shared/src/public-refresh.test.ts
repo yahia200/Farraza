@@ -18,7 +18,7 @@ describe('refreshesPublicPages', () => {
     expect(refreshesPublicPages(null)).toBe(true);
   });
 
-  it.each([400, 401, 403, 404, 429])('leaves the pages alone after a clear refusal (%i)', (status) => {
+  it.each([400, 401, 403, 404, 413, 429])('leaves the pages alone after a clear refusal (%i)', (status) => {
     expect(refreshesPublicPages(status)).toBe(false);
   });
 

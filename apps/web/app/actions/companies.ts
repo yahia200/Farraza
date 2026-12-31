@@ -13,9 +13,9 @@ import {
   type UpdateCompanyInput,
 } from '@repo/shared';
 import { GENERIC_FAILURE_MESSAGE, MAY_HAVE_WORKED_MESSAGE, type ActionFailure } from '@/lib/action-failure';
-import { apiFetch, failureFromResponse } from '@/lib/api';
+import { apiFetch, apiFetchOrNoReply, failureFromResponse } from '@/lib/api';
 import { DASHBOARD_ROUTE } from '@/lib/dashboard-route';
-import { expirePublicJob } from '@/lib/public-jobs';
+import { expireCompanyPages, refreshAfterCompanyChange } from '@/lib/public-jobs';
 
 /** Company Server Actions: onboarding and the dashboard's settings page. */
 
@@ -64,7 +64,7 @@ async function postCompany(input: CreateCompanyInput): Promise<AddCompanyResult>
   // The cached company list (lib/dal.ts) is now out of date.
   revalidatePath(DASHBOARD_ROUTE, 'layout');
   // Someone may have visited /{slug} before the company existed; drop that cached "not found".
-  expirePublicJob(slug);
+  expireCompanyPages(slug);
   return { slug };
 }
 
@@ -107,10 +107,15 @@ export async function updateCompanySettings(
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
 
-  const response = await apiFetch(`/api/companies/${encodeURIComponent(slug)}`, {
+  const response = await apiFetchOrNoReply(`/api/companies/${encodeURIComponent(slug)}`, {
     method: 'PATCH',
     body: JSON.stringify(parsed.data),
   });
+  // Before looking at the outcome: the save can have happened behind a lost reply or a 5xx.
+  refreshAfterCompanyChange(slug, response?.status ?? null);
+  if (!response) {
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -120,7 +125,8 @@ export async function updateCompanySettings(
     });
   }
 
-  refreshBranding(slug);
+  // The sidebar's company list (lib/dal.ts) shows the name, logo and color.
+  revalidatePath(DASHBOARD_ROUTE, 'layout');
   return { saved: true };
 }
 
@@ -143,7 +149,12 @@ export async function uploadCompanyLogo(slug: string, formData: FormData): Promi
 
   const body = new FormData();
   body.set('file', file);
-  const response = await apiFetch(`/api/companies/${encodeURIComponent(slug)}/logo`, { method: 'PUT', body });
+  const response = await apiFetchOrNoReply(`/api/companies/${encodeURIComponent(slug)}/logo`, { method: 'PUT', body });
+  // Before looking at the outcome, as in `updateCompanySettings`.
+  refreshAfterCompanyChange(slug, response?.status ?? null);
+  if (!response) {
+    return { formError: MAY_HAVE_WORKED_MESSAGE };
+  }
   if (response.status === 401) {
     redirect('/sign-in');
   }
@@ -156,14 +167,7 @@ export async function uploadCompanyLogo(slug: string, formData: FormData): Promi
     });
   }
 
-  refreshBranding(slug);
-  return { saved: true };
-}
-
-/** Shared by both: not exported, so it is not callable as a Server Action. */
-function refreshBranding(slug: string) {
   // The sidebar's company list (lib/dal.ts) shows the name, logo and color.
   revalidatePath(DASHBOARD_ROUTE, 'layout');
-  // So does every public apply page of this company.
-  expirePublicJob(slug);
+  return { saved: true };
 }

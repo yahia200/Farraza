@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/questionnaire';
 import { CvAutofillNotice } from './cv-autofill-notice';
 import { UploadControl } from './upload-control';
+import type { PickedFiles } from './use-picked-files';
 
 /** What the file chooser offers: extensions as well as types, as some systems report no type for .docx. */
 const ACCEPT = ['.pdf', '.docx', ...CV_CONTENT_TYPES].join(',');
@@ -24,6 +25,7 @@ const CV_TARGET = { purpose: 'cv' } as const;
 export function CvStep({
   companySlug,
   jobSlug,
+  pickedFiles,
   required,
   value,
   error,
@@ -35,12 +37,14 @@ export function CvStep({
 }: {
   companySlug: string;
   jobSlug: string;
+  /** The form's list of picked files, where this one is kept. */
+  pickedFiles: PickedFiles;
   required: boolean;
-  /** The uploaded file's id, or null. */
+  /** The made-up id of the picked file, or null. */
   value: string | null;
   /** The form's message for this step, if any. */
   error?: string;
-  onChange: (fileId: string | null) => void;
+  onChange: (id: string | null) => void;
   /** True while a file is being sent, so the form can hold back Next, Skip and Send. */
   onBusyChange: (busy: boolean) => void;
   /** The picked file, or null when it was removed or refused: starts or cancels reading its text. */
@@ -64,6 +68,7 @@ export function CvStep({
         target={CV_TARGET}
         accept={ACCEPT}
         check={checkCvFile}
+        pickedFiles={pickedFiles}
         value={value}
         onChange={onChange}
         onBusyChange={(busy) => {

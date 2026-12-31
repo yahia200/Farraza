@@ -114,7 +114,7 @@ const FIELDS = [
     label: 'Record a short video introducing yourself',
     helpText: 'Optional. Your phone camera is fine.',
     required: false,
-    config: { kinds: ['video'], maxSizeMb: 100, maxDurationSeconds: 90 },
+    config: { kinds: ['video'], maxSizeMb: 25, maxDurationSeconds: 90 },
   },
 ];
 

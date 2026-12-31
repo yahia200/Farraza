@@ -41,7 +41,10 @@ export interface ApplyValues {
   phone: string;
   /** Honeypot: hidden from people, so only bots fill it in (see ApplyForm). */
   website: string;
-  /** The id of the uploaded CV (a `files` row), or null. The file itself never enters the form. */
+  /**
+   * The made-up id of the picked CV, or null; a file question's answer is the same. Send replaces it
+   * by the real file id (`withRealFileIds` in @repo/shared). The file itself never enters the form.
+   */
   cvFileId: string | null;
   /** Keyed by question key. */
   answers: Record<string, AnswerInput>;
