@@ -38,7 +38,7 @@ function NavBar() {
         >
           Farraza
         </Link>
-        <Badge>Beta</Badge>
+        <Badge className="opacity-80">Beta</Badge>
       </div>
 
       <div>
