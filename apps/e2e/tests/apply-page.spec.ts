@@ -1,5 +1,6 @@
 /** The public apply page, from "Apply now" to what the recruiter sees. */
 import { randomUUID } from 'node:crypto';
+import { rm, utimes, writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { STORAGE } from '../setup/settings.ts';
 import { expect, test } from '../support/browser.ts';
@@ -54,8 +55,17 @@ async function holdUploads(page: Page) {
       await expect.poll(() => held.length).toBeGreaterThan(0);
       held.shift()!();
     },
+    /** From now on files pass through. One that is held stays held. */
+    stop: () => page.unroute(BUCKET),
   };
 }
+
+/** Breaks the connection for one file on its way to the bucket: the first, the second... */
+async function loseUpload(page: Page, which: number): Promise<void> {
+  let files = 0;
+  await page.route(BUCKET, (route) => (++files === which ? route.abort() : route.continue()));
+}
+const NOT_UPLOADED = "We couldn't upload this file. Check your connection and try again.";
 
 /** A file's row on the progress screen. */
 const uploadRow = (page: Page, fileName: string) => page.getByRole('listitem').filter({ hasText: fileName });
@@ -462,14 +472,12 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await expect(sheet.getByRole('button', { name: 'Download second.pdf' })).toBeVisible();
     });
 
-    test('a failed upload leads back to its question, and the next Send uploads only that file', async ({ page, newVisitor, visitorAddress, faults }) => {
+    test('a failed upload is tried again from the progress screen, without a second upload of the others', async ({ page, newVisitor, visitorAddress, faults }) => {
       const acme = await createCompany({ members: ['recruiter'] });
       const job = await createJob(acme, { questions: [certificate(), fileQuestion('Portfolio')], cvMode: 'required' });
       const calls = await faults.watch({ visitor: visitorAddress, method: 'POST', path: /\/(uploads|applications)$/ });
       const upload = `POST ${job.publicPath}/uploads`;
-      // The second file, the certificate, doesn't arrive.
-      let files = 0;
-      await page.route(BUCKET, (route) => (++files === 2 ? route.abort() : route.continue()));
+      await loseUpload(page, 2);
       await openApplyForm(page, job);
       await pickAndReadCv(page, PDF_CV.path);
       for (let contactStep = 0; contactStep < 4; contactStep++) await next(page);
@@ -478,20 +486,152 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await pickFile(page, 'Portfolio', smallPdf('drawings.pdf'));
       await send(page);
 
-      const failed = step(page, 'Certificate');
-      await expect(failed.getByText('The upload could not reach the server.')).toBeVisible();
-      await expect(failed.getByText('diploma.pdf')).toBeVisible();
+      await expect(page.getByRole('heading', { name: "Your application isn't sent yet" })).toBeVisible();
+      await expect(uploadRow(page, 'diploma.pdf')).toContainText(NOT_UPLOADED);
+      await expect(uploadRow(page, 'drawings.pdf')).toContainText('uploaded');
       expect(await calls.settled(), 'the third file was uploaded, and nothing was sent').toEqual([upload, upload, upload]);
 
-      await next(page);
-      await expect(step(page, 'Portfolio').getByText('drawings.pdf')).toBeVisible();
-      await send(page);
+      await page.getByRole('button', { name: 'Try again: diploma.pdf' }).click();
       await expectSent(page, job);
       expect(await calls.settled()).toEqual([upload, upload, upload, upload, `POST ${job.publicPath}/applications`]);
 
       const sheet = await openCandidate((await newVisitor(acme.recruiter)).page, job, PDF_CV.name);
       await expect(sheet.getByRole('button', { name: /^Download / })).toHaveCount(3);
       await expect(sheet.getByRole('button', { name: 'Download diploma.pdf' })).toBeVisible();
+    });
+
+    test('going back after a failed upload leads to its question, and the next Send uploads only that file', async ({ page, visitorAddress, faults }) => {
+      const job = await createJob(await createCompany(), { questions: [certificate(), fileQuestion('Portfolio')] });
+      const uploads = await faults.watch({ visitor: visitorAddress, path: /\/uploads$/ });
+      await loseUpload(page, 1);
+      await openApplyForm(page, job);
+      await fillContact(page, newApplicant());
+      await next(page);
+      await pickFile(page, 'Certificate', smallPdf('diploma.pdf'));
+      await next(page);
+      await pickFile(page, 'Portfolio', smallPdf('drawings.pdf'));
+      await send(page);
+      await expect(uploadRow(page, 'diploma.pdf')).toContainText(NOT_UPLOADED);
+      await page.getByRole('button', { name: 'Back to my answers' }).click();
+
+      const failed = step(page, 'Certificate');
+      await expect(failed.getByText(NOT_UPLOADED)).toBeVisible();
+      await expect(failed.getByText('diploma.pdf')).toBeVisible();
+      await next(page);
+      await expect(step(page, 'Portfolio').getByText('drawings.pdf')).toBeVisible();
+      await send(page);
+      await expectSent(page, job);
+      expect(await uploads.settled()).toHaveLength(3);
+    });
+
+    test('going back in the middle of an upload keeps the answers and the finished file, and a replaced file is the one sent', async ({ page, newVisitor, visitorAddress, faults }) => {
+      const acme = await createCompany({ members: ['recruiter'] });
+      const job = await createJob(acme, { questions: [certificate()], cvMode: 'required' });
+      const calls = await faults.watch({ visitor: visitorAddress, method: 'POST', path: /\/(uploads|applications)$/ });
+      const upload = `POST ${job.publicPath}/uploads`;
+      const held = await holdUploads(page);
+      await openApplyForm(page, job);
+      await pickAndReadCv(page, PDF_CV.path);
+      for (let contactStep = 0; contactStep < 4; contactStep++) await next(page);
+      await pickFile(page, 'Certificate', smallPdf('first.pdf'));
+      await send(page);
+      await held.letNextGo();
+      await expect(uploadRow(page, 'first.pdf')).toContainText('Uploading');
+      await page.getByRole('button', { name: 'Back to my answers' }).click();
+
+      await expect(step(page, 'Certificate').getByText('first.pdf')).toBeVisible();
+      expect(await calls.settled(), 'nothing was sent').toEqual([upload, upload]);
+      await held.stop();
+      await pickFile(page, 'Certificate', smallPdf('second.pdf'));
+      await expect(step(page, 'Certificate').getByText('first.pdf')).toHaveCount(0);
+      await send(page);
+      await expectSent(page, job);
+      expect(await calls.settled()).toEqual([upload, upload, upload, `POST ${job.publicPath}/applications`]);
+
+      const sheet = await openCandidate((await newVisitor(acme.recruiter)).page, job, PDF_CV.name);
+      await expect(sheet.getByRole('button', { name: /^Download / })).toHaveCount(2);
+      await expect(sheet.getByRole('button', { name: 'Download second.pdf' })).toBeVisible();
+    });
+
+    test('files that were changed or deleted after the pick are asked for again, and nothing is uploaded', async ({ page, visitorAddress, faults }, testInfo) => {
+      const job = await createJob(await createCompany(), { questions: [certificate(), fileQuestion('Portfolio')] });
+      const uploads = await faults.watch({ visitor: visitorAddress, path: /\/uploads$/ });
+      // On the disk: a file that Playwright gets as a buffer can't change.
+      const changed = testInfo.outputPath('diploma.pdf');
+      const deleted = testInfo.outputPath('drawings.pdf');
+      for (const path of [changed, deleted]) await writeFile(path, '%PDF-1.4\n');
+      await openApplyForm(page, job);
+      await fillContact(page, newApplicant());
+      await next(page);
+      await pickFile(page, 'Certificate', changed);
+      await next(page);
+      await pickFile(page, 'Portfolio', deleted);
+      await writeFile(changed, '%PDF-1.4\nA newer version\n');
+      // Chromium compares the time of the last change by the second.
+      await utimes(changed, new Date(), new Date(Date.now() + 60_000));
+      await rm(deleted);
+      await send(page);
+
+      const gone = 'Your file was moved, changed or deleted after you picked it. Pick it again.';
+      await expect(step(page, 'Certificate').getByRole('alert')).toHaveText(gone);
+      await expect(step(page, 'Certificate').getByText('diploma.pdf')).toHaveCount(0);
+      expect(await uploads.settled()).toEqual([]);
+
+      await pickFile(page, 'Certificate', smallPdf('diploma.pdf'));
+      await next(page);
+      await expect(step(page, 'Portfolio').getByRole('alert')).toHaveText(gone);
+      await pickFile(page, 'Portfolio', smallPdf('drawings.pdf'));
+      await send(page);
+      await expectSent(page, job);
+    });
+
+    for (const [status, message] of [
+      [429, 'Too many uploads. Wait a few minutes and try again.'],
+      [404, 'This job just stopped accepting applications.'],
+    ] as const) {
+      test(`a refusal of all uploads (${status}) is shown once, and the files stay`, async ({ page, visitorAddress, faults }) => {
+        const job = await createJob(await createCompany(), { questions: [certificate(), fileQuestion('Portfolio')] });
+        const refused = await faults.answer({ visitor: visitorAddress, path: /\/uploads$/ }, status);
+        await openApplyForm(page, job);
+        await fillContact(page, newApplicant());
+        await next(page);
+        await pickFile(page, 'Certificate', smallPdf('diploma.pdf'));
+        await next(page);
+        await pickFile(page, 'Portfolio', smallPdf('drawings.pdf'));
+        await send(page);
+        await expect(shown(page, message)).toBeVisible();
+        expect(await refused.settled(), 'the second file was not asked for').toHaveLength(1);
+
+        await refused.remove();
+        await expect(step(page, 'Portfolio').getByText('drawings.pdf')).toBeVisible();
+        await send(page);
+        await expectSent(page, job);
+      });
+    }
+
+    test('closing the page during an upload asks first, and no more after going back', async ({ page }) => {
+      const job = await createJob(await createCompany(), { cvMode: 'required' });
+      await holdUploads(page);
+      await openApplyForm(page, job);
+      await pickAndReadCv(page, PDF_CV.path);
+      for (let contactStep = 0; contactStep < 3; contactStep++) await next(page);
+      await send(page);
+      await expect(uploadRow(page, PDF_CV.fileName)).toContainText('Uploading');
+      const asked: string[] = [];
+      page.on('dialog', (dialog) => {
+        asked.push(dialog.type());
+        return dialog.dismiss();
+      });
+      // https://playwright.dev/docs/api/class-page#page-close
+      await page.close({ runBeforeUnload: true });
+      await expect.poll(() => asked).toEqual(['beforeunload']);
+      await expect(uploadRow(page, PDF_CV.fileName)).toContainText('Uploading');
+
+      await page.getByRole('button', { name: 'Back to my answers' }).click();
+      await expect(page.getByRole('button', { name: 'Send application' })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Apply now' })).toBeVisible();
+      expect(asked).toEqual(['beforeunload']);
     });
   });
 
