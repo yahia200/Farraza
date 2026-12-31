@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The highest sizes are 25 MB for video, 10 MB for documents and 10 MB for images. Audio (25 MB) and the CV (5 MB) don't change
 - [x] A new video question starts at 25 MB, and the form builder shows the new ranges

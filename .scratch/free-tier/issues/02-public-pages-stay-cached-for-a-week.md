@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (the hourly refresh hides the missed ones that 01 fixes)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The three cached public reads (Job page, Company page, branding) use the `weeks` lifetime for something that was found
 - [x] "Not found" keeps the `hours` lifetime, in all three. Exactly one lifetime is set per read (Next.js's bundled docs, `cacheLife`, "Conditional cache lifetimes")
@@ -49,3 +49,5 @@ No route deletes a Company or a Job, or changes an address.
 3. **An address or cookie so long that the API's server hangs up** (70,000 characters did): that looked like a lost reply too. `apiFetchOrNoReply` now throws when address and headers are over 8 KB.
 
 Checked by running the real `lib/api.ts` with Next.js's request functions stubbed, against a bare Node server. The rule has unit tests. The bad-cookie step in `public-pages.spec.ts` now also tries `%01` and `%7F`; it was not run. The long address has no end-to-end test, because no form can send one.
+
+**Closed on 2026-12-31 with the open boxes above.** They need the end-to-end run before the push to `main` (ticket 10).

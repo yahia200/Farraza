@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: resolved (tickets 01 to 09 in `issues/` resolved; 10, the release, and 11, dropping the table, are open and the owner's)
 
 # Fit more into the free tier
 

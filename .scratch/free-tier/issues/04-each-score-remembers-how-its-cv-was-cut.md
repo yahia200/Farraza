@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] One new optional whole number on the match score row. Contract emitted, the snapshot and ref files committed as past schema commits did
 - [x] It is written together with a score, and is empty for `pending` and `not_scored`. A row that goes from scored to not scored loses it

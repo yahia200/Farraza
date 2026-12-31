@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (until then the re-embed command needs the stored vectors to find old scores)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every scoring makes the CV's vectors from its text, compares them and keeps only the score. Nothing reads or writes the CV vectors table any more
 - [x] The code that only served stored vectors is gone, with its specs. The re-embed command's report no longer counts cleared CV vectors

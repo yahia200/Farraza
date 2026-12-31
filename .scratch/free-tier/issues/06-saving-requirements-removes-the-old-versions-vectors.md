@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately). It changes the same scoring code as 05, so build the two one after the other
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Saving a new Requirements version deletes the Job's older vectors in the same transaction, also when the new list is empty
 - [x] A refused save (a conflict with another save, or the Edit limit) deletes nothing

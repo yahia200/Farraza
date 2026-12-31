@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The three saves follow the rule that open, close and publish use: refresh after every outcome except a clear refusal, decided before the outcome is looked at. No reply or a server error uses the softer refresh, so the person's own screen is not replaced by an error page
 - [x] Job details refresh the Job's page and the Company's list. Company settings and logo refresh every public page of the Company
@@ -26,3 +26,5 @@
 **Job details** show every failed save in a toast, no longer in an alert above the fields, which a long description puts off the screen.
 
 **Left as it is:** in step 2 of "Add company" the message also says "Reload the page", but a reload there starts again at step 1. "Skip for now" leads to the new Company.
+
+**Closed on 2026-12-31 with the open boxes above.** They need the end-to-end run before the push to `main` (ticket 10).
