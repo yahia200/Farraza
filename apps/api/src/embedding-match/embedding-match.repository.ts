@@ -1,19 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Requirement } from '@repo/shared';
-import { isUniqueViolation } from '../common/db-errors.js';
 import type { CurrentRequirements } from '../jobs/job.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type {
-  ChunkVector,
-  CvTextRow,
-  MatchScoreInput,
-  RequirementVector,
-  StoredChunkVector,
-} from './embedding-match.js';
+import type { CvTextRow, MatchScoreInput, RequirementVector } from './embedding-match.js';
 
 /**
- * The only layer that touches Prisma for Layer 3 scoring (docs/db-schema.md §3.25 to §3.27). Every
+ * The only layer that touches Prisma for Layer 3 scoring (docs/db-schema.md §3.25 and §3.27). Every
  * read and write carries the company (and Job), copied from the Application by the caller.
  */
 @Injectable()
@@ -31,10 +24,10 @@ export class EmbeddingMatchRepository {
       .where({ companyId, jobId, applicationId, purpose: 'cv', status: 'uploaded' })
       .first();
     if (!file) return null;
-    const row = await CvText.select('status', 'text', 'createdAt')
+    const row = await CvText.select('status', 'text')
       .where({ companyId, jobId, fileId: file.id })
       .first();
-    return row ? { status: row.status, text: row.text, createdAt: row.createdAt } : null;
+    return row ? { status: row.status, text: row.text } : null;
   }
 
   /** The Job's current Requirements: its highest `job_requirement_versions.version`, or null. */
@@ -73,45 +66,6 @@ export class EmbeddingMatchRepository {
       rows.map((row) => ({ companyId, jobId, version, ...row })),
       { onConflict: 'skip', conflictOn: ['jobId', 'version', 'requirementId'] },
     );
-  }
-
-  /**
-   * Replaces the Application's whole set of chunk vectors, in one transaction. When another run
-   * stored its set between the delete and the insert, UNIQUE (application_id, chunk_index) refuses
-   * this one and the other's stays: both cut the same CV with the same model. Should the model
-   * differ (the re-embed command beside an older API), the next scoring sees that and embeds again.
-   */
-  async replaceChunkVectors(
-    companyId: string,
-    jobId: string,
-    applicationId: string,
-    rows: ChunkVector[],
-  ): Promise<void> {
-    try {
-      await this.prisma.db.transaction(async (tx) => {
-        const { CvChunkEmbedding } = tx.orm.public;
-        await CvChunkEmbedding.where({ companyId, jobId, applicationId }).deleteAndCount();
-        if (rows.length === 0) return;
-        await CvChunkEmbedding.createAndCount(rows.map((row) => ({ companyId, jobId, applicationId, ...row })));
-      });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-    }
-  }
-
-  /** The Application's stored chunk vectors in chunk order; empty when it was never embedded. */
-  async findChunkVectors(companyId: string, jobId: string, applicationId: string): Promise<StoredChunkVector[]> {
-    const rows = await this.prisma.db.orm.public.CvChunkEmbedding.where({ companyId, jobId, applicationId })
-      .orderBy((c) => c.chunkIndex.asc())
-      .all();
-    return rows.map((row) => ({
-      chunkIndex: row.chunkIndex,
-      chunkerVersion: row.chunkerVersion,
-      model: row.model,
-      dimensions: row.dimensions,
-      vector: row.vector,
-      createdAt: row.createdAt,
-    }));
   }
 
   /**

@@ -1,6 +1,6 @@
 # CV vectors are not stored; a Re-check makes them again
 
-Status: accepted (2026-12-31), not built yet
+Status: accepted and built (2026-12-31). The empty table is still there: a later release drops it ([ticket 11](../../.scratch/free-tier/issues/11-drop-the-empty-cv-vectors-table.md))
 
 Replaces the part of [ADR-0008](0008-embeddings-behind-an-embedder-interface-and-stored-as-real-arrays.md) that stores CV vectors. The rest of that ADR stands, including how Requirement vectors are stored.
 
@@ -33,11 +33,11 @@ We stop storing the vectors of a CV (`cv_chunk_embeddings`). Scoring makes them,
 - If the embedder is down or its daily limit is used up, a Re-check still updates the keyword result. The score stays missing until a later Re-check, and ties in the rank stay unbroken.
 - The database no longer holds a CV in vector form. A search across Jobs ("candidates like this one") would have to embed every CV again first.
 
-## What the build has to handle
+## What the build had to handle
 
-1. The re-embed command finds scores made by old chunking through `cv_chunk_embeddings.chunker_version`. Move that number to `application_match_scores` and copy it for existing rows **before** the table is dropped, or old scores can no longer be told apart.
+1. The re-embed command finds scores made by old chunking through `cv_chunk_embeddings.chunker_version`. Each score now has the number itself (`application_match_scores.chunker_version`), and `apps/api/scripts/fill-chunker-versions.sql` copies it for existing rows. That must happen **before** the table is emptied, or old scores can no longer be told apart. `apps/api/scripts/empty-cv-vectors.sql` refuses until it has.
 2. Drop the table only once no older API version can still start, because that version reads and writes it.
-3. Remove what only serves stored vectors: `replaceChunkVectors`, `findChunkVectors`, `deleteStaleChunkVectors` and `isStillCurrent`.
+3. What only served stored vectors is gone: `replaceChunkVectors`, `findChunkVectors`, `deleteStaleChunkVectors` and `isStillCurrent`.
 4. Dropping a table is destructive, so `prisma db update` asks for confirmation (`apps/api/node_modules/@prisma/orm-postgres/skills/prisma-8/references/contract.md`; seen in ADR-0008's gate result).
 5. Update `docs/db-schema.md`, `docs/db-schema/match-scores.md`, `docs/db-schema/rules.md`, `.claude/rules/api/embedding-match.md` and `.claude/rules/api/recheck.md`.
 

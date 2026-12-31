@@ -77,16 +77,4 @@ export class ReembedRepository {
       .where((row) => row.model.neq(model))
       .deleteAndCount();
   }
-
-  /** Deletes the Application's chunk vectors made by a model other than `model`. */
-  async deleteStaleChunkVectors(
-    companyId: string,
-    jobId: string,
-    applicationId: string,
-    model: string,
-  ): Promise<number> {
-    return this.prisma.db.orm.public.CvChunkEmbedding.where({ companyId, jobId, applicationId })
-      .where((row) => row.model.neq(model))
-      .deleteAndCount();
-  }
 }

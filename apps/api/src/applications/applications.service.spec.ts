@@ -62,7 +62,7 @@ import {
   type Embedder,
   type EmbedResult,
 } from '../embedding/embedder.js';
-import type { ChunkVector, MatchScoreInput, RequirementVector } from '../embedding-match/embedding-match.js';
+import type { MatchScoreInput, RequirementVector } from '../embedding-match/embedding-match.js';
 import type { EmbeddingMatchRepository } from '../embedding-match/embedding-match.repository.js';
 import { EmbeddingMatchService } from '../embedding-match/embedding-match.service.js';
 import type { ApplicationsRepository } from './applications.repository.js';
@@ -348,7 +348,7 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
     this.answer('findCvText');
     const cv = this.saved.cvTexts.find((row) => this.saved.file(row.fileId)?.applicationId === applicationId);
     if (!cv || this.saved.file(cv.fileId)?.jobId !== jobId) return null;
-    return { status: cv.status, text: cv.text, createdAt: new Date(0) };
+    return { status: cv.status, text: cv.text };
   }
 
   async findCurrentRequirements(_companyId: string, jobId: string) {
@@ -365,15 +365,6 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
   async saveRequirementVectors(_companyId: string, _jobId: string, _version: number, rows: RequirementVector[]) {
     this.answer('saveRequirementVectors');
     this.requirementVectors.push(...rows);
-  }
-
-  async findChunkVectors() {
-    this.answer('findChunkVectors');
-    return [];
-  }
-
-  async replaceChunkVectors(_companyId: string, _jobId: string, _applicationId: string, _rows: ChunkVector[]) {
-    this.answer('replaceChunkVectors');
   }
 
   async saveScore(input: MatchScoreInput) {
@@ -2979,7 +2970,7 @@ describe('ApplicationsService', () => {
       expect(repository.matchScores).toMatchObject([embedderFailed]);
     });
 
-    it.each(['findCvText', 'saveRequirementVectors', 'replaceChunkVectors', 'saveScore'] as const)(
+    it.each(['findCvText', 'saveRequirementVectors', 'saveScore'] as const)(
       'answers the same, logs it and ends as not scored when the database fails in %s',
       async (call) => {
         seedWithRequirements(2);

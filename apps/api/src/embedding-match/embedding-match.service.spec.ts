@@ -8,13 +8,7 @@ import {
   type EmbedResult,
 } from '../embedding/embedder.js';
 import type { CurrentRequirements } from '../jobs/job.js';
-import type {
-  ChunkVector,
-  CvTextRow,
-  MatchScoreInput,
-  RequirementVector,
-  StoredChunkVector,
-} from './embedding-match.js';
+import type { CvTextRow, MatchScoreInput, RequirementVector } from './embedding-match.js';
 import type { EmbeddingMatchRepository } from './embedding-match.repository.js';
 import { EmbeddingMatchService } from './embedding-match.service.js';
 
@@ -45,25 +39,15 @@ interface FakeApplication {
   cv: CvTextRow | null;
 }
 
-type SeededCv = Pick<CvTextRow, 'status' | 'text'>;
-
 class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchRepository> {
   readonly applications: FakeApplication[] = [];
   readonly requirementVectors: (RequirementVector & { jobId: string; version: number })[] = [];
-  readonly chunkVectors: (StoredChunkVector & { applicationId: string })[] = [];
   readonly scores = new Map<string, MatchScoreInput>();
   /** Applications whose row is the `pending` one the submit transaction writes. */
   readonly pending = new Set<string>();
   private readonly versions = new Map<string, CurrentRequirements[]>();
-  /** Stands in for the database's `now()`: every row written is later than the one before. */
-  private now = 0;
 
   readonly reads = { cvText: 0, requirements: 0, requirementVectors: 0 };
-
-  private tick(): Date {
-    this.now += 1;
-    return new Date(this.now);
-  }
 
   seedVersion(jobId: string, requirements: Requirement[]): number {
     const list = this.versions.get(jobId) ?? [];
@@ -73,13 +57,13 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
     return version;
   }
 
-  seedApplication(id: string, jobId: string, cv: SeededCv | null): void {
-    this.applications.push({ id, jobId, cv: cv && { ...cv, createdAt: this.tick() } });
+  seedApplication(id: string, jobId: string, cv: CvTextRow | null): void {
+    this.applications.push({ id, jobId, cv });
   }
 
-  /** A CV replaced after it was scored: `cv_texts` rows are never updated, so it is a newer row. */
-  replaceCv(id: string, cv: SeededCv): void {
-    this.applications.find((a) => a.id === id)!.cv = { ...cv, createdAt: this.tick() };
+  /** A CV replaced after it was scored. */
+  replaceCv(id: string, cv: CvTextRow): void {
+    this.applications.find((a) => a.id === id)!.cv = cv;
   }
 
   async findCvText(_companyId: string, jobId: string, applicationId: string) {
@@ -110,20 +94,6 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
       );
       if (!exists) this.requirementVectors.push({ ...structuredClone(row), jobId, version });
     }
-  }
-
-  async replaceChunkVectors(_companyId: string, _jobId: string, applicationId: string, rows: ChunkVector[]) {
-    for (let i = this.chunkVectors.length - 1; i >= 0; i--) {
-      if (this.chunkVectors[i]!.applicationId === applicationId) this.chunkVectors.splice(i, 1);
-    }
-    const createdAt = this.tick();
-    for (const row of rows) this.chunkVectors.push({ ...structuredClone(row), createdAt, applicationId });
-  }
-
-  async findChunkVectors(_companyId: string, _jobId: string, applicationId: string) {
-    return this.chunkVectors
-      .filter((c) => c.applicationId === applicationId)
-      .map(({ applicationId: _a, ...row }) => structuredClone(row));
   }
 
   /** One row per Application: a later save replaces the earlier one, unless that one is better. */
@@ -158,10 +128,6 @@ class InMemoryEmbeddingMatchRepository implements PublicApi<EmbeddingMatchReposi
 
   scoreOf(applicationId: string) {
     return this.scores.get(applicationId);
-  }
-
-  chunkCount(applicationId: string) {
-    return this.chunkVectors.filter((c) => c.applicationId === applicationId).length;
   }
 }
 
@@ -223,7 +189,7 @@ describe('EmbeddingMatchService.score', () => {
     service = new EmbeddingMatchService(repository as unknown as EmbeddingMatchRepository, embedder);
   });
 
-  it('scores an Application: Requirement vectors, chunk vectors and a score row are stored', async () => {
+  it('scores an Application: the Requirement vectors and a score row are stored', async () => {
     const version = repository.seedVersion(JOB, [postgres, python]);
     repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
 
@@ -254,23 +220,18 @@ describe('EmbeddingMatchService.score', () => {
     expect(embedder.callsOfKind('document')).toHaveLength(1);
     expect(repository.requirementVectors.map((r) => r.requirementId).sort()).toEqual([POSTGRES, PYTHON].sort());
     expect(repository.requirementVectors.every((r) => r.model === 'fake-model' && r.dimensions === 3)).toBe(true);
-    expect(repository.chunkCount('a1')).toBe(1);
   });
 
-  it('stores the chunker version and an index per chunk, and no chunk text', async () => {
+  it('embeds every chunk of the CV, in one call', async () => {
     repository.seedVersion(JOB, [postgres]);
-    // 3,000 characters is many windows of CHUNK_SIZE_CHARS; the stored indexes are those of chunkCvText.
+    // 3,000 characters is many windows of CHUNK_SIZE_CHARS.
     const text = 'postgres '.repeat(334).slice(0, 3000);
-    const expectedChunks = chunkCvText(text);
-    expect(expectedChunks.length).toBeGreaterThan(1);
+    expect(chunkCvText(text).length).toBeGreaterThan(1);
     repository.seedApplication('a1', JOB, { status: 'readable', text });
 
     await service.score(target('a1'));
 
-    const chunks = await repository.findChunkVectors(COMPANY, JOB, 'a1');
-    expect(chunks.map((c) => c.chunkIndex)).toEqual(expectedChunks.map((_, index) => index));
-    expect(chunks.every((c) => c.chunkerVersion === CHUNKER_VERSION && c.model === 'fake-model' && c.dimensions === 3)).toBe(true);
-    expect(chunks.every((c) => !('text' in c))).toBe(true);
+    expect(embedder.callsOfKind('document')).toEqual([{ texts: chunkCvText(text), kind: 'document' }]);
   });
 
   it('saves the chunker version with a score, and a row that ends not scored after it has none', async () => {
@@ -317,7 +278,6 @@ describe('EmbeddingMatchService.score', () => {
 
     expect(outcome).toEqual({ outcome: 'not_scored', reason: 'embedder_failed' });
     expect(repository.scoreOf('a1')).toMatchObject({ status: 'not_scored', reason: 'embedder_failed', model: null });
-    expect(repository.chunkCount('a1')).toBe(0);
   });
 
   it('ends a vector of the wrong length as not scored (embedder failed)', async () => {
@@ -329,7 +289,6 @@ describe('EmbeddingMatchService.score', () => {
 
     expect(outcome).toEqual({ outcome: 'not_scored', reason: 'embedder_failed' });
     expect(repository.requirementVectors).toEqual([]);
-    expect(repository.chunkCount('a1')).toBe(0);
   });
 
   it('does not swallow an error that is not the embedder failing', async () => {
@@ -378,7 +337,6 @@ describe('EmbeddingMatchService.score', () => {
 
     expect(repository.scoreOf('a1')).toBeUndefined();
     expect(repository.requirementVectors).toEqual([]);
-    expect(repository.chunkCount('a1')).toBe(0);
     expect(embedder.calls).toEqual([]);
   });
 
@@ -548,84 +506,59 @@ describe('EmbeddingMatchService.score', () => {
     });
   });
 
-  describe('stored CV vectors', () => {
-    it('are compared again after a Requirements edit, with no call to embed the CV, for the same score', async () => {
+  describe('scoring the same CV again', () => {
+    it('embeds it again after a Requirements edit, for the same score', async () => {
       repository.seedVersion(JOB, [postgres, python]);
       repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
-      await service.score(target('a1'));
+      const first = await service.score(target('a1'));
 
       const newer = repository.seedVersion(JOB, [postgres, python]);
-      const outcome = await service.score(target('a1'));
-
-      expect(embedder.callsOfKind('document')).toHaveLength(1);
-      expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored', requirementsVersion: newer, model: 'fake-model' });
-      expect(outcome).toMatchObject({ outcome: 'scored' });
-      if (outcome.outcome === 'scored') expect(outcome.overall).toBeCloseTo(0.727273, 5);
-    });
-
-    it('are replaced when the embedding model changed', async () => {
-      repository.seedVersion(JOB, [postgres]);
-      repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
-      await service.score(target('a1'));
-
-      embedder.model = 'newer-model';
-      repository.seedVersion(JOB, [postgres]);
-      const outcome = await service.score(target('a1'));
+      const second = await service.score(target('a1'));
 
       expect(embedder.callsOfKind('document')).toHaveLength(2);
-      expect(outcome.outcome).toBe('scored');
-      expect(repository.scoreOf('a1')).toMatchObject({ model: 'newer-model' });
+      expect(second).toEqual(first);
+      expect(second).toEqual({ outcome: 'scored', overall: expect.closeTo(0.727273, 5) });
+      expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored', requirementsVersion: newer });
     });
 
-    it('are replaced when they were cut by another chunker version', async () => {
-      repository.seedVersion(JOB, [postgres]);
-      repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
-      await service.score(target('a1'));
-      repository.chunkVectors[0]!.chunkerVersion = 0;
-
-      await service.score(target('a1'));
-
-      expect(embedder.callsOfKind('document')).toHaveLength(2);
-      expect(await repository.findChunkVectors(COMPANY, JOB, 'a1')).toMatchObject([{ chunkerVersion: CHUNKER_VERSION }]);
-    });
-
-    it('are replaced when the CV changed, even to one of the same number of chunks', async () => {
+    it('scores a changed CV by its new text', async () => {
       repository.seedVersion(JOB, [postgres]);
       repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
       await service.score(target('a1'));
 
       repository.replaceCv('a1', { status: 'readable', text: OTHER_CV });
-      const outcome = await service.score(target('a1'));
 
-      expect(embedder.callsOfKind('document')).toHaveLength(2);
       // The painting CV's chunk has no postgres in it: 1 . 0 + 0 . 0 + 0 . 1 = 0.
-      expect(outcome).toEqual({ outcome: 'scored', overall: 0 });
+      expect(await service.score(target('a1'))).toEqual({ outcome: 'scored', overall: 0 });
     });
 
-    it('are replaced when the model now makes vectors of another length', async () => {
+    it.each([
+      ['another embedding model', () => (embedder.model = 'newer-model')],
+      ['the same model with longer vectors', () => (embedder.dimensions = 4)],
+    ])('scores a newer version of the Requirements with %s', async (_name, change) => {
       repository.seedVersion(JOB, [postgres]);
       repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
       await service.score(target('a1'));
 
-      embedder.dimensions = 4;
-      repository.seedVersion(JOB, [postgres]);
-      const outcome = await service.score(target('a1'));
+      change();
+      const newer = repository.seedVersion(JOB, [postgres]);
 
-      expect(embedder.callsOfKind('document')).toHaveLength(2);
-      expect(outcome.outcome).toBe('scored');
-      expect(await repository.findChunkVectors(COMPANY, JOB, 'a1')).toMatchObject([{ dimensions: 4 }]);
+      expect(await service.score(target('a1'))).toMatchObject({ outcome: 'scored' });
+      expect(repository.scoreOf('a1')).toMatchObject({ requirementsVersion: newer, model: embedder.model });
     });
 
-    it('are not written again when they are reused', async () => {
+    it('turns an earlier not-scored row into a scored one once the embedder works again', async () => {
       repository.seedVersion(JOB, [postgres]);
       repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
+      embedder.failWith = new EmbedderError('down');
       await service.score(target('a1'));
-      const before = await repository.findChunkVectors(COMPANY, JOB, 'a1');
+      expect(repository.scoreOf('a1')).toMatchObject({ status: 'not_scored', reason: 'embedder_failed' });
 
-      repository.seedVersion(JOB, [postgres]);
+      embedder.failWith = null;
       await service.score(target('a1'));
 
-      expect(await repository.findChunkVectors(COMPANY, JOB, 'a1')).toEqual(before);
+      expect(repository.scores.size).toBe(1);
+      expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored' });
     });
   });
 
@@ -650,38 +583,10 @@ describe('EmbeddingMatchService.score', () => {
       repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
 
       await service.score(target('a1'), {
-        cv: { status: 'readable', text: POSTGRES_CV, createdAt: new Date(0) },
+        cv: { status: 'readable', text: POSTGRES_CV },
       });
 
       expect(repository.reads.cvText).toBe(0);
-      expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored' });
-    });
-  });
-
-  describe('scoring the same Application twice', () => {
-    it('replaces its row and does not duplicate chunk vectors', async () => {
-      repository.seedVersion(JOB, [postgres]);
-      const text = 'postgres '.repeat(334).slice(0, 3000);
-      repository.seedApplication('a1', JOB, { status: 'readable', text });
-
-      await service.score(target('a1'));
-      await service.score(target('a1'));
-
-      expect(repository.scores.size).toBe(1);
-      expect(repository.chunkCount('a1')).toBe(chunkCvText(text).length);
-    });
-
-    it('turns an earlier not-scored row into a scored one once the embedder works again', async () => {
-      repository.seedVersion(JOB, [postgres]);
-      repository.seedApplication('a1', JOB, { status: 'readable', text: POSTGRES_CV });
-      embedder.failWith = new EmbedderError('down');
-      await service.score(target('a1'));
-      expect(repository.scoreOf('a1')).toMatchObject({ status: 'not_scored', reason: 'embedder_failed' });
-
-      embedder.failWith = null;
-      await service.score(target('a1'));
-
-      expect(repository.scores.size).toBe(1);
       expect(repository.scoreOf('a1')).toMatchObject({ status: 'scored' });
     });
   });

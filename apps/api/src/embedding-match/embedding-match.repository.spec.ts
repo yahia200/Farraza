@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Embedder } from '../embedding/embedder.js';
 import { recordingDb } from '../testing/recording-db.js';
-import type { ChunkVector, MatchScoreInput } from './embedding-match.js';
+import type { MatchScoreInput } from './embedding-match.js';
 import { EmbeddingMatchRepository } from './embedding-match.repository.js';
+import { EmbeddingMatchService } from './embedding-match.service.js';
 
 const COMPANY = 'c1111111-1111-4111-8111-111111111111';
 const JOB = 'b1111111-1111-4111-8111-111111111111';
@@ -82,24 +84,28 @@ describe('EmbeddingMatchRepository.saveScore', () => {
   });
 });
 
-describe('EmbeddingMatchRepository.replaceChunkVectors', () => {
-  const rows: ChunkVector[] = [{ chunkIndex: 0, chunkerVersion: 2, model: 'm', dimensions: 1, vector: [1] }];
-  const replaceWhenInsertFailsWith = (code: string) => {
-    const db = recordingDb((sql) => {
-      if (sql.startsWith('INSERT')) throw Object.assign(new Error('refused'), { code });
-      return [];
-    });
-    return { db, saved: new EmbeddingMatchRepository(db.prisma).replaceChunkVectors(COMPANY, JOB, APPLICATION, rows) };
-  };
+// Reads nothing either: the run and the CV text are given, as a Re-check does.
+describe('one scoring', () => {
+  it('writes the score and nothing of the CV', async () => {
+    const db = recordingDb((sql) => (sql.startsWith('INSERT') ? [{}] : []));
+    const vector = { model: 'm', dimensions: 1, vector: [1] };
+    const embedder: Embedder = {
+      pausedUntil: null,
+      embed: async (texts) => ({ model: 'm', dimensions: 1, vectors: texts.map(() => [1]) }),
+    };
 
-  it('leaves the rows of a run that wrote the same CV first', async () => {
-    const { db, saved } = replaceWhenInsertFailsWith('23505');
+    const { outcome } = await new EmbeddingMatchService(new EmbeddingMatchRepository(db.prisma), embedder).score(
+      { companyId: COMPANY, jobId: JOB, applicationId: APPLICATION },
+      {
+        run: {
+          requirements: { version: 1, requirements: [{ id: 'r1', text: 'Go', tier: 'must_have', keywords: [] }] },
+          requirementVectors: [{ requirementId: 'r1', ...vector }],
+        },
+        cv: { status: 'readable', text: 'Ten years of Go' },
+      },
+    );
 
-    await expect(saved).resolves.toBeUndefined();
-    expect(db.statements.at(-1)).toBe('ROLLBACK');
-  });
-
-  it('fails on any other database error', async () => {
-    await expect(replaceWhenInsertFailsWith('23503').saved).rejects.toMatchObject({ sqlState: '23503' });
+    expect(outcome).toBe('scored');
+    expect(db.statements).toEqual([expect.stringMatching(/^INSERT INTO "public"\."application_match_scores" /)]);
   });
 });

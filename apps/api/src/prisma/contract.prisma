@@ -479,7 +479,7 @@ model RequirementEmbedding {
   @@map("requirement_embeddings")
 }
 
-/// The embedding of one chunk of an Application's CV text (embedding match, Layer 3). The chunk text is not stored: it is recomputed from `cv_texts` with the same `chunkerVersion`. Replaced as a set when the Application is scored again; deleted with the Application.
+/// Not used: the vectors of a CV are no longer stored (ADR-0011). It held the embedding of each chunk of an Application's CV text. A later release drops it, once no API that writes it can start again.
 model CvChunkEmbedding {
   id             Uuid              @id @default(sql`gen_random_uuid()`)
   companyId      Uuid              @map("company_id")

@@ -125,7 +125,7 @@ export class RecheckService {
         { companyId, jobId, applicationId },
         {
           run,
-          cv: { status: 'readable', text, createdAt: scored.cvCreatedAt },
+          cv: { status: 'readable', text },
           signal: AbortSignal.timeout(RECHECK_SCORING_MS),
         },
       );

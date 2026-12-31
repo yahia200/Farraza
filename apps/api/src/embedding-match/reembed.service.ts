@@ -45,7 +45,6 @@ export type ReembedReport =
        */
       pausedUntil: Date | null;
       requirementVectorsCleared: number;
-      chunkVectorsCleared: number;
     };
 
 /**
@@ -76,8 +75,8 @@ export class ReembedService {
     const { dryRun = false, chunkSize = REEMBED_CHUNK_SIZE } = options;
 
     // One cheap call proves that the service is reachable before anything is cleared: an unreachable
-    // embedder throws here and nothing has been touched. Its result names the configured model, the
-    // same as `Embedder.model`.
+    // embedder throws here and nothing has been touched. Its result names the configured
+    // model.
     const { model } = await this.embedder.embed([REEMBED_PROBE_TEXT], 'document');
 
     const found = await this.repository.countStale(model, CHUNKER_VERSION);
@@ -93,7 +92,6 @@ export class ReembedService {
       unchanged: 0,
       pausedUntil: null as Date | null,
       requirementVectorsCleared: 0,
-      chunkVectorsCleared: 0,
     };
     if (dryRun || found === 0) return report;
 
@@ -115,13 +113,6 @@ export class ReembedService {
           );
           clearedJobs.add(jobId);
         }
-        report.chunkVectorsCleared += await this.repository.deleteStaleChunkVectors(
-          companyId,
-          jobId,
-          applicationId,
-          model,
-        );
-
         // If the embedder dies, `score` must leave the Application's previous result alone instead
         // of overwriting it with "embedder failed", so a rerun still finds it stale.
         const outcome = await this.scoring.score(target, { keepRowOnEmbedderFailure: true });
@@ -131,7 +122,7 @@ export class ReembedService {
           report.failed += 1;
           this.logger.warn(`Application ${applicationId} was not re-scored (the embedder failed)`);
           report.pausedUntil = this.embedder.pausedUntil;
-          // Every further call would be refused, after the old vectors were deleted.
+          // Every further call would be refused, after the next Job's old vectors were deleted.
           if (report.pausedUntil) return report;
         } else if (outcome.outcome === 'not_scored') {
           // Cannot be `embedder_failed` while `keepRowOnEmbedderFailure` is set; the guard keeps the type honest.

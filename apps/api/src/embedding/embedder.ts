@@ -31,12 +31,6 @@ export interface EmbedOptions {
 
 export interface Embedder {
   /**
-   * The configured model: what every `embed` result carries as `model`. Lets a caller tell
-   * whether vectors it has stored are still this model's without embedding anything.
-   */
-  readonly model: string;
-
-  /**
    * Until when the service refuses every call because a daily limit is used up, or
    * null when it can be called. While it is set, `embed` throws without calling the
    * service. It is only known after a refused call, so null is no promise that the

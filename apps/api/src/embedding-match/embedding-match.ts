@@ -19,22 +19,10 @@ export interface RequirementVector extends StoredVector {
   requirementId: string;
 }
 
-export interface ChunkVector extends StoredVector {
-  chunkIndex: number;
-  chunkerVersion: number;
-}
-
-/** A chunk vector read back: when it was written is what dates it against the CV text. */
-export interface StoredChunkVector extends ChunkVector {
-  createdAt: Date;
-}
-
 /** The Application's CV text row, found through its uploaded CV file. */
 export interface CvTextRow {
   status: 'readable' | 'unreadable' | 'failed';
   text: string;
-  /** A `cv_texts` row is never updated, so a changed CV is a newer row. */
-  createdAt: Date;
 }
 
 /** What `saveScore` is given: the one `application_match_scores` row of an Application. */

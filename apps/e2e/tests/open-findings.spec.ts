@@ -178,7 +178,7 @@ test.describe('open findings', { tag: '@findings' }, () => {
     const states = async () => (await matches()).map(({ state }) => state);
     expect(await states()).toEqual([{ status: 'scored' }, { status: 'scored' }]);
 
-    // The CVs have their vectors already. Only the changed Requirements are sent to the embedder again.
+    // The outage is in a Requirement, so it stops the scoring of both Applications.
     const outage = await startOutage();
     await saveRequirements(job, [postgres, requirement(`Has set up servers with Terraform ${outage.word}`, 'terraform')]);
     const before = await matches();
