@@ -36,11 +36,12 @@ function panelFor(refusal: CompanyCreationRefusal, email: string): React.ReactEl
         <Alert>
           <Building2Icon />
           <AlertTitle>{COMPANY_CREATION_REFUSALS.already_owner}</AlertTitle>
-          <AlertDescription className="mt-2">
+          {/* Not in an AlertDescription, which underlines every link in it, also one that looks like a button. */}
+          <div className="mt-2">
             <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               Back to your dashboard
             </Link>
-          </AlertDescription>
+          </div>
         </Alert>
       );
   }
