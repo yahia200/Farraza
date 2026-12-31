@@ -80,7 +80,7 @@ The form shows the web address before the person confirms. Anything else is fixe
 ### 9. Beta badge, feedback and contact
 
 - A small "Beta" badge on the landing page and in the dashboard. Nothing on the public apply pages, where it could make applicants doubt the company.
-- A "Send feedback" link in the dashboard that opens an email.
+- "Send feedback" in the dashboard opens a form with one text box. The message is stored in the table `feedback` with who sent it, when, and the page they were on (changed 2026-12-31; before, it opened an email).
 - The same address appears with "The beta is full". It is a setting, not text in the code, so it can later become an address at `farraza.app`. Yahia gave the address to start with, and it will be public.
 
 ### 10. The Waiting list

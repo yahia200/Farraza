@@ -151,8 +151,8 @@ On the onboarding page this replaces only the part under "I'm setting up my comp
 
 ### Beta label
 
-- A small "Beta" badge on the landing page's header and in the dashboard's sidebar. None on a Company's public pages, the apply form or emails. _(where exactly: filled in)_
-- "Send feedback" in the sidebar, near the account menu, for every role. It opens an email to the contact address with a subject. Nothing is stored. _(filled in)_
+- A small "Beta" badge on the landing page's header and in the dashboard's sidebar, inside the "Send feedback" button (changed 2026-12-31; before, beside the name Farraza at the top). None on a Company's public pages, the apply form or emails. _(where exactly: filled in)_
+- "Send feedback" in the sidebar, near the account menu, for every role. It opens a form, and the message is stored in the table `feedback` (changed 2026-12-31; before, it opened an email).
 - The landing page says "Free during the beta", that users will hear by email before limits or prices change, and that their data isn't wiped when the Beta ends. It names no date and no future price. Yahia approves the exact text.
 
 ### Release

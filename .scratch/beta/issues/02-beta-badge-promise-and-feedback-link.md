@@ -33,3 +33,7 @@ For later tickets:
 
 - 06: `contactEmail()` in `apps/web/lib/contact.ts` gives the address for "The beta is full". It is for the server only, so pass it to a client component as a prop.
 - 10: set `CONTACT_EMAIL` in Vercel before the web app is released, or the build fails.
+
+**2026-12-31, change.** "Send feedback" no longer opens an email: it opens a form, and the message is stored in the table `feedback` (`docs/db-schema/accounts.md`, §3.30). `CONTACT_EMAIL` is now read only by "Add company" and `/onboarding`, for each request, so the build no longer fails without it.
+
+**2026-12-31, change.** Yahia had the name "Farraza" removed from the sidebar and the badge moved into the "Send feedback" button. The collapsed sidebar shows no badge now, because the button is only its icon there.
