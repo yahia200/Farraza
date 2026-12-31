@@ -1,7 +1,7 @@
 /**
- * Makes a Job or an email link older, for rules that wait for hours or days. It is the one helper that
- * writes to the database (spec, D11), and only to `farraza_e2e`. A test names a Job or a link and an
- * age, never SQL, and still checks the result through a page or the API.
+ * Makes a Job or an email link older, for rules that wait for hours or days. With `fill-job.ts` it is
+ * the only helper that writes to the database (spec, D11), and only to `farraza_e2e`. A test names a Job
+ * or a link and an age, never SQL, and still checks the result through a page or the API.
  */
 import { createHash } from 'node:crypto';
 import { psql } from '../../../scripts/local-db.mjs';
@@ -18,7 +18,7 @@ export interface Age {
  * Its Applications keep their own dates.
  */
 export function makeJobOlder(job: Pick<Job, 'id'>, age: Age, database = DATABASE): void {
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(job.id)) throw new Error(`Refused: "${job.id}" is not a Job id.`);
+  assertJobId(job.id);
   const earlier = `interval '${wholeHours(age)} hours'`;
   const changed = write(
     database,
@@ -47,10 +47,15 @@ export function makeEmailLinkOlder(link: string, age: Age, database = DATABASE):
   if (!changed) throw new Error(`This link is no longer in the database: ${link}`);
 }
 
-/** Every change of an age goes through here. Returns what the statement returns. */
-function write(database: string, sql: string): string {
+/** Before an id goes into a statement. */
+export function assertJobId(id: string): void {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error(`Refused: "${id}" is not a Job id.`);
+}
+
+/** Every change a helper makes goes through here. Returns what the statement returns. */
+export function write(database: string, sql: string): string {
   // Stricter than `assertE2eName`: the other E2E databases are not for tests to change.
-  if (database !== 'farraza_e2e') throw new Error(`Refused: this helper only changes farraza_e2e, not "${database}".`);
+  if (database !== 'farraza_e2e') throw new Error(`Refused: the helpers only change farraza_e2e, not "${database}".`);
   return psql(database, sql);
 }
 
