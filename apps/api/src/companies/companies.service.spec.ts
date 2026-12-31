@@ -141,6 +141,7 @@ const fileOf = (buffer: Buffer) => ({ buffer, size: buffer.length });
 
 let repository: InMemoryCompaniesRepository;
 let storage: FakeStorage;
+let waitingList: InMemoryWaitingListRepository;
 let service: CompaniesService;
 /** The setting MAX_COMPANIES: undefined is no limit, as in development. */
 let maxCompanies: number | undefined;
@@ -149,6 +150,7 @@ beforeEach(async () => {
   maxCompanies = undefined;
   repository = new InMemoryCompaniesRepository();
   storage = new FakeStorage();
+  waitingList = new InMemoryWaitingListRepository();
   const moduleRef = await Test.createTestingModule({
     imports: [AuthorizationModule.forRoot()],
     providers: [CompanyPolicy],
@@ -158,7 +160,7 @@ beforeEach(async () => {
     moduleRef.get(AuthorizationService),
     storage as unknown as StorageService,
     { get: (name: string) => (name === 'MAX_COMPANIES' ? maxCompanies : undefined) } as unknown as ConfigService,
-    new InMemoryWaitingListRepository() as unknown as WaitingListRepository,
+    waitingList as unknown as WaitingListRepository,
   );
 });
 
@@ -295,6 +297,23 @@ describe('creating a Company', () => {
       addCompany('old-one', 'owner');
       expect(await service.creation(user)).toMatchObject({ refusal: 'already_owner' });
       expect(repository.counts).toEqual([]);
+    });
+
+    it('keeps a place for someone who was let in from the Waiting list, but only one', async () => {
+      maxCompanies = 0;
+      await waitingList.join(user.id);
+      await waitingList.join('user-2');
+      waitingList.rows.get(user.id)!.letInAt = new Date('2026-12-31T10:00:00Z');
+
+      expect(await service.creation(user)).toEqual({ refusal: null, onWaitingList: true });
+      await service.create(user, { name: 'River Bank' });
+
+      expect(await slugsOf()).toEqual(['river-bank']);
+      await expect(service.create(user, { name: 'Second Bank' })).rejects.toMatchObject({
+        response: { errorCode: 'already_owner' },
+      });
+      // The one behind them still waits.
+      expect(await service.creation({ ...user, id: 'user-2' })).toEqual({ refusal: 'beta_full', onWaitingList: true });
     });
 
     it('counts no further than the limit', async () => {

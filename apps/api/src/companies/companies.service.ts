@@ -48,11 +48,13 @@ export class CompaniesService {
   /**
    * Why the User may not create a Company: the first reason that applies, or null when they may.
    * `create` asks this too, so what the web app shows before the form is what the API then decides.
+   * Someone let in from the Waiting list has a place however many Companies exist. Using it marks
+   * nothing: being an Owner is what stops a second one.
    */
   async creationRefusal(user: User): Promise<CompanyCreationRefusal | null> {
     if (await this.companies.ownsCompany(user.id)) return 'already_owner';
     if (!user.emailVerified) return 'email_not_verified';
-    if (await this.isBetaFull()) return 'beta_full';
+    if ((await this.isBetaFull()) && !(await this.waitingList.isLetIn(user.id))) return 'beta_full';
     return null;
   }
 

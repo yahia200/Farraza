@@ -6,7 +6,7 @@
 
 ### The number of companies (the Beta)
 
-`MAX_COMPANIES` is a whole number, 0 or more. Every existing company counts, and once that many exist nobody new can create one ("The beta is full"); at 0 nobody can. Being added to a company always works. It is required when `NODE_ENV=production`: the API refuses to boot without it, and so do its commands, such as `reembed`. In development and tests, leaving it unset means no limit. To look at the full Beta, start the local API with `MAX_COMPANIES=0`. An empty value (`MAX_COMPANIES=`) is refused, not read as 0.
+`MAX_COMPANIES` is a whole number, 0 or more. Every existing company counts, and once that many exist nobody new can create one ("The beta is full"); at 0 nobody can. Being added to a company always works, and so does creating one for someone let in from the Waiting list. Once the Beta is full, let people in instead of raising the number, which newcomers could use up: `docs/deploy.md`, "Letting people in from the Waiting list". It is required when `NODE_ENV=production`: the API refuses to boot without it, and so do its commands (`reembed`, `let-in`). In development and tests, leaving it unset means no limit. To look at the full Beta, start the local API with `MAX_COMPANIES=0`. An empty value (`MAX_COMPANIES=`) is refused, not read as 0.
 
 ### Embedding service (Layer 3)
 

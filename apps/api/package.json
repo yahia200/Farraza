@@ -26,6 +26,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "contract:emit": "prisma contract emit",
+    "let-in": "node dist/companies/waiting-list/let-in.main.js",
     "reembed": "node dist/embedding-match/reembed.main.js",
     "seed": "pnpm --filter @repo/shared build && node scripts/seed-wizardlly.ts"
   },
