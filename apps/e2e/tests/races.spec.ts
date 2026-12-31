@@ -243,7 +243,7 @@ test.describe('two calls at once', { tag: '@races' }, () => {
 
   test('two Companies with the same name never share an address or an owner', async () => {
     await raceTenTimes(
-      () => Promise.all([createUser(), createUser()]),
+      () => Promise.all([createUser('Test Owner', { verified: true }), createUser('Test Owner', { verified: true })]),
       async (people) => {
         const name = `Twins ${people[0].id.slice(0, 8)}`;
         const answers = await Promise.all(people.map(({ api }) => api.call('POST', '/companies', { name })));

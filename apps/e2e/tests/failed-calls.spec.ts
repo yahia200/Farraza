@@ -225,7 +225,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
   test.describe('a lost reply', () => {
     test('to creating a Company says that it may have worked, and it did, once', async ({ newVisitor, faults }) => {
-      const user = await createUser('Salma Adel');
+      const user = await createUser('Salma Adel', { verified: true });
       const { page, address } = await newVisitor(user);
       const name = `Riverbank ${user.id.slice(0, 8)}`;
       await page.goto('/onboarding');
