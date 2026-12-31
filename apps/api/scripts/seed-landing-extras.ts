@@ -8,8 +8,8 @@
  *   4. adds teammates with each role for the members table (no password, can't sign in).
  * Not part of the app; safe to delete. Re-runnable: fixed ids, and existing rows are reused.
  *
- * It writes rows directly, so the cached public pages (careers, apply) catch up
- * after their cache life (`cacheLife('minutes')` in apps/web/lib/public-jobs.ts).
+ * It writes rows directly, so public pages (careers, apply) that were visited before can stay old for
+ * a week (apps/web/lib/public-jobs.ts). Saving the Company's settings in the app refreshes them all.
  *
  * Run from apps/api so dotenv picks up DATABASE_URL:
  *   node --experimental-strip-types scripts/seed-landing-extras.ts

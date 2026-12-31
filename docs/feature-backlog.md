@@ -98,8 +98,8 @@ Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The gl
 
 Decisions, reasons and a suggested build order, from 2026-12-31: [`.scratch/free-tier/decisions.md`](../.scratch/free-tier/decisions.md). The spec: [`.scratch/free-tier/spec.md`](../.scratch/free-tier/spec.md).
 
-- **To build:** stop storing CV vectors ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)) and delete those of old Requirements versions, cache public pages for one week together with three missed refreshes, and upload files only on Send, with clear progress.
-- **Done:** the main Neon database is capped at 0.5 CU. A file question allows at most 25 MB for video and 10 MB for documents and images.
+- **To build:** stop storing CV vectors ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)) and delete those of old Requirements versions, and upload files only on Send, with clear progress.
+- **Done:** the main Neon database is capped at 0.5 CU. Public pages stay cached for one week, and a save whose reply was lost refreshes them too. A file question allows at most 25 MB for video and 10 MB for documents and images.
 - **Stays as planned:** 200 Applications per Job ("Job tiers and the Application limit" above).
 - **No limit** on open Jobs per Company.
 

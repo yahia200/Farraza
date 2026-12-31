@@ -1,5 +1,5 @@
 /**
- * The web server keeps the public pages of a Company for an hour (apps/web/lib/public-jobs.ts). A test
+ * The web server keeps the public pages of a Company for a week (apps/web/lib/public-jobs.ts). A test
  * that a change shows on them calls `fillCache` before the change: without it, the test also passes for
  * pages that were never kept.
  *
