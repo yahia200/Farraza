@@ -53,16 +53,23 @@ export function withRealFileIds(
 }
 
 /**
- * The files that still need an upload before the application can be sent: the CV first, then in the
- * order of the form. An id without a file in the list can't be uploaded; `withRealFileIds` reports it.
+ * The picked files that belong to the application: the CV first, then in the order of the form. An id
+ * without a file in the list is left out; `withRealFileIds` reports it.
  */
-export function filesToUpload<T extends PickedFile>(
+export function filesOf<T extends PickedFile>(
   { cvFileId, answers }: FileAnswers,
   fields: readonly PublicFormField[],
   picked: readonly T[],
 ): T[] {
   const ids = [cvFileId, ...fields.filter(({ type }) => type === 'file').map(({ key }) => answers[key])];
-  return ids
-    .map((id) => picked.find((file) => file.id === id))
-    .filter((file): file is T => file !== undefined && file.fileId === null);
+  return ids.map((id) => picked.find((file) => file.id === id)).filter((file) => file !== undefined);
+}
+
+/** Those of `filesOf` that still need an upload before the application can be sent, in the same order. */
+export function filesToUpload<T extends PickedFile>(
+  application: FileAnswers,
+  fields: readonly PublicFormField[],
+  picked: readonly T[],
+): T[] {
+  return filesOf(application, fields, picked).filter(({ fileId }) => fileId === null);
 }

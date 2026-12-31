@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicFormField } from './answers.js';
-import { filesToUpload, withRealFileIds } from './picked-files.js';
+import { filesOf, filesToUpload, withRealFileIds } from './picked-files.js';
 
 const question = (key: string, label: string) => ({ key, presetKey: null, label, helpText: null, required: false });
 const CERTIFICATE = '11111111-1111-4111-8111-111111111111';
@@ -66,6 +66,19 @@ describe('withRealFileIds', () => {
         { path: PORTFOLIO, message: 'Upload this file again.' },
       ],
     });
+  });
+});
+
+describe('filesOf', () => {
+  it('lists every file of the application, uploaded or not: the CV first, then in the order of the form', () => {
+    const cv = { id: 'made-up-cv', fileId: 'real-cv' };
+    const certificate = { id: 'made-up-certificate', fileId: null };
+    const portfolio = { id: 'made-up-portfolio', fileId: 'real-portfolio' };
+    const removed = { id: 'made-up-removed', fileId: null };
+    const answers = { [PORTFOLIO]: 'made-up-portfolio', [CITY]: 'made-up-removed', [CERTIFICATE]: 'made-up-certificate' };
+
+    expect(filesOf({ cvFileId: 'made-up-cv', answers }, FIELDS, [portfolio, removed, certificate, cv])).toEqual([cv, certificate, portfolio]);
+    expect(filesOf({ answers: {} }, FIELDS, [cv])).toEqual([]);
   });
 });
 
