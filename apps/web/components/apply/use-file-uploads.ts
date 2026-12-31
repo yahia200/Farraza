@@ -11,12 +11,12 @@ export interface FileProgress {
   upload: UploadState;
 }
 
+/** `failed` waits for "Try again" or "Back to my answers"; from `sending` there is no way back. */
+export type SendPhase = 'uploading' | 'failed' | 'sending';
+
 export interface SendState {
-  /**
-   * What the progress screen shows, or null while the questions are on screen. `failed` waits for
-   * "Try again" or "Back to my answers"; from `sending` there is no way back.
-   */
-  progress: { files: readonly FileProgress[]; phase: 'uploading' | 'failed' | 'sending' } | null;
+  /** What the progress screen shows, or null while the questions are on screen. */
+  progress: { files: readonly FileProgress[]; phase: SendPhase } | null;
   /** What a screen reader hears: it changes when a file starts, finishes or fails, not with each percent. */
   announcement: string;
 }
@@ -107,14 +107,16 @@ export function useFileUploads({
         picked,
         upload: { status: toUpload.includes(picked) ? 'waiting' : 'done' },
       }));
-      const show = (phase: 'uploading' | 'failed' | 'sending', announcement = store.get().announcement) =>
+      const show = (phase: SendPhase, announcement = store.get().announcement) =>
         store.set({ progress: { files: rows, phase }, announcement });
       const setRow = (picked: PickedUpload, upload: UploadState) => {
         rows = rows.map((row) => (row.picked === picked ? { picked, upload } : row));
       };
       const end = (outcome: UploadsOutcome, announcement = ''): UploadsOutcome => {
         running.current = null;
-        show(outcome.kind === 'done' ? 'sending' : 'uploading', announcement);
+        if (outcome.kind === 'done') show('sending', announcement);
+        // The screen stays as it is while it leaves.
+        else store.set({ ...store.get(), announcement });
         return outcome;
       };
 

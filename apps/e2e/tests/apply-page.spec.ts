@@ -589,6 +589,7 @@ test.describe('apply page', { tag: '@apply' }, () => {
       await page.getByRole('button', { name: 'Back to my answers' }).click();
 
       const failed = step(page, 'Certificate');
+      await expect(failed).toBeFocused();
       await expect(failed.getByText(NOT_UPLOADED)).toBeVisible();
       await expect(failed.getByText('diploma.pdf')).toBeVisible();
       await next(page);
