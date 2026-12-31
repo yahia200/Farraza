@@ -70,6 +70,11 @@ export async function apiFetch(
   /** Other API cookies to forward besides the session, e.g. the OIDC transaction cookie (lib/oidc.ts). */
   { forwardCookies = [] }: { forwardCookies?: readonly string[] } = {},
 ): Promise<Response> {
+  return fetch(apiUrl(path), await requestOptions(init, forwardCookies));
+}
+
+/** What `apiFetch` sends. Throws on a cookie that can't be a header, before any call is made. */
+async function requestOptions(init: RequestInit, forwardCookies: readonly string[] = []): Promise<RequestInit> {
   const cookieStore = await cookies();
   const clientIp = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim();
   const secret = process.env.INTERNAL_API_SECRET;
@@ -92,19 +97,23 @@ export async function apiFetch(
   if (init.body && !(init.body instanceof FormData) && !requestHeaders.has('content-type')) {
     requestHeaders.set('content-type', 'application/json');
   }
-  return fetch(apiUrl(path), { ...init, headers: requestHeaders, cache: 'no-store' });
+  return { ...init, headers: requestHeaders, cache: 'no-store' };
 }
 
 /**
  * `apiFetch` for a change that may have happened even though no reply came back: `null` instead of a
  * thrown error, so the action can still refresh what the change shows on and return a failure.
+ *
+ * Only a call that was made counts as "no reply". A visitor can send a cookie that can't be a header,
+ * and would otherwise clear any company's cached public pages with it.
  */
-export async function apiFetchOrNoReply(path: string, init?: RequestInit): Promise<Response | null> {
+export async function apiFetchOrNoReply(path: string, init: RequestInit = {}): Promise<Response | null> {
+  const options = await requestOptions(init);
   try {
-    return await apiFetch(path, init);
+    return await fetch(apiUrl(path), options);
   } catch (error) {
     unstable_rethrow(error); // Next.js's own signals are not a lost reply
-    console.error(`No reply from the API for ${init?.method ?? 'GET'} ${path}`, error);
+    console.error(`No reply from the API for ${init.method ?? 'GET'} ${path}`, error);
     return null;
   }
 }
