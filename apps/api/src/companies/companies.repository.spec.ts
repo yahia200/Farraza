@@ -92,6 +92,19 @@ describe('CompaniesRepository.findMembership', () => {
   });
 });
 
+describe('CompaniesRepository.countUpTo', () => {
+  it('reads the ids of all Companies, no more of them than asked for', async () => {
+    const db = recordingDb(() => [{ id: 'company-1' }, { id: 'company-2' }]);
+
+    await expect(new CompaniesRepository(db.prisma, config).countUpTo(20)).resolves.toBe(2);
+
+    expect(db.statements).toHaveLength(1);
+    expect(db.statements[0]).toMatch(/ LIMIT 20$/);
+    expect(db.statements[0]).not.toContain(' WHERE ');
+    expect(db.columnsRead('companies')).toEqual(['id']);
+  });
+});
+
 describe('CompaniesRepository.createWithOwner', () => {
   const input = { name: 'Acme', slug: 'acme', ownerId: 'user-1' };
   /** A database that answers each statement, where the User owns a Company or not. */

@@ -18,6 +18,7 @@ import { CompaniesRepository } from './companies.repository.js';
 import type { CompanyWithRole, Company, UploadedLogo } from './company.js';
 import type { CreateCompanyDto } from './dto/create-company.dto.js';
 import { AuthorizationService } from '@nestjs/authorization';
+import { ConfigService } from '@nestjs/config';
 import type { UpdateCompanyDto } from './dto/update-company.dto.js';
 import type { User } from '../users/user.js';
 import { CompanyPolicy } from './company.policy.js';
@@ -33,6 +34,7 @@ export class CompaniesService {
     private readonly companies: CompaniesRepository,
     private readonly authorization: AuthorizationService,
     private readonly storage: StorageService,
+    private readonly config: ConfigService,
   ) { }
 
   /**
@@ -42,7 +44,19 @@ export class CompaniesService {
   async creation(user: User): Promise<CompanyCreation> {
     if (await this.companies.ownsCompany(user.id)) return { refusal: 'already_owner' };
     if (!user.emailVerified) return { refusal: 'email_not_verified' };
+    if (await this.isBetaFull()) return { refusal: 'beta_full' };
     return { refusal: null };
+  }
+
+  /**
+   * Whether as many Companies exist as MAX_COMPANIES allows; never without that setting. No lock
+   * joins this to the insert in `create`, so when several people create one at the same moment, the
+   * number can go over by one or two. That is accepted (.scratch/beta/spec.md, "Creating a Company"):
+   * a lock would make every new Company wait for the others.
+   */
+  private async isBetaFull(): Promise<boolean> {
+    const limit = this.config.get<number>('MAX_COMPANIES');
+    return limit !== undefined && (await this.companies.countUpTo(limit)) >= limit;
   }
 
   /** The address to show before the User confirms. It reserves nothing: `create` finds out if it is still free. */

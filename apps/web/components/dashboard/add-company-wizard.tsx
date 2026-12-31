@@ -37,7 +37,15 @@ interface CreatedCompany {
  * draws the page again with that refusal, possibly before the new company is known here. So it only
  * counts while nothing is being created, or it would take the place of step 2.
  */
-export function AddCompanyWizard({ refusal, email }: { refusal: CompanyCreationRefusal | null; email: string }) {
+export function AddCompanyWizard({
+  refusal,
+  email,
+  contact,
+}: {
+  refusal: CompanyCreationRefusal | null;
+  email: string;
+  contact: string;
+}) {
   const [company, setCompany] = useState<CreatedCompany>();
   const [creating, setCreating] = useState(false);
 
@@ -60,7 +68,7 @@ export function AddCompanyWizard({ refusal, email }: { refusal: CompanyCreationR
           <CardTitle>Add a company</CardTitle>
         </CardHeader>
         <CardContent>
-          <CompanyCreationRefused refusal={refusal} email={email} />
+          <CompanyCreationRefused refusal={refusal} email={email} contact={contact} />
         </CardContent>
       </Card>
     );

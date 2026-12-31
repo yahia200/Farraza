@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { AuthorizationError, AuthorizationModule, AuthorizationService } from '@nestjs/authorization';
+import type { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { companyLogo, createCompanySchema, LOGO_MAX_UPLOAD_BYTES } from '@repo/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +42,8 @@ class InMemoryCompaniesRepository implements PublicApi<CompaniesRepository> {
   ];
 
   readonly memberships: MembershipRow[] = [];
+  /** How far each count of the Companies was asked to go. */
+  readonly counts: number[] = [];
   private nextId = 2;
 
   private toCompany({ logoUrl, logoUploadedAt, ...row }: Row): Company {
@@ -66,6 +69,11 @@ class InMemoryCompaniesRepository implements PublicApi<CompaniesRepository> {
     this.rows.push(row);
     this.memberships.push({ userId: ownerId, companyId: row.id, role: 'owner' });
     return this.toCompany(row);
+  }
+
+  async countUpTo(upTo: number) {
+    this.counts.push(upTo);
+    return Math.min(this.rows.length, upTo);
   }
 
   async ownsCompany(userId: string) {
@@ -132,8 +140,11 @@ const fileOf = (buffer: Buffer) => ({ buffer, size: buffer.length });
 let repository: InMemoryCompaniesRepository;
 let storage: FakeStorage;
 let service: CompaniesService;
+/** The setting MAX_COMPANIES: undefined is no limit, as in development. */
+let maxCompanies: number | undefined;
 
 beforeEach(async () => {
+  maxCompanies = undefined;
   repository = new InMemoryCompaniesRepository();
   storage = new FakeStorage();
   const moduleRef = await Test.createTestingModule({
@@ -144,6 +155,7 @@ beforeEach(async () => {
     repository as unknown as CompaniesRepository,
     moduleRef.get(AuthorizationService),
     storage as unknown as StorageService,
+    { get: (name: string) => (name === 'MAX_COMPANIES' ? maxCompanies : undefined) } as unknown as ConfigService,
   );
 });
 
@@ -235,6 +247,61 @@ describe('creating a Company', () => {
       reason: { response: { errorCode: 'already_owner' } },
     });
     expect(await slugsOf()).toEqual(['river-bank']);
+  });
+
+  // Acme exists in every one of these, and it is someone else's.
+  describe('when the number of Companies is limited', () => {
+    it('refuses with a 409 and its code once that many exist', async () => {
+      maxCompanies = 1;
+      expect(await service.creation(user)).toEqual({ refusal: 'beta_full' });
+
+      const refused = service.create(user, { name: 'River Bank' });
+
+      await expect(refused).rejects.toBeInstanceOf(ConflictException);
+      await expect(refused).rejects.toMatchObject({
+        response: { errorCode: 'beta_full', message: 'The beta is full.' },
+      });
+      expect(await slugsOf()).toEqual([]);
+    });
+
+    it('lets the last one in, and nobody after', async () => {
+      maxCompanies = 2;
+      expect(await service.creation(user)).toEqual({ refusal: null });
+
+      await service.create(user, { name: 'River Bank' });
+
+      expect(await slugsOf()).toEqual(['river-bank']);
+      expect(await service.creation({ ...user, id: 'user-2' })).toEqual({ refusal: 'beta_full' });
+    });
+
+    it('lets nobody in at 0, also when no Company exists', async () => {
+      maxCompanies = 0;
+      repository.rows.length = 0;
+
+      expect(await service.creation(user)).toEqual({ refusal: 'beta_full' });
+    });
+
+    it('has no limit without the setting, and counts nothing', async () => {
+      expect(await service.creation(user)).toEqual({ refusal: null });
+      expect(repository.counts).toEqual([]);
+    });
+
+    it('gives the two other reasons first, without counting', async () => {
+      maxCompanies = 0;
+      expect(await service.creation(unverified)).toEqual({ refusal: 'email_not_verified' });
+      addCompany('old-one', 'owner');
+      expect(await service.creation(user)).toEqual({ refusal: 'already_owner' });
+      expect(repository.counts).toEqual([]);
+    });
+
+    it('counts no further than the limit', async () => {
+      maxCompanies = 1;
+      addCompany('elsewhere', 'recruiter');
+
+      await service.creation(user);
+
+      expect(repository.counts).toEqual([1]);
+    });
   });
 
   describe('its web address', () => {

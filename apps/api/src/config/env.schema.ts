@@ -60,7 +60,7 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
 
-  // Read only for the SMTP_URL rule below.
+  // Read only for the production rules below.
   NODE_ENV: z.string().optional(),
 
   // Mail: SMTP_URL sends real email; without it, LogMailTransport prints to
@@ -68,6 +68,18 @@ export const envSchema = z.object({
   // MAIL_FROM is the envelope sender.
   SMTP_URL: z.url().optional(),
   MAIL_FROM: z.string().min(1).default('Farraza <accounts@farraza.app>'),
+
+  // How many Companies may exist during the Beta; every existing one counts, and
+  // 0 lets nobody create one. Unset means no limit (development and tests only:
+  // required in production, below). Digits only, because `z.coerce.number()`
+  // reads an empty `MAX_COMPANIES=` line as 0. Docs: `pipe` and `int` in
+  // node_modules/zod/v4/classic/schemas.d.ts.
+  MAX_COMPANIES: z
+    .string()
+    .regex(/^\d+$/, 'must be a whole number, 0 or more')
+    .transform(Number)
+    .pipe(z.int())
+    .optional(),
 
   // Embedding service for Layer 3 (candidate matching; ADR-0008, ADR-0010). No
   // provider means Layer 3 is off: nothing is scored or shown, and the API still
@@ -106,6 +118,11 @@ export const envSchema = z.object({
   .refine((env) => env.NODE_ENV !== 'production' || env.SMTP_URL !== undefined, {
     path: ['SMTP_URL'],
     message: 'SMTP_URL is required when NODE_ENV is "production" (without it, email is only logged)',
+  })
+  // Without it the Beta would have no limit, and nobody would notice.
+  .refine((env) => env.NODE_ENV !== 'production' || env.MAX_COMPANIES !== undefined, {
+    path: ['MAX_COMPANIES'],
+    message: 'MAX_COMPANIES is required when NODE_ENV is "production" (without it, any number of companies can be created)',
   })
   // Logos show on the https:// public pages, where an http:// image is mixed content.
   .refine((env) => env.NODE_ENV !== 'production' || env.S3_PUBLIC_URL.startsWith('https://'), {

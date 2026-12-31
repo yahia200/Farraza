@@ -31,7 +31,15 @@ type Path = 'owner' | 'employee';
  * create one now; joining a team works all the same.
  * Choice cards: https://ui.shadcn.com/docs/components/base/field (Choice Card)
  */
-export function OnboardingChoice({ email, refusal }: { email: string; refusal: CompanyCreationRefusal | null }) {
+export function OnboardingChoice({
+  email,
+  refusal,
+  contact,
+}: {
+  email: string;
+  refusal: CompanyCreationRefusal | null;
+  contact: string;
+}) {
   const [path, setPath] = useState<Path>();
 
   return (
@@ -68,7 +76,11 @@ export function OnboardingChoice({ email, refusal }: { email: string; refusal: C
       </FieldSet>
 
       {path === 'owner' &&
-        (refusal ? <CompanyCreationRefused refusal={refusal} email={email} /> : <CreateCompanyForm create={createCompany} />)}
+        (refusal ? (
+          <CompanyCreationRefused refusal={refusal} email={email} contact={contact} />
+        ) : (
+          <CreateCompanyForm create={createCompany} />
+        ))}
       {path === 'employee' && <JoinInstructions email={email} />}
     </FieldGroup>
   );

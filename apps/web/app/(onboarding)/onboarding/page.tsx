@@ -6,6 +6,7 @@ import { OnboardingChoice } from '@/components/onboarding/onboarding-choice';
 import { Spinner } from '@/components/ui/spinner';
 
 
+import { contactEmail } from '@/lib/contact';
 import { getCompanyCreation, getCurrentUser, getMyCompanies } from '@/lib/dal';
 import { AuthCard } from '@/components/auth/auth-card';
 
@@ -36,7 +37,7 @@ async function Onboarding() {
       description="One quick step before you start hiring."
       footer={<NotYou name={user.name} />}
     >
-      <OnboardingChoice email={user.email} refusal={refusal} />
+      <OnboardingChoice email={user.email} refusal={refusal} contact={contactEmail()} />
     </AuthCard>
   );
 }

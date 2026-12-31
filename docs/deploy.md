@@ -2,6 +2,12 @@
 
 The API image is the root `Dockerfile`. Cloud Run builds and deploys it through the GitHub connection set up in the Cloud Run console (continuous deployment), so there is no pipeline file in this repo. The gate before a new revision takes traffic is a **startup probe** set on the service.
 
+## Before a release: new required variables
+
+The API refuses to start when a required variable is missing (`docs/environment.md`), so set a new one on the service **before** the version that needs it is deployed (Cloud Run console: the service, **Containers** tab, **Variables & Secrets**, then **View diff & redeploy**. Docs: https://docs.cloud.google.com/run/docs/configuring/services/environment-variables).
+
+- `MAX_COMPANIES`: how many companies may exist during the Beta, `20` at its start. The ones that exist already count. An older version ignores it. Changing it needs a new revision, not a code change.
+
 ## The startup probe
 
 Set it on the service, not in the repo (Cloud Run console: the service, **Containers** tab, **Health checks**, **Add health check**, type **Startup check**, probe type **HTTP**; then **View diff & redeploy**). Docs: https://docs.cloud.google.com/run/docs/configuring/healthchecks.

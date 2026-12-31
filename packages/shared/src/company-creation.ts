@@ -8,6 +8,7 @@ import type { MemberRole } from './members.js';
 export const COMPANY_CREATION_REFUSALS = {
   already_owner: 'Each account can own one company during the beta.',
   email_not_verified: 'Verify your email first.',
+  beta_full: 'The beta is full.',
 } as const;
 export type CompanyCreationRefusal = keyof typeof COMPANY_CREATION_REFUSALS;
 

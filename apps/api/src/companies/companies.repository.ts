@@ -30,6 +30,15 @@ export class CompaniesRepository {
     return row ? this.toCompany(row) : null;
   }
 
+  /**
+   * How many Companies exist, counting no further than `upTo`. It selects ids under a LIMIT instead of
+   * `count(*)`, as `JobsRepository.countApplicationsUpTo` does.
+   */
+  async countUpTo(upTo: number): Promise<number> {
+    const rows = await this.companies.select('id').limit(upTo).all();
+    return rows.length;
+  }
+
   /** Whether the User is the Owner of any Company. */
   async ownsCompany(userId: string): Promise<boolean> {
     return (await this.memberships.where({ userId, role: 'owner' }).first()) !== null;

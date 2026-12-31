@@ -4,6 +4,7 @@ import { AddCompanyWizard } from '@/components/dashboard/add-company-wizard';
 import { FormSkeleton, SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { contactEmail } from '@/lib/contact';
 import { getCompanyCreation, getCurrentUser } from '@/lib/dal';
 
 export const metadata: Metadata = { title: 'Add company · Farraza' };
@@ -25,7 +26,7 @@ export default function AddCompanyPage() {
 
 async function AddCompany() {
   const [{ email }, { refusal }] = await Promise.all([getCurrentUser(), getCompanyCreation()]);
-  return <AddCompanyWizard refusal={refusal} email={email} />;
+  return <AddCompanyWizard refusal={refusal} email={email} contact={contactEmail()} />;
 }
 
 /** Step 1: the step, the title and its note, then one field and its button. */

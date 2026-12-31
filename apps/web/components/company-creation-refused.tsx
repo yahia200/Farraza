@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Building2Icon, MailWarningIcon } from 'lucide-react';
+import { Building2Icon, HourglassIcon, MailWarningIcon } from 'lucide-react';
 import { Fade } from '@animate-ui/react/primitives/effects/fade';
 import { COMPANY_CREATION_REFUSALS, type CompanyCreationRefusal } from '@repo/shared';
 import { ResendVerificationButton } from '@/components/auth/resend-verification-button';
@@ -10,11 +10,19 @@ import { buttonVariants } from '@/components/ui/button';
  * In place of the form that creates a company, on onboarding and "Add company": why the user can't
  * create one, and what they can do about it. One `case` for each reason in `COMPANY_CREATION_REFUSALS`.
  */
-export function CompanyCreationRefused({ refusal, email }: { refusal: CompanyCreationRefusal; email: string }) {
-  return <Fade>{panelFor(refusal, email)}</Fade>;
+export function CompanyCreationRefused(props: CompanyCreationRefusedProps) {
+  return <Fade>{panelFor(props)}</Fade>;
 }
 
-function panelFor(refusal: CompanyCreationRefusal, email: string): React.ReactElement {
+interface CompanyCreationRefusedProps {
+  refusal: CompanyCreationRefusal;
+  /** The user's own address. */
+  email: string;
+  /** Where to write to Farraza: `contactEmail()`, which only the server can read. */
+  contact: string;
+}
+
+function panelFor({ refusal, email, contact }: CompanyCreationRefusedProps): React.ReactElement {
   switch (refusal) {
     case 'email_not_verified':
       return (
@@ -42,6 +50,16 @@ function panelFor(refusal: CompanyCreationRefusal, email: string): React.ReactEl
               Back to your dashboard
             </Link>
           </div>
+        </Alert>
+      );
+    case 'beta_full':
+      return (
+        <Alert>
+          <HourglassIcon />
+          <AlertTitle>The beta is full</AlertTitle>
+          <AlertDescription>
+            We can&apos;t add new companies right now. Questions? Write to <a href={`mailto:${contact}`}>{contact}</a>.
+          </AlertDescription>
         </Alert>
       );
   }
