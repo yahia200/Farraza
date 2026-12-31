@@ -22,6 +22,17 @@ export interface CompanyCreation {
   refusal: CompanyCreationRefusal | null;
 }
 
+/** The answer of `GET /api/company-creation/address`: a free web address for a name. Nothing is reserved. */
+export interface CompanyAddress {
+  slug: string;
+}
+
+/**
+ * `errorCode` of the API's 409 when someone else took the web address first. Not one of
+ * `COMPANY_CREATION_REFUSALS`: the User may create a Company, only not at this address.
+ */
+export const COMPANY_ADDRESS_TAKEN_CODE = 'address_taken';
+
 /** Whether someone with these memberships is an Owner. During the Beta, an Owner can't create another Company. */
 export function ownsCompany(memberships: readonly { role: MemberRole }[]): boolean {
   return memberships.some(({ role }) => role === 'owner');

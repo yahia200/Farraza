@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { AuthorizationError, AuthorizationModule, AuthorizationService } from '@nestjs/authorization';
 import { Test } from '@nestjs/testing';
-import { companyLogo, LOGO_MAX_UPLOAD_BYTES } from '@repo/shared';
+import { companyLogo, createCompanySchema, LOGO_MAX_UPLOAD_BYTES } from '@repo/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { samplePdf } from '../testing/sample-files.js';
 import type { StorageService } from '../storage/storage.service.js';
@@ -235,6 +235,67 @@ describe('creating a Company', () => {
       reason: { response: { errorCode: 'already_owner' } },
     });
     expect(await slugsOf()).toEqual(['river-bank']);
+  });
+
+  describe('its web address', () => {
+    it.each([
+      ['Acme Inc.', 'acme-inc'],
+      ['HP', 'hp-company'],
+      ['خطوتين', 'company'],
+      ['Settings Ltd', 'settings-ltd'],
+    ])('is made from the name: %s', async (name, slug) => {
+      expect(await service.addressFor(name)).toEqual({ slug });
+    });
+
+    it.each([
+      ['taken', 'Acme', /^acme-[0-9a-f]{4}$/],
+      ['reserved for a page of the app', 'Dashboard', /^dashboard-[0-9a-f]{4}$/],
+      ['taken and as long as it gets', 'a'.repeat(100), /^a{30}-[0-9a-f]{4}$/],
+    ])('gets a random ending when it is %s', async (_why, name, expected) => {
+      addCompany('a'.repeat(30), 'recruiter');
+
+      const { slug } = await service.addressFor(name);
+
+      expect(slug).toMatch(expected);
+      // What is shown has to pass the check when it comes back.
+      expect(createCompanySchema.parse({ name, slug })).toEqual({ name, slug });
+    });
+
+    it('is not reserved by asking for it', async () => {
+      await service.addressFor('River Bank');
+
+      expect(await service.addressFor('River Bank')).toEqual({ slug: 'river-bank' });
+      expect(await slugsOf()).toEqual([]);
+    });
+
+    it('is the one the User confirmed, whatever the name would give', async () => {
+      const company = await service.create(user, { name: 'River Bank', slug: 'river-bank-9f3c' });
+
+      expect(company).toMatchObject({ name: 'River Bank', slug: 'river-bank-9f3c' });
+    });
+
+    it('is refused with a 409 and its code when someone took it meanwhile, and never swapped', async () => {
+      const refused = service.create(user, { name: 'Acme', slug: 'acme' });
+
+      await expect(refused).rejects.toBeInstanceOf(ConflictException);
+      await expect(refused).rejects.toMatchObject({ response: { errorCode: 'address_taken' } });
+      expect(await slugsOf()).toEqual([]);
+    });
+
+    it('is not what an Owner hears about, also when it is their own Company that took it', async () => {
+      await service.create(user, { name: 'River Bank', slug: 'river-bank' });
+
+      await expect(service.create(user, { name: 'River Bank', slug: 'river-bank' })).rejects.toMatchObject({
+        response: { errorCode: 'already_owner' },
+      });
+    });
+
+    it.each([
+      ['Acme', /^acme-[0-9a-f]{4}$/],
+      ['Dashboard', /^dashboard-[0-9a-f]{4}$/],
+    ])('is picked by the API when none is sent: %s', async (name, expected) => {
+      expect((await service.create(user, { name })).slug).toMatch(expected);
+    });
   });
 });
 

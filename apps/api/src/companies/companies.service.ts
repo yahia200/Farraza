@@ -1,12 +1,14 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import {
+  COMPANY_ADDRESS_TAKEN_CODE,
   COMPANY_CREATION_REFUSALS,
   companyLogoKey,
   isLogoContentType,
   LOGO_MAX_UPLOAD_BYTES,
   LOGO_REFUSED_MESSAGE,
   RESERVED_COMPANY_SLUGS,
+  type CompanyAddress,
   type CompanyCreation,
   type CompanyCreationRefusal,
 } from '@repo/shared';
@@ -43,19 +45,27 @@ export class CompaniesService {
     return { refusal: null };
   }
 
+  /** The address to show before the User confirms. It reserves nothing: `create` finds out if it is still free. */
+  async addressFor(name: string): Promise<CompanyAddress> {
+    return { slug: await this.availableSlug(name) };
+  }
+
   async create(user: User, CreateCompanyDto: CreateCompanyDto): Promise<CompanyWithRole> {
     const { refusal } = await this.creation(user);
     if (refusal) throw creationRefused(refusal);
-    const slug = await this.availableSlug(CreateCompanyDto.name);
+    // An address that was sent is the one the User saw, so it is used as it is or refused.
+    const slug = CreateCompanyDto.slug ?? (await this.availableSlug(CreateCompanyDto.name));
     try {
       const company = await this.companies.createWithOwner({ name: CreateCompanyDto.name, slug, ownerId: user.id });
       // Another request of theirs created one since the check above.
       if (!company) throw creationRefused('already_owner');
       return { ...company, role: 'owner' };
     } catch (error) {
-      // Someone took the slug between the check and the insert (same handling as JobsService.create).
+      // Someone took the slug since it was found free (same handling as JobsService.create).
       if (isUniqueViolation(error)) {
-        throw new ConflictException('A company with this address was just created. Try again.');
+        throw new ConflictException('A company with this address was just created. Try again.', {
+          errorCode: COMPANY_ADDRESS_TAKEN_CODE,
+        });
       }
       throw error;
     }

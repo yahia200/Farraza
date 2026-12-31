@@ -34,8 +34,25 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'verify-email',
 ]);
 
-export const createCompanySchema = z.strictObject({ name: companyName });
+/** Nobody types an address, so this says no more: a new one comes from confirming the name again. */
+const COMPANY_SLUG_ERROR = "This web address can't be used.";
+
+// Same rule as the companies_slug_format CHECK in contract.prisma.
+const companySlug = z
+  .string({ error: COMPANY_SLUG_ERROR })
+  .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, { error: COMPANY_SLUG_ERROR })
+  .refine((slug) => !RESERVED_COMPANY_SLUGS.has(slug), { error: COMPANY_SLUG_ERROR });
+
+/** `slug` is the web address that the person saw and confirmed. Without it, the API picks one from the name. */
+export const createCompanySchema = z.strictObject({
+  name: companyName,
+  slug: companySlug.optional(),
+});
 export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
+
+/** The query of `GET /api/company-creation/address`: the name to make a web address from. */
+export const companyAddressQuerySchema = z.strictObject({ name: companyName });
+export type CompanyAddressQuery = z.infer<typeof companyAddressQuerySchema>;
 
 const LOGO_URL_ERROR = 'Enter a link that starts with https://.';
 const BRAND_COLOR_ERROR = 'Enter a color as # and 6 hex digits, like #1a73e8.';

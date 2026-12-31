@@ -49,6 +49,7 @@ The tenant.
 | `updated_at` | `updatedAt` | `timestamptz` | NOT NULL, set by the ORM |
 
 - CHECK `companies_slug_format`: `slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`
+  `createCompanySchema` (`@repo/shared`) has the same rule for the address that a User confirmed, and refuses the reserved ones.
 - CHECK `companies_brand_color_format`: `brand_color ~ '^#[0-9a-fA-F]{6}$'`
 - CHECK `companies_logo_one_source`: `logo_url IS NULL OR logo_uploaded_at IS NULL`. A company has one logo: a link or an upload, whichever was saved last.
 - An upload has no `files` row (those need a Job). Its object key comes from the company id, and the address in API responses (`logoUrl`) is built from it on read, so no bucket address is stored.
