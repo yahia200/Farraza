@@ -22,7 +22,7 @@ What to know about them:
 
 - **Areas** are the tags of the tests. Run every area the change can reach:
   - `@smoke`: the main journey, from sign-up to a hired Candidate.
-  - `@auth`: sign-in, sessions, password reset, email verification.
+  - `@auth`: sign-in, sessions, password reset, email verification, who may create a Company.
   - `@apply`: the apply form: every question type, required answers, CV upload and autofill.
   - `@public-pages`: a change shows at once on the cached Company page and apply page.
   - `@lists`: New applications, Unseen, Waiting for your rating, what the board and its counts show.

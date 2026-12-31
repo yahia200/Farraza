@@ -240,7 +240,9 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       expect(await lost.settled()).toEqual(['POST /companies']);
 
       expect((await user.api.ok('GET', '/companies')).map((company: { name: string }) => company.name)).toEqual([name]);
-      await page.goto('/dashboard');
+      // Whoever presses again anyway gets no second one, and is led to the first.
+      await lost.remove();
+      await page.getByRole('button', { name: 'Create company' }).click();
       await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     });
 
