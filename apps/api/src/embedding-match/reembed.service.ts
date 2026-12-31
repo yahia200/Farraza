@@ -25,7 +25,7 @@ export type ReembedReport =
       /** The configured model every touched Application now uses. */
       model: string;
       dryRun: boolean;
-      /** Applications on another model, "model changed", or scored with an older chunker, when the run began. */
+      /** Applications on another model, "model changed", or scored with another chunker version or none, when the run began. */
       found: number;
       /** Applications tried (0 in a dry run). `scored + sum(notScored) + failed + unchanged`. */
       touched: number;
@@ -55,11 +55,10 @@ export type ReembedReport =
  * `reembed.main.ts`; nothing in the API calls it.
  *
  * Idempotent and safe to rerun: an Application is stale while its score row names another model
- * (or says `model_changed`) or its chunk vectors were cut by another chunker version, and scoring
- * it again replaces that row and the chunk set, so a finished run leaves
- * nothing stale and a second run finds nothing. A run that dies half way leaves the rest stale
- * for the next one. The Applications are walked by id with a cursor, so one that scoring cannot
- * update (its CV file is gone) cannot hold the run in a loop.
+ * (or says `model_changed`), or holds a score of another chunker version or of none, and scoring
+ * it again replaces that row, so a finished run leaves nothing stale and a second run finds nothing.
+ * A run that dies half way leaves the rest stale for the next one. The Applications are walked by id
+ * with a cursor, so one that scoring cannot update (its CV file is gone) cannot hold the run in a loop.
  */
 @Injectable()
 export class ReembedService {

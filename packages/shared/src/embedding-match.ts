@@ -32,7 +32,7 @@ export const CHUNK_OVERLAP_CHARS = CHUNK_OVERLAP_TOKENS * CHARS_PER_TOKEN;
  */
 export const SCORED_CV_CHARS = 6_000;
 /**
- * Stored beside every chunk vector. Bump it whenever `chunkCvText` would cut the same text
+ * Stored with every score and beside every chunk vector. Bump it whenever `chunkCvText` would cut the same text
  * differently (size, overlap, blank rule, `SCORED_CV_CHARS`) OR the way `scoreApplication` combines chunk scores changes,
  * so stored scores made the old way can be told apart (the re-embed command re-scores them). Version 1
  * was 1600-character windows scored by the best chunk; 2 is 200-character windows scored by the mean
