@@ -6,15 +6,15 @@
 
 **Status:** ready-for-agent
 
-- [ ] Nothing is uploaded, and no upload link is asked for, before Send. A failed check of the answers uploads nothing
-- [ ] At the pick: type, size and length are checked, a large image is made smaller, and the CV is read for Autofill, as today. The file then shows as ready but not sent yet
-- [ ] Next, Skip and Send don't wait for an upload any more, only for the short work at the pick
-- [ ] After Send, files upload one at a time, the CV first and then in the order of the form. Each upload link is asked for just before its file is sent
-- [ ] The progress screen shows each file with its name and state (waiting, uploading with percent and MB, done, failed), one bar for all files by size, and then "Sending your application…". The total is a pure function in the shared package with unit tests
+- [x] Nothing is uploaded, and no upload link is asked for, before Send. A failed check of the answers uploads nothing
+- [x] At the pick: type, size and length are checked, a large image is made smaller, and the CV is read for Autofill, as today. The file then shows as ready but not sent yet
+- [x] Next, Skip and Send don't wait for an upload any more, only for the short work at the pick
+- [x] After Send, files upload one at a time, the CV first and then in the order of the form. Each upload link is asked for just before its file is sent
+- [x] The progress screen shows each file with its name and state (waiting, uploading with percent and MB, done, failed), one bar for all files by size, and then "Sending your application…". The total is a pure function in the shared package with unit tests
 - [ ] When a file fails, the others still upload and the application is not sent. The Applicant is back at the form with a message on that file's question, and every answer is kept
-- [ ] The next Send uploads only files that have no real id yet: failed, new, replaced or refused ones
+- [x] The next Send uploads only files that have no real id yet: failed, new, replaced or refused ones
 - [ ] Send waits at most 5 seconds in all for the CV text, beside the uploads. No answer is filled in after Send. The extra read of the CV at "Try again" is gone, and ADR-0006 has a note about it
-- [ ] A screen reader hears when a file starts, finishes or fails, but not each percent. With reduced motion nothing is animated
+- [x] A screen reader hears when a file starts, finishes or fails, but not each percent. With reduced motion nothing is animated
 - [ ] Without any file, Send works as it does today
 - [x] End-to-end tests: nothing is uploaded before Send, Autofill works before any upload, the recruiter gets the last picked file, the progress names the file that is uploading, a second Send uploads only what is missing, and a refused file leads back to its question. The shared upload helper and the existing file tests follow the new order. written, type-checked and linted. Not run: the suite runs only before a push to `main`
 - [ ] The look and motion were checked in the browser pane: a slow connection, a phone width, reduced motion
@@ -32,3 +32,5 @@
 - `shouldReadCvAgain` in `@repo/shared` lost its "Try again" moment. A CV is read at most twice.
 - A lost connection while asking for an upload link now says "The upload could not reach the server." instead of the browser's own words.
 - For ticket 09: `useFileUploads` holds the `AbortController` of the running upload and answers `stopped` when it is aborted. `FileUploadItem` still has `onRetry`, which nothing uses until then.
+- Checked in the browser pane on 2026-12-31, after the merge, with the storage slowed to 0.5 and 1.5 MB a second. Seen: nothing uploaded and no link asked for before Send; Autofill at the pick; a replaced file; a photo reduced from 2.2 to 1.1 MB; the progress screen on a wide and a 375 px screen; the messages for a screen reader; a second file that failed, then a Send that uploaded only that one; a CV that was no PDF, refused, with the portfolio kept; the last picked files in the stored application. Reduced motion was switched on for the scripts only (Motion's own check), not for the CSS rules.
+- Still to look at together with ticket 09: files after a failed one, a job without any file, and a slow CV read.
