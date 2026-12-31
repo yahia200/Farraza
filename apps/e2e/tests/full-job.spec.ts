@@ -98,7 +98,7 @@ test.describe('a full Job', { tag: '@apply' }, () => {
     await expect(shown(page, FULL)).toHaveCount(0);
 
     const late = await new ApiClient().call('POST', `${job.publicPath}/applications`, submission());
-    expect(late).toEqual({ status: 409, body: { message: FULL, code: 'job_full' } });
+    expect(late).toEqual({ status: 409, body: { message: FULL, errorCode: 'job_full' } });
   });
 
   test('an Application to a Job with room leaves its page cached', async ({ page, newVisitor, faults }) => {

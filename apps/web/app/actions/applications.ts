@@ -44,7 +44,7 @@ function cleanSource(source: string | undefined): string | undefined {
 
 /** Whether the API refused because the Job is full. */
 function refusedAsFull(response: Response, body: ApiErrorBody): boolean {
-  return response.status === 409 && body.code === JOB_FULL_CODE;
+  return response.status === 409 && body.errorCode === JOB_FULL_CODE;
 }
 
 /** Whether the API's answer to a saved Application says that the Job is full now. */

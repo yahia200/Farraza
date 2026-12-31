@@ -665,9 +665,9 @@ function fileConflict(file: WantedFile | undefined): ConflictException {
   return new ConflictException({ message, errors: [{ path: file ? pathOf(file) : 'cvFileId', message }] });
 }
 
-/** 409 for a Job that holds as many Applications as it accepts. The web app recognises it by its `code`. */
+/** 409 for a Job that holds as many Applications as it accepts. The web app recognises it by its `errorCode`. */
 function jobFull(): ConflictException {
-  return new ConflictException({ message: JOB_FULL_MESSAGE, code: JOB_FULL_CODE });
+  return new ConflictException({ message: JOB_FULL_MESSAGE, errorCode: JOB_FULL_CODE });
 }
 
 /** 400 in the same `{ message, errors }` shape as validation failures (common/validation-errors.ts). */

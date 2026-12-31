@@ -2250,7 +2250,7 @@ describe('ApplicationsService', () => {
   });
 
   describe('a full Job', () => {
-    const FULL = { status: 409, response: { code: JOB_FULL_CODE, message: JOB_FULL_MESSAGE } };
+    const FULL = { status: 409, response: { errorCode: JOB_FULL_CODE, message: JOB_FULL_MESSAGE } };
     const CV = 'c1111111-1111-4111-8111-111111111111';
 
     /** An open job that already holds this many Applications. */

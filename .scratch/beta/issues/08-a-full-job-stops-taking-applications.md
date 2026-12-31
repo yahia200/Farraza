@@ -37,5 +37,5 @@ Choices:
 For later tickets:
 
 - 09: `APPLICATION_LIMIT` is in `packages/shared/src/application-limit.ts`; the rule for "87 of 100" fits there. `fillJob(job, total)` (`apps/e2e/support/fill-job.ts`) fills a Job in the test database.
-- Refusals with a code: the API's body is `{ message, code }`, and `ApiErrorBody.code` (`apps/web/lib/api.ts`) reads it.
+- Refusals with a code: the API's body is `{ message, errorCode }`, and `ApiErrorBody.errorCode` (`apps/web/lib/api.ts`) reads it. (This was `code` until ticket 04 gave every refusal the same field.)
 - 10: no new variable and no schema change. Jobs that hold 100 or more are full as soon as this ships, and their cached pages keep the form until the first refused Send, or up to a week.

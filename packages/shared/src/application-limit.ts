@@ -6,7 +6,7 @@
  */
 export const APPLICATION_LIMIT = 100;
 
-/** `code` of the API's 409 for a full Job, so that nobody has to read the message to recognise it. */
+/** `errorCode` of the API's 409 for a full Job, so that nobody has to read the message to recognise it. */
 export const JOB_FULL_CODE = 'job_full';
 
 /** What an Applicant reads about a full Job: on its page, and at Send when it filled up meanwhile. */
