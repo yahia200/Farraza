@@ -288,7 +288,7 @@ test.describe('the web address of a new Company', { tag: '@auth' }, () => {
       expect(await asked.settled()).toEqual(['GET /company-creation/address']);
       expect(await slugsOf(user)).toEqual([]);
 
-      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
       await expect(companyName(page)).toHaveValue(typo);
       await expect(companyName(page)).toBeFocused();
       const slug = await nameCompany(page, name);
