@@ -93,7 +93,11 @@ export function CompanySwitcher({ companies }: { companies: MyCompany[] }) {
                 )}
               </DisabledReason>
             ) : (
-              <DropdownMenuLinkItem render={<Link href="/companies/new" />} className={ADD_COMPANY_ITEM}>
+              // No prefetch: it would ask the API whether they may create a company each time the menu opens.
+              <DropdownMenuLinkItem
+                render={<Link href="/companies/new" prefetch={false} />}
+                className={ADD_COMPANY_ITEM}
+              >
                 <AddCompanyLabel />
               </DropdownMenuLinkItem>
             )}
