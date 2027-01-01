@@ -1,6 +1,6 @@
-/** The two ways to look at a job's candidates; `table` is the default and has no ?view. */
-export type CandidatesView = 'table' | 'board';
+import { keptFilterParams, type CandidatesView } from '@repo/shared';
 
+/** `table` is the default and has no ?view. */
 export function parseView(value: string | string[] | null | undefined): CandidatesView {
   return value === 'board' ? 'board' : 'table';
 }
@@ -13,11 +13,24 @@ export function candidatesPath(companySlug: string, jobSlug: string) {
 /**
  * A link into a job's Candidates: the list, or with `application` that candidate's sheet, which is a
  * route of its own below the list (candidates/[applicationId]). ?view=board (omitted for the default
- * table) says which view is behind it.
+ * table) says which view is behind it. Of `params`, the current URL's, the link keeps the filters.
  */
-export function candidatesHref(basePath: string, { view, application }: { view: CandidatesView; application?: string }) {
+export function candidatesHref(
+  basePath: string,
+  {
+    view,
+    application,
+    params,
+  }: {
+    view: CandidatesView;
+    application?: string;
+    params?: Iterable<[string, string]>;
+  },
+) {
   const path = application ? `${basePath}/${encodeURIComponent(application)}` : basePath;
-  return view === 'board' ? `${path}?view=board` : path;
+  const query = keptFilterParams(params ?? []);
+  if (view === 'board') query.set('view', 'board');
+  return query.size > 0 ? `${path}?${query}` : path;
 }
 
 /**

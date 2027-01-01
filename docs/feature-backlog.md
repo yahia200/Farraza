@@ -22,7 +22,7 @@ The first slice is built (`.scratch/screening-rules/spec.md`, ADR-0005, `docs/db
 
 Check that the CV mentions each Requirement's terms. Shows matched or not matched plus the terms found. Flags a missed must-have, never rejects. Layer 2 reads the CV only: text answers are Layer 1's (word rules on `short_text` and `long_text`).
 
-**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: the legal review, and no filter or sort on the marker yet.
+**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: the legal review. The marker can be filtered on since 2027-01-01 (`.scratch/candidate-filters/spec.md`); there is no sort on it.
 
 **Designed and ticketed (2026-11-06):** spec and nine tickets in `.scratch/keyword-match/`, background work decided in ADR-0007 (since replaced by ADR-0010). Decided: manager-supplied keywords, a pure-function matcher, versioned Requirements, results stored at submit, and a manual Re-check for Applications that need it.
 
@@ -84,6 +84,16 @@ The candidate list returns every Application at once (nothing in `apps/api/src/a
 - Check how the board (all cards per stage) and the table each fetch before choosing offset or cursor paging.
 - Once it lands, the sort by Match rank moves to the database: `must_haves_matched`, then `nice_to_haves_matched` (both in `application_requirement_results`), then `score` (`application_match_scores`), each highest first, and a missing score after every score. A score counts only when it is `scored` and of the current Requirements version.
 - The rank is over all active Applications of the Job, before any filter. So number them first and filter and cut the page afterwards, or the numbers change with the page. Those without a rank stay last in both directions. The rules are in `apps/api/src/pipeline/match-rank.ts`, and whether a Re-check is needed is also a question about the whole Job, not about one page.
+- Filters run in the browser, over every Application already loaded (`filterCandidates` in `packages/shared/src/candidate-filters.ts`; decided on 2027-01-01). With pages they would only see one page, so they have to move to the server in the same change.
+
+### Filter candidates by education
+
+Narrow a Job's candidate list by degree, university and similar. Asked for on 2027-01-01, while designing the first candidate filters, which cover only Highlighted questions.
+
+- The answers are sub-questions of the Education Repeating group (`education.degree`, `education.school`, `education.field_of_study` in `packages/shared/src/preset-keys.ts`). A group can't be a Highlighted question, so the candidate list doesn't get these answers today and the API has to send them.
+- Degree is a select. School and field of study are free text, so one university can be written many ways.
+- An Applicant can have several Entries. Decide whether any Entry may match or only the highest or latest one, and whether degree and school have to match in the same Entry.
+- It needs the Education group on the Job's form. Decide what to show for a Job without it.
 
 ### Beta limits and waiting list
 

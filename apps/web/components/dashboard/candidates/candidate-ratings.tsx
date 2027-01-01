@@ -1,8 +1,8 @@
-import { RATING_CRITERIA, RATING_MAX, type RatingSummary } from '@repo/shared';
+import { formatAverageRating, RATING_CRITERIA, RATING_MAX, type RatingSummary } from '@repo/shared';
 import { Badge } from '@/components/ui/badge';
 import type { RatingView } from '@/lib/dal';
 import { LocalDate } from '@/components/local-time';
-import { AverageRatingLabel, formatAverageRating } from './average-rating-label';
+import { AverageRatingLabel } from './average-rating-label';
 import { RatingControl } from './rating-control';
 import { RatingStarIcon } from './rating-star-icon';
 

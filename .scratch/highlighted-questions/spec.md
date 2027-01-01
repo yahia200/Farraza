@@ -94,7 +94,7 @@ Every decision here was settled with the owner: the grilling session settled the
 
 ## Out of Scope
 
-- Filtering or searching the list by a Highlighted question. (Sorting was out of scope at first and was added later: the API sends each answer raw and tagged by type, and the web table sorts by it, so a number sorts as a number and a date in time order. Blank answers and answers of another type than the column's latest sort last.)
+- Filtering or searching the list by a Highlighted question. (Filters were added on 2027-01-01: `.scratch/candidate-filters/spec.md`.) (Sorting was out of scope at first and was added later: the API sends each answer raw and tagged by type, and the web table sorts by it, so a number sorts as a number and a date in time order. Blank answers and answers of another type than the column's latest sort last.)
 - Choosing the order of Highlighted questions (form order only).
 - Highlighting a Repeating group, a sub-question or a file Question, or a rule for summarising them.
 - A per-user or per-company choice of Highlighted questions, or defaults copied between Jobs.

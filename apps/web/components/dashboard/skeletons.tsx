@@ -174,10 +174,13 @@ export function FormBuilderSkeleton({ questions = 3 }: { questions?: number }) {
 export function CandidatesSkeleton() {
   return (
     <SkeletonGroup label="Loading candidates" className="flex flex-col gap-4">
-      <div className="flex items-center gap-2" aria-hidden="true">
+      <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="size-8" />
-        <Skeleton className="ml-auto h-9 w-36 rounded-3xl" />
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+          <Skeleton className="h-9 flex-1 rounded-3xl sm:w-64 sm:flex-none" />
+          <Skeleton className="h-9 w-24 rounded-3xl" />
+        </div>
       </div>
       <TableSkeleton columns={4} rows={6} />
     </SkeletonGroup>

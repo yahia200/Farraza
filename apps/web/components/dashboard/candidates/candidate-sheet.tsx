@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useParams, useRouter, useSelectedLayoutSegment } from 'next/navigation';
+import { useParams, useRouter, useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { candidatesHref, candidatesPath } from './candidates-href';
 import { useCandidatesView } from './use-candidates-view';
@@ -23,6 +23,7 @@ export function CandidateSheet({ children }: { children: ReactNode }) {
   const { companySlug, jobSlug } = useParams<{ companySlug: string; jobSlug: string }>();
   const closeHref = candidatesHref(candidatesPath(companySlug, jobSlug), {
     view: useCandidatesView(),
+    params: useSearchParams(),
   });
   const [dismissed, setDismissed] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);

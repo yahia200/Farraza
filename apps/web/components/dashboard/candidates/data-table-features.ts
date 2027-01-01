@@ -1,8 +1,5 @@
 import {
-  columnFilteringFeature,
-  createFilteredRowModel,
   createSortedRowModel,
-  filterFn_equals,
   rowSortingFeature,
   sortFn_basic,
   sortFn_text,
@@ -15,23 +12,19 @@ import type { ApplicationSummary } from '@/lib/dal';
 export type CandidateRow = ApplicationSummary;
 
 export interface CandidatesTableMeta {
-  /** The candidates path; a row links below it, to the candidate's route, to open the sheet. */
-  basePath: string;
+  /** The link of a row: the candidate's own route, which opens the sheet over this table. */
+  hrefFor: (applicationId: string) => string;
 }
 
 /**
- * TanStack Table v9 setup for a job's candidates: sorting, plus column
- * filtering for the stage filter. Same pattern as the jobs list
- * (components/dashboard/jobs/data-table-features.ts).
+ * TanStack Table v9 setup for a job's candidates: sorting. The filters are not the table's: the board
+ * has them too, so `CandidatesViews` narrows the list before either view gets it.
  */
 export const candidatesTableFeatures = tableFeatures({
   rowSortingFeature,
-  columnFilteringFeature,
   sortedRowModel: createSortedRowModel(),
-  filteredRowModel: createFilteredRowModel(),
   // `basic` compares numbers: stages sort by their pipeline position.
   sortFns: { text: sortFn_text, basic: sortFn_basic },
-  filterFns: { equals: filterFn_equals },
   tableMeta: {} as CandidatesTableMeta,
   columnMeta: {} as DataTableColumnMeta,
 });

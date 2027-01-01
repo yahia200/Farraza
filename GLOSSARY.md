@@ -124,6 +124,10 @@ _Avoid_: Criterion (a Criterion is a Rating dimension), Skill, Screening rule (a
 An Application's place among a Job's active Applications, 1 for the closest match to the Job's Requirements. More must-have Requirements matched by keyword comes first, then more nice-to-haves, and how close the CV text is only breaks ties; equal Applications share a rank. It moves as others apply or leave the running, and it is a guide: someone is always first, even when nobody fits, and it never rejects, moves or flags anyone. An Application that can't be ranked, such as one whose CV can't be read or that was last checked against older Requirements, shows "–", which is not a low rank. After a change of the Requirements, a Re-check brings the ranks back; past the Edit limit the Requirements can no longer change.
 _Avoid_: Score, rating (a Rating is given by a Member), grade
 
+**Candidates toolbar**:
+The row above a Job's candidate list, the same one for the table and the board. It holds what decides how the list is shown: the choice of table or board, the picker for Highlighted questions, and the filters.
+_Avoid_: Filter bar (it holds more than filters), header, action bar
+
 **Quiet job**:
 An open Job that has received no Application for 14 days, counted only once it has been open that long, so a newly opened Job is never quiet. A full Job is never quiet either: nobody can apply to it.
 _Avoid_: Stale, inactive, dead

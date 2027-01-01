@@ -8,7 +8,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { HighlightedQuestion, PipelineCard } from "@/lib/dal";
 import { cn } from "@/lib/utils";
 import { AverageRatingLabel } from "./average-rating-label";
-import { candidatesHref } from "./candidates-href";
 import { ContactActions } from "./contact-actions";
 import { FlagMarker } from "./flag-marker";
 import { MissedMustHaveMarker } from "./missed-must-have-marker";
@@ -43,7 +42,7 @@ export function CandidateCard({
   highlightedQuestions,
   stageId,
   stages,
-  basePath,
+  hrefFor,
   canMove,
   canDrag,
   onMove,
@@ -54,7 +53,8 @@ export function CandidateCard({
   /** The stage the card is in now (the optimistic one). */
   stageId: string;
   stages: MoveStageOption[];
-  basePath: string;
+  /** The link of a card: the candidate's own route, which opens the sheet over the board. */
+  hrefFor: (applicationId: string) => string;
   canMove: boolean;
   canDrag: boolean;
   onMove: (applicationId: string, toStageId: string) => void;
@@ -117,7 +117,7 @@ export function CandidateCard({
     >
       <Link
         ref={handleRef}
-        href={candidatesHref(basePath, { view: "board", application: card.id })}
+        href={hrefFor(card.id)}
         scroll={false}
         draggable={false}
         // Named by the candidate alone, not every answer below the name.

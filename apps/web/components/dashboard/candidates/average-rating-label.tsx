@@ -1,14 +1,7 @@
+import { formatAverageRating } from '@repo/shared';
 import type { CardRating } from '@/lib/dal';
 import { cn } from '@/lib/utils';
 import { RatingStarIcon } from './rating-star-icon';
-
-/**
- * An Average rating to one decimal. `toFixed` rather than `Intl.NumberFormat`: it never
- * depends on the locale, so the server render and the browser agree.
- */
-export function formatAverageRating(average: number): string {
-  return average.toFixed(1);
-}
 
 /**
  * An Application's Average rating and how many Members gave one, as the table and the board card

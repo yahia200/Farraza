@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import type { ApplicationStatus } from '@repo/shared';
 import { useTable } from '@tanstack/react-table';
 import { DataTable } from '@/components/data-table/data-table';
@@ -23,21 +23,22 @@ const STATUS_ROW_TINTS: Partial<Record<ApplicationStatus, string>> = {
 };
 
 /**
- * A job's candidates in the shared <DataTable>, narrowed to the stage chosen in StageFilter. After
+ * A job's candidates in the shared <DataTable>, already narrowed by the filters. After
  * Candidate comes the Match rank, when the Job has Requirements, then a column for each of the Job's
  * Highlighted questions.
  */
 export function CandidatesTable({
   data,
-  stagePosition,
+  emptyMessage,
   highlightedQuestions,
   matchRank,
   canRecheck,
   meta,
 }: {
+  /** The candidates the filters leave. */
   data: CandidateRow[];
-  /** The position of the one stage to show; undefined shows them all. */
-  stagePosition: number | undefined;
+  /** Shown in place of the rows when there are none. */
+  emptyMessage: ReactNode;
   highlightedQuestions: HighlightedQuestion[];
   /** Null when the Job has no Requirements: the table then has no Match rank column. */
   matchRank: BoardMatchRank | null;
@@ -51,27 +52,23 @@ export function CandidatesTable({
     () => candidateColumns({ highlightedQuestions, matchRank, canRecheck }),
     [highlightedQuestions, matchRank, canRecheck],
   );
-  // Controlled: CandidatesViews owns the choice, because its Select is drawn outside the table
-  // (@tanstack/react-table skills/table-state/SKILL.md, "Control a slice"). Nothing in the table
-  // changes the filter, so there is no onColumnFiltersChange.
-  const columnFilters = useMemo(
-    () => (stagePosition === undefined ? [] : [{ id: 'stage', value: stagePosition }]),
-    [stagePosition],
-  );
   const table = useTable({
     features: candidatesTableFeatures,
     columns,
     data,
     meta,
     initialState: { sorting: DEFAULT_SORTING },
-    state: { columnFilters },
   });
 
   return (
-    <DataTable
-      table={table}
-      rowClassName={(row) => STATUS_ROW_TINTS[row.status]}
-      emptyMessage={stagePosition === undefined ? 'No one has applied yet.' : 'No candidates in this stage.'}
-    />
+    <div className="@container">
+      <DataTable
+        table={table}
+        rowClassName={(row) => STATUS_ROW_TINTS[row.status]}
+        // As wide as the part of the table on screen, less the cell's padding and the frame, and it stays there:
+        // centred in the whole table it could be out of sight.
+        emptyMessage={<div className="sticky left-3 w-[calc(100cqw-1.5rem-2px)]">{emptyMessage}</div>}
+      />
+    </div>
   );
 }

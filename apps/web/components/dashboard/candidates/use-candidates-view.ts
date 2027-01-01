@@ -1,7 +1,8 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { type CandidatesView, parseView } from './candidates-href';
+import type { CandidatesView } from '@repo/shared';
+import { parseView } from './candidates-href';
 
 /**
  * The view in the URL (?view=board). Read in the browser because the list and the sheet live in the
