@@ -48,10 +48,10 @@ export async function generateMetadata({
   const { companySlug } = await params;
   const data = await loadCompany(companySlug);
   if (!data) {
-    return { title: "Company not found · Farraza" };
+    return { title: "Company not found" };
   }
   return {
-    title: `Jobs at ${data.company.name}`,
+    title: { absolute: `Jobs at ${data.company.name}` },
     description: `Open positions at ${data.company.name}. Apply directly.`,
   };
 }

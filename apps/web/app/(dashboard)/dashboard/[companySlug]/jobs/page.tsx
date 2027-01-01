@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/empty";
 import { getJobs, type MyCompany } from "@/lib/dal";
 
-export const metadata: Metadata = { title: "Jobs · Farraza" };
+export const metadata: Metadata = { title: "Jobs" };
 
 export default function JobsPage({
   params,

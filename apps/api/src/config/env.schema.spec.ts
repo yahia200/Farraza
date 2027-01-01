@@ -58,6 +58,7 @@ describe('validateEnv', () => {
       NODE_ENV: 'production',
       SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
       S3_PUBLIC_URL: 'https://logos.example.com',
+      MAX_COMPANIES: '20',
     });
 
     expect(env.SMTP_URL).toBe('smtp://user:pass@smtp.example.com:587');
@@ -93,6 +94,7 @@ describe('validateEnv', () => {
         NODE_ENV: 'production',
         SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
         S3_PUBLIC_URL: 'https://logos.example.com',
+        MAX_COMPANIES: '20',
       });
 
       expect(env.EMBEDDING_PROVIDER).toBeUndefined();
@@ -178,7 +180,12 @@ describe('validateEnv', () => {
     });
 
     it('refuses an http address in production, where the logo would be mixed content', () => {
-      const production = { ...valid(), NODE_ENV: 'production', SMTP_URL: 'smtp://user:pass@smtp.example.com:587' };
+      const production = {
+        ...valid(),
+        NODE_ENV: 'production',
+        SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
+        MAX_COMPANIES: '20',
+      };
 
       expect(() => validateEnv(production)).toThrow(/S3_PUBLIC_URL/);
       expect(validateEnv({ ...production, S3_PUBLIC_URL: 'https://logos.example.com' }).S3_PUBLIC_URL).toBe(
@@ -188,6 +195,33 @@ describe('validateEnv', () => {
 
     it('refuses a value that is not an http(s) address', () => {
       expect(() => validateEnv({ ...valid(), S3_PUBLIC_URL: 'logos.example.com' })).toThrow(/S3_PUBLIC_URL/);
+    });
+  });
+
+  describe('the number of Companies', () => {
+    const production = {
+      ...valid(),
+      NODE_ENV: 'production',
+      SMTP_URL: 'smtp://user:pass@smtp.example.com:587',
+      S3_PUBLIC_URL: 'https://logos.example.com',
+    };
+
+    it('is required in production, where a missing one would mean "no limit"', () => {
+      expect(() => validateEnv(production)).toThrow(/^  - MAX_COMPANIES: MAX_COMPANIES is required/m);
+      expect(validateEnv({ ...production, MAX_COMPANIES: '20' }).MAX_COMPANIES).toBe(20);
+    });
+
+    it('may be left out elsewhere', () => {
+      expect(validateEnv({ ...valid(), NODE_ENV: 'development' }).MAX_COMPANIES).toBeUndefined();
+    });
+
+    it('may be 0, which closes the Beta to new Companies', () => {
+      expect(validateEnv({ ...production, MAX_COMPANIES: '0' }).MAX_COMPANIES).toBe(0);
+    });
+
+    // An empty one is a "MAX_COMPANIES=" line in .env: it must not quietly become 0.
+    it.each(['', ' ', 'twenty', '-1', '2.5', '1e3', '99999999999999999999'])('refuses "%s"', (value) => {
+      expect(() => validateEnv({ ...valid(), MAX_COMPANIES: value })).toThrow(/^  - MAX_COMPANIES: /m);
     });
   });
 

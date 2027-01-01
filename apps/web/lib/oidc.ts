@@ -40,7 +40,7 @@ export async function callOidcApi(
   if (response.ok) {
     return { ok: true, redirect: (await response.json()) as OidcRedirect };
   }
-  const body = (await readApiError(response)) as { errorCode?: string };
+  const body = await readApiError(response);
   if (response.status === 403 && body.errorCode === PASSWORD_SIGN_IN_REQUIRED) {
     return { ok: false, error: 'google-account-exists' };
   }

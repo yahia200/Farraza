@@ -7,7 +7,6 @@ import {
   FileTextIcon,
   FileVideoIcon,
   FileWarningIcon,
-  RotateCcwIcon,
   XIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -21,10 +20,10 @@ import {
   AttachmentTitle,
 } from '@/components/ui/attachment';
 import { Spinner } from '@/components/ui/spinner';
-import { formatFileSize } from '@/lib/format';
+import { formatFileSize, formatSentSize } from '@/lib/format';
 
-/** The shadcn Attachment states a file being picked and sent goes through (`idle` is for an empty placeholder). */
-export type FileUploadState = 'uploading' | 'processing' | 'error' | 'done';
+/** The shadcn Attachment states, which a file being picked and sent goes through. `idle` waits for its turn. */
+export type FileUploadState = 'idle' | 'uploading' | 'processing' | 'error' | 'done';
 
 /** The icon for a file's content type: image, audio and video get their own, documents a page, anything else a plain file. */
 function FileTypeIcon({ contentType }: { contentType: string }) {
@@ -46,8 +45,8 @@ function FileTypeIcon({ contentType }: { contentType: string }) {
  * One chosen file as a shadcn Attachment (https://ui.shadcn.com/docs/components/base/attachment):
  * a file-type icon, name, a line under it, and Remove (plus Try again when it failed). The
  * Attachment's `state` drives the look: the name shimmers while uploading or processing, and an
- * error is red. An upload reads like the docs' first example: a spinner, "Uploading · 64%" under
- * the name, and a button that cancels it. There is no progress bar.
+ * error is red. An upload reads like the docs' first example: a spinner, the percent and size sent
+ * under the name. There is no progress bar.
  * Show several in an `AttachmentGroup` or a plain column. It only displays; the consumer owns the
  * upload and passes its progress in (`FileDropzone` is the picker that goes with it).
  */
@@ -56,7 +55,7 @@ export function FileUploadItem({
   sizeBytes,
   contentType,
   state,
-  percent,
+  sentBytes = 0,
   description,
   onRemove,
   onRetry,
@@ -67,11 +66,11 @@ export function FileUploadItem({
   /** The file's content type, which picks the icon. */
   contentType: string;
   state: FileUploadState;
-  /** 0 to 100, for `state` `uploading`: the default line under the name is "Uploading · 64%". */
-  percent?: number;
+  /** For `state` `uploading`: the default line under the name is "Uploading · 42% · 10.5 of 25.0 MB". */
+  sentBytes?: number;
   /** The line under the name; defaults to the upload progress, else the size. An error's message goes here. */
   description?: ReactNode;
-  /** Shows the Remove button (Cancel upload while `state` is `uploading`). */
+  /** Shows the Remove button. */
   onRemove?: () => void;
   /** Shows Try again, only for `state` `error`. */
   onRetry?: () => void;
@@ -81,7 +80,7 @@ export function FileUploadItem({
       <AttachmentMedia>
         {state === 'processing' || state === 'uploading' ? (
           // Spinner is a status role by default; the line under the name already says what is going on.
-          <Spinner aria-hidden="true" role="presentation" />
+          <Spinner aria-hidden="true" role="presentation" className="motion-reduce:animate-none" />
         ) : state === 'error' ? (
           <FileWarningIcon aria-hidden="true" />
         ) : (
@@ -91,22 +90,26 @@ export function FileUploadItem({
       <AttachmentContent>
         <AttachmentTitle title={name}>{name}</AttachmentTitle>
         {/* The percent changes many times a second; the caller's live region must not read each one out. */}
-        <AttachmentDescription aria-live={state === 'uploading' ? 'off' : undefined}>
+        <AttachmentDescription
+          aria-live={state === 'uploading' ? 'off' : undefined}
+          // A reason has to be read whole, so it wraps. Everything else is cut, as the name is.
+          className={state === 'error' ? 'whitespace-normal' : undefined}
+        >
           {description ??
             (state === 'uploading'
-              ? `Uploading${percent !== undefined ? ` · ${percent}%` : ''}`
+              ? `Uploading · ${sizeBytes > 0 ? Math.floor((sentBytes / sizeBytes) * 100) : 0}% · ${formatSentSize(sentBytes, sizeBytes)}`
               : formatFileSize(sizeBytes))}
         </AttachmentDescription>
       </AttachmentContent>
       {(onRemove || (state === 'error' && onRetry)) && (
         <AttachmentActions>
           {state === 'error' && onRetry && (
-            <AttachmentAction size="icon-sm" aria-label={`Try uploading ${name} again`} onClick={onRetry}>
-              <RotateCcwIcon />
+            <AttachmentAction size="sm" variant="outline" aria-label={`Try again: ${name}`} onClick={onRetry}>
+              Try again
             </AttachmentAction>
           )}
           {onRemove && (
-            <AttachmentAction size="icon-sm" aria-label={state === 'uploading' ? `Cancel uploading ${name}` : `Remove ${name}`} onClick={onRemove}>
+            <AttachmentAction size="icon-sm" aria-label={`Remove ${name}`} onClick={onRemove}>
               <XIcon />
             </AttachmentAction>
           )}

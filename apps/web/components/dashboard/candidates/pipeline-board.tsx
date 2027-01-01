@@ -48,16 +48,25 @@ interface Move {
  */
 export function PipelineBoard({
   columns,
+  chosenStageIds,
+  noApplications,
+  emptyStageMessage,
   highlightedQuestions,
-  basePath,
+  hrefFor,
   companySlug,
   jobSlug,
   canMove,
 }: {
+  /** Every Stage, with the cards the filters leave. */
   columns: PipelineColumn[];
+  /** The Stages chosen in the filters: highlighted, and the others stay, as a card may go there. */
+  chosenStageIds: string[];
+  /** Nobody applied to the Job at all, which is not the same as no card left by the filters. */
+  noApplications: boolean;
+  emptyStageMessage: string;
   /** Shown on every card, under the name; empty leaves the cards as they were. */
   highlightedQuestions: HighlightedQuestion[];
-  basePath: string;
+  hrefFor: (applicationId: string) => string;
   companySlug: string;
   jobSlug: string;
   canMove: boolean;
@@ -121,7 +130,7 @@ export function PipelineBoard({
     });
   }, [canDrag]);
 
-  if (optimisticColumns.every((column) => column.applications.length === 0)) {
+  if (noApplications) {
     return (
       <Empty className="border">
         <EmptyHeader>
@@ -144,12 +153,18 @@ export function PipelineBoard({
       {/* `w-0 min-w-full`: the row scrolls inside the page instead of its width (5+ columns) widening the whole layout. */}
       <div className="hidden p-4 w-0 min-w-full gap-3 overflow-x-auto md:flex flex-wrap justify-around">
         {optimisticColumns.map((column) => (
-          <StageColumn key={column.id} column={column} acceptsDrops={canDrag}>
+          <StageColumn
+            key={column.id}
+            column={column}
+            chosen={chosenStageIds.includes(column.id)}
+            acceptsDrops={canDrag}
+          >
             <StageCards
               column={column}
               highlightedQuestions={highlightedQuestions}
               stages={stages}
-              basePath={basePath}
+              hrefFor={hrefFor}
+              emptyMessage={emptyStageMessage}
               canMove={canMove}
               canDrag={canDrag}
               onMove={move}
@@ -163,6 +178,13 @@ export function PipelineBoard({
         <TabsList className="w-full justify-around overflow-x-auto">
           {optimisticColumns.map((column) => (
             <TabsTrigger key={column.id} value={column.id} className="flex-none">
+              {/* Always there, so that it can grow in; the negative margin is the tab's gap. */}
+              <span
+                aria-hidden="true"
+                data-chosen={chosenStageIds.includes(column.id) || undefined}
+                className="-mr-2 h-1.5 w-0 rounded-full bg-primary opacity-0 transition-[width,margin,opacity] duration-300 data-chosen:mr-0 data-chosen:w-1.5 data-chosen:opacity-100 motion-reduce:transition-none"
+              />
+              {chosenStageIds.includes(column.id) && <span className="sr-only">Chosen in the filters:</span>}
               {column.name}
               <Badge variant="secondary">{column.applications.length}</Badge>
             </TabsTrigger>
@@ -175,7 +197,8 @@ export function PipelineBoard({
               column={column}
               highlightedQuestions={highlightedQuestions}
               stages={stages}
-              basePath={basePath}
+              hrefFor={hrefFor}
+              emptyMessage={emptyStageMessage}
               canMove={canMove}
               canDrag={false}
               onMove={move}
@@ -191,7 +214,8 @@ function StageCards({
   column,
   highlightedQuestions,
   stages,
-  basePath,
+  hrefFor,
+  emptyMessage,
   canMove,
   canDrag,
   onMove,
@@ -199,7 +223,8 @@ function StageCards({
   column: PipelineColumn;
   highlightedQuestions: HighlightedQuestion[];
   stages: { id: string; name: string }[];
-  basePath: string;
+  hrefFor: (applicationId: string) => string;
+  emptyMessage: string;
   canMove: boolean;
   canDrag: boolean;
   onMove: (applicationId: string, toStageId: string) => void;
@@ -207,7 +232,7 @@ function StageCards({
   if (column.applications.length === 0) {
     return (
       <p className="rounded-xl border border-dashed p-4 py-8 text-center text-xs text-muted-foreground">
-        No candidates in this stage.
+        {emptyMessage}
       </p>
     );
   }
@@ -220,7 +245,7 @@ function StageCards({
             highlightedQuestions={highlightedQuestions}
             stageId={column.id}
             stages={stages}
-            basePath={basePath}
+            hrefFor={hrefFor}
             canMove={canMove}
             canDrag={canDrag}
             onMove={onMove}

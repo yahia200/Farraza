@@ -10,7 +10,7 @@ Sections 1–7 describe what is built. Section 8 lists designed tables and const
 
 | Sections | What | File |
 |---|---|---|
-| §3.1, §3.2, §3.3, §3.4, §3.13, §3.14, §3.15, §3.17, §3.18, §3.19, §3.20, §3.21 | `users`, `sessions`, `companies`, `memberships`, sign-in tables | [`docs/db-schema/accounts.md`](db-schema/accounts.md) |
+| §3.1, §3.2, §3.3, §3.4, §3.13, §3.14, §3.15, §3.17, §3.18, §3.19, §3.20, §3.21, §3.29, §3.30 | `users`, `sessions`, `companies`, `memberships`, sign-in tables, `waiting_list`, `feedback` | [`docs/db-schema/accounts.md`](db-schema/accounts.md) |
 | §3.5, §3.6, §3.7, §3.23, §4.1, §4.5 | `jobs`, `form_versions`, `stages`, Requirements, the JSON of a form | [`docs/db-schema/jobs-and-forms.md`](db-schema/jobs-and-forms.md) |
 | §3.8, §3.9, §3.10, §3.11, §3.12, §3.16, §3.22, §3.24, §3.28, §4.2, §4.2a, §4.3, §4.4, §4.6 | `candidates`, `applications`, events, notes, files, ratings, CV texts, Requirement results, views, and their JSON | [`docs/db-schema/applications.md`](db-schema/applications.md) |
 | §3.25, §3.26, §3.27, §4.7 | `requirement_embeddings`, `cv_chunk_embeddings`, `application_match_scores` and its JSON | [`docs/db-schema/match-scores.md`](db-schema/match-scores.md) |
@@ -21,7 +21,7 @@ Sections 1–7 describe what is built. Section 8 lists designed tables and const
 ## 1. Conventions
 
 - **Naming:** tables and columns are snake_case in Postgres. In `contract.prisma`, models are PascalCase and fields camelCase, mapped with `@@map` / `@map`. Each table below gives its model name, and each column gives its contract field name.
-- **Primary keys:** `id uuid DEFAULT gen_random_uuid()` on every table except `sessions`, `email_tokens`, `oidc_states`, `refresh_tokens`, `revoked_refresh_families`, `mfa_totp` and `mfa_recovery_codes`, whose keys come from the auth library or are the user's id. `gen_random_uuid()` is built into PostgreSQL 13+, so no extension is needed.
+- **Primary keys:** `id uuid DEFAULT gen_random_uuid()` on every table except `sessions`, `email_tokens`, `oidc_states`, `refresh_tokens`, `revoked_refresh_families`, `mfa_totp`, `mfa_recovery_codes` and `waiting_list`, whose keys come from the auth library or are the user's id. `gen_random_uuid()` is built into PostgreSQL 13+, so no extension is needed.
 - **Timestamps:** `timestamptz` (`TimestamptzJsDate` in the contract). `created_at` defaults to `now()`. `updated_at` is `NOT NULL` with **no database default**: the contract declares it as `TimestamptzJsDate @onCreate(now()) @onUpdate(now())`, and the Prisma ORM sets it on every create and update. Any write that bypasses the ORM must set it too.
 - **Enums are text plus a CHECK.** Contract `enum`s become `text` columns with a `CHECK (col IN (...))` constraint, not Postgres enum types. The contract uses PascalCase member names (for example `Draft = "draft"`), but only the lowercase string values are stored.
 - **Emails:** plain `text`, not `citext`. The application normalizes them before writing (trim, Unicode NFC, lowercase), and `CHECK (email = lower(email))` backs this up, which makes uniqueness case-insensitive.
@@ -60,7 +60,7 @@ The database does not validate these. The application does, using the Zod schema
 These are the relations declared in `contract.prisma`. Columns marked "no FK" above are not relations.
 
 - A `company` has many `memberships`, `jobs`, `stages`, `form_versions`, `candidates`, `applications`, `files`, and `cv_texts`, and `application_requirement_results`, `requirement_embeddings`, `cv_chunk_embeddings` and `application_match_scores`.
-- A `user` has many `memberships`, `sessions`, `identities`, `email_tokens`, `refresh_tokens`, one `mfa_totp`, and many `mfa_recovery_codes` and `mfa_failures`, and is referenced by `jobs.created_by`, `notes.author_id`, `ratings.user_id` and `oidc_states.link_user_id`.
+- A `user` has many `memberships`, `sessions`, `identities`, `email_tokens`, `refresh_tokens`, one `mfa_totp`, at most one `waiting_list` row, and many `mfa_recovery_codes` and `mfa_failures`, and is referenced by `jobs.created_by`, `notes.author_id`, `ratings.user_id`, `feedback.user_id` and `oidc_states.link_user_id`.
 - A `job` has many `form_versions`, `stages`, `applications`, `files`, `cv_texts`, `job_requirement_versions`, `application_requirement_results`, `requirement_embeddings`, `cv_chunk_embeddings` and `application_match_scores`.
 - A `candidate` has many `applications`.
 - A `membership` has many `application_views`, and so does an `application`.

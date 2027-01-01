@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
+  JOB_FULL_CODE,
+  JOB_FULL_MESSAGE,
   createNoteSchema,
   createUploadSchema,
   moveApplicationSchema,
@@ -17,7 +19,8 @@ import {
 } from '@repo/shared';
 import { CANDIDATES_ROUTE } from '@/components/dashboard/candidates/candidates-href';
 import { GENERIC_FAILURE_MESSAGE, type ActionFailure } from '@/lib/action-failure';
-import { apiFetch, applicationPath, failureFromResponse, readApiError } from '@/lib/api';
+import { apiFetch, applicationPath, failureFromResponse, readApiError, type ApiErrorBody } from '@/lib/api';
+import { refreshFullJob } from '@/lib/public-jobs';
 
 /**
  * The public apply form's Server Action, calling
@@ -39,6 +42,22 @@ function cleanSource(source: string | undefined): string | undefined {
   return trimmed && trimmed.length <= 100 ? trimmed : undefined;
 }
 
+/** Whether the API refused because the Job is full. */
+function refusedAsFull(response: Response, body: ApiErrorBody): boolean {
+  return response.status === 409 && body.errorCode === JOB_FULL_CODE;
+}
+
+/** Whether the API's answer to a saved Application says that the Job is full now. */
+async function saysFull(response: Response): Promise<boolean> {
+  try {
+    const { full } = (await response.json()) as { full?: boolean };
+    return full === true;
+  } catch {
+    // The Application is saved, so an answer that can't be read must not become a failure.
+    return false;
+  }
+}
+
 export async function submitApplication(
   companySlug: string,
   jobSlug: string,
@@ -56,10 +75,18 @@ export async function submitApplication(
     { method: 'POST', body: JSON.stringify(parsed.data) },
   );
   if (response.ok) {
+    if (await saysFull(response)) {
+      refreshFullJob(companySlug, jobSlug);
+    }
     return { ok: true };
   }
 
   const body = await readApiError(response);
+  if (refusedAsFull(response, body)) {
+    // Again, in case the reply to the last Application was lost.
+    refreshFullJob(companySlug, jobSlug);
+    return { formError: JOB_FULL_MESSAGE };
+  }
   const message = Array.isArray(body.message) ? body.message.join(' ') : body.message;
   switch (response.status) {
     case 400:
@@ -80,8 +107,10 @@ export async function submitApplication(
 export interface CreateUploadResult {
   /** Where to PUT the file, and the id to send with the application. Valid for a few minutes. */
   upload?: { fileId: string; url: string; contentType: string };
-  /** One message the upload control shows as it is. */
+  /** One message, shown as it is. */
   formError?: string;
+  /** The refusal isn't about this file: every other upload would get it too. */
+  refusesAll?: boolean;
 }
 
 /**
@@ -111,14 +140,18 @@ export async function createUpload(
   }
 
   const body = await readApiError(response);
+  if (refusedAsFull(response, body)) {
+    refreshFullJob(companySlug, jobSlug);
+    return { formError: JOB_FULL_MESSAGE, refusesAll: true };
+  }
   const message = Array.isArray(body.message) ? body.message.join(' ') : body.message;
   switch (response.status) {
     case 400: // The file broke the job's rules; the message says which.
       return { formError: body.errors?.[0]?.message ?? message };
     case 404:
-      return { formError: 'This job just stopped accepting applications.' };
+      return { formError: 'This job just stopped accepting applications.', refusesAll: true };
     case 429: // ThrottlerGuard: 20 uploads per 10 minutes per visitor.
-      return { formError: 'Too many uploads. Wait a few minutes and try again.' };
+      return { formError: 'Too many uploads. Wait a few minutes and try again.', refusesAll: true };
     default:
       return { formError: GENERIC_FAILURE_MESSAGE };
   }

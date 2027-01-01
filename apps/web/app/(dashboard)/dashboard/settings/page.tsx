@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/lib/dal';
 
-export const metadata: Metadata = { title: 'Settings · Farraza' };
+export const metadata: Metadata = { title: 'Settings' };
 
 /**
  * Per-user settings (not company-scoped), under the dashboard sidebar layout.

@@ -6,8 +6,9 @@ import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { GoogleSignInError } from '@/components/auth/google-sign-in-error';
 import { SignInForm } from '@/components/auth/sign-in-form';
 import { FieldSeparator } from '@/components/ui/field';
+import { afterSignIn } from '@/lib/after-sign-in';
 
-export const metadata: Metadata = { title: 'Sign in · Farraza' };
+export const metadata: Metadata = { title: 'Sign in' };
 
 export default function SignInPage({ searchParams }: PageProps<'/sign-in'>) {
   return (
@@ -20,13 +21,20 @@ export default function SignInPage({ searchParams }: PageProps<'/sign-in'>) {
         </>
       }
     >
-      {/* searchParams is request data: only this message waits for it. */}
+      {/* searchParams is request data: only this message and the button's address wait for it. */}
       <Suspense fallback={null}>
         <GoogleSignInError searchParams={searchParams} />
       </Suspense>
-      <GoogleSignInButton>Sign in with Google</GoogleSignInButton>
+      <Suspense fallback={<GoogleSignInButton>Sign in with Google</GoogleSignInButton>}>
+        <GoogleSignIn searchParams={searchParams} />
+      </Suspense>
       <FieldSeparator className="my-4">or</FieldSeparator>
       <SignInForm />
     </AuthCard>
   );
+}
+
+async function GoogleSignIn({ searchParams }: Pick<PageProps<'/sign-in'>, 'searchParams'>) {
+  const { next } = await searchParams;
+  return <GoogleSignInButton redirectTo={afterSignIn(next)}>Sign in with Google</GoogleSignInButton>;
 }

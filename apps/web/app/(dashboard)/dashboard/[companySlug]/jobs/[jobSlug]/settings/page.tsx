@@ -12,7 +12,7 @@ import { SettingsSaveProvider } from '@/components/dashboard/jobs/settings/setti
 import { JobSettingsSkeleton } from '@/components/dashboard/skeletons';
 import { getJobForm, type MyCompany } from '@/lib/dal';
 
-export const metadata: Metadata = { title: 'Job settings · Farraza' };
+export const metadata: Metadata = { title: 'Job settings' };
 
 /**
  * The job's settings: Screening rules and rating Criteria. Only people who can manage jobs

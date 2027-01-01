@@ -15,10 +15,13 @@ import { readApplicationDrag, stageDropData } from './pipeline-drag';
  */
 export function StageColumn({
   column,
+  chosen,
   acceptsDrops,
   children,
 }: {
   column: PipelineColumn;
+  /** Chosen in the Stage filter, which highlights a column here and hides none. */
+  chosen: boolean;
   acceptsDrops: boolean;
   children: ReactNode;
 }) {
@@ -46,12 +49,14 @@ export function StageColumn({
       ref={ref}
       aria-labelledby={`stage-${column.id}`}
       data-over={isOver || undefined}
-      className="flex w-full min-w-[20ch] max-w-[49%] lg:max-w-[32%] xl:max-w-[24%] 2xl:max-w-[15.75%] flex-col gap-3 rounded-2xl bg-muted/50 p-3 ring-2 ring-transparent transition-shadow data-over:bg-muted data-over:ring-ring"
+      data-chosen={chosen || undefined}
+      className="flex w-full min-w-[20ch] max-w-[49%] lg:max-w-[32%] xl:max-w-[24%] 2xl:max-w-[15.75%] flex-col gap-3 rounded-2xl border border-transparent bg-muted/50 p-3 ring-2 ring-transparent transition-[color,background-color,border-color,box-shadow] data-chosen:border-primary/50 data-chosen:bg-primary/5 data-over:bg-muted data-over:ring-ring"
     >
       <header className="flex items-center justify-between gap-2">
         <h2 id={`stage-${column.id}`} className="truncate text-sm font-medium">
           {column.name}
         </h2>
+        {chosen && <span className="sr-only">Chosen in the filters</span>}
         <Badge variant="secondary">{column.applications.length}</Badge>
       </header>
       {children}

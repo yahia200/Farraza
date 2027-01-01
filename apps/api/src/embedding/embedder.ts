@@ -15,9 +15,9 @@ export type EmbedKind = 'query' | 'document';
 export interface EmbedResult {
   /** One vector per non-blank input text, in the same order (blank texts have no vector). */
   vectors: number[][];
-  /** The model that produced the vectors, stored beside them. */
+  /** The model that produced the vectors. Stored with a Requirement's vector and with a score. */
   model: string;
-  /** Length of every vector, stored beside them. */
+  /** Length of every vector. Stored with a Requirement's vector. */
   dimensions: number;
 }
 
@@ -30,12 +30,6 @@ export interface EmbedOptions {
 }
 
 export interface Embedder {
-  /**
-   * The configured model: what every `embed` result carries as `model`. Lets a caller tell
-   * whether vectors it has stored are still this model's without embedding anything.
-   */
-  readonly model: string;
-
   /**
    * Until when the service refuses every call because a daily limit is used up, or
    * null when it can be called. While it is set, `embed` throws without calling the

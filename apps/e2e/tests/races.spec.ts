@@ -241,9 +241,39 @@ test.describe('two calls at once', { tag: '@races' }, () => {
     );
   });
 
+  test('one User creating two Companies gets one', async () => {
+    await raceTenTimes(
+      () => createUser('Test Owner', { verified: true }),
+      async ({ id, api }) => {
+        // Two names, so that only the User is the same: a taken address would settle it otherwise.
+        const names = ['First', 'Second'].map((name) => `${name} ${id.slice(0, 8)}`);
+        const answers = await Promise.all(names.map((name) => api.call('POST', '/companies', { name })));
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+        expect.soft(answers.find(({ status }) => status === 409)?.body.errorCode).toBe('already_owner');
+
+        const companies = await api.ok('GET', '/companies');
+        expect.soft(companies.map(({ slug, role }: any) => [slug, role])).toEqual([[answers.find(succeeded)?.body.slug, 'owner']]);
+      },
+    );
+  });
+
+  test('one User joining the Waiting list twice is on it once, with one date', async () => {
+    await raceTenTimes(
+      () => createUser('Test Owner', { verified: true }),
+      async ({ api }) => {
+        const onFullBeta = api.onFullBeta();
+        const answers = await Promise.all([onFullBeta.call('POST', '/waiting-list'), onFullBeta.call('POST', '/waiting-list')]);
+        expect.soft(statusesOf(answers)).toEqual([200, 200]);
+        expect.soft(answers[0]).toEqual(answers[1]);
+        // The date that stayed, too.
+        expect.soft(await onFullBeta.call('POST', '/waiting-list')).toEqual(answers[0]);
+      },
+    );
+  });
+
   test('two Companies with the same name never share an address or an owner', async () => {
     await raceTenTimes(
-      () => Promise.all([createUser(), createUser()]),
+      () => Promise.all([createUser('Test Owner', { verified: true }), createUser('Test Owner', { verified: true })]),
       async (people) => {
         const name = `Twins ${people[0].id.slice(0, 8)}`;
         const answers = await Promise.all(people.map(({ api }) => api.call('POST', '/companies', { name })));
@@ -261,6 +291,58 @@ test.describe('two calls at once', { tag: '@races' }, () => {
             expect.soft(members).toEqual([expect.objectContaining({ userId: id, role: 'owner' })]);
           }
         }
+      },
+    );
+  });
+
+  test('a web address that two Users confirmed goes to one of them, and the other is told', async () => {
+    await raceTenTimes(
+      () => Promise.all([createUser('Test Owner', { verified: true }), createUser('Test Owner', { verified: true })]),
+      async (people) => {
+        const slug = `twins-${people[0].id.slice(0, 8)}`;
+        const answers = await Promise.all(people.map(({ api }) => api.call('POST', '/companies', { name: 'Twins', slug })));
+        expect.soft(statusesOf(answers)).toEqual([201, 409]);
+        expect.soft(answers.find(succeeded)?.body.slug).toBe(slug);
+        expect.soft(answers.find(({ status }) => status === 409)?.body.errorCode).toBe('address_taken');
+      },
+    );
+  });
+
+  test('a submit during a change of the Requirements is accepted, and a Re-check brings it up to date', async () => {
+    const company = await createCompany();
+    await raceTenTimes(
+      async () => {
+        const job = await createJob(company, { cvMode: 'required', requirements: [requirement('Knows PostgreSQL', 'postgresql')] });
+        // Scored already, so the change also has vectors to remove from under the submit.
+        await apply(job);
+        return { job, cvFileId: await uploadCv(job) };
+      },
+      async ({ job, cvFileId }) => {
+        const { api } = company.owner;
+        const [saved, submitted] = await Promise.all([
+          api.call('PUT', `${job.path}/requirements`, { requirements: [requirement('Knows Terraform', 'terraform')] }),
+          new ApiClient().call('POST', `${job.publicPath}/applications`, submission({ cvFileId })),
+        ]);
+        expect.soft([saved.status, submitted.status]).toEqual([200, 201]);
+
+        const { cards } = await boardOf(job);
+        expect.soft(cards).toHaveLength(2);
+        // The submit hides an error of its scoring from the Applicant and ends as "not scored", which the
+        // Re-check below would repair unseen. In either order it is scored, against the list it saw.
+        for (const { id } of cards) {
+          const { embeddingMatch } = await api.ok('GET', `${job.path}/applications/${id}`);
+          expect.soft(embeddingMatch.state).toEqual({ status: 'scored' });
+          expect.soft([1, 2]).toContain(embeddingMatch.version);
+        }
+
+        await runRecheck(job);
+        expect.soft(await api.ok('GET', `${job.path}/recheck`)).toEqual({ count: 0, paused: false });
+        for (const { id } of cards) {
+          const { requirementCheck, embeddingMatch } = await api.ok('GET', `${job.path}/applications/${id}`);
+          expect.soft(requirementCheck).toMatchObject({ version: 2, results: [{ text: 'Knows Terraform' }] });
+          expect.soft(embeddingMatch).toEqual({ version: 2, state: { status: 'scored' } });
+        }
+        // The stored vectors are not checked: in a very small window a few old ones may stay (free-tier spec).
       },
     );
   });

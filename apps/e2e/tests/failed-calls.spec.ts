@@ -1,9 +1,10 @@
 /** What a person sees when the web app's call to the API fails, is slow or loses its reply (support/faults.ts). */
 import type { Page } from '@playwright/test';
 import { apply, applyInOrder, createCompany, createJob, createUser } from '../support/data.ts';
+import { LOGO } from '../support/logo.ts';
 import { linkIn, waitForEmail } from '../support/mail.ts';
-import { applyPage, jobPage, openApplyForm, shown, toast } from '../support/pages.ts';
-import { fillCache, REFRESHED } from '../support/public-pages.ts';
+import { applyPage, jobPage, nameCompany, openApplyForm, shown, shownSlug, toast } from '../support/pages.ts';
+import { coloredFrame, companyPage, fillCache, logo, REFRESHED } from '../support/public-pages.ts';
 import { expect, newUser, signUp, test } from '../support/browser.ts';
 
 const CONNECTION = 'Check your connection and try again.';
@@ -45,7 +46,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
       const down = await faults.refuse({ visitor: address, method: 'PATCH' });
       await page.getByRole('button', { name: 'Save changes' }).click();
-      await expect(toast(page, "Couldn't save the job")).toContainText(CONNECTION);
+      await expect(toast(page, "Couldn't save the job")).toContainText(MAY_HAVE_WORKED);
       await expect(title).toHaveValue('Night shift engineer');
       await expect(description).toHaveValue('You keep the site running at night.');
       expect(await down.requests()).toEqual([`PATCH ${job.path}`]);
@@ -82,6 +83,25 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       await expect(page.getByText('Draft has unpublished changes')).toBeVisible();
     });
 
+    test('the name of a new Company', async ({ newVisitor, faults }) => {
+      const user = await createUser('Salma Adel', { verified: true });
+      const { page, address } = await newVisitor(user);
+      const name = `Riverbank ${user.id.slice(0, 8)}`;
+      await page.goto('/companies/new');
+      const companyName = page.getByRole('textbox', { name: 'Company name' });
+      await companyName.fill(name);
+
+      const down = await faults.refuse({ visitor: address, path: /^\/company-creation\/address$/ });
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await expect(alert(page, CONNECTION)).toBeVisible();
+      await expect(companyName).toHaveValue(name);
+
+      await down.remove();
+      await page.getByRole('button', { name: 'Continue' }).click();
+      expect(await shownSlug(page)).toBe(name.toLowerCase().replace(' ', '-'));
+      await expect(alert(page, CONNECTION)).toHaveCount(0);
+    });
+
     test('Company settings', async ({ newVisitor, faults }) => {
       const acme = await createCompany();
       const { page, address } = await newVisitor(acme.owner);
@@ -92,14 +112,14 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
       const down = await faults.refuse({ visitor: address, method: 'PATCH' });
       await page.getByRole('button', { name: 'Save changes' }).click();
-      await expect(alert(page, `We couldn't save your settings. ${CONNECTION}`)).toBeVisible();
+      await expect(alert(page, MAY_HAVE_WORKED)).toBeVisible();
       await expect(name).toHaveValue(renamed);
       expect(await down.requests()).toEqual([`PATCH ${acme.path}`]);
 
       await down.remove();
       await page.getByRole('button', { name: 'Save changes' }).click();
       await expect(toast(page, 'Settings saved')).toBeVisible();
-      await expect(alert(page, `We couldn't save your settings. ${CONNECTION}`)).toHaveCount(0);
+      await expect(alert(page, MAY_HAVE_WORKED)).toHaveCount(0);
       await page.reload();
       await expect(name).toHaveValue(renamed);
     });
@@ -224,22 +244,23 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
 
   test.describe('a lost reply', () => {
     test('to creating a Company says that it may have worked, and it did, once', async ({ newVisitor, faults }) => {
-      const user = await createUser('Salma Adel');
+      const user = await createUser('Salma Adel', { verified: true });
       const { page, address } = await newVisitor(user);
       const name = `Riverbank ${user.id.slice(0, 8)}`;
       await page.goto('/onboarding');
       await page.getByRole('radio', { name: "I'm setting up my company" }).click();
-      const companyName = page.getByRole('textbox', { name: 'Company name' });
-      await companyName.fill(name);
+      const slug = await nameCompany(page, name);
 
       const lost = await faults.dropReply({ visitor: address, method: 'POST' });
       await page.getByRole('button', { name: 'Create company' }).click();
       await expect(alert(page, MAY_HAVE_WORKED)).toBeVisible();
-      await expect(companyName).toHaveValue(name);
+      expect(await shownSlug(page)).toBe(slug);
       expect(await lost.settled()).toEqual(['POST /companies']);
 
       expect((await user.api.ok('GET', '/companies')).map((company: { name: string }) => company.name)).toEqual([name]);
-      await page.goto('/dashboard');
+      // Whoever presses again anyway gets no second one, and is led to the first.
+      await lost.remove();
+      await page.getByRole('button', { name: 'Create company' }).click();
       await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     });
 
@@ -305,6 +326,89 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       await page.reload();
       await expect(page.getByText('Published version 2')).toBeVisible();
     });
+
+    test('to saving Job details says that it may have worked, and the new ones are public', async ({ page: applicant, newVisitor, faults }) => {
+      const job = await createJob(await createCompany());
+      await fillCache(applicant, faults, job);
+
+      const { page, address } = await newVisitor(job.company.owner);
+      await page.goto(jobPage(job));
+      const title = page.getByRole('textbox', { name: 'Job title' });
+      const description = page.getByRole('textbox', { name: 'Description' });
+      await title.fill('Night shift engineer');
+      await description.fill('You keep the site running at night.');
+      const lost = await faults.dropReply({ visitor: address, method: 'PATCH' });
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(toast(page, "Couldn't save the job")).toContainText(MAY_HAVE_WORKED);
+      await expect(title).toHaveValue('Night shift engineer');
+      await expect(description).toHaveValue('You keep the site running at night.');
+      expect(await lost.requests()).toEqual([`PATCH ${job.path}`]);
+
+      await expect(async () => {
+        await applicant.goto(companyPage(job.company));
+        await expect(applicant.getByRole('link', { name: 'Night shift engineer' })).toBeVisible({ timeout: 500 });
+        await applicant.goto(applyPage(job));
+        await expect(shown(applicant, 'Night shift engineer')).toBeVisible({ timeout: 500 });
+        await expect(shown(applicant, 'You keep the site running at night.')).toBeVisible({ timeout: 500 });
+      }).toPass(REFRESHED);
+      await page.reload();
+      await expect(title).toHaveValue('Night shift engineer');
+    });
+
+    test('to saving Company settings says that it may have worked, and the new ones are public', async ({ page: applicant, newVisitor, faults }) => {
+      const job = await createJob(await createCompany());
+      const { company } = job;
+      const renamed = `${company.name} Renamed`;
+      await fillCache(applicant, faults, job);
+
+      const { page, address } = await newVisitor(company.owner);
+      await page.goto(`/dashboard/${company.slug}/settings`);
+      const name = page.getByRole('textbox', { name: 'Company name' });
+      await name.fill(renamed);
+      await page.getByRole('button', { name: 'Brand color' }).click();
+      await page.getByRole('textbox', { name: 'Hex color' }).fill('#0a7d32');
+      await page.keyboard.press('Escape');
+      const lost = await faults.dropReply({ visitor: address, method: 'PATCH' });
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(alert(page, MAY_HAVE_WORKED)).toBeVisible();
+      await expect(name).toHaveValue(renamed);
+      expect(await lost.requests()).toEqual([`PATCH ${company.path}`]);
+
+      await expect(async () => {
+        for (const address of [companyPage(company), applyPage(job)]) {
+          await applicant.goto(address);
+          await expect(shown(applicant, renamed)).toBeVisible({ timeout: 500 });
+          await expect(coloredFrame(applicant)).toHaveCSS('background-color', 'rgb(10, 125, 50)', { timeout: 500 });
+        }
+      }).toPass(REFRESHED);
+      await page.reload();
+      await expect(name).toHaveValue(renamed);
+    });
+
+    test('to uploading a logo says that it may have worked, and the logo is public', async ({ page: applicant, newVisitor, faults }) => {
+      const job = await createJob(await createCompany());
+      const { company } = job;
+      await fillCache(applicant, faults, job);
+
+      const { page, address } = await newVisitor(company.owner);
+      await page.goto(`/dashboard/${company.slug}/settings`);
+      const choosing = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Upload image' }).click();
+      await (await choosing).setFiles(LOGO);
+      const save = page.getByRole('button', { name: 'Save changes' });
+      const lost = await faults.dropReply({ visitor: address, method: 'PUT' });
+      await save.click();
+      await expect(alert(page, MAY_HAVE_WORKED)).toBeVisible();
+      await expect(save, 'the picked file is kept').toBeEnabled();
+      expect(await lost.requests()).toEqual([`PUT ${company.path}/logo`]);
+
+      await expect(async () => {
+        for (const address of [companyPage(company), applyPage(job)]) {
+          await applicant.goto(address);
+          await expect(logo(applicant)).toHaveCount(1, { timeout: 500 });
+        }
+      }).toPass(REFRESHED);
+    });
   });
 
   for (const how of ['answered with a 500', 'refused'] as const) {
@@ -312,7 +416,7 @@ test.describe('failed calls', { tag: '@failed-calls' }, () => {
       const acme = await createCompany();
       await acme.owner.api.ok('PATCH', acme.path, { brandColor: '#0a7d32' });
       const job = await createJob(acme);
-      const frame = page.locator('[data-public-layout]').filter({ visible: true });
+      const frame = coloredFrame(page);
 
       const branding = { company: acme.slug, path: /^\/public\/[^/]+\/branding$/ };
       const down = await (how === 'refused' ? faults.refuse(branding) : faults.answer(branding, 500));

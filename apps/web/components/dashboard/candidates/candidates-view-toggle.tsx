@@ -1,9 +1,11 @@
 'use client';
 
+import type { CandidatesView } from '@repo/shared';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { KanbanIcon, TableIcon } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { candidatesHref, type CandidatesView } from './candidates-href';
+import { candidatesHref } from './candidates-href';
 import { useCandidatesView } from './use-candidates-view';
 
 const VIEWS = [
@@ -26,6 +28,8 @@ const VIEWS = [
  */
 export function CandidatesViewToggle({ basePath }: { basePath: string }) {
   const view = useCandidatesView();
+  // The other view keeps the filters.
+  const params = useSearchParams();
   return (
     <Tabs value={view} aria-label="Candidates view">
       <TabsList>
@@ -34,7 +38,7 @@ export function CandidatesViewToggle({ basePath }: { basePath: string }) {
             key={target}
             value={target}
             nativeButton={false}
-            render={<Link href={candidatesHref(basePath, { view: target })} scroll={false} />}
+            render={<Link href={candidatesHref(basePath, { view: target, params })} scroll={false} />}
           >
             <Icon />
             {label}

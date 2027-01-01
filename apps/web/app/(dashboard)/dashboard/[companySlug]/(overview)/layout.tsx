@@ -16,7 +16,7 @@ import { SkeletonGroup } from '@/components/dashboard/skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getOverview } from '@/lib/dal';
 
-export const metadata: Metadata = { title: 'Overview · Farraza' };
+export const metadata: Metadata = { title: 'Overview' };
 
 /**
  * The company overview. Its lists are in this layout and only the candidate in the address is in the
@@ -92,7 +92,7 @@ async function OverviewSections({
             {overview.hasJobs ? (
               <NewApplications companySlug={companySlug} />
             ) : (
-              <NoJobs canManage={canManage} />
+              <NoJobs companySlug={companySlug} canManage={canManage} />
             )}
             {overview.applications.waitingForRating && <WaitingForRating companySlug={companySlug} />}
           </>

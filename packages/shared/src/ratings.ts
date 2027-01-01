@@ -102,6 +102,14 @@ export const FORMER_MEMBER_NAME = 'Former member';
  */
 export type RatingValues = { overall: number; criteria: Record<string, number> };
 
+/**
+ * An Average rating to one decimal. `toFixed` rather than `Intl.NumberFormat`: it never
+ * depends on the locale, so the server render and the browser agree.
+ */
+export function formatAverageRating(average: number): string {
+  return average.toFixed(1);
+}
+
 /** What `summariseRatings` reads of a Rating: the overall score and the Criteria scores. */
 export interface RatingScores {
   overall: number;

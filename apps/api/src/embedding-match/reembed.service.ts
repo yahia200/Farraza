@@ -25,7 +25,7 @@ export type ReembedReport =
       /** The configured model every touched Application now uses. */
       model: string;
       dryRun: boolean;
-      /** Applications on another model, "model changed", or scored with an older chunker, when the run began. */
+      /** Applications on another model, "model changed", or scored with another chunker version or none, when the run began. */
       found: number;
       /** Applications tried (0 in a dry run). `scored + sum(notScored) + failed + unchanged`. */
       touched: number;
@@ -33,8 +33,8 @@ export type ReembedReport =
       /** Never `embedder_failed`: see `failed`. */
       notScored: Record<Exclude<NotScoredReason, 'embedder_failed'>, number>;
       /**
-       * The embedder failed for these. Their previous score row was kept (it names the old model,
-       * so the next run finds them again), not overwritten by "not scored (embedder failed)".
+       * The embedder failed for these. Their previous score row was kept (it is still stale, so
+       * the next run finds them again), not overwritten by "not scored (embedder failed)".
        */
       failed: number;
       /** Scoring wrote nothing (no CV left, or the Job has no Requirements any more): still stale. */
@@ -45,7 +45,6 @@ export type ReembedReport =
        */
       pausedUntil: Date | null;
       requirementVectorsCleared: number;
-      chunkVectorsCleared: number;
     };
 
 /**
@@ -55,11 +54,10 @@ export type ReembedReport =
  * `reembed.main.ts`; nothing in the API calls it.
  *
  * Idempotent and safe to rerun: an Application is stale while its score row names another model
- * (or says `model_changed`) or its chunk vectors were cut by another chunker version, and scoring
- * it again replaces that row and the chunk set, so a finished run leaves
- * nothing stale and a second run finds nothing. A run that dies half way leaves the rest stale
- * for the next one. The Applications are walked by id with a cursor, so one that scoring cannot
- * update (its CV file is gone) cannot hold the run in a loop.
+ * (or says `model_changed`), or holds a score of another chunker version or of none, and scoring
+ * it again replaces that row, so a finished run leaves nothing stale and a second run finds nothing.
+ * A run that dies half way leaves the rest stale for the next one. The Applications are walked by id
+ * with a cursor, so one that scoring cannot update (its CV file is gone) cannot hold the run in a loop.
  */
 @Injectable()
 export class ReembedService {
@@ -77,8 +75,8 @@ export class ReembedService {
     const { dryRun = false, chunkSize = REEMBED_CHUNK_SIZE } = options;
 
     // One cheap call proves that the service is reachable before anything is cleared: an unreachable
-    // embedder throws here and nothing has been touched. Its result names the configured model, the
-    // same as `Embedder.model`.
+    // embedder throws here and nothing has been touched. Its result names the configured
+    // model.
     const { model } = await this.embedder.embed([REEMBED_PROBE_TEXT], 'document');
 
     const found = await this.repository.countStale(model, CHUNKER_VERSION);
@@ -94,7 +92,6 @@ export class ReembedService {
       unchanged: 0,
       pausedUntil: null as Date | null,
       requirementVectorsCleared: 0,
-      chunkVectorsCleared: 0,
     };
     if (dryRun || found === 0) return report;
 
@@ -116,13 +113,6 @@ export class ReembedService {
           );
           clearedJobs.add(jobId);
         }
-        report.chunkVectorsCleared += await this.repository.deleteStaleChunkVectors(
-          companyId,
-          jobId,
-          applicationId,
-          model,
-        );
-
         // If the embedder dies, `score` must leave the Application's previous result alone instead
         // of overwriting it with "embedder failed", so a rerun still finds it stale.
         const outcome = await this.scoring.score(target, { keepRowOnEmbedderFailure: true });
@@ -132,7 +122,7 @@ export class ReembedService {
           report.failed += 1;
           this.logger.warn(`Application ${applicationId} was not re-scored (the embedder failed)`);
           report.pausedUntil = this.embedder.pausedUntil;
-          // Every further call would be refused, after the old vectors were deleted.
+          // Every further call would be refused, after the next Job's old vectors were deleted.
           if (report.pausedUntil) return report;
         } else if (outcome.outcome === 'not_scored') {
           // Cannot be `embedder_failed` while `keepRowOnEmbedderFailure` is set; the guard keeps the type honest.

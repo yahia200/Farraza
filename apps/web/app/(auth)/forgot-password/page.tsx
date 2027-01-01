@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { AuthCard } from '@/components/auth/auth-card';
 import { ForgotPasswordForm } from '@/components/auth/forgot-password-form';
 
-export const metadata: Metadata = { title: 'Forgot your password · Farraza' };
+export const metadata: Metadata = { title: 'Forgot your password' };
 
 export default function ForgotPasswordPage() {
   return (

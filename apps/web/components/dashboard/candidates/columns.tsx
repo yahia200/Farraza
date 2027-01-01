@@ -8,7 +8,6 @@ import { LocalDate } from '@/components/local-time';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { BoardMatchRank, HighlightedQuestion } from '@/lib/dal';
 import { AverageRatingLabel } from './average-rating-label';
-import { candidatesHref } from './candidates-href';
 import { ContactActions } from './contact-actions';
 import type { CandidateRow, CandidatesTableFeatures } from './data-table-features';
 import { FlagMarker } from './flag-marker';
@@ -27,7 +26,7 @@ const candidateColumn = columnHelper.accessor((row) => row.candidate.name, {
       <div className="flex flex-col">
         {/* Opens the detail sheet: the candidate's own route, shown over this table. */}
         <Link
-          href={candidatesHref(table.options.meta!.basePath, { view: 'table', application: row.original.id })}
+          href={table.options.meta!.hrefFor(row.original.id)}
           scroll={false}
           className="font-medium underline-offset-4 hover:underline"
         >
@@ -45,7 +44,7 @@ const candidateColumn = columnHelper.accessor((row) => row.candidate.name, {
 
 /**
  * The Match rank: 1 for the best, "–" for an Application that can't be ranked. The API works the ranks
- * out over the whole Job, so the stage filter doesn't change a number. The sort button starts
+ * out over the whole Job, so a filter doesn't change a number. The sort button starts
  * ascending, which is best first, and "–" stays last in both directions, as in the Rating column.
  */
 function matchRankColumn(board: BoardMatchRank, canRecheck: boolean) {
@@ -56,7 +55,6 @@ function matchRankColumn(board: BoardMatchRank, canRecheck: boolean) {
     ),
     sortFn: 'basic',
     sortUndefined: 'last',
-    enableColumnFilter: false,
     cell: ({ row }) => (
       <MatchRankLabel
         matchRank={row.original.matchRank}
@@ -78,7 +76,6 @@ const ratingColumn = columnHelper.accessor(
     header: ({ column }) => <DataTableSortButton column={column}>Rating</DataTableSortButton>,
     sortFn: 'basic',
     sortUndefined: 'last',
-    enableColumnFilter: false,
     cell: ({ row }) => <AverageRatingLabel rating={row.original.rating} />,
     meta: { className: 'w-px whitespace-nowrap' },
   },
@@ -97,12 +94,11 @@ const contactColumn = columnHelper.display({
   meta: { className: 'w-px' },
 });
 
-const stageColumn =columnHelper.accessor((row) => row.stage.position, {
+const stageColumn = columnHelper.accessor((row) => row.stage.position, {
   id: 'stage',
   header: ({ column }) => <DataTableSortButton column={column}>Stage</DataTableSortButton>,
-  // Sorted and filtered by pipeline position, shown by name.
+  // Sorted by pipeline position, shown by name.
   sortFn: 'basic',
-  filterFn: 'equals',
   cell: ({ row }) => row.original.stage.name,
   meta: { className: 'w-px whitespace-nowrap' },
 });
@@ -140,7 +136,7 @@ function fluidText(text: string, maxWidth: string) {
  * One column for a Highlighted question: the Question's latest text as the
  * header (cut to one line, the full text in a tooltip and in the DOM), and each
  * Application's answer cut to one line, "—" when there is none. The full answer
- * is in the sheet. Sortable, not filterable. The cell shows the raw answer
+ * is in the sheet. The cell shows the raw answer
  * through `formatHighlight`; the sort reads `highlightSortValue`, which is
  * `undefined` for no answer or an answer of another kind than the column holds
  * (the Question's type changed between form versions), so those rows stay last
@@ -150,7 +146,6 @@ function highlightColumn({ key, label, kind }: HighlightedQuestion) {
   return columnHelper.accessor((row) => highlightSortValue(row.highlights[key] ?? null, kind), {
     // Question keys are UUIDs, so this can't clash with the built-in ids.
     id: `highlight-${key}`,
-    enableColumnFilter: false,
     sortUndefined: 'last',
     sortFn: (rowA, rowB, columnId) =>
       compareHighlightSort(rowA.getValue<HighlightSortValue>(columnId), rowB.getValue<HighlightSortValue>(columnId)),

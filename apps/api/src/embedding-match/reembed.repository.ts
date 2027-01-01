@@ -3,7 +3,7 @@ import { bindInt4, bindText, bindUuid, START_OF_IDS } from '../common/sql-params
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { ScoreTarget } from './embedding-match.js';
 
-/** An Application whose score row was made by another embedding model. */
+/** An Application whose score row was made by another embedding model or chunker version. */
 export type StaleTarget = ScoreTarget;
 
 /**
@@ -20,9 +20,9 @@ export class ReembedRepository {
   // §3.27), or ended `model_changed`. A `model_changed` row stores the *new* model (the CV was
   // embedded with it; the Requirement vectors were not), so the model comparison alone would miss
   // it. Rows with no model (`cv_unreadable`, `embedder_failed`, `pending`) are not model problems.
-  // A `scored` row is also stale when any of its Application's chunk vectors was cut with another
-  // `CHUNKER_VERSION`: the stored scores were made by the old chunking and scoring rule, so they don't
-  // compare with new ones. Scoring replaces the chunk set, so it ends the staleness.
+  // A `scored` row is also stale when it was made with another `CHUNKER_VERSION`: the old chunking and
+  // scoring rule don't compare with the new ones. A row without the number counts too (IS DISTINCT
+  // FROM, because `<>` with a NULL is never true): better scored again than trusted.
   // The FROM/WHERE block must stay identical in countStale and findStale (see RecheckRepository
   // for why a block is repeated: `db.raw.sql` takes whole queries only).
 
@@ -33,10 +33,7 @@ export class ReembedRepository {
       WHERE (
         (m.model IS NOT NULL AND m.model <> ${bindText(model)})
         OR m.reason = 'model_changed'
-        OR (m.status = 'scored' AND EXISTS (
-          SELECT 1 FROM cv_chunk_embeddings c
-          WHERE c.application_id = m.application_id AND c.chunker_version <> ${bindInt4(chunkerVersion)}
-        ))
+        OR (m.status = 'scored' AND m.chunker_version IS DISTINCT FROM ${bindInt4(chunkerVersion)})
       )
     `
       .returnsRow({ n: 'pg/int4@1' })
@@ -58,10 +55,7 @@ export class ReembedRepository {
       WHERE (
         (m.model IS NOT NULL AND m.model <> ${bindText(model)})
         OR m.reason = 'model_changed'
-        OR (m.status = 'scored' AND EXISTS (
-          SELECT 1 FROM cv_chunk_embeddings c
-          WHERE c.application_id = m.application_id AND c.chunker_version <> ${bindInt4(chunkerVersion)}
-        ))
+        OR (m.status = 'scored' AND m.chunker_version IS DISTINCT FROM ${bindInt4(chunkerVersion)})
       )
         AND m.application_id > ${bindUuid(after ?? START_OF_IDS)}
       ORDER BY m.application_id
@@ -80,18 +74,6 @@ export class ReembedRepository {
   /** Deletes the Job's Requirement vectors (any version) made by a model other than `model`. */
   async deleteStaleRequirementVectors(companyId: string, jobId: string, model: string): Promise<number> {
     return this.prisma.db.orm.public.RequirementEmbedding.where({ companyId, jobId })
-      .where((row) => row.model.neq(model))
-      .deleteAndCount();
-  }
-
-  /** Deletes the Application's chunk vectors made by a model other than `model`. */
-  async deleteStaleChunkVectors(
-    companyId: string,
-    jobId: string,
-    applicationId: string,
-    model: string,
-  ): Promise<number> {
-    return this.prisma.db.orm.public.CvChunkEmbedding.where({ companyId, jobId, applicationId })
       .where((row) => row.model.neq(model))
       .deleteAndCount();
   }

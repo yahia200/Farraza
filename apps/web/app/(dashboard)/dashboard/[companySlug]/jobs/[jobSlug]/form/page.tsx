@@ -6,7 +6,7 @@ import { JobPage } from '@/components/dashboard/jobs/job-page';
 import { FormBuilderSkeleton } from '@/components/dashboard/skeletons';
 import { getJobForm } from '@/lib/dal';
 
-export const metadata: Metadata = { title: 'Application form · Farraza' };
+export const metadata: Metadata = { title: 'Application form' };
 
 /**
  * The job's application form builder. Starts from the draft if there is one,

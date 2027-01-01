@@ -25,10 +25,10 @@ export const jobColumns = columnHelper.columns([
   }),
   columnHelper.accessor('status', {
     header: 'Status',
-    // Exact match, used by the status filter above the table.
+    // Exact match, used by the status filter above the table. A full job's status is still `open`.
     filterFn: 'equalsString',
     enableSorting: false,
-    cell: ({ row }) => <JobStatusBadge status={row.original.status} />,
+    cell: ({ row }) => <JobStatusBadge status={row.original.status} full={row.original.full} />,
     meta: { className: 'w-px whitespace-nowrap' },
   }),
   columnHelper.accessor('createdAt', {

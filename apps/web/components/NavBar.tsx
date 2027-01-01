@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -30,13 +31,14 @@ async function CTA() {
 function NavBar() {
   return (
     <nav className="fixed top-4 left-1/2 -translate-x-1/2 w-2/3 min-w-xs max-w-4xl bg-brand-accent/65 backdrop-blur-md z-99 rounded-full flex items-center justify-between p-1 shadow-lg">
-      <div className="flex items-center gap-4 pl-2">
+      <div className="flex items-center gap-2 pl-2">
         <Link
           href="/"
           className="font-bold text-xl text-primary hover:text-primary-foreground transition-colors tracking-tight"
         >
           Farraza
         </Link>
+        <Badge className="opacity-80">Beta</Badge>
       </div>
 
       <div>

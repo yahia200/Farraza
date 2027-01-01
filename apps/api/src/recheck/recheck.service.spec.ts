@@ -169,7 +169,6 @@ class InMemoryRecheckRepository implements PublicApi<RecheckRepository> {
         text: a.text,
         needsKeywords: a.result === null || a.result.version < version,
         needsScore: this.needsScore(a, version),
-        cvCreatedAt: new Date(0),
       }));
   }
 
@@ -653,9 +652,9 @@ describe('RecheckService', () => {
       expect(repo.requirementReads).toBe(0);
       expect(new Set(embeddingMatch.given.map((options) => options.run)).size).toBe(1);
       expect(embeddingMatch.given.map((options) => options.cv)).toEqual([
-        { status: 'readable', text: 'a1 Go', createdAt: new Date(0) },
-        { status: 'readable', text: 'a2 Go', createdAt: new Date(0) },
-        { status: 'readable', text: 'a3 Go', createdAt: new Date(0) },
+        { status: 'readable', text: 'a1 Go' },
+        { status: 'readable', text: 'a2 Go' },
+        { status: 'readable', text: 'a3 Go' },
       ]);
     });
   });

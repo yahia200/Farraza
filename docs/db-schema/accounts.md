@@ -49,6 +49,7 @@ The tenant.
 | `updated_at` | `updatedAt` | `timestamptz` | NOT NULL, set by the ORM |
 
 - CHECK `companies_slug_format`: `slug ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'`
+  `createCompanySchema` (`@repo/shared`) has the same rule for the address that a User confirmed, and refuses the reserved ones.
 - CHECK `companies_brand_color_format`: `brand_color ~ '^#[0-9a-fA-F]{6}$'`
 - CHECK `companies_logo_one_source`: `logo_url IS NULL OR logo_uploaded_at IS NULL`. A company has one logo: a link or an upload, whichever was saved last.
 - An upload has no `files` row (those need a Job). Its object key comes from the company id, and the address in API responses (`logoUrl`) is built from it on read, so no bucket address is stored.
@@ -174,3 +175,31 @@ Failed second-factor attempts, counted inside the lockout window.
 
 - INDEX (`user_id`, `at`) for counting a user's recent failures; INDEX (`at`) for the global prune; INDEX (`user_id`) (Prisma adds one for every FK).
 - Recording a failure deletes every user's failures older than the window, so the table stays bounded even for users who never return.
+
+### 3.29 `waiting_list` (model `WaitingListEntry`)
+The Waiting list: users who asked to create a company while the Beta was full. It is a table of its own, not columns on `users`, so that it is easy to remove after the Beta (`.scratch/beta/decisions.md`, 10).
+
+| Column | Field | Type | Constraints |
+|---|---|---|---|
+| `user_id` | `userId` | `uuid` | PK, FK → `users.id` ON DELETE CASCADE |
+| `joined_at` | `joinedAt` | `timestamptz` | NOT NULL, DEFAULT `now()`: when they first joined. Joining again keeps it |
+| `let_in_at` | `letInAt` | `timestamptz` | NULL while they wait; set when a place is reserved for them |
+| `email_sent_at` | `emailSentAt` | `timestamptz` | NULL until the email about it was sent, so NULL beside a `let_in_at` means that it still has to be sent |
+
+- The PK is what keeps a user on the list at most once: `WaitingListRepository.join` is one `INSERT … ON CONFLICT (user_id)` that sets no date, so two calls at once answer with the same row.
+- `let_in_at` and `email_sent_at` are written only by the command `let-in` (`docs/deploy.md`), through `WaitingListRepository`, in this order and each committed before the next step: `letInNext` sets `let_in_at` where it is still NULL, so two runs never take the same user, and `sendOnce` sends the email and sets `email_sent_at` while it holds the row's lock, so two runs never both send it.
+- A row with `let_in_at` lets its user create a company although the Beta is full (`CompaniesService.creationRefusal`). Using the place changes nothing here; the `owner` row in `memberships` is what stops a second company.
+
+### 3.30 `feedback` (model `Feedback`)
+What people send with "Send feedback" in the dashboard. Nothing in the app reads it: it is read in the database, newest first with `SELECT f.created_at, u.email, f.page, f.message FROM feedback f LEFT JOIN users u ON u.id = f.user_id ORDER BY f.created_at DESC;`.
+
+| Column | Field | Type | Constraints |
+|---|---|---|---|
+| `id` | `id` | `uuid` | PK, DEFAULT `gen_random_uuid()` |
+| `user_id` | `userId` | `uuid` | NULL, FK → `users.id` ON DELETE SET NULL: the message stays when its sender's account is deleted |
+| `message` | `message` | `text` | NOT NULL, CHECK not blank |
+| `page` | `page` | `text` | NULL when not known; the path of the page they were on, without its query |
+| `created_at` | `createdAt` | `timestamptz` | NOT NULL, DEFAULT `now()` |
+
+- INDEX (`user_id`) (Prisma adds one for every FK).
+- No `company_id`: a User without a Company can send feedback too, and `page` names the Company when there is one.

@@ -22,7 +22,7 @@ The first slice is built (`.scratch/screening-rules/spec.md`, ADR-0005, `docs/db
 
 Check that the CV mentions each Requirement's terms. Shows matched or not matched plus the terms found. Flags a missed must-have, never rejects. Layer 2 reads the CV only: text answers are Layer 1's (word rules on `short_text` and `long_text`).
 
-**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: the legal review, and no filter or sort on the marker yet.
+**Built (2026-11-07):** Layer 2 is in: Requirements editor on the Settings tab, result stored at submit, the "Missing must-have" marker on the card, row and sheet (with a Requirements section on the sheet), and the Re-check button with progress. Checked end to end in a browser against the real API (ticket 09, `.scratch/keyword-match/screenshots/`). Open: the legal review. The marker can be filtered on since 2027-01-01 (`.scratch/candidate-filters/spec.md`); there is no sort on it.
 
 **Designed and ticketed (2026-11-06):** spec and nine tickets in `.scratch/keyword-match/`, background work decided in ADR-0007 (since replaced by ADR-0010). Decided: manager-supplied keywords, a pure-function matcher, versioned Requirements, results stored at submit, and a manual Re-check for Applications that need it.
 
@@ -54,7 +54,7 @@ Compares the CV with each Requirement by topic. **Built:** the resulting score i
 
 Design in the grilling session of 2026-11-08; notes and measurements in [`.scratch/candidate-matching/layer3-embeddings-notes.md`](../.scratch/candidate-matching/layer3-embeddings-notes.md), spec in [`layer3-spec.md`](../.scratch/candidate-matching/layer3-spec.md).
 
-- Needs an embed step and vector storage (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears).
+- Needs an embed step and storage for the Requirements' vectors (a `real[]` column with cosine in app code; pgvector only if cross-Job search appears). Those of a CV are not stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)).
 - An `Embedder` interface over an HTTP API: Ollama (`qwen3-embedding:0.6b`) in development, Cloudflare Workers AI in production ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)).
 - It shares Layer 2's Requirement list and versions, embeds each Requirement's `text` only, and stores a score per Application, so a sort in the database can use it.
 - Build only if Layer 2 does not rank well enough.
@@ -84,15 +84,37 @@ The candidate list returns every Application at once (nothing in `apps/api/src/a
 - Check how the board (all cards per stage) and the table each fetch before choosing offset or cursor paging.
 - Once it lands, the sort by Match rank moves to the database: `must_haves_matched`, then `nice_to_haves_matched` (both in `application_requirement_results`), then `score` (`application_match_scores`), each highest first, and a missing score after every score. A score counts only when it is `scored` and of the current Requirements version.
 - The rank is over all active Applications of the Job, before any filter. So number them first and filter and cut the page afterwards, or the numbers change with the page. Those without a rank stay last in both directions. The rules are in `apps/api/src/pipeline/match-rank.ts`, and whether a Re-check is needed is also a question about the whole Job, not about one page.
+- Filters run in the browser, over every Application already loaded (`filterCandidates` in `packages/shared/src/candidate-filters.ts`; decided on 2027-01-01). With pages they would only see one page, so they have to move to the server in the same change.
+
+### Filter candidates by education
+
+Narrow a Job's candidate list by degree, university and similar. Asked for on 2027-01-01, while designing the first candidate filters, which cover only Highlighted questions.
+
+- The answers are sub-questions of the Education Repeating group (`education.degree`, `education.school`, `education.field_of_study` in `packages/shared/src/preset-keys.ts`). A group can't be a Highlighted question, so the candidate list doesn't get these answers today and the API has to send them.
+- Degree is a select. School and field of study are free text, so one university can be written many ways.
+- An Applicant can have several Entries. Decide whether any Entry may match or only the highest or latest one, and whether degree and school have to match in the same Entry.
+- It needs the Education group on the Job's form. Decide what to show for a Job without it.
+
+### Beta limits and waiting list
+
+Decided on 2026-12-31 ([`.scratch/beta/decisions.md`](../.scratch/beta/decisions.md)) and built on `feat/beta`, not released yet ([ticket 10](../.scratch/beta/issues/10-release-the-beta.md)). The spec: [`.scratch/beta/spec.md`](../.scratch/beta/spec.md). One Company per Owner, 20 Companies in total with a waiting list, a verified email before creating a Company, 100 Applications per Job, a "Beta" badge and a feedback link.
 
 ### Job tiers and the Application limit
 
 Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The glossary already defines **Application limit** and **Edit limit**; Layer 3 ships with one fixed edit limit of 100 for every Job (`.scratch/candidate-matching/layer3-spec.md`).
 
-- **Application limit:** the most Applications a Job accepts; at the limit the public apply page closes. Owner's figures: 200 on the standard tier and 500 on a more expensive one.
+- **Application limit:** the most Applications a Job accepts; at the limit the public apply page closes. Owner's figures: 200 on the standard tier and 500 on a more expensive one. During the beta it is 100 for every Job ("Beta limits and waiting list" above).
 - **Edit limit per tier:** the number of Applications after which a Job's Requirements and other cost-driving settings lock. 100 for every tier for now; the owner expects more tier granularity later, so store the numbers on the Job and not as global constants once tiers exist.
 - **Feature gating:** Layer 2 stays on every tier. Whether Layer 3 is limited to the higher tier is a pricing choice, not a cost one (about $0.02 per 500 candidates hosted); Layer 4 is where cost bites (roughly $7 to $14 for 300 candidates on Sonnet or Opus, `layers.md`). Decide gating in one helper function so changing it is a one-line edit.
 - **Open:** how a Job gets its tier, whether it can be upgraded after the edit limit is hit, and where the tier lives (Job or company). Related: "Duplicate a locked Job as a new Job" in Low priority.
+
+### Fit more into the free tier
+
+Decisions, reasons and a suggested build order, from 2026-12-31: [`.scratch/free-tier/decisions.md`](../.scratch/free-tier/decisions.md). The spec: [`.scratch/free-tier/spec.md`](../.scratch/free-tier/spec.md).
+
+- **Done:** the main Neon database is capped at 0.5 CU. Public pages stay cached for one week, and a save whose reply was lost refreshes them too. A file question allows at most 25 MB for video and 10 MB for documents and images. Files upload only on Send, one after the other, with progress, and an Applicant can try a failed upload again or go back. The vectors of a CV are no longer stored ([ADR-0011](adr/0011-cv-vectors-are-not-stored.md)), nor those of old Requirements versions; freeing the space in production is by hand ([ticket 10](../.scratch/free-tier/issues/10-release-the-vector-change-and-clean-up-production.md)).
+- **Stays as planned after the beta:** 200 Applications per Job ("Job tiers and the Application limit" above). During the beta it is 100.
+- **No limit** on open Jobs per Company.
 
 ### Cloud Tasks, if work ever has to outlive a request
 
@@ -107,7 +129,7 @@ Split out of Layer 3 on 2026-11-08 (decided out of scope for that slice). The gl
 
 ### Legal pages: privacy, and maybe terms
 
-Moved to later by the owner on 2026-12-30, out of the Workers AI work ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)). **Needed before the first real Applicant is scored in production:** their CV text goes to Cloudflare, and nothing tells them so yet.
+Moved to later by the owner on 2026-12-30, out of the Workers AI work ([ADR-0010](adr/0010-workers-ai-in-production-and-scoring-inside-requests.md)). **Needed before the app is marketed** (owner, 2026-12-31; before that, the plan was before the first real Applicant is scored in production). The beta opens without it, so until it is live a real Applicant's CV text can go to Cloudflare and nothing tells them so.
 
 - **A first version of `/privacy` exists in Git.** Commit `0262838` built it: the page, the links on the apply form and in the footer, the reserved company address `privacy`, and tests. To bring it back, run `git revert ff14005`, then check every statement against the code again. Ticket: [`.scratch/workers-ai/issues/05-privacy-page.md`](../.scratch/workers-ai/issues/05-privacy-page.md).
 - **Questions for the owner first:**

@@ -41,12 +41,20 @@ export function formatLocalDateTime(iso: string): string {
   return localDateTimeFormat.format(new Date(iso));
 }
 
+const MB = 1024 * 1024;
+
 /** "840 KB", "2.4 MB": file sizes in the UI (binary units, one decimal from MB). */
 export function formatFileSize(bytes: number): string {
-  if (bytes < 1024 * 1024) {
+  if (bytes < MB) {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / MB).toFixed(1)} MB`;
+}
+
+/** "10.5 of 25.0 MB", "420 of 840 KB": how much of a file was sent, both in the unit of its size. */
+export function formatSentSize(sentBytes: number, totalBytes: number): string {
+  const sent = totalBytes < MB ? Math.round(sentBytes / 1024) : (sentBytes / MB).toFixed(1);
+  return `${sent} of ${formatFileSize(totalBytes)}`;
 }
 
 /** "0:42", "12:05", "1:02:03": the length of a video or audio file. */

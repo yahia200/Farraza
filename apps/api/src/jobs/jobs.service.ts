@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuthorizationService } from '@nestjs/authorization';
 import {
+  APPLICATION_LIMIT,
   checkHighlightKeys,
   parseScreeningRules,
   REQUIREMENT_EDIT_LIMIT,
@@ -19,7 +20,7 @@ import type { SaveRatingCriteriaDto } from './dto/save-rating-criteria.dto.js';
 import type { SaveRequirementsDto } from './dto/save-requirements.dto.js';
 import type { SaveScreeningRulesDto } from './dto/save-screening-rules.dto.js';
 import type { UpdateJobDto } from './dto/update-job.dto.js';
-import type { Job, JobDetail, JobWithRequirements, JobWithStages } from './job.js';
+import type { Job, JobDetail, JobWithRequirements, JobWithStages, ListedJob } from './job.js';
 import { JobPolicy } from './job.policy.js';
 import { JobsRepository } from './jobs.repository.js';
 import { isUniqueViolation } from '../common/db-errors.js';
@@ -54,8 +55,13 @@ export class JobsService {
     }
   }
 
-  list(membership: Membership): Promise<Job[]> {
-    return this.jobs.findAllForCompany(membership.company.id);
+  async list(membership: Membership): Promise<ListedJob[]> {
+    const companyId = membership.company.id;
+    const jobs = await this.jobs.findAllForCompany(companyId);
+    // Only an open Job can be full.
+    const openIds = jobs.filter((job) => job.status === 'open').map((job) => job.id);
+    const full = await this.jobs.findJobIdsHolding(companyId, openIds, APPLICATION_LIMIT);
+    return jobs.map((job) => ({ ...job, full: full.has(job.id) }));
   }
 
   async get(membership: Membership, jobSlug: string): Promise<JobWithStages> {
@@ -80,10 +86,20 @@ export class JobsService {
     };
   }
 
-  /** The manager-facing Job payload: `getWithRequirements` plus `requirementsLocked` (the Edit limit). */
+  /** The manager-facing Job payload: `getWithRequirements` plus both limits, from one count. */
   async getDetail(membership: Membership, jobSlug: string): Promise<JobDetail> {
     const job = await this.getWithRequirements(membership, jobSlug);
-    return { ...job, requirementsLocked: await this.requirementsLocked(membership, job) };
+    const applicationCount = await this.jobs.countApplicationsUpTo(
+      membership.company.id,
+      job.id,
+      Math.max(APPLICATION_LIMIT, REQUIREMENT_EDIT_LIMIT),
+    );
+    return {
+      ...job,
+      full: job.status === 'open' && applicationCount >= APPLICATION_LIMIT,
+      applicationCount,
+      requirementsLocked: applicationCount >= REQUIREMENT_EDIT_LIMIT,
+    };
   }
 
   private async requirementsLocked(membership: Membership, job: JobWithStages): Promise<boolean> {

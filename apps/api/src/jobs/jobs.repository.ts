@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Requirement, ScreeningRule } from '@repo/shared';
+import { countApplicationsUpTo, findJobIdsHolding } from '../common/application-counts.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DEFAULT_STAGES } from './job.js';
 import type {
@@ -78,17 +79,14 @@ export class JobsRepository {
     return { ...toJob(row), stages: sortStages(row.stages.map(toStage)) };
   }
 
-  /**
-   * How many Applications the job holds, counting no further than `upTo`, whatever their status (a
-   * rejected one still counts, so the number never goes down). The Edit limit reads it. It selects
-   * ids under a LIMIT instead of `count(*)`, which would read every Application of the Job.
-   */
-  async countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
-    const rows = await this.prisma.db.orm.public.Application.where({ companyId, jobId })
-      .select('id')
-      .limit(upTo)
-      .all();
-    return rows.length;
+  /** How many Applications the job holds, counting no further than `upTo`. The Edit limit reads it. */
+  countApplicationsUpTo(companyId: string, jobId: string, upTo: number): Promise<number> {
+    return countApplicationsUpTo(this.prisma.db, companyId, jobId, upTo);
+  }
+
+  /** Which of these Jobs hold at least `limit` Applications, in one statement. */
+  findJobIdsHolding(companyId: string, jobIds: string[], limit: number): Promise<Set<string>> {
+    return findJobIdsHolding(this.prisma.db, companyId, jobIds, limit);
   }
 
   /** The job's current Requirements: its highest `job_requirement_versions.version`, or null. */
@@ -101,9 +99,15 @@ export class JobsRepository {
   }
 
   /**
-   * Inserts the next version of a job's Requirements in one statement. `version` is the caller's
+   * Inserts the next version of a job's Requirements, and deletes the stored vectors of the older ones
+   * in the same transaction: only the current version's are used again. `version` is the caller's
    * "current + 1"; if another save took that number first, UNIQUE (job_id, version) raises a unique
-   * violation (the service answers 409). Rows are never updated or deleted here.
+   * violation (the service answers 409) and nothing is deleted. The versions themselves are never
+   * updated or deleted here.
+   *
+   * The delete goes last, so that little time passes before the commit: a scoring on an older version
+   * that stores its vectors in that time leaves them behind
+   * (`EmbeddingMatchRepository.deleteOutdatedRequirementVectors`).
    */
   async createRequirementVersion(input: {
     companyId: string;
@@ -111,7 +115,15 @@ export class JobsRepository {
     version: number;
     requirements: Requirement[];
   }): Promise<RequirementVersion> {
-    return toRequirementVersion(await this.requirementVersions.create(input));
+    const { companyId, jobId, version } = input;
+    return this.prisma.db.transaction(async (tx) => {
+      const { JobRequirementVersion, RequirementEmbedding } = tx.orm.public;
+      const created = await JobRequirementVersion.create(input);
+      await RequirementEmbedding.where({ companyId, jobId })
+        .where((row) => row.version.lt(version))
+        .deleteAndCount();
+      return toRequirementVersion(created);
+    });
   }
 
   async update(

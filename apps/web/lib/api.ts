@@ -1,4 +1,5 @@
 import 'server-only';
+import { validateHeaderValue } from 'node:http';
 import { cookies, headers } from 'next/headers';
 import { unstable_rethrow } from 'next/navigation';
 import type { FieldError } from '@repo/shared';
@@ -32,6 +33,11 @@ export interface ApiErrorBody {
   statusCode?: number;
   message: string | string[];
   error?: string;
+  /**
+   * Names one refusal among several with the same status, so that nobody has to read the message:
+   * `COMPANY_CREATION_REFUSALS`, `JOB_FULL_CODE` and the Google sign-in one (all in @repo/shared).
+   */
+  errorCode?: string;
   errors?: FieldError[];
 }
 
@@ -70,6 +76,18 @@ export async function apiFetch(
   /** Other API cookies to forward besides the session, e.g. the OIDC transaction cookie (lib/oidc.ts). */
   { forwardCookies = [] }: { forwardCookies?: readonly string[] } = {},
 ): Promise<Response> {
+  return fetch(apiUrl(path), await requestOptions(init, forwardCookies));
+}
+
+/**
+ * The most characters of address and headers that `apiFetchOrNoReply` sends. Real calls need a few
+ * hundred. Node's server refuses more than 16 KB, sometimes by closing the connection
+ * (https://nodejs.org/api/cli.html#--max-http-header-sizesize).
+ */
+const MAX_HEAD_SIZE = 8 * 1024;
+
+/** What `apiFetch` sends. Throws on a header that `fetch` would refuse, before any call is made. */
+async function requestOptions(init: RequestInit, forwardCookies: readonly string[] = []): Promise<RequestInit> {
   const cookieStore = await cookies();
   const clientIp = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim();
   const secret = process.env.INTERNAL_API_SECRET;
@@ -92,19 +110,32 @@ export async function apiFetch(
   if (init.body && !(init.body instanceof FormData) && !requestHeaders.has('content-type')) {
     requestHeaders.set('content-type', 'application/json');
   }
-  return fetch(apiUrl(path), { ...init, headers: requestHeaders, cache: 'no-store' });
+  // `Headers` lets some control characters through that `fetch` then refuses. Node's own check has the
+  // same rule as `fetch` (https://nodejs.org/api/http.html#httpvalidateheadervaluename-value).
+  requestHeaders.forEach((value, name) => validateHeaderValue(name, value));
+  return { ...init, headers: requestHeaders, cache: 'no-store' };
 }
 
 /**
  * `apiFetch` for a change that may have happened even though no reply came back: `null` instead of a
  * thrown error, so the action can still refresh what the change shows on and return a failure.
+ *
+ * Only a call that the API could have carried out counts as "no reply"; any other throws. A visitor can
+ * send a cookie that can't be a header, or an address so long that the API's server hangs up on it, and
+ * would otherwise clear any company's cached public pages with it.
  */
-export async function apiFetchOrNoReply(path: string, init?: RequestInit): Promise<Response | null> {
+export async function apiFetchOrNoReply(path: string, init: RequestInit = {}): Promise<Response | null> {
+  const options = await requestOptions(init);
+  let headSize = path.length;
+  new Headers(options.headers).forEach((value, name) => (headSize += name.length + value.length));
+  if (headSize > MAX_HEAD_SIZE) {
+    throw new Error('The address and headers of this call are too long for the API.');
+  }
   try {
-    return await apiFetch(path, init);
+    return await fetch(apiUrl(path), options);
   } catch (error) {
     unstable_rethrow(error); // Next.js's own signals are not a lost reply
-    console.error(`No reply from the API for ${init?.method ?? 'GET'} ${path}`, error);
+    console.error(`No reply from the API for ${init.method ?? 'GET'} ${path}`, error);
     return null;
   }
 }

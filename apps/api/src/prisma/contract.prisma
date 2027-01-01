@@ -83,6 +83,37 @@ model Membership {
   @@map("memberships")
 }
 
+/// The Waiting list: a User who asked to create a Company while the Beta was full. The key is the User,
+/// so nobody is on it twice.
+model WaitingListEntry {
+  userId      Uuid               @id @map("user_id")
+  joinedAt    TimestamptzJsDate  @default(now()) @map("joined_at")
+  /// When their place was reserved. NULL while they wait.
+  letInAt     TimestamptzJsDate? @map("let_in_at")
+  /// When the email saying so was sent. NULL beside a `let_in_at` means that it still has to be sent.
+  emailSentAt TimestamptzJsDate? @map("email_sent_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("waiting_list")
+}
+
+/// What people send with "Send feedback" in the dashboard. Nothing in the app reads it: it is read in the database.
+model Feedback {
+  id        Uuid              @id @default(sql`gen_random_uuid()`)
+  /// Who sent it. NULL once their account is gone: the message is still worth reading.
+  userId    Uuid?             @map("user_id")
+  message   String
+  /// The path of the page they were on, without its query (`/dashboard/acme/jobs`). NULL when it isn't known.
+  page      String?
+  createdAt TimestamptzJsDate @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@check(expression: sql`length(trim(message)) > 0`, name: "feedback_message_not_blank")
+  @@map("feedback")
+}
+
 model Job {
   id          Uuid                       @id @default(sql`gen_random_uuid()`)
   companyId   Uuid                       @map("company_id")
@@ -453,7 +484,7 @@ enum MatchScoreReason {
   ModelChanged   = "model_changed"
 }
 
-/// The embedding of one Requirement's sentence, per Job and Requirements version (embedding match, Layer 3, ADR-0008). Written insert-or-ignore, never updated: versions are immutable, and a model change is a deliberate re-embed.
+/// The embedding of one Requirement's sentence, per Job and Requirements version (embedding match, Layer 3, ADR-0008). Written insert-or-ignore, never updated: versions are immutable, and a model change is a deliberate re-embed. Deleted when a newer version of the Job's Requirements is saved.
 model RequirementEmbedding {
   id            Uuid              @id @default(sql`gen_random_uuid()`)
   companyId     Uuid              @map("company_id")
@@ -479,7 +510,7 @@ model RequirementEmbedding {
   @@map("requirement_embeddings")
 }
 
-/// The embedding of one chunk of an Application's CV text (embedding match, Layer 3). The chunk text is not stored: it is recomputed from `cv_texts` with the same `chunkerVersion`. Replaced as a set when the Application is scored again; deleted with the Application.
+/// Not used: the vectors of a CV are no longer stored (ADR-0011). It held the embedding of each chunk of an Application's CV text. A later release drops it, once no API that writes it can start again.
 model CvChunkEmbedding {
   id             Uuid              @id @default(sql`gen_random_uuid()`)
   companyId      Uuid              @map("company_id")
@@ -524,6 +555,8 @@ model ApplicationMatchScore {
   scores              Jsonb             @default(json`{}`)
   /// The weighted mean of `scores` (shared `scoreApplication`), kept as a column so a sort is an ordinary ORDER BY. Null unless `scored`. Never displayed.
   score               Float?
+  /// CHUNKER_VERSION when the score was made, so scores of another chunking can be found. Null unless `scored`. Null on a `scored` row: from before the column and not filled in yet (scripts/fill-chunker-versions.sql). No CHECK ties it to `status`: an older API, which doesn't know the column, may turn such a row into `not_scored`.
+  chunkerVersion      Int?              @map("chunker_version")
   updatedAt           TimestamptzJsDate @default(now()) @map("updated_at")
 
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)

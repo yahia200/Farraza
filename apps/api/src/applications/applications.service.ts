@@ -7,10 +7,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  APPLICATION_LIMIT,
   CV_CONTENT_TYPES,
   CV_DOCX_TYPE,
   CV_EXTRACTOR_VERSION,
   CV_MAX_SIZE_BYTES,
+  JOB_FULL_CODE,
+  JOB_FULL_MESSAGE,
   allowedContentTypes,
   extractContactSuggestions,
   normalizeCvText,
@@ -22,7 +25,6 @@ import {
   evaluateScreeningRules,
   isMediaContentType,
   matchAllowedType,
-  maxFileSizeMb,
   parseAnswers,
   publicBrandingSchema,
   publicCompanyJobsSchema,
@@ -101,7 +103,30 @@ export class ApplicationsService {
       job: { title: found.job.title, description: found.job.description },
       cvMode: found.form.cvMode,
       fields: toPublicFields(found.form.fields),
+      /** The Job holds as many Applications as it accepts, so its page shows no form. */
+      full: await this.isFull(found),
     };
+  }
+
+  /**
+   * Whether the Job is full: worked out each time, never stored, so a higher limit opens it again by
+   * itself. Nothing locks the count, so submits don't wait for each other, and a few that arrive
+   * together can take the Job slightly over the limit.
+   */
+  private async isFull({ company, job }: OpenJob): Promise<boolean> {
+    const held = await this.applications.countApplicationsUpTo(company.id, job.id, APPLICATION_LIMIT);
+    return held >= APPLICATION_LIMIT;
+  }
+
+  /** `isFull` once an Application is saved. Never throws: the applicant must not see an error, and send again. */
+  private async isFullNow(found: OpenJob): Promise<boolean> {
+    try {
+      return await this.isFull(found);
+    } catch (error) {
+      // The page keeps its form until the next applicant is refused, which refreshes it too.
+      this.logger.error(`Could not check whether job ${found.job.id} is full: ${messageOf(error)}`);
+      return false;
+    }
   }
 
   /**
@@ -113,6 +138,9 @@ export class ApplicationsService {
     const found = await this.applications.findOpenJob(companySlug, jobSlug);
     if (!found) {
       throw new NotFoundException();
+    }
+    if (await this.isFull(found)) {
+      throw jobFull();
     }
 
     // What to pin on the presigned URL and record on the row, and, for video and audio, the length
@@ -175,7 +203,15 @@ export class ApplicationsService {
     return { fileId, url, contentType };
   }
 
-  async submit(companySlug: string, jobSlug: string, dto: SubmitApplicationDto) {
+  /**
+   * Saves an Application. `full` is only in the answer when the Job is full now, and tells the web app
+   * to refresh the Job's cached page.
+   */
+  async submit(
+    companySlug: string,
+    jobSlug: string,
+    dto: SubmitApplicationDto,
+  ): Promise<{ received: true; full?: true }> {
     if (dto.website) {
       // A bot filled in the hidden field. Answer as if it worked, and save nothing.
       return { received: true };
@@ -184,6 +220,9 @@ export class ApplicationsService {
     const found = await this.applications.findOpenJob(companySlug, jobSlug);
     if (!found) {
       throw new NotFoundException();
+    }
+    if (await this.isFull(found)) {
+      throw jobFull();
     }
 
     const parsed = parseAnswers(found.form.fields, dto.answers);
@@ -278,7 +317,8 @@ export class ApplicationsService {
         applicationId: result.applicationId,
       });
     }
-    return { received: true };
+    // Counted after the commit: of two applicants who send together, the later one sees both.
+    return (await this.isFullNow(found)) ? { received: true, full: true } : { received: true };
   }
 
   /**
@@ -518,6 +558,12 @@ const SCORING_LIMIT_MS = 5_000;
 /** When the embedder is cut off. The rest of the 5 seconds is for writing "not scored". */
 const EMBEDDER_LIMIT_MS = 4_500;
 
+/**
+ * The biggest file read whole at submit to see whether a zip is a DOCX (`mayBeDocxFurtherOn`). Not
+ * `maxFileSizeMb('document')`: forms published when that was 20 MB still take documents of that size.
+ */
+const WHOLE_DOCX_READ_MAX_BYTES = 20 * 1024 * 1024;
+
 /** Waits for `work`, which must not reject, for at most `ms`. False when it was not done by then. */
 async function settlesWithin(work: Promise<void>, ms: number): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined;
@@ -543,8 +589,8 @@ type FileOutcome = { mimeType: string } | { message: string; found?: string | nu
  * DOCX, and there is more of it to read. `file-type` needs a DOCX's list of contents to know it,
  * and not every program writes that first (see `SNIFF_BYTES`).
  *
- * The whole file goes into memory, so it must be within the slot's own limit, and within what any
- * document may be: an old form's question can take documents and video together, up to 100 MB.
+ * The whole file goes into memory, so it must be within the slot's own limit and within
+ * `WHOLE_DOCX_READ_MAX_BYTES`: an old form's question can take documents and video together, up to 100 MB.
  */
 function mayBeDocxFurtherOn(look: FileOutcome, wanted: WantedFile, row: FileToVerify): boolean {
   return (
@@ -552,7 +598,7 @@ function mayBeDocxFurtherOn(look: FileOutcome, wanted: WantedFile, row: FileToVe
     look.found === 'application/zip' &&
     wanted.allowedTypes.includes(CV_DOCX_TYPE) &&
     row.sizeBytes > SNIFF_BYTES &&
-    row.sizeBytes <= Math.min(wanted.maxSizeBytes, maxFileSizeMb('document') * 1024 * 1024)
+    row.sizeBytes <= Math.min(wanted.maxSizeBytes, WHOLE_DOCX_READ_MAX_BYTES)
   );
 }
 
@@ -617,6 +663,11 @@ function fileConflict(file: WantedFile | undefined): ConflictException {
       ? "Your file couldn't be attached to this application. Upload it again and resubmit."
       : "Your CV couldn't be attached to this application. Upload it again and resubmit.";
   return new ConflictException({ message, errors: [{ path: file ? pathOf(file) : 'cvFileId', message }] });
+}
+
+/** 409 for a Job that holds as many Applications as it accepts. The web app recognises it by its `errorCode`. */
+function jobFull(): ConflictException {
+  return new ConflictException({ message: JOB_FULL_MESSAGE, errorCode: JOB_FULL_CODE });
 }
 
 /** 400 in the same `{ message, errors }` shape as validation failures (common/validation-errors.ts). */

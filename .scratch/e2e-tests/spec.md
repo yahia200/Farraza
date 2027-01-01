@@ -103,6 +103,7 @@ No change to the database schema. No product code changes, except an accessible 
   | API (`node dist/main.js`) | `http://localhost:3101` |
   | Fault proxy, between web app and API | `http://localhost:3102` |
   | Fake embedder | `http://localhost:3103` |
+  | Second API, for which the Beta is full (added with the [beta](../beta/spec.md)) | `http://localhost:3111` |
   | Mailpit | SMTP 1025, API 8025 |
   | Databases | `farraza_e2e`, `farraza_e2e_queue` |
   | Buckets | `farraza-e2e-bucket`, `farraza-e2e-public-bucket` |

@@ -2,16 +2,11 @@
  * The public pages of a Company show a change at once, although the web server keeps them
  * (support/public-pages.ts). Changes are made in the browser, because the web app is what refreshes them.
  */
-import type { Page } from '@playwright/test';
-import { LOGO_URL } from '../setup/settings.ts';
 import { expect, signIn, test } from '../support/browser.ts';
 import { createCompany, createJob } from '../support/data.ts';
 import { LOGO } from '../support/logo.ts';
 import { applyPage, fillContact, jobPage, next, openApplyForm, shown, toast } from '../support/pages.ts';
-import { companyPage, fillCache, openBoth, watchPublicReads } from '../support/public-pages.ts';
-
-/** The logo has no name of its own (`alt=""`), and it is only drawn once its image has loaded. */
-const logo = (page: Page) => page.locator(`img[src^="${LOGO_URL}/"]`).filter({ visible: true });
+import { coloredFrame, companyPage, fillCache, logo, openBoth, watchPublicReads } from '../support/public-pages.ts';
 
 test.describe('public pages', { tag: '@public-pages' }, () => {
   test('closing a Job takes it off both pages, and reopening brings it back', async ({ page: applicant, newVisitor, faults }) => {
@@ -53,7 +48,7 @@ test.describe('public pages', { tag: '@public-pages' }, () => {
     const job = await createJob(await createCompany());
     const { company } = job;
     const { page } = await newVisitor(company.owner);
-    const frame = applicant.locator('[data-public-layout]').filter({ visible: true });
+    const frame = coloredFrame(applicant);
     const renamed = `${company.name} Renamed`;
     await fillCache(applicant, faults, job);
     await page.goto(`/dashboard/${company.slug}/settings`);
@@ -154,5 +149,50 @@ test.describe('public pages', { tag: '@public-pages' }, () => {
     expect(await reads.settled(), "the saves refreshed the Company's own pages").toHaveLength(3);
     await openBoth(visitor, otherJob);
     expect(await otherReads.settled()).toEqual([]);
+  });
+
+  test("the saves of someone outside the Company leave its pages cached", async ({ page: applicant, newVisitor, faults }) => {
+    const company = await createCompany({ members: ['admin'] });
+    const job = await createJob(company);
+    await fillCache(applicant, faults, job);
+    const { page, context } = await newVisitor(company.admin);
+    const settings = await context.newPage();
+    await page.goto(jobPage(job));
+    await page.getByRole('textbox', { name: 'Job title' }).fill('Never saved');
+    await settings.goto(`/dashboard/${company.slug}/settings`);
+    await settings.getByRole('textbox', { name: 'Company name' }).fill('Never saved');
+    // Removed with both forms open, so this is now a stranger who can still send the saves.
+    await company.owner.api.ok('DELETE', `${company.path}/members/${company.admin.id}`);
+
+    const reads = await watchPublicReads(faults, company);
+    // Another visitor, so that no browser can have kept a page.
+    const visitor = (await newVisitor()).page;
+    const save = (tab: typeof page) => tab.getByRole('button', { name: 'Save changes' }).click();
+    const jobNotSaved = toast(page, "Couldn't save the job");
+
+    await test.step('refused by the API', async () => {
+      await save(page);
+      await expect(jobNotSaved.filter({ hasText: 'Something went wrong. Please try again.' })).toBeVisible();
+      await save(settings);
+      await expect(settings.getByText('Something went wrong. Please try again.', { exact: true })).toBeVisible();
+      await openBoth(visitor, job);
+      expect(await reads.settled()).toEqual([]);
+    });
+
+    await test.step('with a cookie that cannot be sent on, so the API is never asked', async () => {
+      // The web server decodes them: a line break, which `Headers` refuses, and two that only `fetch` does.
+      for (const value of ['a%0Ab', 'a%01b', 'a%7Fb']) {
+        await test.step(value, async () => {
+          await context.addCookies(company.admin.api.browserCookies().map((cookie) => ({ ...cookie, value })));
+          // The toast of the value before may still be there, so wait for the answer to this save.
+          const answered = page.waitForResponse((response) => response.request().method() === 'POST');
+          await save(page);
+          await answered;
+          await expect(jobNotSaved.filter({ hasText: 'Check your connection and try again.' }).first()).toBeVisible();
+          await openBoth(visitor, job);
+          expect(await reads.settled()).toEqual([]);
+        });
+      }
+    });
   });
 });

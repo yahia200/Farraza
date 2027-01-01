@@ -4,12 +4,15 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ChevronsUpDownIcon, PlusIcon } from 'lucide-react';
+import { COMPANY_CREATION_REFUSALS, ownsCompany } from '@repo/shared';
 import type { MyCompany } from '@/lib/dal';
+import { DisabledReason } from '@/components/disabled-reason';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuLinkItem,
   DropdownMenuSeparator,
@@ -81,14 +84,38 @@ export function CompanySwitcher({ companies }: { companies: MyCompany[] }) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             {/* As in sidebar-07's "Add team". */}
-            <DropdownMenuLinkItem render={<Link href="/companies/new" />} className="gap-2 p-2 text-muted-foreground">
-                <PlusIcon className="size-4" />
-              <span className="font-medium">Add company</span>
-            </DropdownMenuLinkItem>
+            {ownsCompany(companies) ? (
+              <DisabledReason reason={COMPANY_CREATION_REFUSALS.already_owner} inMenu>
+                {(describedBy) => (
+                  <DropdownMenuItem disabled aria-describedby={describedBy} className={ADD_COMPANY_ITEM}>
+                    <AddCompanyLabel />
+                  </DropdownMenuItem>
+                )}
+              </DisabledReason>
+            ) : (
+              // No prefetch: it would ask the API whether they may create a company each time the menu opens.
+              <DropdownMenuLinkItem
+                render={<Link href="/companies/new" prefetch={false} />}
+                className={ADD_COMPANY_ITEM}
+              >
+                <AddCompanyLabel />
+              </DropdownMenuLinkItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
+  );
+}
+
+const ADD_COMPANY_ITEM = 'gap-2 p-2 text-muted-foreground';
+
+function AddCompanyLabel() {
+  return (
+    <>
+      <PlusIcon className="size-4" />
+      <span className="font-medium">Add company</span>
+    </>
   );
 }
 

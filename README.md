@@ -41,7 +41,7 @@ docker compose up -d   # Postgres on :5432, S3-compatible storage on :9000
 Create the env files (the API refuses to boot and lists anything missing):
 
 - `apps/api/.env`: `PORT`, `DATABASE_URL`, `APP_URL`, `INTERNAL_API_SECRET`, `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-- `apps/web/.env.local`: `API_URL`, `INTERNAL_API_SECRET` (same value as the API's)
+- `apps/web/.env.local`: `API_URL`, `INTERNAL_API_SECRET` (same value as the API's), `CONTACT_EMAIL`
 
 Then apply the schema and start everything:
 

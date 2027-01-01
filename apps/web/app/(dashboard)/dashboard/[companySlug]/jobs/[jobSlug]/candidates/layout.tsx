@@ -12,7 +12,7 @@ import { JobPage, type LoadedJob } from '@/components/dashboard/jobs/job-page';
 import { CandidatesSkeleton } from '@/components/dashboard/skeletons';
 import { getPipelineBoard, type MyCompany } from '@/lib/dal';
 
-export const metadata: Metadata = { title: 'Candidates · Farraza' };
+export const metadata: Metadata = { title: 'Candidates' };
 
 /**
  * Everyone who applied to the job. Every member can view it, interviewers
